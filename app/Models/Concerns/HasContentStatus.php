@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models\Concerns;
+
+use App\Enums\ContentStatus;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * For content carrying the draft -> active -> inactive -> archived lifecycle.
+ * scopeServable() is what the feed uses; nothing else may serve content.
+ */
+trait HasContentStatus
+{
+    public function scopeStatus(Builder $query, ContentStatus $status): Builder
+    {
+        return $query->where('status', $status);
+    }
+
+    /** The only status a student may ever be shown. */
+    public function scopeServable(Builder $query): Builder
+    {
+        return $query->where('status', ContentStatus::Active);
+    }
+
+    public function scopeDraft(Builder $query): Builder
+    {
+        return $query->where('status', ContentStatus::Draft);
+    }
+
+    public function activate(): bool
+    {
+        return $this->forceFill(['status' => ContentStatus::Active])->save();
+    }
+
+    public function deactivate(): bool
+    {
+        return $this->forceFill(['status' => ContentStatus::Inactive])->save();
+    }
+
+    public function archive(): bool
+    {
+        return $this->forceFill(['status' => ContentStatus::Archived])->save();
+    }
+
+    public function isServable(): bool
+    {
+        return $this->status instanceof ContentStatus && $this->status->isServable();
+    }
+}

@@ -1,0 +1,18 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+
+    paths:
+        - app
+        - config
+        - database
+        - routes
+
+    excludePaths:
+        - app/Http/Controllers/Controller.php
+
+    # Shared model concerns are analysed in the context of the models that use
+    # them; they carry no logic of their own until a model opts in.
+    reportUnmatchedIgnoredErrors: true

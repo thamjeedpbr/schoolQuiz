@@ -1,0 +1,95 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this is
+
+A **backend-only Laravel API** for a gamified school quiz app aimed at Kerala students
+(Classes 1–10), primarily preparing for the **LSS (Class 4)** and **USS (Class 7)**
+scholarship exams (renamed **CM Kids Scholarship** from 2026). A Flutter app and a Vue
+admin SPA will consume this API later — **there is no Blade UI and no admin package in
+this repo.**
+
+Full design: [`docs/`](docs/) — start with [`docs/architecture.md`](docs/architecture.md).
+
+## The one thing to understand first
+
+**There are no quizzes.** No quiz, level, paper or attempt entity exists. There is a
+single question bank and a continuous feed:
+
+- Questions are tagged `grade + subject + difficulty + type + status`.
+- A student in grade *N* is served questions from **all grades ≤ N**.
+- The feed hands out **1–3 questions at a time**, randomised within the student's current
+  difficulty band, ordered **easy → hard**.
+- Answered **correctly → retired, never served to that student again**.
+- Answered **wrongly → returns later** on a spaced ladder until answered correctly.
+- Every answer feeds points, XP, badges and rankings across seven scopes and five periods.
+
+If you find yourself adding a `quizzes` table, stop — that is not this product.
+
+## Non-negotiable rules
+
+1. **One response envelope.** Every controller extends `Api\V1\BaseController` and returns
+   via the `ApiResponse` trait (`ok`, `created`, `noContent`, `paginated`, `fail`).
+   Never `return response()->json([...])` or a bare array from a controller.
+2. **Answers never leak.** `GET /feed/next` must never include `is_correct`, correct
+   options or `explanation`. That is enforced by using `FeedQuestionResource` (which has
+   no such fields) — not by remembering to strip them.
+3. **Server-authoritative.** Grading, scoring, timing, difficulty progression and
+   repeat-suppression are decided server-side. Never trust a client-supplied `is_correct`,
+   score or elapsed time as truth.
+4. **Only the first attempt at a question scores points** (`question_responses.is_scored`).
+   Retried wrong questions award 0 but still update mastery. This is the anti-farming rule
+   that keeps leaderboards honest — do not "fix" it.
+5. **Business logic lives in Actions/Services**, not controllers. Controllers validate,
+   invoke, and serialise.
+6. **Bilingual by default.** Translatable content is a JSON column
+   `{"ml": "...", "en": "..."}` via the `Translatable` cast. Resolve to a string only in
+   API Resources, never in a controller or model.
+7. **Sentinel `0`, never `NULL`**, in ranking tables for "all subjects" / "all grades" /
+   "not applicable" — MySQL unique indexes do not dedupe NULLs.
+8. **Nothing is hard-coded.** Points, caps, review ladder, difficulty thresholds, feed
+   size and grace windows all live in `config/quiz.php`.
+
+## Layout
+
+```
+app/
+  Actions/       one invokable class per operation (ServeQuestions, RecordAnswer, …)
+  Services/      Feed/, Grading/, Ranking/, Scoring/, Reports/
+  Enums/         backed enums — the single source of truth for every type/status column
+  Http/Controllers/Api/V1/         student + public endpoints
+  Http/Controllers/Api/V1/Admin/   admin endpoints
+  Http/Requests/ all extend BaseFormRequest (sanitisation happens there)
+  Http/Resources/ all extend BaseApiResource
+  Models/Concerns/  HasTranslations, HasStatus, HasOrdering, Filterable
+  Support/       ApiResponse, Sanitizer, Translatable, Locale, PeriodKey
+config/quiz.php  every tunable knob
+docs/            design documentation (read before changing schema or feed logic)
+```
+
+## Commands
+
+```bash
+php artisan test                    # Pest — the primary gate
+php artisan migrate:fresh --seed    # rebuild local DB with demo data
+vendor/bin/phpstan analyse          # Larastan level 6, must stay clean
+php artisan schools:import file.xlsx
+php artisan quiz:rebuild-leaderboards
+```
+
+Served locally by Herd at `http://schoolquiz.test`. Database: MySQL `school_quiz`,
+`utf8mb4_unicode_ci` (required for Malayalam). Redis is **not** installed — queue and
+cache use the `database` driver.
+
+## Testing expectations
+
+New feed, scoring or ranking behaviour is not done until there is a Pest feature test for
+it. The tests that must never be deleted or weakened:
+
+- a correctly answered question never appears in the feed again
+- a wrong question reappears after its interval and retires once answered correctly
+- a grade-*N* student receives only grade ≤ *N* questions
+- the feed payload contains no `is_correct` / `explanation` keys
+- wrong-then-right cannot inflate points
+- the envelope-consistency sweep across every registered `api/v1` route

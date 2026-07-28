@@ -1,0 +1,109 @@
+# Ranking & reporting
+
+Rankings must cover **every scope × every period**, so they are never computed live from
+`question_responses`. There are three layers:
+
+```
+question_responses  ──(incremental upsert on each scored answer)──▶  daily_user_stats
+daily_user_stats    ──(scheduled window-function rebuild)─────────▶  leaderboard_entries
+leaderboard_entries ──(when a period closes)──────────────────────▶  topper_awards
+```
+
+## Scopes and periods
+
+| Scope | Grouped by |
+|---|---|
+| `overall` | everyone |
+| `subject` | `subject_id` |
+| `grade` | the student's class |
+| `school` | `school_id` |
+| `sub_district` | `sub_district_id` |
+| `district` | `district_id` |
+| `state` | `state_id` |
+
+Periods: `daily`, `weekly`, `monthly`, `yearly`, `all_time`.
+
+Each scope can additionally be filtered by subject and by grade, so "Maths topper in
+Class 6 at this school this month" is one row, not a special query. `subject_id = 0` means
+all subjects and `grade_id = 0` means all grades — **`0`, never `NULL`**, because MySQL
+unique indexes do not deduplicate NULLs.
+
+Period keys come from `Support\PeriodKey`, the single source of truth for what "this week"
+means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
+
+## Layer 1 — `daily_user_stats`
+
+The rollup fact table: one row per (user, date, subject), plus one per (user, date) with
+`subject_id = 0` for all-subjects totals. It carries the student's school, sub-district,
+district, state and grade **denormalised**, so every ranking scope is a single-table
+`GROUP BY` with no joins.
+
+Written by `Actions\RollupDailyStats` as an **incremental upsert on every scored answer**,
+so the daily board is always live. The nightly `RepairDailyStats` command recomputes from
+`question_responses` and reconciles — a test asserts the incremental total always equals
+the full recomputation.
+
+## Layer 2 — `leaderboard_entries`
+
+Built by `Services\Ranking\LeaderboardBuilder` — **one** builder parameterised by
+scope × period × subject × grade, rather than ~35 near-identical queries:
+
+```sql
+INSERT INTO leaderboard_entries (…)
+SELECT :scope, :scope_id, :subject_id, :grade_id, :period, :period_key,
+       user_id, SUM(points), SUM(answered), SUM(correct),
+       ROUND(SUM(correct) / NULLIF(SUM(answered),0) * 100, 2) AS accuracy,
+       RANK() OVER (ORDER BY SUM(points) DESC, accuracy DESC, MIN(stat_date) ASC),
+       NOW()
+FROM daily_user_stats
+WHERE stat_date BETWEEN :from AND :to
+  AND subject_id = :subject_id
+  AND (:scope_column = :scope_id OR :scope = 'overall')
+GROUP BY user_id
+ON DUPLICATE KEY UPDATE …
+```
+
+**Tie-break order: points → accuracy → who reached it first.**
+
+Schedule:
+
+| Job | Cadence |
+|---|---|
+| `quiz:rebuild-leaderboards --period=daily` | every 10 minutes (the live day) |
+| `quiz:rebuild-leaderboards --period=weekly,monthly,yearly,all_time` | nightly |
+| `quiz:archive-toppers` | when a period closes |
+| `quiz:repair-daily-stats` | nightly |
+| `quiz:release-stale-serves` | every 15 minutes |
+
+## Layer 3 — `topper_awards`
+
+When a period closes, the top N of each (scope, subject, grade, period) is copied into
+`topper_awards` with an optional badge. Leaderboard rows can be rebuilt freely afterwards;
+"March's district topper in Maths" stays correct forever.
+
+## Student-facing endpoints
+
+```
+GET /api/v1/leaderboards?scope=school&period=monthly&subject_id=&grade_id=
+GET /api/v1/toppers?scope=district&period=monthly
+GET /api/v1/me/rank?period=weekly&subject_id=
+```
+
+`/me/rank` returns the student's rank in **every** scope for that period in one call —
+class, school, sub-district, district, state, overall, and per subject — so the app's
+profile screen is a single request rather than seven.
+
+## Reports
+
+Admin reports (and, in Phase 5, teacher and parent dashboards) read only from
+`daily_user_stats`, `user_subject_progress` and the cached counters on `questions`. They
+never scan `question_responses`.
+
+| Endpoint | Answers |
+|---|---|
+| `/admin/reports/students` | per-student activity, accuracy, points, rank |
+| `/admin/reports/subjects` | subject-wise participation and difficulty |
+| `/admin/reports/schools` | school totals and averages |
+| `/admin/reports/districts` | district and sub-district totals |
+| `/admin/reports/toppers` | daily / weekly / monthly / yearly toppers by any scope |
+| `/admin/reports/question-quality` | questions almost everyone gets wrong — usually mis-tagged difficulty or a bad answer key |

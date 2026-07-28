@@ -1,0 +1,138 @@
+# Feed engine — how questions reach a student
+
+This is the heart of the product. There are **no quizzes**: one bank, one feed.
+
+## Rules
+
+1. A student in grade *N* is eligible for questions of **all grades ≤ N**. A grade-6
+   student sees grades 1–6 — old content stays available for revision.
+2. Only `questions.status = 'active'` is ever served.
+3. The feed returns **1–3 questions** per request (`config('quiz.feed.default_limit')`).
+4. Questions come out **ordered easy → hard**, randomised *within* a difficulty band.
+5. A question answered **correctly is retired** — never served to that student again.
+6. A question answered **wrongly returns later**, repeatedly, until it is answered
+   correctly.
+
+## The state machine — `user_question_states`
+
+One row per (user, question), unique on `(user_id, question_id)`.
+
+```
+        served ──answer correct──▶ correct   (retired_at set — terminal, never served again)
+          ▲   └─answer wrong─────▶ wrong     (next_review_at set)
+          │                          │
+          └──────── re-served when next_review_at <= now() ────┘
+
+    stale serve (older than the grace window) ──▶ row released back to the pool
+```
+
+| Status | Meaning |
+|---|---|
+| `served` | handed to the client, not yet answered — blocks duplicate serving |
+| `correct` | retired; `retired_at` set; permanently excluded from the feed |
+| `wrong` | due to return; `next_review_at` set |
+
+## Selection — `Actions\ServeQuestions`
+
+1. **Build the pool**
+   ```sql
+   FROM questions q
+   LEFT JOIN user_question_states s
+          ON s.question_id = q.id AND s.user_id = ?
+   WHERE q.status = 'active'
+     AND q.grade_id IN (:grades_up_to_student_grade)
+     AND q.subject_id = :subject          -- or IN (student's subjects) when unfiltered
+     AND (
+           s.id IS NULL                                            -- never seen
+        OR (s.status = 'wrong' AND s.next_review_at <= NOW())      -- due review
+         )
+     AND NOT (s.status = 'served' AND s.served_at > NOW() - :grace)
+   ```
+   The `unique (user_id, question_id)` index makes this anti-join cheap; the
+   `(status, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
+
+2. **Mix in due reviews** — up to `config('quiz.feed.review_ratio')` of the slots
+   (default 1 in 3) go to wrong questions past their `next_review_at`, oldest first.
+
+3. **Fill remaining slots** from the student's `current_difficulty` band for that subject
+   (`user_subject_progress`), ordered by difficulty level ascending and randomised within
+   the band (`ORDER BY difficulty_level, RAND()`). If the bank grows past ~100k rows this
+   switches to a random-offset/keyset strategy — `RAND()` is fine at current scale.
+
+4. **Fallback ladder** when the band is empty:
+   `current band → next band up → any band → reviews only → NoQuestionsAvailableException`
+   (`error_code: NO_QUESTIONS_AVAILABLE`), so the app can show "you've finished everything
+   in this subject" rather than an empty screen.
+
+5. **Reserve** each served question: upsert a `served` state row with `served_at`. This
+   prevents the same question being handed out twice to concurrent requests.
+   `ReleaseStaleServes` (scheduled) clears `served` rows older than the grace window
+   (default 30 minutes) back into the pool, so abandoned questions are not lost.
+
+The response uses `FeedQuestionResource` — **no `is_correct`, no `explanation`**.
+
+## Answering — `Actions\RecordAnswer`
+
+```
+POST /api/v1/answers   { question_id, answer, time_taken_ms }
+```
+
+1. Load the `served` state row. Missing or expired → `SERVE_EXPIRED`.
+   Already `correct` → `QUESTION_ALREADY_ANSWERED`.
+2. Grade via `Grading\GraderFactory` — one grader per question type, all returning a
+   simple correct/incorrect plus normalised answer data.
+3. Write an append-only `question_responses` row, snapshotting the student's grade,
+   school, sub-district, district and state **at answer time**, so historical rankings
+   stay correct after a school change or promotion.
+4. Update `user_question_states`:
+   - correct → `status = 'correct'`, `retired_at = now()`, `next_review_at = null`
+   - wrong → `status = 'wrong'`, `wrong_attempts++`,
+     `next_review_at = now() + ladder[wrong_attempts]`
+5. Fire `QuestionAnswered` → points, XP, streak, subject/topic progress, difficulty
+   check, daily-stats rollup, badge evaluation.
+6. Respond with `AnsweredQuestionResource`: correct/wrong, the correct answer, the
+   explanation, points, XP, level-up and any badges earned.
+
+## Answer formats by type
+
+```jsonc
+// mcq / image_identify   → chosen option id
+{ "option_id": 42 }
+// true_false             → chosen option id (options are seeded True/False)
+{ "option_id": 7 }
+// match                  → left index → right index
+{ "pairs": { "0": 2, "1": 0, "2": 1 } }
+// fill_blank             → blank position → text
+{ "blanks": { "1": "കേരളം" } }
+```
+
+`ValidAnswerFormat` validates the shape per type before the grader ever runs.
+
+## Difficulty progression — `Actions\AdvanceDifficulty`
+
+Tracked per (student, subject) in `user_subject_progress` using a rolling window
+(`band_answered`, `band_correct`):
+
+- **Promote** `easy → medium → hard` when the last `promote_window` answers in the band
+  are at least `promote_accuracy` correct (defaults: 10 answers, 75%).
+- **Demote** on a sustained drop below `demote_accuracy` (default 40%) over the same
+  window, so a struggling student is not stranded on hard questions.
+- The window resets on every band change.
+
+## Review ladder — `Actions\ScheduleReview`
+
+`next_review_at = now() + config('quiz.review.ladder')[wrong_attempts]`
+
+Default ladder: **1h → 6h → 1d → 3d → 7d**, with the final interval repeating. Answering
+correctly on review retires the question permanently.
+
+## Everything tunable
+
+```php
+// config/quiz.php
+'feed' => ['default_limit' => 3, 'max_limit' => 3, 'review_ratio' => 0.34,
+           'serve_grace_minutes' => 30],
+'difficulty' => ['promote_window' => 10, 'promote_accuracy' => 75,
+                 'demote_accuracy' => 40],
+'review' => ['ladder' => ['1 hour', '6 hours', '1 day', '3 days', '7 days']],
+```

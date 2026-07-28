@@ -1,0 +1,115 @@
+# API reference
+
+Base path `/api/v1`. All responses use the envelope described in
+[conventions.md](conventions.md). Auto-generated OpenAPI + HTML docs (Scribe) live at
+`/docs` once the app is running.
+
+Auth is **Sanctum bearer tokens**: `Authorization: Bearer <token>`.
+Language: send `Accept-Language: ml` or `en`; otherwise the user's `medium_preference`
+applies, falling back to `ml`.
+
+## Public
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/auth/register` | name, password, grade_id, optional email/phone, optional `school_id` **or** `school_name_other` |
+| POST | `/auth/login` | email or phone + password → token |
+| POST | `/auth/logout` | revokes the current token |
+| GET | `/auth/me` | current user + profile |
+| POST | `/auth/forgot-password`, `/auth/reset-password` | |
+| GET | `/catalog/grades` | |
+| GET | `/catalog/states` | |
+| GET | `/catalog/districts?state_id=` | |
+| GET | `/catalog/sub-districts?district_id=` | |
+| GET | `/catalog/schools?search=&district_id=&sub_district_id=` | paginated dropdown; `search` matches English name, Malayalam name and school code |
+
+School is **optional** at registration — a student may send neither `school_id` nor
+`school_name_other`.
+
+## Student — `auth:sanctum` + role `student`
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/catalog/subjects` | subjects across grades 1…my grade |
+| GET | `/feed/next?subject_id=&limit=3` | 1–3 questions. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
+| POST | `/answers` | `{question_id, answer, time_taken_ms}` |
+| GET | `/me/progress` | xp, level, points, streak, per-subject mastery |
+| GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
+| GET | `/me/review` | wrong questions due for re-practice |
+| GET | `/me/badges` | earned + in-progress |
+| GET | `/me/rank?period=weekly&subject_id=` | rank in **every** scope in one call |
+| PATCH | `/me/profile` | change grade, school or medium |
+| GET | `/leaderboards?scope=&period=&subject_id=&grade_id=` | |
+| GET | `/toppers?scope=&period=` | |
+| GET | `/rewards` · POST `/rewards/daily/claim` | claim is idempotent per day |
+| POST | `/devices` | register an FCM token |
+| GET | `/notifications` · POST `/notifications/{id}/read` | |
+
+### `POST /answers`
+
+```jsonc
+// request
+{ "question_id": 812, "answer": { "option_id": 42 }, "time_taken_ms": 6400 }
+
+// response
+{ "success": true, "message": "Answer recorded", "data": {
+    "is_correct": true,
+    "correct": { "option_ids": [42] },
+    "explanation": "…",
+    "points_awarded": 10, "xp_awarded": 10, "scored": true,
+    "streak_current": 6, "level_up": false, "badges_earned": [],
+    "next_review_at": null
+}}
+```
+
+Answer shapes by question type:
+
+```jsonc
+{ "option_id": 42 }                        // mcq, true_false, image_identify
+{ "pairs": { "0": 2, "1": 0, "2": 1 } }    // match — left index → right index
+{ "blanks": { "1": "കേരളം" } }              // fill_blank — position → text
+```
+
+## Admin — `auth:sanctum` + role `admin` or `content_editor`, under `/api/v1/admin`
+
+| Resource | Extra actions |
+|---|---|
+| `/states`, `/districts`, `/sub-districts` | |
+| `/schools` | `POST /schools/import` (xlsx/csv) |
+| `/grades`, `/subjects`, `/topics`, `/exam-types` | |
+| `/questions` | `POST /questions/import`, `POST /questions/{id}/activate`, `POST /questions/bulk-status`, `POST /questions/{id}/media` |
+| `/users`, `/badges`, `/rewards`, `/levels` | |
+| `GET /enums` | every enum with labels, for admin dropdowns |
+| `GET /dashboard/stats` | |
+| `GET /reports/{students,subjects,schools,districts,toppers,question-quality}` | |
+
+Admin question endpoints return `AdminQuestionResource` — raw `{"ml":…,"en":…}` objects so
+both languages are editable, plus usage stats.
+
+## Listing conventions
+
+Every list endpoint is paginated and driven by `spatie/laravel-query-builder`:
+
+```
+?page=2&per_page=25&sort=-created_at&filter[subject_id]=3&filter[status]=active
+&include=subject,topic
+```
+
+Allowed filters, sorts and includes are declared per model, so unlisted parameters are
+rejected rather than silently ignored.
+
+## Error codes
+
+| `error_code` | Status | When |
+|---|---|---|
+| `VALIDATION_ERROR` | 422 | invalid input; `errors` holds field messages |
+| `UNAUTHENTICATED` | 401 | missing/expired token |
+| `FORBIDDEN` | 403 | wrong role |
+| `NOT_FOUND` | 404 | |
+| `TOO_MANY_REQUESTS` | 429 | rate limited |
+| `NO_QUESTIONS_AVAILABLE` | 404 | the student has exhausted the pool for that subject |
+| `QUESTION_ALREADY_ANSWERED` | 409 | already answered correctly and retired |
+| `SERVE_EXPIRED` | 409 | the serve grace window elapsed — re-fetch the feed |
+| `DAILY_LIMIT_REACHED` | 429 | daily scored-answer cap hit; answers still record, points do not |
+| `REWARD_ALREADY_CLAIMED` | 409 | |
+| `SERVER_ERROR` | 500 | |

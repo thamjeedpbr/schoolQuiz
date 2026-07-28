@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Models\Concerns\HasTranslations;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Shared base for the domain models. Carries HasTranslations so any model can
+ * declare $translatable, and keeps model-level conventions in one place.
+ */
+abstract class BaseModel extends Model
+{
+    use HasTranslations;
+
+    /**
+     * Filters, sorts and includes allowed on list endpoints. Anything not listed
+     * here is rejected rather than silently ignored.
+     *
+     * @var array{filters?: list<string>, sorts?: list<string>, includes?: list<string>}
+     */
+    protected array $filterable = [];
+
+    /** @return array{filters: list<string>, sorts: list<string>, includes: list<string>} */
+    public function filterable(): array
+    {
+        return [
+            'filters' => $this->filterable['filters'] ?? [],
+            'sorts' => $this->filterable['sorts'] ?? [],
+            'includes' => $this->filterable['includes'] ?? [],
+        ];
+    }
+}

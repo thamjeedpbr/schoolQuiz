@@ -1,0 +1,44 @@
+# School Quiz — Backend Documentation
+
+Backend-only Laravel API for a gamified quiz app for Kerala school students (Classes
+1–10), focused on the **LSS (Class 4)** and **USS (Class 7)** scholarship exams — renamed
+**CM Kids Scholarship** from 2026. Objective-type questions, no negative marking.
+
+Consumers: a Flutter mobile app and a Vue admin SPA, both built separately. This repo has
+no UI.
+
+## Read in this order
+
+| Doc | What it covers |
+|---|---|
+| [architecture.md](architecture.md) | Layers, folder layout, packages, server-authority rules |
+| [conventions.md](conventions.md) | Response envelope, base classes, sanitisers, reusable traits |
+| [database.md](database.md) | Every table, column, index and relationship |
+| [feed-engine.md](feed-engine.md) | How questions are selected, repeated and retired |
+| [scoring-and-gamification.md](scoring-and-gamification.md) | Points, XP, levels, badges, rewards |
+| [ranking.md](ranking.md) | Rollups, leaderboards, toppers, reports |
+| [api.md](api.md) | Full endpoint reference |
+| [roadmap.md](roadmap.md) | Build milestones and later phases |
+
+## The core idea in one paragraph
+
+There are **no quizzes**. Admins fill a question bank tagged by class, subject, difficulty
+and type. A student in grade *N* is served questions drawn from **all grades ≤ N**, one to
+three at a time, randomised within their current difficulty band and ordered easy → hard.
+Each answer gets immediate correct/wrong feedback. Correct questions are **retired** for
+that student forever; wrong ones **come back** on a spaced ladder until answered
+correctly. Every answer feeds points, XP, badges and rankings across seven scopes
+(subject, class, school, sub-district, district, state, overall) and five periods (daily,
+weekly, monthly, yearly, all-time).
+
+## Local setup
+
+```bash
+composer install
+cp .env.example .env && php artisan key:generate
+# create the database first: CREATE DATABASE school_quiz CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+php artisan migrate --seed
+php artisan test
+```
+
+Served by Herd at `http://schoolquiz.test`. API docs (Scribe) at `/docs`.

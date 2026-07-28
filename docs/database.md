@@ -1,0 +1,350 @@
+# Database design
+
+MySQL 9.3, InnoDB, `utf8mb4_unicode_ci` (required for Malayalam). Every table has
+`id BIGINT UNSIGNED AUTO_INCREMENT` plus `created_at` / `updated_at` unless noted.
+
+**`json¹`** marks a translatable column shaped `{"ml": "...", "en": "..."}`.
+
+Framework/package tables used as-is: `password_reset_tokens`, `personal_access_tokens`,
+`sessions`, `cache`, `jobs`, `failed_jobs`, `notifications`, `media` (MediaLibrary),
+`roles` / `permissions` / `model_has_roles` (spatie).
+
+---
+
+## A. Geography & school master
+
+### `states`
+| Column | Type | Notes |
+|---|---|---|
+| `code` | varchar(10) | unique — e.g. `KL` |
+| `name_en`, `name_ml` | varchar(150) | |
+| `is_active` | boolean | default true |
+
+### `districts`
+| Column | Type | Notes |
+|---|---|---|
+| `state_id` | FK → `states` | cascade |
+| `code` | varchar(20) | unique with `state_id` |
+| `name_en`, `name_ml` | varchar(150) | |
+| `is_active` | boolean | |
+
+Index `(state_id, is_active)`
+
+### `sub_districts`
+Kerala educational sub-district / block.
+
+| Column | Type | Notes |
+|---|---|---|
+| `district_id` | FK → `districts` | cascade |
+| `code` | varchar(20) | unique with `district_id` |
+| `name_en`, `name_ml` | varchar(150) | |
+| `is_active` | boolean | |
+
+Index `(district_id, is_active)`
+
+### `schools`
+| Column | Type | Notes |
+|---|---|---|
+| `code` | varchar(20) | **unique** — official school code |
+| `name_en` | varchar(255) | |
+| `name_ml` | varchar(255) | nullable |
+| `sub_district_id` | FK | nullable |
+| `district_id` | FK | **denormalised** — ranking groups by it |
+| `state_id` | FK | **denormalised** |
+| `address_line` | varchar(255) | nullable |
+| `place`, `post_office` | varchar(150) | nullable |
+| `pincode` | varchar(10) | nullable |
+| `category` | enum | `LP, UP, HS, HSS` |
+| `management` | enum | `govt, aided, unaided, cbse, others` |
+| `medium` | varchar(50) | nullable |
+| `phone`, `email` | varchar(100) | nullable |
+| `is_active` | boolean | default true |
+
+Indexes: unique `code` · `(district_id)` · `(sub_district_id)` ·
+FULLTEXT `(name_en, name_ml)` for the dropdown search · `(is_active, district_id)`
+
+Loaded by `php artisan schools:import <file.xlsx>` — the master list is thousands of rows
+and arrives as a spreadsheet.
+
+---
+
+## B. Users
+
+### `users`
+| Column | Type | Notes |
+|---|---|---|
+| `name` | varchar(150) | |
+| `email` | varchar(191) | nullable, unique |
+| `phone` | varchar(20) | nullable, unique |
+| `password` | varchar(255) | |
+| `grade_id` | FK → `grades` | the student's current class |
+| `school_id` | FK → `schools` | **nullable — school is not mandatory** |
+| `school_name_other` | varchar(255) | nullable — typed name when not in the list |
+| `sub_district_id`, `district_id`, `state_id` | FK nullable | **denormalised from the school** |
+| `medium_preference` | enum | `ml, en` — default `ml` |
+| `dob` | date | nullable |
+| `gender` | enum | `male, female, other` — nullable |
+| `avatar` | varchar(255) | nullable |
+| `status` | enum | `active, suspended, deleted` |
+| `last_active_at` | timestamp | nullable |
+
+Indexes `(grade_id, status)` · `(school_id)` · `(district_id)` · `(state_id)`
+
+Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
+`super_admin`. `UserObserver` keeps the three geo columns in sync whenever `school_id`
+changes — that denormalisation is what makes school/district/state ranking a single-table
+group-by.
+
+### `student_profiles` — cached counters, one row per student
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | FK | unique, cascade |
+| `points_total` | unsigned int | ranking currency |
+| `xp_total` | unsigned int | progression currency |
+| `level` | unsigned smallint | default 1 |
+| `stars`, `coins` | unsigned int | |
+| `streak_current`, `streak_best` | unsigned smallint | |
+| `last_activity_date` | date | nullable — streak calculation |
+| `total_answered`, `total_correct`, `total_wrong` | unsigned int | |
+| `accuracy` | decimal(5,2) | cached % |
+| `total_time_ms` | unsigned bigint | |
+| `last_daily_reward_at` | timestamp | nullable |
+
+### `device_tokens`
+`user_id` FK · `token` varchar(255) unique · `platform` enum(`android`,`ios`,`web`) ·
+`last_used_at`. Index `(user_id)`.
+
+---
+
+## C. Content taxonomy
+
+### `grades`
+`number` tinyint unique (1–10) · `name` **json¹** · `is_active`
+
+### `subjects` — global, not per grade
+`code` varchar(30) unique · `name` **json¹** · `icon` nullable · `order` smallint ·
+`is_active`
+*(Malayalam, English, Maths, EVS, Basic Science, Social Science, GK …)*
+
+### `grade_subject` — pivot
+`grade_id` FK · `subject_id` FK · `order`. Unique `(grade_id, subject_id)`.
+Drives the student's subject list across grades 1…N.
+
+### `topics`
+`subject_id` FK · `grade_id` FK nullable · `parent_id` self-FK nullable (chapter →
+sub-topic) · `name` **json¹** · `order` · `is_active`. Index `(subject_id, grade_id)`.
+
+### `exam_types`
+`code` varchar(20) unique (`LSS`, `USS`, `GENERAL`) · `name` **json¹** ·
+`target_grade_id` FK nullable · `is_active`.
+A **question tag only** — not a paper structure.
+
+---
+
+## D. Question bank
+
+### `questions`
+| Column | Type | Notes |
+|---|---|---|
+| `grade_id` | FK | **the class the question belongs to** |
+| `subject_id` | FK | |
+| `topic_id` | FK | nullable |
+| `exam_type_id` | FK | nullable — tag |
+| `type` | enum | `mcq, true_false, image_identify, match, fill_blank` |
+| `difficulty` | enum | `easy, medium, hard` (enum exposes int level 1–3 for ordering) |
+| `body` | **json¹** | question text |
+| `payload` | json | nullable — per-type extras, below |
+| `explanation` | **json¹** | nullable — only ever returned after answering |
+| `points` | unsigned smallint | nullable — overrides the difficulty default |
+| `status` | enum | `draft, active, inactive, archived` — **only `active` is served** |
+| `is_premium` | boolean | default false (Phase 6) |
+| `year` | smallint | nullable — past-paper year |
+| `source` | varchar(150) | nullable |
+| `tags` | json | nullable |
+| `created_by`, `approved_by` | FK → `users` | nullable |
+| `approved_at` | timestamp | nullable |
+| `served_count`, `correct_count`, `wrong_count` | unsigned int | cached stats |
+| `avg_time_ms` | unsigned int | cached |
+
+Indexes — the first is the exact feed query shape and matters most:
+`(status, subject_id, grade_id, difficulty)` · `(subject_id, topic_id)` ·
+`(exam_type_id)` · `(status, grade_id)`
+
+**`payload` by type**
+```jsonc
+// match
+{ "pairs": [ { "left": {"ml":"…","en":"…"}, "right": {"ml":"…","en":"…"} } ] }
+// fill_blank
+{ "blanks": [ { "position": 1, "accepted": ["കേരളം","Kerala"],
+                "case_sensitive": false } ] }
+// image_identify
+{ "hint": {"ml":"…","en":"…"} }   // the image itself is a MediaLibrary attachment
+```
+
+### `question_options` — MCQ / true-false / image-identify
+`question_id` FK cascade · `body` **json¹** · `is_correct` boolean · `order` tinyint.
+Index `(question_id)`. Option images via MediaLibrary.
+
+---
+
+## E. Feed state & answer facts
+
+### `user_question_states` — the repeat rule
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | FK | cascade |
+| `question_id` | FK | cascade |
+| `status` | enum | `served, correct, wrong` |
+| `attempts`, `wrong_attempts` | unsigned smallint | |
+| `served_at` | timestamp | nullable — handed out, unanswered |
+| `first_answered_at`, `last_answered_at` | timestamp | nullable |
+| `next_review_at` | timestamp | nullable — set when wrong, cleared when correct |
+| `retired_at` | timestamp | nullable — set when correct; **excluded from the feed forever** |
+
+Indexes: **unique `(user_id, question_id)`** (the exclusion anti-join) ·
+`(user_id, status, next_review_at)` (review query) · `(status, served_at)`
+(stale-serve release)
+
+### `question_responses` — append-only, one row per answer ever submitted
+| Column | Type | Notes |
+|---|---|---|
+| `user_id`, `question_id` | FK | |
+| `grade_id`, `subject_id`, `topic_id`, `difficulty` | | copied from the question |
+| `answer` | json | the raw submission |
+| `is_correct` | boolean | |
+| `points_awarded`, `xp_awarded` | unsigned smallint | |
+| `time_taken_ms` | unsigned int | server-clamped |
+| `is_first_attempt` | boolean | |
+| `is_scored` | boolean | **only first attempts score** |
+| `school_id`, `sub_district_id`, `district_id`, `state_id`, `user_grade_id` | FK nullable | **snapshot at answer time** |
+| `answered_at` | timestamp | |
+
+Indexes `(user_id, answered_at)` · `(answered_at)` · `(question_id)` ·
+`(subject_id, answered_at)`
+
+The geo/grade snapshot is why historical rankings stay correct when a student changes
+school or moves up a class.
+
+### `user_subject_progress`
+`user_id` FK · `subject_id` FK · `current_difficulty` enum · `answered`, `correct`,
+`wrong` · `accuracy` decimal(5,2) · `mastery` decimal(5,2) · `streak_correct` ·
+`band_answered`, `band_correct` (rolling promotion window) · `last_activity_at`.
+**Unique `(user_id, subject_id)`**
+
+### `user_topic_progress`
+Same shape keyed `(user_id, topic_id)` — powers weak/strong topic analysis.
+Unique `(user_id, topic_id)`.
+
+---
+
+## F. Gamification
+
+### `xp_transactions` — append-only ledger
+`user_id` FK · `amount` int · `reason` varchar(50) · `source_type` / `source_id` (morph) ·
+`created_at`. Index `(user_id, created_at)`. `student_profiles.xp_total` is the cached sum.
+
+### `levels`
+`level_number` smallint unique · `xp_required` unsigned int · `title` **json¹** ·
+`reward` json nullable · `icon`
+
+### `badges`
+`code` varchar(50) unique · `name` **json¹** · `description` **json¹** · `icon` ·
+`criteria` json (e.g. `{"type":"correct_streak","value":25}`) · `is_active`
+
+### `badge_user`
+`user_id` FK · `badge_id` FK · `progress` smallint · `earned_at` nullable.
+Unique `(user_id, badge_id)`
+
+### `rewards`
+`type` enum(`daily_login`,`weekly`,`milestone`) · `day_index` tinyint nullable ·
+`payload` json (`{"xp":50,"coins":10,"badge_code":null}`) · `is_active`
+
+### `reward_claims`
+`user_id` FK · `reward_id` FK · `claimed_for_date` date · `payload` json.
+**Unique `(user_id, reward_id, claimed_for_date)`** — idempotent claiming.
+
+---
+
+## G. Ranking & reporting
+
+### `daily_user_stats` — the rollup fact table
+One row per (user, date, subject), **plus** one per (user, date) with `subject_id = 0`
+meaning "all subjects".
+
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | FK | |
+| `stat_date` | date | |
+| `subject_id` | unsigned bigint | **0 = all subjects** (sentinel, not NULL) |
+| `points`, `answered`, `correct`, `wrong` | unsigned int | |
+| `time_spent_ms` | unsigned bigint | |
+| `user_grade_id`, `school_id`, `sub_district_id`, `district_id`, `state_id` | FK nullable | denormalised |
+
+Indexes: **unique `(user_id, stat_date, subject_id)`** ·
+`(stat_date, subject_id, school_id)` · `(stat_date, subject_id, district_id)` ·
+`(stat_date, subject_id, user_grade_id)`
+
+Written by incremental upsert on every scored answer, so it is always live; the nightly
+`RepairDailyStats` job only reconciles. Weekly, monthly, yearly and all-time boards all
+aggregate this one table.
+
+### `leaderboard_entries` — materialised rankings
+| Column | Type | Notes |
+|---|---|---|
+| `scope` | enum | `overall, subject, grade, school, sub_district, district, state` |
+| `scope_id` | unsigned bigint | **0 when not applicable** |
+| `subject_id` | unsigned bigint | **0 = all subjects** |
+| `grade_id` | unsigned bigint | **0 = all grades** |
+| `period` | enum | `daily, weekly, monthly, yearly, all_time` |
+| `period_key` | varchar(12) | `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL` |
+| `user_id` | FK | |
+| `points`, `answered`, `correct` | unsigned int | |
+| `accuracy` | decimal(5,2) | |
+| `rank` | unsigned int | |
+| `computed_at` | timestamp | |
+
+**Unique `(scope, scope_id, subject_id, grade_id, period, period_key, user_id)`** —
+sentinels are `0`, never `NULL`, because MySQL unique indexes do not dedupe NULLs.
+Read index `(scope, scope_id, subject_id, grade_id, period, period_key, rank)`.
+
+### `topper_awards` — permanent archive
+`scope`, `scope_id`, `subject_id`, `grade_id`, `period`, `period_key`, `user_id`, `rank`,
+`points`, `badge_id` nullable, `awarded_at`.
+Unique `(scope, scope_id, subject_id, grade_id, period, period_key, rank)`.
+Written when a period closes, so "March's school topper" stays correct forever even after
+leaderboards are rebuilt.
+
+---
+
+## H. Later phases (migrations written in their own phase)
+
+| Phase | Tables |
+|---|---|
+| 3 — multiplayer | `matches`, `match_participants`, `match_questions`, `match_answers` — reuses the same bank and graders |
+| 5 — teacher/parent | `guardian_student`, `teacher_student` |
+| 6 — premium | `plans`, `subscriptions`, `payments`, `entitlements` (`is_premium` already exists on `questions`) |
+| 7 — AI | `ai_generation_jobs`, `ai_suggestions` |
+| 8 — expansion | `content_versions` + sync cursors for offline mode, `audit_logs` |
+
+---
+
+## Relationships
+
+```
+states → districts → sub_districts → schools → users → student_profiles
+                                                  ├── device_tokens
+                                                  ├── user_question_states ── questions
+                                                  ├── question_responses ──── questions
+                                                  ├── user_subject_progress ─ subjects
+                                                  ├── user_topic_progress ─── topics
+                                                  ├── xp_transactions
+                                                  ├── badge_user ──────────── badges
+                                                  ├── reward_claims ───────── rewards
+                                                  ├── daily_user_stats
+                                                  ├── leaderboard_entries
+                                                  └── topper_awards
+
+grades ─┬─ grade_subject ─ subjects ─ topics
+        └─ questions ─ question_options
+           questions ─ exam_types
+```
