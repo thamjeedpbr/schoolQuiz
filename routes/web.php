@@ -1,7 +1,85 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\BadgeController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DistrictController;
+use App\Http\Controllers\Admin\ExamCategoryController;
+use App\Http\Controllers\Admin\GradeController;
+use App\Http\Controllers\Admin\LevelController;
+use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\RewardController;
+use App\Http\Controllers\Admin\SchoolController;
+use App\Http\Controllers\Admin\StateController;
+use App\Http\Controllers\Admin\SubDistrictController;
+use App\Http\Controllers\Admin\SubjectController;
+use App\Http\Controllers\Admin\TopicController;
+use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+/*
+|--------------------------------------------------------------------------
+| Admin panel
+|--------------------------------------------------------------------------
+| Server-rendered Blade with session auth. Entirely separate from the student
+| API in routes/api.php, which uses Sanctum tokens and never touches these
+| routes.
+*/
+
+Route::redirect('/', '/admin');
+
+Route::prefix('admin')->name('admin.')->group(function (): void {
+
+    Route::middleware('guest')->group(function (): void {
+        Route::get('login', [AuthController::class, 'showLogin'])->name('login');
+        Route::post('login', [AuthController::class, 'login'])
+            ->middleware('throttle:10,1')
+            ->name('login.attempt');
+    });
+
+    Route::post('logout', [AuthController::class, 'logout'])
+        ->middleware('auth')
+        ->name('logout');
+
+    Route::middleware(['auth', 'admin'])->group(function (): void {
+        Route::get('/', DashboardController::class)->name('dashboard');
+
+        /*
+        | Questions - the only screen with a workflow beyond plain CRUD.
+        */
+        Route::resource('questions', QuestionController::class)->except('show');
+        Route::post('questions/{question}/activate', [QuestionController::class, 'activate'])
+            ->name('questions.activate');
+        Route::post('questions/{question}/deactivate', [QuestionController::class, 'deactivate'])
+            ->name('questions.deactivate');
+        Route::post('questions/{question}/link-translation', [QuestionController::class, 'linkTranslation'])
+            ->name('questions.link-translation');
+        Route::post('questions/{question}/unlink-translation', [QuestionController::class, 'unlinkTranslation'])
+            ->name('questions.unlink-translation');
+
+        /*
+        | Everything below is the same screen with different columns, which is why
+        | they all share CrudController.
+        */
+        Route::resource('grades', GradeController::class)->except('show');
+        Route::resource('subjects', SubjectController::class)->except('show');
+        Route::resource('topics', TopicController::class)->except('show');
+        Route::resource('exam-categories', ExamCategoryController::class)->except('show');
+        Route::resource('schools', SchoolController::class)->except('show');
+        Route::resource('states', StateController::class)->except('show');
+        Route::resource('districts', DistrictController::class)->except('show');
+        Route::resource('sub-districts', SubDistrictController::class)->except('show');
+        Route::resource('levels', LevelController::class)->except('show');
+        Route::resource('badges', BadgeController::class)->except('show');
+        Route::resource('rewards', RewardController::class)->except('show');
+
+        /*
+        | Students are read-mostly: look up, inspect activity, suspend.
+        */
+        Route::get('users', [UserController::class, 'index'])->name('users.index');
+        Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
+        Route::patch('users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+    });
 });

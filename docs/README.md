@@ -4,8 +4,8 @@ Backend-only Laravel API for a gamified quiz app for Kerala school students (Cla
 1–10), focused on the **LSS (Class 4)** and **USS (Class 7)** scholarship exams — renamed
 **CM Kids Scholarship** from 2026. Objective-type questions, no negative marking.
 
-Consumers: a Flutter mobile app and a Vue admin SPA, both built separately. This repo has
-no UI.
+Consumers: a Flutter mobile app, built separately. Administration is a **Blade panel in
+this repo** at `/admin` — server-rendered, session auth, no SPA.
 
 ## Read in this order
 
@@ -13,6 +13,7 @@ no UI.
 |---|---|
 | [architecture.md](architecture.md) | Layers, folder layout, packages, server-authority rules |
 | [conventions.md](conventions.md) | Response envelope, base classes, sanitisers, reusable traits |
+| [admin-panel.md](admin-panel.md) | The Blade admin panel: screens, workflow, how it is built |
 | [database.md](database.md) | Every table, column, index and relationship |
 | [feed-engine.md](feed-engine.md) | How questions are selected, repeated and retired |
 | [scoring-and-gamification.md](scoring-and-gamification.md) | Points, XP, levels, badges, rewards |
@@ -38,6 +39,7 @@ composer install
 cp .env.example .env && php artisan key:generate
 # create the database first: CREATE DATABASE school_quiz CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 php artisan migrate --seed
+npm install && npm run build      # admin panel styles
 php artisan test
 ```
 

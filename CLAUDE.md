@@ -4,11 +4,18 @@ Guidance for Claude Code when working in this repository.
 
 ## What this is
 
-A **backend-only Laravel API** for a gamified school quiz app aimed at Kerala students
-(Classes 1–10), primarily preparing for the **LSS (Class 4)** and **USS (Class 7)**
-scholarship exams (renamed **CM Kids Scholarship** from 2026). A Flutter app and a Vue
-admin SPA will consume this API later — **there is no Blade UI and no admin package in
-this repo.**
+A Laravel app for a gamified school quiz aimed at Kerala students (Classes 1–10),
+primarily preparing for the **LSS (Class 4)** and **USS (Class 7)** scholarship exams
+(renamed **CM Kids Scholarship** from 2026).
+
+Two front doors, deliberately separate:
+
+- **`/api/v1`** — the student API. Sanctum tokens, JSON envelope, consumed by a Flutter
+  app built elsewhere.
+- **`/admin`** — the administration panel. **Server-rendered Blade**, session auth,
+  Tailwind via Vite. No admin package, no SPA, and **no admin endpoints on the API.**
+
+They share models, Actions and validation, and nothing else.
 
 Full design: [`docs/`](docs/) — start with [`docs/architecture.md`](docs/architecture.md).
 
@@ -81,7 +88,9 @@ app/
   Services/      Feed/, Grading/, Ranking/, Scoring/, Reports/
   Enums/         backed enums — the single source of truth for every type/status column
   Http/Controllers/Api/V1/         student + public endpoints
-  Http/Controllers/Api/V1/Admin/   admin endpoints
+  Http/Controllers/Admin/          Blade admin panel (session auth)
+  resources/views/admin/           panel screens
+  resources/views/components/admin/  shared table, field, form-shell components
   Http/Requests/ all extend BaseFormRequest (sanitisation happens there)
   Http/Resources/ all extend BaseApiResource
   Models/Concerns/  HasTranslations, HasStatus, HasOrdering, Filterable
@@ -94,6 +103,7 @@ docs/            design documentation (read before changing schema or feed logic
 
 ```bash
 php artisan test                    # Pest — the primary gate
+npm run build                       # admin panel styles (Tailwind via Vite)
 php artisan migrate:fresh --seed    # rebuild local DB with demo data
 vendor/bin/phpstan analyse          # Larastan level 6, must stay clean
 php artisan schools:import file.xlsx

@@ -1,0 +1,219 @@
+@extends('admin.layout')
+
+@php $isEdit = $question->exists; @endphp
+
+@section('title', $isEdit ? 'Edit question' : 'New question')
+@section('heading', $isEdit ? 'Edit question' : 'New question')
+@section('subheading', 'Options carry the answer key. Match pairs and blanks are entered further down.')
+
+@section('content')
+    <form method="POST"
+          action="{{ $isEdit ? route('admin.questions.update', $question) : route('admin.questions.store') }}"
+          class="max-w-4xl space-y-5">
+        @csrf
+        @if ($isEdit) @method('PUT') @endif
+
+        {{-- Tagging: what decides who is served this question --}}
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">Where it belongs</h2>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <x-admin.field name="medium" label="Medium" type="select" required
+                               :options="$mediums" :value="$question->medium?->value"
+                               help="A student is only ever served questions in their own medium." />
+
+                <x-admin.field name="grade_id" label="Class" type="select" required
+                               :options="$grades" :value="$question->grade_id"
+                               help="Served to this class and every class above it." />
+
+                <x-admin.field name="subject_id" label="Subject" type="select" required
+                               :options="$subjects" :value="$question->subject_id" />
+
+                <x-admin.field name="topic_id" label="Topic" type="select"
+                               :options="$topics" :value="$question->topic_id"
+                               help="Optional. Drives weak-topic reporting." />
+
+                <x-admin.field name="type" label="Question type" type="select" required
+                               :options="$types" :value="$question->type?->value" />
+
+                <x-admin.field name="difficulty" label="Difficulty" type="select" required
+                               :options="$difficulties" :value="$question->difficulty?->value" />
+
+                <x-admin.field name="exam_category_id" label="Exam tag" type="select"
+                               :options="$examCategories" :value="$question->exam_category_id"
+                               help="Optional, e.g. an LSS past paper. Does not restrict who sees it." />
+
+                <x-admin.field name="status" label="Status" type="select" required
+                               :options="$statuses" :value="$question->status?->value"
+                               help="Only Active is served to students." />
+            </div>
+        </div>
+
+        {{-- The question itself --}}
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">The question</h2>
+
+            <x-admin.field name="body" label="Question text" type="textarea" required
+                           :value="$question->body" :rows="3" />
+
+            <x-admin.field name="explanation" label="Explanation" type="textarea"
+                           :value="$question->explanation" :rows="3"
+                           help="Shown only after the student has answered." />
+
+            <div class="grid gap-4 sm:grid-cols-3">
+                <x-admin.field name="points" label="Points override" type="number"
+                               :value="$question->points"
+                               help="Leave blank to use the difficulty default." />
+                <x-admin.field name="year" label="Past-paper year" type="number" :value="$question->year" />
+                <x-admin.field name="source" label="Source" :value="$question->source" />
+            </div>
+        </div>
+
+        {{-- Options: MCQ, true/false, image identification --}}
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <div>
+                <h2 class="font-medium text-slate-900">Answer options</h2>
+                <p class="text-xs text-slate-500">
+                    For multiple choice, true/false and image identification. Tick every
+                    correct option — more than one is allowed. Two to six options; leave
+                    the rest blank. True/false needs exactly two.
+                </p>
+            </div>
+
+            @php $options = old('options', $question->options?->toArray() ?? []); @endphp
+
+            <div class="space-y-2">
+                @for ($i = 0; $i < 6; $i++)
+                    @php $option = $options[$i] ?? null; @endphp
+                    <div class="flex items-start gap-3">
+                        <label class="flex items-center gap-2 pt-2 shrink-0">
+                            <input type="hidden" name="options[{{ $i }}][is_correct]" value="0">
+                            <input type="checkbox" name="options[{{ $i }}][is_correct]" value="1"
+                                   @checked((bool) ($option['is_correct'] ?? false))
+                                   class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-400">
+                            <span class="text-xs text-slate-500">correct</span>
+                        </label>
+                        <input type="text" name="options[{{ $i }}][body]"
+                               value="{{ $option['body'] ?? '' }}"
+                               placeholder="Option {{ $i + 1 }}"
+                               class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                        <input type="hidden" name="options[{{ $i }}][order]" value="{{ $i }}">
+                    </div>
+                @endfor
+            </div>
+
+            @error('options')
+                <p class="text-xs text-rose-600">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- Payload: match pairs and fill-in-the-blank answers --}}
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <div>
+                <h2 class="font-medium text-slate-900">Match pairs &amp; blanks</h2>
+                <p class="text-xs text-slate-500">
+                    Only for “match the following” and “fill in the blanks”. Leave empty
+                    for every other type.
+                </p>
+            </div>
+
+            @php $payload = old('payload', $question->payload ?? []); @endphp
+
+            <div>
+                <span class="block text-sm font-medium text-slate-700">Match pairs</span>
+                <div class="mt-1 space-y-2">
+                    @for ($i = 0; $i < 5; $i++)
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <input type="text" name="payload[pairs][{{ $i }}][left]"
+                                   value="{{ $payload['pairs'][$i]['left'] ?? '' }}"
+                                   placeholder="Left {{ $i + 1 }}"
+                                   class="rounded border border-slate-300 px-3 py-2 text-sm">
+                            <input type="text" name="payload[pairs][{{ $i }}][right]"
+                                   value="{{ $payload['pairs'][$i]['right'] ?? '' }}"
+                                   placeholder="Right {{ $i + 1 }}"
+                                   class="rounded border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                    @endfor
+                </div>
+            </div>
+
+            <div>
+                <span class="block text-sm font-medium text-slate-700">Blanks</span>
+                <p class="text-xs text-slate-500">
+                    One row per blank. Separate alternative spellings with a comma — any of
+                    them counts as correct.
+                </p>
+                <div class="mt-1 space-y-2">
+                    @for ($i = 0; $i < 3; $i++)
+                        @php
+                            $accepted = $payload['blanks'][$i]['accepted'] ?? [];
+                            $accepted = is_array($accepted) ? implode(', ', $accepted) : $accepted;
+                        @endphp
+                        <div class="flex gap-2">
+                            <input type="number" name="payload[blanks][{{ $i }}][position]"
+                                   value="{{ $payload['blanks'][$i]['position'] ?? $i + 1 }}"
+                                   class="w-20 rounded border border-slate-300 px-3 py-2 text-sm" placeholder="#">
+                            <input type="text" name="payload[blanks][{{ $i }}][accepted]"
+                                   value="{{ $accepted }}"
+                                   placeholder="Accepted answers, comma separated"
+                                   class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm">
+                        </div>
+                    @endfor
+                </div>
+            </div>
+
+            @error('payload')
+                <p class="text-xs text-rose-600">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                {{ $isEdit ? 'Save changes' : 'Create question' }}
+            </button>
+            <a href="{{ route('admin.questions.index') }}" class="text-sm text-slate-600 underline">Cancel</a>
+        </div>
+    </form>
+
+    {{-- Translation linking, once the question exists --}}
+    @if ($isEdit)
+        <div class="max-w-4xl bg-white border border-slate-200 rounded shadow-sm p-5 space-y-3">
+            <h2 class="font-medium text-slate-900">Translation</h2>
+            <p class="text-xs text-slate-500">
+                Link this to the same question in the other medium. A student who answers
+                one is then never served the other.
+            </p>
+
+            @if ($twins->isNotEmpty())
+                <ul class="text-sm space-y-1">
+                    @foreach ($twins as $twin)
+                        <li class="flex items-center gap-2">
+                            <span class="uppercase text-xs text-slate-500">{{ $twin->medium->value }}</span>
+                            <a href="{{ route('admin.questions.edit', $twin) }}" class="text-slate-800 hover:underline">
+                                {{ \Illuminate\Support\Str::limit($twin->body, 70) }}
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+                <form method="POST" action="{{ route('admin.questions.unlink-translation', $question) }}">
+                    @csrf
+                    <button class="text-sm text-rose-600 underline">Remove link</button>
+                </form>
+            @else
+                <form method="POST" action="{{ route('admin.questions.link-translation', $question) }}"
+                      class="flex items-end gap-2">
+                    @csrf
+                    <div class="flex-1">
+                        <label for="question_id" class="block text-sm font-medium text-slate-700">
+                            Other-medium question ID
+                        </label>
+                        <input type="number" name="question_id" id="question_id"
+                               class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm">
+                        @error('question_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Link</button>
+                </form>
+            @endif
+        </div>
+    @endif
+@endsection

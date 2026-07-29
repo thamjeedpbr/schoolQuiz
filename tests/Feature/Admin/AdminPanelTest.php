@@ -1,0 +1,316 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\ContentStatus;
+use App\Models\ExamCategory;
+use App\Models\Grade;
+use App\Models\Question;
+use App\Models\School;
+use App\Models\Subject;
+use App\Models\User;
+use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\GamificationSeeder;
+use Database\Seeders\GeographySeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\TaxonomySeeder;
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->seed(GeographySeeder::class);
+    $this->seed(TaxonomySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
+    $this->seed(GamificationSeeder::class);
+
+    $this->admin = User::factory()->admin()->create(['password' => 'secret123']);
+});
+
+describe('access', function () {
+    it('sends a guest to the login screen', function () {
+        $this->get('/admin')->assertRedirect(route('admin.login'));
+    });
+
+    it('signs an admin in and out', function () {
+        $this->post(route('admin.login.attempt'), [
+            'email' => $this->admin->email,
+            'password' => 'secret123',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($this->admin);
+
+        $this->post(route('admin.logout'))->assertRedirect(route('admin.login'));
+        $this->assertGuest();
+    });
+
+    it('gives the same message whether the account is missing or the password is wrong', function () {
+        $missing = $this->from(route('admin.login'))->post(route('admin.login.attempt'), [
+            'email' => 'ghost@example.com', 'password' => 'whatever',
+        ]);
+        $wrong = $this->from(route('admin.login'))->post(route('admin.login.attempt'), [
+            'email' => $this->admin->email, 'password' => 'whatever',
+        ]);
+
+        $missing->assertSessionHasErrors('email');
+        $wrong->assertSessionHasErrors('email');
+
+        // The wording must not reveal which of the two failed.
+        expect($missing->getSession()->get('errors')->first('email'))
+            ->toBe($wrong->getSession()->get('errors')->first('email'));
+    });
+
+    it('refuses a student, even with the right password', function () {
+        $student = User::factory()->student()->inGrade(4)->create(['password' => 'secret123']);
+
+        $this->from(route('admin.login'))
+            ->post(route('admin.login.attempt'), ['email' => $student->email, 'password' => 'secret123'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    });
+
+    it('blocks a signed-in student from admin pages', function () {
+        $student = User::factory()->student()->inGrade(4)->create();
+
+        $this->actingAs($student)->get('/admin')->assertForbidden();
+    });
+});
+
+describe('every screen loads', function () {
+    it('renders each listing', function (string $route) {
+        $this->actingAs($this->admin)->get(route($route))->assertOk();
+    })->with([
+        'admin.dashboard',
+        'admin.questions.index',
+        'admin.grades.index',
+        'admin.subjects.index',
+        'admin.topics.index',
+        'admin.exam-categories.index',
+        'admin.schools.index',
+        'admin.states.index',
+        'admin.districts.index',
+        'admin.sub-districts.index',
+        'admin.levels.index',
+        'admin.badges.index',
+        'admin.rewards.index',
+        'admin.users.index',
+    ]);
+
+    it('renders each create form', function (string $route) {
+        $this->actingAs($this->admin)->get(route($route))->assertOk();
+    })->with([
+        'admin.questions.create',
+        'admin.grades.create',
+        'admin.subjects.create',
+        'admin.topics.create',
+        'admin.exam-categories.create',
+        'admin.schools.create',
+        'admin.states.create',
+        'admin.districts.create',
+        'admin.sub-districts.create',
+        'admin.levels.create',
+        'admin.badges.create',
+        'admin.rewards.create',
+    ]);
+});
+
+describe('question management', function () {
+    beforeEach(function () {
+        $this->payload = [
+            'medium' => 'ml',
+            'grade_id' => Grade::query()->where('number', 4)->value('id'),
+            'subject_id' => Subject::query()->where('code', 'MATHS')->value('id'),
+            'type' => 'mcq',
+            'difficulty' => 'easy',
+            'status' => 'draft',
+            'body' => 'രണ്ടും രണ്ടും എത്ര?',
+            'explanation' => 'നാല്.',
+            'options' => [
+                ['body' => 'നാല്', 'is_correct' => '1', 'order' => 0],
+                ['body' => 'മൂന്ന്', 'is_correct' => '0', 'order' => 1],
+                ['body' => 'അഞ്ച്', 'is_correct' => '0', 'order' => 2],
+                // The form always posts six rows; the blank ones must be ignored.
+                ['body' => '', 'is_correct' => '0', 'order' => 3],
+                ['body' => '', 'is_correct' => '0', 'order' => 4],
+                ['body' => '', 'is_correct' => '0', 'order' => 5],
+            ],
+        ];
+    });
+
+    it('creates a question and drops the blank option rows', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.questions.store'), $this->payload)
+            ->assertRedirect();
+
+        $question = Question::query()->with('options')->latest('id')->firstOrFail();
+
+        expect($question->body)->toBe('രണ്ടും രണ്ടും എത്ര?')
+            ->and($question->options)->toHaveCount(3)
+            ->and($question->correctOptions()->count())->toBe(1)
+            ->and($question->status)->toBe(ContentStatus::Draft);
+    });
+
+    it('shows validation errors instead of a JSON envelope', function () {
+        $response = $this->actingAs($this->admin)
+            ->from(route('admin.questions.create'))
+            ->post(route('admin.questions.store'), [...$this->payload, 'body' => '']);
+
+        $response->assertRedirect(route('admin.questions.create'));
+        $response->assertSessionHasErrors('body');
+    });
+
+    it('refuses a question with no correct option marked', function () {
+        $options = $this->payload['options'];
+        $options[0]['is_correct'] = '0';
+
+        $this->actingAs($this->admin)
+            ->from(route('admin.questions.create'))
+            ->post(route('admin.questions.store'), [...$this->payload, 'options' => $options])
+            ->assertSessionHasErrors('options');
+    });
+
+    it('turns comma separated blank answers into a list', function () {
+        $this->actingAs($this->admin)->post(route('admin.questions.store'), [
+            ...$this->payload,
+            'type' => 'fill_blank',
+            'options' => [],
+            'payload' => ['blanks' => [['position' => 1, 'accepted' => '180, one hundred eighty']]],
+        ])->assertRedirect();
+
+        expect(Question::query()->latest('id')->first()->payload['blanks'][0]['accepted'])
+            ->toBe(['180', 'one hundred eighty']);
+    });
+
+    it('publishes and unpublishes', function () {
+        $question = Question::factory()->draft()->withOptions()->create();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.questions.activate', $question))
+            ->assertRedirect();
+
+        expect($question->fresh())->status->toBe(ContentStatus::Active)
+            ->approved_by->toBe($this->admin->id);
+
+        $this->actingAs($this->admin)->post(route('admin.questions.deactivate', $question));
+
+        expect($question->fresh()->status)->toBe(ContentStatus::Inactive);
+    });
+
+    it('archives rather than deletes', function () {
+        $question = Question::factory()->withOptions()->create();
+
+        $this->actingAs($this->admin)->delete(route('admin.questions.destroy', $question));
+
+        expect($question->fresh()->status)->toBe(ContentStatus::Archived);
+    });
+
+    it('links two questions across mediums and refuses a same-medium link', function () {
+        $ml = Question::factory()->medium(App\Enums\Medium::Malayalam)->withOptions()->create();
+        $en = Question::factory()->medium(App\Enums\Medium::English)->withOptions()->create();
+        $otherMl = Question::factory()->medium(App\Enums\Medium::Malayalam)->withOptions()->create();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.questions.link-translation', $ml), ['question_id' => $en->id]);
+
+        expect($ml->fresh()->translation_group_id)
+            ->not->toBeNull()
+            ->toBe($en->fresh()->translation_group_id);
+
+        $this->actingAs($this->admin)
+            ->from(route('admin.questions.edit', $ml))
+            ->post(route('admin.questions.link-translation', $ml), ['question_id' => $otherMl->id])
+            ->assertSessionHasErrors('question_id');
+    });
+});
+
+describe('exam categories', function () {
+    it('saves the classes that define a category', function () {
+        $grades = Grade::query()->whereIn('number', [9, 10])->pluck('id')->all();
+
+        $this->actingAs($this->admin)->post(route('admin.exam-categories.store'), [
+            'code' => 'STATE_TALENT',
+            'name' => ['ml' => 'സ്റ്റേറ്റ്', 'en' => 'State Talent'],
+            'order' => 0,
+            'is_active' => '1',
+            'grades' => $grades,
+        ])->assertRedirect();
+
+        $category = ExamCategory::query()->where('code', 'STATE_TALENT')->firstOrFail();
+
+        expect($category->grades->pluck('number')->sort()->values()->all())->toBe([9, 10]);
+
+        // And a class-9 student now lands on it, with no code change anywhere.
+        expect(User::factory()->student()->inGrade(9)->create()->examCategory->code)
+            ->toBe('STATE_TALENT');
+    });
+});
+
+describe('schools', function () {
+    it('fills district and state in from the chosen sub district', function () {
+        $subDistrict = App\Models\SubDistrict::query()->with('district')->firstOrFail();
+
+        $this->actingAs($this->admin)->post(route('admin.schools.store'), [
+            'code' => '99001',
+            'name_en' => 'Test HSS',
+            'sub_district_id' => $subDistrict->id,
+            'is_active' => '1',
+        ])->assertRedirect();
+
+        $school = School::query()->where('code', '99001')->firstOrFail();
+
+        expect($school->district_id)->toBe($subDistrict->district_id)
+            ->and($school->state_id)->toBe($subDistrict->district->state_id);
+    });
+
+    it('searches by name and by code', function () {
+        School::factory()->create(['code' => '77001', 'name_en' => 'Aluva Higher Secondary']);
+        School::factory()->create(['code' => '77002', 'name_en' => 'Kollam Model School']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.schools.index', ['search' => 'Aluva']))
+            ->assertOk()
+            ->assertSee('Aluva Higher Secondary')
+            ->assertDontSee('Kollam Model School');
+    });
+});
+
+describe('badges', function () {
+    it('builds the criteria JSON from the form fields', function () {
+        $this->actingAs($this->admin)->post(route('admin.badges.store'), [
+            'code' => 'FIFTY_RIGHT',
+            'name' => ['ml' => 'അൻപത്', 'en' => 'Fifty Right'],
+            'criteria_type' => 'total_correct',
+            'criteria_value' => 50,
+            'is_active' => '1',
+        ])->assertRedirect();
+
+        expect(App\Models\Badge::query()->where('code', 'FIFTY_RIGHT')->first()->criteria)
+            ->toBe(['type' => 'total_correct', 'value' => 50]);
+    });
+});
+
+describe('students', function () {
+    it('shows a student with their activity', function () {
+        $student = User::factory()->student()->inGrade(4)->create(['name' => 'Meera']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.users.show', $student))
+            ->assertOk()
+            ->assertSee('Meera');
+    });
+
+    it('suspends and restores an account', function () {
+        $student = User::factory()->student()->inGrade(4)->create();
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.users.status', $student), ['status' => 'suspended'])
+            ->assertRedirect();
+
+        expect($student->fresh()->status->value)->toBe('suspended');
+    });
+});
+
+it('no longer exposes admin endpoints on the student API', function () {
+    $this->actingAs($this->admin)
+        ->getJson('/api/v1/admin/questions')
+        ->assertNotFound();
+});

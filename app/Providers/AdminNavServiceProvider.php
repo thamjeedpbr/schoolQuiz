@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * The admin sidebar, defined once and shared with the layout.
+ *
+ * Keeping it here rather than in the Blade file means adding a screen is a single
+ * line, and the "which nav item is active" logic stays out of the view.
+ */
+final class AdminNavServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        View::composer('admin.layout', function ($view): void {
+            $view->with('adminNav', [
+                'Content' => [
+                    ['label' => 'Questions', 'route' => 'admin.questions.index', 'active' => 'admin.questions.*'],
+                    ['label' => 'Classes', 'route' => 'admin.grades.index', 'active' => 'admin.grades.*'],
+                    ['label' => 'Subjects', 'route' => 'admin.subjects.index', 'active' => 'admin.subjects.*'],
+                    ['label' => 'Topics', 'route' => 'admin.topics.index', 'active' => 'admin.topics.*'],
+                    ['label' => 'Exam categories', 'route' => 'admin.exam-categories.index', 'active' => 'admin.exam-categories.*'],
+                ],
+                'Schools' => [
+                    ['label' => 'Schools', 'route' => 'admin.schools.index', 'active' => 'admin.schools.*'],
+                    ['label' => 'States', 'route' => 'admin.states.index', 'active' => 'admin.states.*'],
+                    ['label' => 'Districts', 'route' => 'admin.districts.index', 'active' => 'admin.districts.*'],
+                    ['label' => 'Sub districts', 'route' => 'admin.sub-districts.index', 'active' => 'admin.sub-districts.*'],
+                ],
+                'Students' => [
+                    ['label' => 'Students', 'route' => 'admin.users.index', 'active' => 'admin.users.*'],
+                ],
+                'Gamification' => [
+                    ['label' => 'Levels', 'route' => 'admin.levels.index', 'active' => 'admin.levels.*'],
+                    ['label' => 'Badges', 'route' => 'admin.badges.index', 'active' => 'admin.badges.*'],
+                    ['label' => 'Rewards', 'route' => 'admin.rewards.index', 'active' => 'admin.rewards.*'],
+                ],
+            ]);
+        });
+    }
+}

@@ -92,10 +92,15 @@ abstract class BaseFormRequest extends FormRequest
     }
 
     /**
-     * Errors go through the same envelope as everything else.
+     * API callers get the error envelope; the Blade admin panel gets the ordinary
+     * redirect-back-with-errors, so the same request classes serve both.
      */
     protected function failedValidation(Validator $validator): never
     {
+        if (! $this->expectsJson()) {
+            parent::failedValidation($validator);
+        }
+
         throw new HttpResponseException(response()->json([
             'success' => false,
             'message' => 'Validation failed.',

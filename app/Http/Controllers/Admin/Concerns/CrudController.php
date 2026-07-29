@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin\Concerns;
+
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+/**
+ * The shape every simple admin screen shares: list, create, store, edit, update,
+ * delete.
+ *
+ * Grades, subjects, topics, exam categories, schools, geography, badges, levels and
+ * rewards are all the same screen with different columns, so they are all this one
+ * controller with a handful of methods overridden. Only questions and users, which
+ * genuinely differ, get bespoke controllers.
+ */
+trait CrudController
+{
+    /** @return class-string<Model> */
+    abstract protected function model(): string;
+
+    /** Route name prefix, e.g. "admin.subjects". */
+    abstract protected function routeName(): string;
+
+    /** Blade view directory under resources/views/admin. */
+    abstract protected function viewPath(): string;
+
+    /** Singular label for headings and flash messages. */
+    abstract protected function label(): string;
+
+    /** @return array<string, mixed> validation rules for store and update */
+    abstract protected function rules(Request $request, ?Model $record = null): array;
+
+    /**
+     * Anything the create/edit form needs beyond the record itself - dropdown
+     * options, mostly.
+     *
+     * @return array<string, mixed>
+     */
+    protected function formData(): array
+    {
+        return [];
+    }
+
+    /**
+     * The listing query. Screens that offer filters or a custom sort override this
+     * and return their own builder - narrowing a parameter would be unsound, so the
+     * hook returns a query rather than receiving one.
+     *
+     * @return Builder<Model>
+     */
+    protected function query(Request $request): Builder
+    {
+        return $this->model()::query();
+    }
+
+    /** @return list<string> relations to eager-load on the listing */
+    protected function listWith(): array
+    {
+        return [];
+    }
+
+    protected function perPage(): int
+    {
+        return 25;
+    }
+
+    /**
+     * Map validated input to model attributes. Override where the form and the
+     * table do not line up one to one.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    protected function attributes(array $validated, Request $request): array
+    {
+        return $validated;
+    }
+
+    public function index(Request $request): View
+    {
+        $query = $this->query($request)->with($this->listWith());
+
+        return view("admin.{$this->viewPath()}.index", [
+            'records' => $query->paginate($this->perPage())->withQueryString(),
+            'label' => $this->label(),
+            'routeName' => $this->routeName(),
+            ...$this->formData(),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view("admin.{$this->viewPath()}.form", [
+            'record' => new ($this->model()),
+            'label' => $this->label(),
+            'routeName' => $this->routeName(),
+            ...$this->formData(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate($this->rules($request));
+
+        $this->model()::query()->create($this->attributes($validated, $request));
+
+        return redirect()
+            ->route("{$this->routeName()}.index")
+            ->with('status', "{$this->label()} created.");
+    }
+
+    public function edit(Model $record): View
+    {
+        return view("admin.{$this->viewPath()}.form", [
+            'record' => $record,
+            'label' => $this->label(),
+            'routeName' => $this->routeName(),
+            ...$this->formData(),
+        ]);
+    }
+
+    public function update(Request $request, Model $record): RedirectResponse
+    {
+        $validated = $request->validate($this->rules($request, $record));
+
+        $record->update($this->attributes($validated, $request));
+
+        return redirect()
+            ->route("{$this->routeName()}.index")
+            ->with('status', "{$this->label()} updated.");
+    }
+
+    public function destroy(Model $record): RedirectResponse
+    {
+        $record->delete();
+
+        return redirect()
+            ->route("{$this->routeName()}.index")
+            ->with('status', "{$this->label()} deleted.");
+    }
+}

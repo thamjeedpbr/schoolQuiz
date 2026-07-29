@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Admin\Concerns\CrudController;
+use App\Models\Topic;
+use App\Models\Grade;
+use App\Models\Subject;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * Topic administration. The listing, form and delete behaviour all come from
+ * CrudController - only what differs is declared here.
+ */
+final class TopicController extends AdminController
+{
+    use CrudController;
+
+    protected function model(): string
+    {
+        return Topic::class;
+    }
+
+    protected function routeName(): string
+    {
+        return 'admin.topics';
+    }
+
+    protected function viewPath(): string
+    {
+        return 'topics';
+    }
+
+    protected function label(): string
+    {
+        return 'Topic';
+    }
+
+    /** @return array<string, mixed> */
+    protected function rules(Request $request, ?Model $record = null): array
+    {
+        return [
+            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'grade_id' => ['nullable', 'integer', 'exists:grades,id'],
+            'parent_id' => ['nullable', 'integer', 'exists:topics,id'],
+            'name' => ['required', 'array'],
+            'name.ml' => ['required', 'string', 'max:150'],
+            'name.en' => ['nullable', 'string', 'max:150'],
+            'order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['boolean'],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    protected function formData(): array
+    {
+        return [
+            'subjects' => Subject::query()->active()->ordered()->get()
+                ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
+            'grades' => Grade::query()->active()->orderBy('number')->pluck('number', 'id')
+                ->map(fn (int $n): string => "Class {$n}")->all(),
+        ];
+    }
+
+    /** @return list<string> */
+    protected function listWith(): array
+    {
+        return ['subject', 'grade'];
+    }
+}

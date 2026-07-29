@@ -29,6 +29,93 @@ class StoreQuestionRequest extends BaseFormRequest
     /** @var list<string> */
     protected array $sanitizeText = ['body', 'explanation', 'source'];
 
+    /**
+     * The admin form always posts a fixed number of option, pair and blank rows so
+     * the markup stays static; the empty ones are stripped here rather than being
+     * validated as real answers.
+     */
+    protected function prepareForValidation(): void
+    {
+        parent::prepareForValidation();
+
+        $this->merge([
+            'options' => $this->cleanOptions(),
+            'payload' => $this->cleanPayload(),
+        ]);
+    }
+
+    /** @return array<int, array<string, mixed>>|null */
+    private function cleanOptions(): ?array
+    {
+        $options = $this->input('options');
+
+        if (! is_array($options)) {
+            return null;
+        }
+
+        $clean = array_values(array_filter(
+            $options,
+            static fn (mixed $o): bool => is_array($o) && trim((string) ($o['body'] ?? '')) !== '',
+        ));
+
+        return $clean === [] ? null : $clean;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function cleanPayload(): ?array
+    {
+        $payload = $this->input('payload');
+
+        if (! is_array($payload)) {
+            return null;
+        }
+
+        $clean = [];
+
+        // A pair counts only when both sides are filled in.
+        $pairs = array_values(array_filter(
+            $payload['pairs'] ?? [],
+            static fn (mixed $p): bool => is_array($p)
+                && trim((string) ($p['left'] ?? '')) !== ''
+                && trim((string) ($p['right'] ?? '')) !== '',
+        ));
+
+        if ($pairs !== []) {
+            $clean['pairs'] = $pairs;
+        }
+
+        // "180, one hundred eighty" -> ["180", "one hundred eighty"]
+        $blanks = [];
+
+        foreach ($payload['blanks'] ?? [] as $blank) {
+            $accepted = $blank['accepted'] ?? '';
+            $accepted = is_array($accepted)
+                ? $accepted
+                : array_values(array_filter(
+                    array_map('trim', explode(',', (string) $accepted)),
+                    static fn (string $v): bool => $v !== '',
+                ));
+
+            if ($accepted !== []) {
+                $blanks[] = [
+                    'position' => (int) ($blank['position'] ?? count($blanks) + 1),
+                    'accepted' => $accepted,
+                    'case_sensitive' => (bool) ($blank['case_sensitive'] ?? false),
+                ];
+            }
+        }
+
+        if ($blanks !== []) {
+            $clean['blanks'] = $blanks;
+        }
+
+        if (isset($payload['hint']) && trim((string) $payload['hint']) !== '') {
+            $clean['hint'] = $payload['hint'];
+        }
+
+        return $clean === [] ? null : $clean;
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {

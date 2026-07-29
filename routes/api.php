@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Api\V1\Admin\QuestionController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\FeedController;
@@ -78,23 +77,6 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // M5: leaderboards
     });
 
-    /*
-    |----------------------------------------------------------------------
-    | Admin
-    |----------------------------------------------------------------------
-    */
-    Route::middleware(['auth:sanctum', 'role:admin|content_editor'])
-        ->prefix('admin')
-        ->name('admin.')
-        ->group(function (): void {
-            Route::apiResource('questions', QuestionController::class);
-            Route::post('questions/{question}/activate', [QuestionController::class, 'activate'])
-                ->name('questions.activate');
-            Route::post('questions/{question}/link-translation', [QuestionController::class, 'linkTranslation'])
-                ->name('questions.link-translation');
-            Route::post('questions-bulk-status', [QuestionController::class, 'bulkStatus'])
-                ->name('questions.bulk-status');
-
-            // M5: reports
-        });
+    // Administration is not part of this API - it is a Blade panel served under
+    // /admin by routes/web.php, using session auth rather than tokens.
 });

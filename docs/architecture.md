@@ -1,7 +1,14 @@
 # Architecture
 
-Laravel 13, PHP 8.4, MySQL 8.0. API-only — no Blade views, no admin package. Everything is
-exposed under `/api/v1`.
+Laravel 13, PHP 8.4, MySQL 8.0. Two front doors, deliberately separate:
+
+- **`/api/v1`** — the student API. Sanctum bearer tokens, JSON envelope, consumed by the
+  Flutter app.
+- **`/admin`** — the administration panel. Server-rendered Blade, session auth, Tailwind
+  via Vite. No admin package, no SPA.
+
+They share models, Actions and validation, and nothing else. There are no admin endpoints
+on the API.
 
 ## Layers
 
@@ -33,7 +40,7 @@ app/
   Models/             + Models/Concerns/ (shared traits)
   Http/
     Controllers/Api/V1/         public + student endpoints
-    Controllers/Api/V1/Admin/   admin endpoints
+    Controllers/Admin/          Blade admin panel (session auth)
     Requests/                   all extend BaseFormRequest
     Resources/                  all extend BaseApiResource
     Middleware/                 ResolveLocale, EnsureStudent

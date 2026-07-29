@@ -1,0 +1,90 @@
+# Admin panel
+
+Server-rendered **Blade** at `/admin`, with session login and Tailwind via Vite. No admin
+package, no SPA, and **no admin endpoints on the API** — administration and the student
+API share models, Actions and validation, and nothing else.
+
+## Getting in
+
+```bash
+npm install && npm run build      # once, and after any CSS change
+php artisan migrate --seed
+```
+
+Create the first administrator:
+
+```bash
+php artisan tinker --execute='
+$u = App\Models\User::firstOrCreate(["email" => "admin@example.com"],
+        ["name" => "Admin", "password" => "change-me", "status" => "active"]);
+$u->syncRoles(["admin"]);'
+```
+
+Roles that may sign in: `admin`, `super_admin`, `content_editor`. A student account is
+refused even with the right password, and the failure message is identical either way so
+it cannot be used to discover which accounts exist.
+
+## Screens
+
+| Section | Screens |
+|---|---|
+| **Content** | Questions, Classes, Subjects, Topics, Exam categories |
+| **Schools** | Schools, States, Districts, Sub districts |
+| **Students** | Students (read-mostly) |
+| **Gamification** | Levels, Badges, Rewards |
+
+The dashboard shows question-bank and activity counts, the questions students get wrong
+most often — usually a mis-tagged difficulty or a bad answer key — and drafts waiting to
+go live.
+
+## Questions
+
+The one screen with a workflow beyond plain CRUD.
+
+- A question is written in **one medium**. Enter the Malayalam and English versions as two
+  separate questions, then link them at the bottom of the edit screen so a student who
+  answers one is never served the other.
+- Options carry the answer key: tick every correct one. Six rows are always shown; leave
+  the ones you don't need blank and they are discarded on save. True/false is held to
+  exactly two options with exactly one correct.
+- Match pairs and fill-in-the-blank answers are entered further down the same form.
+  For blanks, separate alternative spellings with a comma — `180, one hundred eighty` —
+  and any of them counts as correct.
+- New questions start as **draft**. Nothing reaches students until Publish. Delete
+  archives rather than removes, so past answers and question-quality stats survive.
+
+## Exam categories
+
+Tick the classes that belong to LSS, USS, NMMS or anything you add. **That is the whole
+rule** — a student's category follows from their class, so someone moving from class 4 to
+class 5 moves from LSS to USS on their own. Where a class is ticked against more than one
+category, the lowest order wins.
+
+## Students
+
+Deliberately read-mostly: look a student up, see their subject bands and recent answers,
+suspend or restore the account. Points, XP and progress are derived from what the student
+actually did and are not editable — editing them would corrupt the leaderboards and the
+audit trail in `question_responses`.
+
+## How it is built
+
+Reuse is the point, so the panel is small:
+
+| Piece | Does |
+|---|---|
+| `Concerns\CrudController` | list/create/store/edit/update/delete for the eleven screens that are the same screen with different columns |
+| `AdminController` | view and redirect helpers |
+| `EnsureAdmin` middleware | role gate on every panel route |
+| `AdminNavServiceProvider` | the sidebar, defined once |
+| `<x-admin.table>` | listing markup, empty state, pagination |
+| `<x-admin.field>` | every input type, with errors and old-input restoration |
+| `<x-admin.translatable>` | bilingual JSON fields — class names, subject names |
+| `<x-admin.form-shell>` | create-or-update form, CSRF, method spoofing, buttons |
+
+Only **Questions** and **Students** have bespoke controllers, because they genuinely
+differ. Everything else declares a model, a route name, a label and its validation rules.
+
+`BaseFormRequest` serves both front doors: it returns the JSON error envelope when the
+caller expects JSON, and an ordinary redirect-back-with-errors for the panel. The same
+`StoreQuestionRequest` and `SaveQuestion` used by the panel are what the seeders use.
