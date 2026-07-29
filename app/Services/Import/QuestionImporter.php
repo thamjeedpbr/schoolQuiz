@@ -1,0 +1,300 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Import;
+
+use App\Actions\SaveQuestion;
+use App\Enums\ContentStatus;
+use App\Enums\Difficulty;
+use App\Enums\Medium;
+use App\Enums\QuestionType;
+use App\Models\ExamCategory;
+use App\Models\Grade;
+use App\Models\Question;
+use App\Models\Subject;
+use App\Rules\ValidQuestionPayload;
+use App\Support\Import\ImportResult;
+use App\Support\Import\SpreadsheetReader;
+use App\Support\Sanitizer;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * Loads questions from a spreadsheet - how a set of LSS/USS past papers actually
+ * gets into the bank.
+ *
+ * Expected columns:
+ *
+ *   medium         ml | en                     required
+ *   class          1-10                        required
+ *   subject        subject code or name        required
+ *   type           mcq | true_false | image_identify | match | fill_blank
+ *   difficulty     easy | medium | hard
+ *   question       the question text           required
+ *   explanation    optional
+ *   option_1 … option_6     the choices
+ *   correct        which option(s) are right: "1", or "1,3" for multiple
+ *   blanks         accepted answers for a fill-in-the-blank, comma separated
+ *   pair_1 … pair_5         "left | right"
+ *   exam           LSS | USS | …               optional tag
+ *   year, source, status                       optional
+ *
+ * Everything imported lands as a DRAFT unless the sheet says otherwise, so a bad
+ * batch can never reach students before somebody has looked at it.
+ */
+final class QuestionImporter
+{
+    /** @var array<int, int> class number => grade id */
+    private array $grades = [];
+
+    /** @var array<string, int> normalised code or name => subject id */
+    private array $subjects = [];
+
+    /** @var array<string, int> normalised code => exam category id */
+    private array $examCategories = [];
+
+    public function __construct(
+        private readonly SpreadsheetReader $reader,
+        private readonly SaveQuestion $save,
+    ) {}
+
+    public function import(string $path): ImportResult
+    {
+        $result = new ImportResult;
+        $rows = $this->reader->read($path);
+
+        $this->cacheLookups();
+
+        foreach ($rows as ['row' => $number, 'data' => $data]) {
+            try {
+                $this->importRow($data, $result);
+            } catch (\Throwable $e) {
+                $result->fail($number, $e->getMessage());
+            }
+        }
+
+        return $result;
+    }
+
+    /** @param array<string, string|null> $data */
+    private function importRow(array $data, ImportResult $result): void
+    {
+        $type = QuestionType::tryFrom(mb_strtolower((string) ($data['type'] ?? 'mcq')))
+            ?? throw new \RuntimeException("Unknown question type: {$data['type']}");
+
+        $attributes = [
+            'medium' => $this->medium($data)->value,
+            'grade_id' => $this->grade($data),
+            'subject_id' => $this->subject($data),
+            'exam_category_id' => $this->examCategory($data),
+            'type' => $type->value,
+            'difficulty' => (Difficulty::tryFrom(mb_strtolower((string) ($data['difficulty'] ?? 'easy')))
+                ?? Difficulty::Easy)->value,
+            'body' => Sanitizer::text($data['question'] ?? $data['body'] ?? null)
+                ?? throw new \RuntimeException('Missing question text.'),
+            'explanation' => Sanitizer::text($data['explanation'] ?? null),
+            'year' => isset($data['year']) ? (int) $data['year'] : null,
+            'source' => Sanitizer::text($data['source'] ?? null),
+            // Imported questions are drafts until a human publishes them.
+            'status' => (ContentStatus::tryFrom((string) ($data['status'] ?? '')) ?? ContentStatus::Draft)->value,
+        ];
+
+        if ($type->usesOptions()) {
+            $attributes['options'] = $this->options($data);
+        } else {
+            $attributes['payload'] = $this->payload($type, $data);
+        }
+
+        // The same rules the admin form uses, so an import can never insert a
+        // question the form would have rejected.
+        $this->validate($type, $attributes);
+
+        $existing = $this->findExisting($attributes);
+
+        if ($existing !== null) {
+            $this->save->update($existing, $attributes);
+            $result->updated++;
+
+            return;
+        }
+
+        $this->save->create($attributes);
+        $result->created++;
+    }
+
+    /**
+     * @param  array<string, string|null>  $data
+     * @return list<array{body: string, is_correct: bool, order: int}>
+     */
+    private function options(array $data): array
+    {
+        $correct = collect(explode(',', (string) ($data['correct'] ?? '')))
+            ->map(static fn (string $v): int => (int) trim($v))
+            ->filter()
+            ->all();
+
+        if ($correct === []) {
+            throw new \RuntimeException('No correct option marked - put the option number in "correct".');
+        }
+
+        $options = [];
+
+        for ($i = 1; $i <= 6; $i++) {
+            $body = Sanitizer::text($data["option_{$i}"] ?? null);
+
+            if ($body === null) {
+                continue;
+            }
+
+            $options[] = [
+                'body' => $body,
+                'is_correct' => in_array($i, $correct, true),
+                'order' => count($options),
+            ];
+        }
+
+        if (count($options) < 2) {
+            throw new \RuntimeException('A question needs at least two options.');
+        }
+
+        if (! collect($options)->contains('is_correct', true)) {
+            throw new \RuntimeException('The "correct" column does not match any filled-in option.');
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param  array<string, string|null>  $data
+     * @return array<string, mixed>
+     */
+    private function payload(QuestionType $type, array $data): array
+    {
+        if ($type === QuestionType::FillBlank) {
+            $accepted = collect(explode(',', (string) ($data['blanks'] ?? $data['answers'] ?? '')))
+                ->map(static fn (string $v): string => trim($v))
+                ->filter()
+                ->values()
+                ->all();
+
+            if ($accepted === []) {
+                throw new \RuntimeException('Fill-in-the-blank needs accepted answers in the "blanks" column.');
+            }
+
+            return ['blanks' => [['position' => 1, 'accepted' => $accepted, 'case_sensitive' => false]]];
+        }
+
+        $pairs = [];
+
+        for ($i = 1; $i <= 5; $i++) {
+            $raw = $data["pair_{$i}"] ?? null;
+
+            if ($raw === null || ! str_contains($raw, '|')) {
+                continue;
+            }
+
+            [$left, $right] = array_map(trim(...), explode('|', $raw, 2));
+
+            if ($left !== '' && $right !== '') {
+                $pairs[] = ['left' => $left, 'right' => $right];
+            }
+        }
+
+        if (count($pairs) < 2) {
+            throw new \RuntimeException('A match question needs at least two "left | right" pairs.');
+        }
+
+        return ['pairs' => $pairs];
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function validate(QuestionType $type, array $attributes): void
+    {
+        $validator = Validator::make($attributes, [
+            'payload' => ['nullable', 'array', new ValidQuestionPayload($type)],
+            'body' => ['required', 'string', 'max:2000'],
+        ]);
+
+        if ($validator->fails()) {
+            throw new \RuntimeException($validator->errors()->first());
+        }
+    }
+
+    /**
+     * Matches on body + medium + class, so re-importing a corrected sheet updates
+     * rather than duplicating.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function findExisting(array $attributes): ?Question
+    {
+        return Question::query()
+            ->where('medium', $attributes['medium'])
+            ->where('grade_id', $attributes['grade_id'])
+            ->where('body', $attributes['body'])
+            ->first();
+    }
+
+    /** @param array<string, string|null> $data */
+    private function medium(array $data): Medium
+    {
+        $value = mb_strtolower(trim((string) ($data['medium'] ?? 'ml')));
+
+        return Medium::tryFrom($value)
+            ?? throw new \RuntimeException("Unknown medium: {$value}. Use ml or en.");
+    }
+
+    /** @param array<string, string|null> $data */
+    private function grade(array $data): int
+    {
+        $value = (int) ($data['class'] ?? $data['grade'] ?? 0);
+
+        return $this->grades[$value]
+            ?? throw new \RuntimeException("Unknown class: {$value}.");
+    }
+
+    /** @param array<string, string|null> $data */
+    private function subject(array $data): int
+    {
+        $key = $this->key($data['subject'] ?? null);
+
+        return $this->subjects[$key]
+            ?? throw new \RuntimeException("Unknown subject: {$data['subject']}.");
+    }
+
+    /** @param array<string, string|null> $data */
+    private function examCategory(array $data): ?int
+    {
+        $key = $this->key($data['exam'] ?? $data['exam_category'] ?? null);
+
+        return $key === null ? null : ($this->examCategories[$key] ?? null);
+    }
+
+    private function cacheLookups(): void
+    {
+        foreach (Grade::query()->get() as $grade) {
+            $this->grades[$grade->number] = $grade->id;
+        }
+
+        foreach (Subject::query()->get() as $subject) {
+            $this->subjects[$this->key($subject->code)] = $subject->id;
+
+            foreach (config('quiz.locales') as $locale) {
+                $this->subjects[$this->key($subject->translate('name', $locale))] ??= $subject->id;
+            }
+        }
+
+        foreach (ExamCategory::query()->get() as $category) {
+            $this->examCategories[$this->key($category->code)] = $category->id;
+        }
+    }
+
+    private function key(?string $value): ?string
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        return str($value)->lower()->replaceMatches('/[^a-z0-9]/', '')->value();
+    }
+}

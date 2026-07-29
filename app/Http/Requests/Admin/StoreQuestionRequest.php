@@ -146,6 +146,9 @@ class StoreQuestionRequest extends BaseFormRequest
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
 
+            // Shown with image-identification questions. Replaces any existing one.
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:4096'],
+
             'options' => [
                 // Required for choice-based types; absent for match and fill-blank,
                 // whose answers live in the payload instead.

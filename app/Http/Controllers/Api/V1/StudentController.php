@@ -46,14 +46,14 @@ final class StudentController extends BaseController
 
     public function show(Request $request, Student $student): JsonResponse
     {
-        $this->assertOwned($request, $student);
+        $this->authorizeStudent($request, $student);
 
         return $this->ok(new StudentResource($student->load(self::RELATIONS)));
     }
 
     public function update(UpdateStudentRequest $request, Student $student): JsonResponse
     {
-        $this->assertOwned($request, $student);
+        $this->authorizeStudent($request, $student, 'update');
 
         $data = $request->validated();
 
@@ -85,15 +85,17 @@ final class StudentController extends BaseController
      */
     public function destroy(Request $request, Student $student): JsonResponse
     {
-        $this->assertOwned($request, $student);
-
-        if ($request->user()->students()->count() === 1) {
+        // The policy refuses to delete an account's only student, so distinguish
+        // "not yours" from "that is your last one" before authorising.
+        if ($student->user_id === $request->user()->id && $request->user()->students()->count() === 1) {
             return $this->fail(
                 'An account needs at least one student.',
                 422,
                 errorCode: 'LAST_STUDENT',
             );
         }
+
+        $this->authorizeStudent($request, $student, 'delete');
 
         $wasDefault = $student->is_default;
         $student->delete();
@@ -114,7 +116,7 @@ final class StudentController extends BaseController
      */
     public function token(Request $request, Student $student, IssueStudentToken $issueToken): JsonResponse
     {
-        $this->assertOwned($request, $student);
+        $this->authorizeStudent($request, $student, 'act');
 
         return $this->ok([
             'token' => $issueToken(
@@ -129,15 +131,20 @@ final class StudentController extends BaseController
     /** Which child the app opens on next time. */
     public function makeDefault(Request $request, Student $student, RegisterStudent $register): JsonResponse
     {
-        $this->assertOwned($request, $student);
+        $this->authorizeStudent($request, $student, 'update');
 
         $register->makeDefault($student);
 
         return $this->ok(new StudentResource($student->fresh(self::RELATIONS)), 'Default student set.');
     }
 
-    private function assertOwned(Request $request, Student $student): void
+    /**
+     * @param  'view'|'update'|'delete'|'act'  $ability
+     */
+    private function authorizeStudent(Request $request, Student $student, string $ability = 'view'): void
     {
-        abort_unless($student->user_id === $request->user()->id, 403, 'That student is not on your account.');
+        if ($request->user()->cannot($ability, $student)) {
+            abort(403, 'That student is not on your account.');
+        }
     }
 }

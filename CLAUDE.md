@@ -126,6 +126,8 @@ php artisan quiz:rebuild-leaderboards --period=daily
 php artisan quiz:repair-daily-stats      # reconcile the rollup against the answers
 php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
+php artisan schools:import file.xlsx      # school master list
+php artisan questions:import file.xlsx    # a batch of past papers
 ```
 
 Served locally by Herd at `http://schoolquiz.test`. Database: MySQL `school_quiz`,
@@ -157,12 +159,8 @@ it. The tests that must never be deleted or weakened:
 
 Do not assume these exist because `docs/` mentions them:
 
-- `php artisan schools:import` - the school spreadsheet importer
 - password reset, device tokens and notification endpoints
 - generated API docs (Scribe is not installed)
 - `spatie/laravel-query-builder` wiring - list filters are hand-written per controller
-- MediaLibrary on `Question` - image questions carry a hint but no image
-- rate limits beyond the auth routes, and model policies
 
-All of it is M6. Run `php artisan route:list` or `php artisan list` before building
-against anything.
+Run `php artisan route:list` or `php artisan list` before building against anything.

@@ -63,6 +63,7 @@ final class QuestionController extends AdminController
     public function store(StoreQuestionRequest $request, SaveQuestion $save): RedirectResponse
     {
         $question = $save->create($request->validated(), $request->user()->id);
+        $this->storeImage($request, $question);
 
         return $this->done('admin.questions.edit', 'Question created. Publish it when it is ready.', [$question]);
     }
@@ -81,13 +82,35 @@ final class QuestionController extends AdminController
     public function update(UpdateQuestionRequest $request, Question $question, SaveQuestion $save): RedirectResponse
     {
         $save->update($question, $request->validated());
+        $this->storeImage($request, $question);
 
         return $this->done('admin.questions.edit', 'Question updated.', [$question]);
+    }
+
+    /** Removes the picture without touching anything else about the question. */
+    public function deleteImage(Question $question): RedirectResponse
+    {
+        $question->clearMediaCollection(Question::IMAGE);
+
+        return back()->with('status', 'Image removed.');
+    }
+
+    /**
+     * The collection is single-file, so a new upload replaces the old one rather
+     * than piling up - a question has one picture or none.
+     */
+    private function storeImage(Request $request, Question $question): void
+    {
+        if ($request->hasFile('image')) {
+            $question->addMediaFromRequest('image')->toMediaCollection(Question::IMAGE);
+        }
     }
 
     /** Archived, not deleted - past answers reference it and its stats feed reports. */
     public function destroy(Question $question): RedirectResponse
     {
+        $this->authorize('delete', $question);
+
         $question->archive();
 
         return $this->done('admin.questions.index', 'Question archived.');
@@ -96,6 +119,10 @@ final class QuestionController extends AdminController
     /** Publish - the only status the student feed will serve. */
     public function activate(Request $request, Question $question): RedirectResponse
     {
+        // Writing a question and deciding thousands of students should see it are
+        // different decisions, so publishing is admin-only.
+        $this->authorize('publish', $question);
+
         $question->forceFill([
             'status' => ContentStatus::Active,
             'approved_by' => $request->user()->id,
@@ -107,6 +134,8 @@ final class QuestionController extends AdminController
 
     public function deactivate(Question $question): RedirectResponse
     {
+        $this->authorize('publish', $question);
+
         $question->deactivate();
 
         return back()->with('status', 'Question taken off the feed.');

@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\ContentStatus;
+use App\Models\District;
+use App\Models\Question;
+use App\Models\School;
+use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\GeographySeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\TaxonomySeeder;
+use Illuminate\Support\Facades\File;
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->seed(GeographySeeder::class);
+    $this->seed(TaxonomySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
+
+    $this->csv = function (string $contents): string {
+        $path = storage_path('app/'.uniqid('import_').'.csv');
+        File::put($path, $contents);
+
+        return $path;
+    };
+});
+
+describe('school import', function () {
+    it('imports schools and resolves geography by name or code', function () {
+        $path = ($this->csv)(<<<'CSV'
+        Code,Name EN,Name ML,District,Place,Pincode,Category,Management
+        90001,Government HSS Aluva,ഗവൺമെന്റ് ആലുവ,Ernakulam,Aluva,683101,HSS,govt
+        90002,Model HS Kollam,,KLM,Kollam,691001,HS,unaided
+        CSV);
+
+        $this->artisan('schools:import', ['file' => $path])
+            ->expectsOutputToContain('2 created')
+            ->assertSuccessful();
+
+        $aluva = School::query()->where('code', '90001')->firstOrFail();
+
+        expect($aluva->name_ml)->toBe('ഗവൺമെന്റ് ആലുവ')
+            ->and($aluva->category)->toBe('HSS')
+            // District and state are filled in from the sheet's district name, so
+            // the denormalised columns cannot disagree with the geography chain.
+            ->and($aluva->district_id)->toBe(District::query()->where('code', 'EKM')->value('id'))
+            ->and($aluva->state_id)->not->toBeNull();
+
+        // The second row matched on district CODE rather than name.
+        expect(School::query()->where('code', '90002')->value('district_id'))
+            ->toBe(District::query()->where('code', 'KLM')->value('id'));
+    });
+
+    it('names the row when one is wrong, and imports the rest', function () {
+        $path = ($this->csv)(<<<'CSV'
+        Code,Name EN,District
+        90010,Good School,Ernakulam
+        90011,Bad District School,Atlantis
+        ,No Code School,Ernakulam
+        90012,Another Good One,Kottayam
+        CSV);
+
+        $this->artisan('schools:import', ['file' => $path])
+            ->expectsOutputToContain('2 created, 0 updated, 2 skipped')
+            // The line numbers are what makes a 5,000-row sheet fixable.
+            ->expectsOutputToContain('row 3: Unknown district: Atlantis')
+            ->expectsOutputToContain('row 4: Missing school code.')
+            ->assertSuccessful();
+
+        expect(School::query()->whereIn('code', ['90010', '90012'])->count())->toBe(2);
+    });
+
+    it('updates rather than duplicates when the same file is imported again', function () {
+        $first = ($this->csv)("Code,Name EN,District\n90020,Original Name,Ernakulam\n");
+        $this->artisan('schools:import', ['file' => $first])->assertSuccessful();
+
+        $corrected = ($this->csv)("Code,Name EN,District\n90020,Corrected Name,Ernakulam\n");
+        $this->artisan('schools:import', ['file' => $corrected])
+            ->expectsOutputToContain('0 created, 1 updated')
+            ->assertSuccessful();
+
+        expect(School::query()->where('code', '90020')->count())->toBe(1)
+            ->and(School::query()->where('code', '90020')->value('name_en'))->toBe('Corrected Name');
+    });
+});
+
+describe('question import', function () {
+    it('imports questions with their options and answer key', function () {
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Difficulty,Question,Explanation,Option 1,Option 2,Option 3,Option 4,Correct,Exam
+        ml,4,MATHS,mcq,easy,രണ്ടും രണ്ടും എത്ര?,നാല്,നാല്,മൂന്ന്,അഞ്ച്,ആറ്,1,LSS
+        en,4,Mathematics,mcq,hard,What is 12 x 12?,,144,124,132,148,1,LSS
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('2 created')
+            ->assertSuccessful();
+
+        $malayalam = Question::query()->with('options')->where('medium', 'ml')->latest('id')->firstOrFail();
+
+        expect($malayalam->body)->toBe('രണ്ടും രണ്ടും എത്ര?')
+            ->and($malayalam->options)->toHaveCount(4)
+            ->and($malayalam->correctOptions()->first()->body)->toBe('നാല്')
+            // Imported questions must never go straight to students.
+            ->and($malayalam->status)->toBe(ContentStatus::Draft);
+
+        // Subject matched by name on one row and by code on the other.
+        expect(Question::query()->where('medium', 'en')->latest('id')->first()->difficulty->value)
+            ->toBe('hard');
+    });
+
+    it('parses fill-in-the-blank answers and match pairs', function () {
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Blanks,Pair 1,Pair 2
+        en,5,MATHS,fill_blank,A triangle has ______ degrees.,"180, one hundred eighty",,
+        en,6,BASIC_SCIENCE,match,Match the following.,,Heart | Pumps blood,Lungs | Breathing
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])->assertSuccessful();
+
+        $blank = Question::query()->where('type', 'fill_blank')->latest('id')->firstOrFail();
+        expect($blank->payload['blanks'][0]['accepted'])->toBe(['180', 'one hundred eighty']);
+
+        $match = Question::query()->where('type', 'match')->latest('id')->firstOrFail();
+        expect($match->payload['pairs'])->toHaveCount(2)
+            ->and($match->payload['pairs'][0]['left'])->toBe('Heart');
+    });
+
+    it('refuses rows the admin form would also refuse', function () {
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct
+        en,4,MATHS,mcq,No correct marked,A,B,
+        en,4,NOSUCH,mcq,Unknown subject,A,B,1
+        en,99,MATHS,mcq,Unknown class,A,B,1
+        en,4,MATHS,mcq,Only one option,A,,1
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('0 created, 0 updated, 4 skipped')
+            ->expectsOutputToContain('row 2: No correct option marked')
+            ->expectsOutputToContain('row 3: Unknown subject: NOSUCH.')
+            ->expectsOutputToContain('row 4: Unknown class: 99.')
+            ->assertSuccessful();
+
+        expect(Question::query()->where('body', 'like', '%Unknown%')->count())->toBe(0);
+    });
+
+    it('updates rather than duplicating a re-imported question', function () {
+        $row = "Medium,Class,Subject,Type,Question,Explanation,Option 1,Option 2,Correct\n"
+            ."en,4,MATHS,mcq,Repeated question,%s,A,B,1\n";
+
+        $this->artisan('questions:import', ['file' => ($this->csv)(sprintf($row, 'first note'))])
+            ->assertSuccessful();
+        $this->artisan('questions:import', ['file' => ($this->csv)(sprintf($row, 'corrected note'))])
+            ->expectsOutputToContain('0 created, 1 updated')
+            ->assertSuccessful();
+
+        $questions = Question::query()->where('body', 'Repeated question')->get();
+
+        expect($questions)->toHaveCount(1)
+            ->and($questions->first()->explanation)->toBe('corrected note');
+    });
+});

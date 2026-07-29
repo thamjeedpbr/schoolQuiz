@@ -108,7 +108,22 @@ Every list endpoint is paginated and takes plain query parameters:
 `per_page` is capped per endpoint. Unknown parameters are ignored.
 
 `spatie/laravel-query-builder` is installed but **not yet wired in** — filters are
-hand-written per controller today. Standardising on it is an M6 task.
+hand-written per controller today. Standardising on it is an M7 task.
+
+### Rate limits
+
+| Group | Budget | Keyed on |
+|---|---|---|
+| `auth` — login, register | 10/min | IP **and** the login being tried, so one attacker cannot lock every account behind a shared connection |
+| `feed` — `GET /feed/next` | 90/min | the student |
+| `answers` — `POST /answers` | 60/min | the student |
+| `api` — everything else signed in | 120/min | the student, falling back to the account |
+| `public` — catalog lookups | 60/min | IP |
+
+Budgets key off the **student**, not the account: a parent with three children
+answering on one tablet is legitimate traffic, and keying on the account would
+throttle the third child for the first two's activity. Exceeding one returns
+`TOO_MANY_REQUESTS` in the usual error envelope.
 
 ## Error codes
 
@@ -135,10 +150,10 @@ Documented elsewhere in this repo as planned, but **absent from the routes above
 
 | Missing | Where it lands |
 |---|---|
-| `POST /auth/forgot-password`, `/auth/reset-password` | M6 |
-| `POST /devices` — FCM token registration | M6 |
-| `GET /notifications`, `POST /notifications/{id}/read` | M6 |
-| Generated OpenAPI docs at `/docs` (Scribe not installed) | M6 |
+| `POST /auth/forgot-password`, `/auth/reset-password` | M7 |
+| `POST /devices` — FCM token registration | M7 |
+| `GET /notifications`, `POST /notifications/{id}/read` | M7 |
+| Generated OpenAPI docs at `/docs` (Scribe not installed) | M7 |
 
 Anything not in the tables above does not exist. Check `php artisan route:list` before
 building a client against it.

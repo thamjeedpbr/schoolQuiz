@@ -59,6 +59,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('questions.link-translation');
         Route::post('questions/{question}/unlink-translation', [QuestionController::class, 'unlinkTranslation'])
             ->name('questions.unlink-translation');
+        Route::delete('questions/{question}/image', [QuestionController::class, 'deleteImage'])
+            ->name('questions.image.destroy');
 
         /*
         | Everything below is the same screen with different columns, which is why

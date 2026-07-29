@@ -32,12 +32,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     | Public
     |----------------------------------------------------------------------
     */
-    Route::middleware('throttle:30,1')->group(function (): void {
+    Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
     });
 
-    Route::prefix('catalog')->name('catalog.')->group(function (): void {
+    Route::middleware('throttle:public')->prefix('catalog')->name('catalog.')->group(function (): void {
         Route::get('grades', [CatalogController::class, 'grades'])->name('grades');
         Route::get('mediums', [CatalogController::class, 'mediums'])->name('mediums');
         Route::get('exam-categories', [CatalogController::class, 'examCategories'])->name('exam-categories');
@@ -52,7 +52,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     | Authenticated
     |----------------------------------------------------------------------
     */
-    Route::middleware('auth:sanctum')->group(function (): void {
+    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
 
         // Student-specific: it narrows to the current student's class and renders
@@ -82,9 +82,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     | Student
     |----------------------------------------------------------------------
     */
-    Route::middleware(['auth:sanctum', 'role:student'])->group(function (): void {
-        Route::get('feed/next', [FeedController::class, 'next'])->name('feed.next');
-        Route::post('answers', [FeedController::class, 'answer'])->name('answers.store');
+    Route::middleware(['auth:sanctum', 'role:student', 'throttle:api'])->group(function (): void {
+        // The two hot paths get their own budgets.
+        Route::get('feed/next', [FeedController::class, 'next'])
+            ->middleware('throttle:feed')->name('feed.next');
+        Route::post('answers', [FeedController::class, 'answer'])
+            ->middleware('throttle:answers')->name('answers.store');
+
         Route::get('me/review', [FeedController::class, 'review'])->name('me.review');
 
         Route::get('me/progress', [ProgressController::class, 'progress'])->name('me.progress');

@@ -48,10 +48,13 @@ The one screen with a workflow beyond plain CRUD.
 - Options carry the answer key: tick every correct one. Six rows are always shown; leave
   the ones you don't need blank and they are discarded on save. True/false is held to
   exactly two options with exactly one correct.
+- An **image** can be attached to any question, which is what the image-identification
+  type needs. Uploading again replaces the previous picture.
 - Match pairs and fill-in-the-blank answers are entered further down the same form.
   For blanks, separate alternative spellings with a comma — `180, one hundred eighty` —
   and any of them counts as correct.
-- New questions start as **draft**. Nothing reaches students until Publish. Delete
+- New questions start as **draft**. Nothing reaches students until Publish, which is
+  admin-only. Delete
   archives rather than removes, so past answers and question-quality stats survive.
 
 ## Exam categories

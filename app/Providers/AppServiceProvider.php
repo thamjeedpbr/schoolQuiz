@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\Question;
+use App\Models\Student;
+use App\Policies\QuestionPolicy;
+use App\Policies\StudentPolicy;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,5 +29,8 @@ class AppServiceProvider extends ServiceProvider
         Model::unguard(false);
 
         Date::use(\Carbon\CarbonImmutable::class);
+
+        Gate::policy(Student::class, StudentPolicy::class);
+        Gate::policy(Question::class, QuestionPolicy::class);
     }
 }

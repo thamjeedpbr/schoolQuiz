@@ -26,7 +26,7 @@ final class FeedQuestionResource extends BaseApiResource
             'difficulty' => $this->resource->difficulty->value,
             'medium' => $this->resource->medium->value,
             'body' => $this->resource->body,
-            'image' => $this->media('question'),
+            'image' => $this->resource->imageUrl(),
             'grade_id' => $this->resource->grade_id,
             'subject_id' => $this->resource->subject_id,
             'points' => $this->resource->pointsValue(),

@@ -9,6 +9,7 @@
 @section('content')
     <form method="POST"
           action="{{ $isEdit ? route('admin.questions.update', $question) : route('admin.questions.store') }}"
+          enctype="multipart/form-data"
           class="max-w-4xl space-y-5">
         @csrf
         @if ($isEdit) @method('PUT') @endif
@@ -59,6 +60,27 @@
             <x-admin.field name="explanation" label="Explanation" type="textarea"
                            :value="$question->explanation" :rows="3"
                            help="Shown only after the student has answered." />
+
+            <div>
+                <label for="image" class="block text-sm font-medium text-slate-700">Picture</label>
+                <p class="text-xs text-slate-500">
+                    For image-identification questions. JPEG, PNG or WebP, up to 4&nbsp;MB.
+                    Uploading again replaces the current one.
+                </p>
+
+                @if ($isEdit && $question->imageUrl())
+                    <div class="mt-2 flex items-start gap-3">
+                        <img src="{{ $question->imageUrl() }}" alt=""
+                             class="h-24 w-24 rounded border border-slate-200 object-cover">
+                        <button form="remove-image" class="text-sm text-rose-600 underline">Remove</button>
+                    </div>
+                @endif
+
+                <input type="file" id="image" name="image" accept="image/*"
+                       class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-sm file:text-white hover:file:bg-slate-700">
+
+                @error('image')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+            </div>
 
             <div class="grid gap-4 sm:grid-cols-3">
                 <x-admin.field name="points" label="Points override" type="number"
@@ -174,6 +196,14 @@
             <a href="{{ route('admin.questions.index') }}" class="text-sm text-slate-600 underline">Cancel</a>
         </div>
     </form>
+
+    {{-- Outside the main form: HTML forbids nesting one form inside another. --}}
+    @if ($isEdit && $question->imageUrl())
+        <form id="remove-image" method="POST" action="{{ route('admin.questions.image.destroy', $question) }}">
+            @csrf
+            @method('DELETE')
+        </form>
+    @endif
 
     {{-- Translation linking, once the question exists --}}
     @if ($isEdit)

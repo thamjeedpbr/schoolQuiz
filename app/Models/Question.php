@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * One question, written in one medium.
@@ -32,9 +35,13 @@ use Illuminate\Support\Str;
  * @property array<string, mixed>|null $payload
  * @property int|null $points
  */
-final class Question extends BaseModel
+final class Question extends BaseModel implements HasMedia
 {
     use HasContentStatus;
+    use InteractsWithMedia;
+
+    /** The picture shown with an image-identification question. */
+    public const IMAGE = 'question';
 
     protected $fillable = [
         'medium', 'translation_group_id',
@@ -62,6 +69,25 @@ final class Question extends BaseModel
             'wrong_count' => 'integer',
             'avg_time_ms' => 'integer',
         ];
+    }
+
+    /**
+     * One image per question, replaced rather than appended - a question has a
+     * picture or it does not, and a second upload means "use this one instead".
+     */
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::IMAGE)
+            ->singleFile()
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    /** The image URL, or null when the question has none. */
+    public function imageUrl(): ?string
+    {
+        $url = $this->getFirstMediaUrl(self::IMAGE);
+
+        return $url === '' ? null : $url;
     }
 
     /** @return HasMany<QuestionOption, $this> */

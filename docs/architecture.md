@@ -98,9 +98,9 @@ are searched (FULLTEXT) and sorted directly by the registration dropdown.
 |---|---|
 | `laravel/sanctum` | token auth for the Flutter app |
 | `spatie/laravel-permission` | roles: student, teacher, parent, content_editor, admin, super_admin |
-| `spatie/laravel-medialibrary` | installed; **`Question` does not implement `HasMedia` yet**, so image questions carry a hint but no image (M6) |
-| `spatie/laravel-query-builder` | installed, **not yet used** — list filters are hand-written today (M6) |
-| `maatwebsite/excel` | installed for the school master import — **the `schools:import` command is not written yet** (M6) |
+| `spatie/laravel-medialibrary` | one picture per question, uploaded from the admin form |
+| `spatie/laravel-query-builder` | installed, **not yet used** — list filters are hand-written today (M7) |
+| `maatwebsite/excel` | `schools:import` and `questions:import`, both with row-level error reporting |
 | `pestphp/pest`, `larastan` | tests and static analysis |
 
 ## Infrastructure notes
