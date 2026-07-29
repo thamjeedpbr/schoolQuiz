@@ -233,3 +233,40 @@ it('refuses to act for a student without choosing one', function () {
 
     expect($response)->toBeErrorEnvelope('NO_STUDENT_SELECTED');
 });
+
+describe('the student in an auth response is complete', function () {
+    /**
+     * StudentResource renders relations with whenLoaded, so an unloaded student
+     * serialises without its class, school or exam category. The app reads that
+     * payload straight into its header, where a missing class reads as "no class
+     * set" for a child who has one.
+     */
+    it('includes class, school and exam category on login', function () {
+        $student = makeStudent(6);
+        $student->account->forceFill(['email' => 'family@example.com', 'password' => 'secret123'])->save();
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'login' => 'family@example.com',
+            'password' => 'secret123',
+        ]);
+
+        $response->assertOk();
+
+        expect($response->json('data.student.grade.number'))->toBe(6)
+            ->and($response->json('data.student'))->toHaveKeys(['grade', 'school', 'exam_category']);
+    });
+
+    it('matches the students nested on the account', function () {
+        $student = makeStudent(4);
+        $student->account->forceFill(['email' => 'same@example.com', 'password' => 'secret123'])->save();
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'login' => 'same@example.com',
+            'password' => 'secret123',
+        ]);
+
+        // The same student, reached two ways, must not have two different shapes.
+        expect(array_keys($response->json('data.student')))
+            ->toEqualCanonicalizing(array_keys($response->json('data.user.students.0')));
+    });
+});

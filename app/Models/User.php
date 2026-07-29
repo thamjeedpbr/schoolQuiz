@@ -72,10 +72,21 @@ class User extends Authenticatable
         return $this->hasMany(DeviceToken::class);
     }
 
-    /** The student the app opens on. */
+    /**
+     * The student the app opens on.
+     *
+     * Loads the display relations, because every caller serialises the result
+     * straight into a response. StudentResource renders them with whenLoaded, so
+     * an unloaded student comes back missing its class, school and exam category -
+     * a half-populated payload that looks like a student with no class set.
+     */
     public function defaultStudent(): ?Student
     {
-        return $this->students()->orderByDesc('is_default')->orderBy('id')->first();
+        return $this->students()
+            ->with(['grade', 'school', 'examCategory'])
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->first();
     }
 
     /** Login accepts either an email address or a phone number. */
