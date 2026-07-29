@@ -33,7 +33,7 @@ School is **optional** at registration — a student may send neither `school_id
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/catalog/subjects` | subjects across grades 1…my grade |
-| GET | `/feed/next?subject_id=&limit=3` | 1–3 questions. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
+| GET | `/feed/next?subject_id=` | **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
 | GET | `/me/progress` | xp, level, points, streak, per-subject mastery |
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
@@ -59,6 +59,7 @@ School is **optional** at registration — a student may send neither `school_id
     "correct": { "option_ids": [42] },
     "explanation": "…",
     "points_awarded": 10, "xp_awarded": 10, "scored": true,
+    "attempt": 1,
     "streak_current": 6, "level_up": false, "badges_earned": [],
     "next_review_at": null
 }}

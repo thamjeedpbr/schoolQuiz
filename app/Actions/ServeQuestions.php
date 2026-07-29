@@ -9,6 +9,7 @@ use App\Enums\QuestionStateStatus;
 use App\Exceptions\NoQuestionsAvailableException;
 use App\Models\Grade;
 use App\Models\Question;
+use App\Models\StudentProfile;
 use App\Models\User;
 use App\Models\UserQuestionState;
 use App\Models\UserSubjectProgress;
@@ -32,10 +33,16 @@ final class ServeQuestions
     {
         $limit = min($limit ?? (int) config('quiz.feed.default_limit'), (int) config('quiz.feed.max_limit'));
 
-        $reviews = $this->dueReviews($user, $subjectId, $this->reviewSlots($limit));
+        $reviews = $this->dueReviews($user, $subjectId, $this->reviewSlots($user, $limit));
         $fresh = $this->fresh($user, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all());
 
         $questions = $reviews->merge($fresh);
+
+        // Nothing new left, and it was not this turn's review slot: fall back to a
+        // due review rather than telling a student with a backlog they are done.
+        if ($questions->isEmpty()) {
+            $questions = $this->dueReviews($user, $subjectId, $limit);
+        }
 
         if ($questions->isEmpty()) {
             throw new NoQuestionsAvailableException($this->nextReviewAt($user, $subjectId));
@@ -49,10 +56,31 @@ final class ServeQuestions
             ->values();
     }
 
-    /** How many of this batch may be questions the student previously got wrong. */
-    private function reviewSlots(int $limit): int
+    /**
+     * How many of this batch may be questions the student previously got wrong.
+     *
+     * Serving one question at a time, a straight ratio would round to nothing, and
+     * always taking a review would mean a student with a backlog never sees
+     * anything new. So the turn rotates: roughly every third question is a review,
+     * decided from how many the student has answered so far - deterministic, and no
+     * extra state to keep.
+     */
+    private function reviewSlots(User $user, int $limit): int
     {
-        return max(1, (int) floor($limit * (float) config('quiz.feed.review_ratio')));
+        $ratio = (float) config('quiz.feed.review_ratio');
+        $slots = (int) floor($limit * $ratio);
+
+        if ($slots >= 1) {
+            return $slots;
+        }
+
+        $everyNth = max(2, (int) round(1 / max($ratio, 0.01)));
+
+        $answered = (int) StudentProfile::query()
+            ->where('user_id', $user->id)
+            ->value('total_answered');
+
+        return $answered > 0 && $answered % $everyNth === 0 ? 1 : 0;
     }
 
     /**

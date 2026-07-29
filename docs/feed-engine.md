@@ -11,7 +11,9 @@ This is the heart of the product. There are **no quizzes**: one bank, one feed.
    The Malayalam and English versions of a question are separate rows; a student sees only
    their own medium. Answering one retires its whole `translation_group_id`, so a student
    who switches medium never meets the same question again.
-4. The feed returns **1–3 questions** per request (`config('quiz.feed.default_limit')`).
+4. The feed returns **one question per request**. The student answers it, sees whether
+   they were right, then asks for the next. `config('quiz.feed.default_limit')` and
+   `max_limit` raise that to a batch if the app ever wants to prefetch.
 5. Questions come out **ordered easy → hard**, randomised *within* a difficulty band.
 6. A question answered **correctly is retired** — never served to that student again.
 7. A question answered **wrongly returns later**, repeatedly, until it is answered
@@ -56,8 +58,11 @@ One row per (user, question), unique on `(user_id, question_id)`.
    The `unique (user_id, question_id)` index makes this anti-join cheap; the
    `(status, medium, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
 
-2. **Mix in due reviews** — up to `config('quiz.feed.review_ratio')` of the slots
-   (default 1 in 3) go to wrong questions past their `next_review_at`, oldest first.
+2. **Mix in due reviews** — roughly one question in three is a previously wrong one coming
+   back (`config('quiz.feed.review_ratio')`), oldest due first. Serving one at a time, the
+   turn rotates off the student's answered count, so a student with a backlog still keeps
+   seeing new material. If nothing new is left, a due review is served anyway rather than
+   reporting the subject finished.
 
 3. **Fill remaining slots** from the student's `current_difficulty` band for that subject
    (`user_subject_progress`), ordered by difficulty level ascending and randomised within
@@ -136,7 +141,7 @@ correctly on review retires the question permanently.
 
 ```php
 // config/quiz.php
-'feed' => ['default_limit' => 3, 'max_limit' => 3, 'review_ratio' => 0.34,
+'feed' => ['default_limit' => 1, 'max_limit' => 1, 'review_ratio' => 0.34,
            'serve_grace_minutes' => 30],
 'difficulty' => ['promote_window' => 10, 'promote_accuracy' => 75,
                  'demote_accuracy' => 40],

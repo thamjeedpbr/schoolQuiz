@@ -25,9 +25,15 @@ return [
     */
 
     'feed' => [
-        'default_limit' => 3,
-        'max_limit' => 3,
+        // One question at a time: the student answers, sees the result, then asks
+        // for the next one. Raise both to hand out a batch instead.
+        'default_limit' => 1,
+        'max_limit' => 1,
+
+        // Roughly one in every three questions is a previously wrong one coming
+        // back. With a batch of one that becomes "every third question".
         'review_ratio' => 0.34,
+
         'serve_grace_minutes' => 30,
     ],
 
@@ -61,15 +67,26 @@ return [
     |--------------------------------------------------------------------------
     | Scoring
     |--------------------------------------------------------------------------
-    | Points are the ranking currency. Only a question's FIRST attempt scores -
-    | without that, deliberately answering wrong then right would farm the
-    | leaderboards, since wrong questions are re-served by design.
+    | Points are the ranking currency.
+    |
+    | Getting a question right on a later attempt still earns points, just fewer
+    | each time. That keeps a second chance worth taking while removing any
+    | incentive to miss on purpose: a retry can never be worth more than getting
+    | it right first time, so the leaderboards stay honest without ever handing
+    | a correct answer a zero.
     */
 
     'scoring' => [
         'points' => ['easy' => 5, 'medium' => 10, 'hard' => 15],
         'wrong_points' => 0,
-        'first_attempt_only' => true,
+
+        // Multiplier by attempt: 1st full, 2nd 60%, 3rd 40%, 4th 25%.
+        // The last value repeats for every further attempt.
+        'attempt_decay' => [1.0, 0.6, 0.4, 0.25],
+
+        // A correct answer never scores nothing, however many tries it took.
+        'min_points' => 1,
+
         'daily_cap' => 300,
         'speed_bonus' => [
             'enabled' => true,

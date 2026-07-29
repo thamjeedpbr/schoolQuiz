@@ -50,25 +50,26 @@ final class RecordAnswer
         $grader = $this->graders->for($question->type);
         $result = $grader->grade($question, $answer);
 
-        $isFirstAttempt = $state->attempts === 0;
-        $isScored = $result->isCorrect && $this->points->isScorable($user, $isFirstAttempt);
+        // 1 for the first try, 2 for the second, and so on. A correct answer scores
+        // on any attempt, but worth less each time.
+        $attempt = $state->attempts + 1;
+        $isScored = $result->isCorrect && $this->points->isScorable($user);
 
         // Two different numbers, deliberately. The server-measured window is the
         // only one scoring may look at; the client's figure is kept for analytics
-        // because when three questions are served at once, only the client knows
-        // how long the student spent on each.
+        // because it alone knows how long the student spent looking at the question.
         $serverElapsedMs = $this->serverElapsed($state->served_at);
         $timeTakenMs = $this->clampTime($timeTakenMs, $serverElapsedMs);
 
-        $points = $this->points->points($question, $result->isCorrect, $isScored, $serverElapsedMs);
+        $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, $serverElapsedMs);
         $xp = $this->points->xp($result->isCorrect);
 
         $response = DB::transaction(function () use (
-            $user, $question, $state, $result, $isFirstAttempt, $isScored, $points, $xp, $timeTakenMs
+            $user, $question, $state, $result, $attempt, $isScored, $points, $xp, $timeTakenMs
         ): QuestionResponse {
             $response = $this->writeResponse(
                 $user, $question, $result->normalisedAnswer, $result->isCorrect,
-                $isFirstAttempt, $isScored, $points, $xp, $timeTakenMs,
+                $attempt, $isScored, $points, $xp, $timeTakenMs,
             );
 
             $this->updateStates($user, $question, $state, $result->isCorrect);
@@ -121,7 +122,7 @@ final class RecordAnswer
         Question $question,
         array $answer,
         bool $isCorrect,
-        bool $isFirstAttempt,
+        int $attempt,
         bool $isScored,
         int $points,
         int $xp,
@@ -140,7 +141,8 @@ final class RecordAnswer
             'points_awarded' => $points,
             'xp_awarded' => $xp,
             'time_taken_ms' => $timeTakenMs,
-            'is_first_attempt' => $isFirstAttempt,
+            'is_first_attempt' => $attempt === 1,
+            'attempt_number' => $attempt,
             'is_scored' => $isScored,
 
             'user_grade_id' => $user->grade_id,

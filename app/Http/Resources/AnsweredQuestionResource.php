@@ -40,7 +40,10 @@ final class AnsweredQuestionResource extends BaseApiResource
 
             'points_awarded' => $this->resource->points_awarded,
             'xp_awarded' => $this->resource->xp_awarded,
-            // False when this was a retry, or the daily scoring cap was reached.
+            // Which try this was. A correct answer scores on any attempt, but the
+            // value decays - the app can show "2nd try - 60% points".
+            'attempt' => $this->resource->attempt_number,
+            // False only when the daily scoring cap has been reached.
             'scored' => $this->resource->is_scored,
             'time_taken_ms' => $this->resource->time_taken_ms,
 

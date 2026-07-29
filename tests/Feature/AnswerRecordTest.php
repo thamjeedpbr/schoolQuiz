@@ -137,46 +137,92 @@ it('writes every XP award to the ledger', function () {
         ->toBe((int) XpTransaction::query()->where('user_id', $user->id)->sum('amount'));
 });
 
-it('scores only the first attempt, so wrong-then-right cannot inflate points', function () {
+it('still scores a correct answer given on a later attempt, but for less', function () {
+    config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 20]);
+    config()->set('quiz.scoring.attempt_decay', [1.0, 0.6, 0.4, 0.25]);
+    config()->set('quiz.scoring.speed_bonus.enabled', false);
+
     $user = User::factory()->student()->inGrade(4)->create();
     $question = Question::factory()->inGrade(4)->subject('MATHS')
         ->difficulty(Difficulty::Hard)->withOptions(4, correctIndex: 0)->create();
 
-    // Miss it deliberately...
+    // Miss it first...
     serveAndAnswer($user, $question, ['option_id' => $question->options[1]->id])->assertOk();
 
     $this->travel(2)->hours();
 
-    // ...then correct it when it comes back.
+    // ...then get it right when it comes back.
     $second = serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id]);
 
     $second->assertOk();
 
     expect($second->json('data.is_correct'))->toBeTrue()
-        // Right answer, but no points: this is the anti-farming rule.
-        ->and($second->json('data.points_awarded'))->toBe(0)
-        ->and($second->json('data.scored'))->toBeFalse();
+        ->and($second->json('data.attempt'))->toBe(2)
+        // Second attempt: 60% of 20, and never zero.
+        ->and($second->json('data.points_awarded'))->toBe(12)
+        ->and($second->json('data.scored'))->toBeTrue();
 
-    expect($user->profile->fresh()->points_total)->toBe(0);
+    expect($user->profile->fresh()->points_total)->toBe(12);
 
-    // Both attempts are still on the permanent record.
+    // Both attempts are on the permanent record.
     expect(QuestionResponse::query()->where('user_id', $user->id)->count())->toBe(2);
+});
+
+it('pays less the more attempts it takes, and never nothing', function () {
+    config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 20]);
+    config()->set('quiz.scoring.attempt_decay', [1.0, 0.6, 0.4, 0.25]);
+    config()->set('quiz.scoring.min_points', 1);
+    config()->set('quiz.scoring.speed_bonus.enabled', false);
+
+    $user = User::factory()->student()->inGrade(4)->create();
+    $question = Question::factory()->inGrade(4)->subject('MATHS')
+        ->difficulty(Difficulty::Hard)->withOptions(4, correctIndex: 0)->create();
+
+    $calculator = app(App\Services\Scoring\PointsCalculator::class);
+
+    $earned = array_map(
+        fn (int $attempt): int => $calculator->points($question, true, true, $attempt, 60_000),
+        [1, 2, 3, 4, 5, 10],
+    );
+
+    // Decaying, the last multiplier repeating, and never reaching zero.
+    expect($earned)->toBe([20, 12, 8, 5, 5, 5]);
+    expect(min($earned))->toBeGreaterThan(0);
+});
+
+it('leaves no incentive to answer wrong on purpose', function () {
+    config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 20]);
+    config()->set('quiz.scoring.speed_bonus.enabled', false);
+
+    $calculator = app(App\Services\Scoring\PointsCalculator::class);
+    $question = Question::factory()->inGrade(4)->subject('MATHS')
+        ->difficulty(Difficulty::Hard)->make();
+
+    $straightAway = $calculator->points($question, true, true, 1, 60_000);
+    $missedThenCorrected = 0 + $calculator->points($question, true, true, 2, 60_000);
+
+    // Missing on purpose can only ever cost the student points.
+    expect($missedThenCorrected)->toBeLessThan($straightAway);
 });
 
 it('stops awarding points once the daily cap is reached', function () {
     config()->set('quiz.scoring.daily_cap', 2);
 
     $user = User::factory()->student()->inGrade(4)->create();
-    $questions = Question::factory()->count(3)->inGrade(4)->subject('MATHS')
+    Question::factory()->count(3)->inGrade(4)->subject('MATHS')
         ->withOptions(4, correctIndex: 0)->create();
 
     $scored = [];
 
-    foreach ($questions as $question) {
-        $response = serveAndAnswer($user, $question->load('options'), [
-            'option_id' => $question->options[0]->id,
-        ]);
-        $scored[] = $response->json('data.scored');
+    // Answer whatever the feed hands over, one at a time.
+    for ($i = 0; $i < 3; $i++) {
+        $served = $this->actingAs($user)->getJson('/api/v1/feed/next');
+        $question = Question::query()->with('options')->findOrFail($served->json('data.0.id'));
+
+        $scored[] = $this->actingAs($user)->postJson('/api/v1/answers', [
+            'question_id' => $question->id,
+            'answer' => ['option_id' => $question->options->firstWhere('is_correct', true)->id],
+        ])->json('data.scored');
     }
 
     expect($scored)->toBe([true, true, false]);

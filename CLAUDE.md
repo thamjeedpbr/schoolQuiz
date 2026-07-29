@@ -19,8 +19,9 @@ single question bank and a continuous feed:
 
 - Questions are tagged `grade + subject + difficulty + type + status`.
 - A student in grade *N* is served questions from **all grades ≤ N**.
-- The feed hands out **1–3 questions at a time**, randomised within the student's current
-  difficulty band, ordered **easy → hard**.
+- The feed hands out **one question at a time**; the student answers, sees the result,
+  then asks for the next. Questions come from the student's current difficulty band,
+  easy → hard.
 - Answered **correctly → retired, never served to that student again**.
 - Answered **wrongly → returns later** on a spaced ladder until answered correctly.
 - Every answer feeds points, XP, badges and rankings across seven scopes and five periods.
@@ -51,9 +52,12 @@ questions from classes 1–6.
 3. **Server-authoritative.** Grading, scoring, timing, difficulty progression and
    repeat-suppression are decided server-side. Never trust a client-supplied `is_correct`,
    score or elapsed time as truth.
-4. **Only the first attempt at a question scores points** (`question_responses.is_scored`).
-   Retried wrong questions award 0 but still update mastery. This is the anti-farming rule
-   that keeps leaderboards honest — do not "fix" it.
+4. **A correct answer scores on any attempt, but the value decays**
+   (`config('quiz.scoring.attempt_decay')`, recorded as
+   `question_responses.attempt_number`). Every multiplier must stay **below 1.0** — that
+   is what makes deliberately answering wrong a losing move, and it is the only thing
+   keeping the leaderboards honest now that retries score. `min_points` guarantees a
+   correct answer is never worth nothing.
 5. **Business logic lives in Actions/Services**, not controllers. Controllers validate,
    invoke, and serialise.
 6. **Two different bilingual strategies — do not mix them up.**
@@ -107,9 +111,11 @@ it. The tests that must never be deleted or weakened:
 
 - a correctly answered question never appears in the feed again
 - a wrong question reappears after its interval and retires once answered correctly
+- the feed hands out one question at a time
+- a retry scores less than a first-time correct answer, and never zero
 - a grade-*N* student receives only grade ≤ *N* questions
 - a student receives only questions in their own medium, and answering one retires its
   translation twin
 - the feed payload contains no `is_correct` / `explanation` keys
-- wrong-then-right cannot inflate points
+- wrong-then-right earns less than right-first-time
 - the envelope-consistency sweep across every registered `api/v1` route

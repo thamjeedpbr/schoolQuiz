@@ -11,23 +11,36 @@
 | hard | 15 |
 
 - **Wrong = 0.** No negative marking — this matches the LSS/USS exam format.
+- **Correct = always something**, even on a later attempt — see the decay table below.
 - An optional speed bonus applies when the answer arrives well inside the expected time.
 - `questions.points` overrides the difficulty default when set.
 
-### Only the first attempt scores
+### A second chance still scores — for less
 
-`question_responses.is_scored` is true only on a question's **first** attempt by that
-student. A question answered wrong and later answered right awards **0 points** the second
-time — it still updates mastery, streaks and progress, but not the leaderboard.
+A correct answer **always earns points, on any attempt**, but the value decays each time:
 
-This is deliberate and load-bearing. Without it, any student could farm the rankings by
-answering deliberately wrong and then correcting, since wrong questions are re-served by
-design. Alongside it:
+| Attempt | Multiplier | Hard question worth 20 |
+|---|---|---|
+| 1st | 1.00 | 20 |
+| 2nd | 0.60 | 12 |
+| 3rd | 0.40 | 8 |
+| 4th and beyond | 0.25 | 5 |
 
-- a configurable **daily scored-answer cap** (`config('quiz.scoring.daily_cap')`)
+`min_points` (default 1) means a correct answer is never worth nothing, however many tries
+it took. `attempt_number` on `question_responses` records which try it was.
+
+**The decay is what keeps the leaderboards honest.** Because a retry is always worth less
+than getting it right first time, a student who deliberately answers wrong can only lose
+points — there is no farming strategy to close off. That is why the rule can be generous
+without being exploitable, and why the multipliers must stay below 1.0.
+
+Alongside it:
+
+- a configurable **daily scored-answer cap** (`config('quiz.scoring.daily_cap')`) —
+  answers past it still teach and still update mastery, they just stop earning
 - server-measured timing, so a client cannot claim an impossible speed bonus
-
-Do not "fix" this rule without replacing the protection it provides.
+- the speed bonus is **first-attempt only**: it rewards knowing the answer, not having
+  seen the question before
 
 ## XP — the progression currency
 
@@ -80,7 +93,7 @@ multiplayer answer all progress identically:
 
 ```
 RecordAnswer ──▶ QuestionAnswered
-                    ├── AwardPoints           (first attempt only, daily cap)
+                    ├── AwardPoints           (decayed by attempt, daily cap)
                     ├── AwardXp               (+ level re-evaluation)
                     ├── UpdateStreak
                     ├── UpdateSubjectProgress (+ UpdateTopicProgress)
@@ -100,9 +113,10 @@ inside a controller.
 'scoring' => [
     'points' => ['easy' => 5, 'medium' => 10, 'hard' => 15],
     'wrong_points' => 0,
+    'attempt_decay' => [1.0, 0.6, 0.4, 0.25],  // keep every value below 1.0
+    'min_points' => 1,                          // a correct answer is never worth nothing
     'speed_bonus' => ['enabled' => true, 'within_ms' => 8000, 'bonus' => 2],
-    'daily_cap' => 300,            // scored answers per student per day
-    'first_attempt_only' => true,  // do not disable without a replacement guard
+    'daily_cap' => 300,                         // scored answers per student per day
 ],
 'xp' => ['correct' => 10, 'wrong' => 2, 'daily_reward' => 50],
 ```

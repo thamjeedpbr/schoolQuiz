@@ -23,7 +23,7 @@ final class QuestionResponse extends BaseModel
     protected $fillable = [
         'user_id', 'question_id', 'grade_id', 'subject_id', 'topic_id', 'difficulty',
         'answer', 'is_correct', 'points_awarded', 'xp_awarded', 'time_taken_ms',
-        'is_first_attempt', 'is_scored',
+        'is_first_attempt', 'attempt_number', 'is_scored',
         'user_grade_id', 'exam_category_id', 'school_id',
         'sub_district_id', 'district_id', 'state_id',
         'answered_at',
@@ -36,6 +36,7 @@ final class QuestionResponse extends BaseModel
             'answer' => 'array',
             'is_correct' => 'boolean',
             'is_first_attempt' => 'boolean',
+            'attempt_number' => 'integer',
             'is_scored' => 'boolean',
             'points_awarded' => 'integer',
             'xp_awarded' => 'integer',

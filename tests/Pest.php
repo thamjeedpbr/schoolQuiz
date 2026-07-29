@@ -13,6 +13,36 @@ pest()->extend(TestCase::class)->in('Unit');
 
 /*
 |--------------------------------------------------------------------------
+| Helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Pull from the feed until the given question is the one handed out.
+ *
+ * The feed serves one question at a time in a randomised order, so a test that
+ * wants to answer a particular question has to ask for it. Returns false if the
+ * question never comes up, which usually means it is not eligible.
+ */
+function serveUntil(App\Models\User $user, App\Models\Question $question, int $tries = 25): bool
+{
+    for ($i = 0; $i < $tries; $i++) {
+        $response = test()->actingAs($user)->getJson('/api/v1/feed/next');
+
+        if ($response->status() !== 200) {
+            return false;
+        }
+
+        if (collect($response->json('data'))->contains('id', $question->id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+|--------------------------------------------------------------------------
 | Shared expectations
 |--------------------------------------------------------------------------
 | The response envelope is a contract with the Flutter and Vue clients, so it

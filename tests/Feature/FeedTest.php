@@ -167,29 +167,44 @@ it('retires the other-medium twin too, so switching medium cannot repeat a quest
         ->status->toBe(QuestionStateStatus::Correct);
 });
 
-it('orders a batch easy to hard', function () {
+it('serves one question at a time', function () {
+    $user = User::factory()->student()->inGrade(4)->create();
+    Question::factory()->count(10)->inGrade(4)->subject('MATHS')->withOptions()->create();
+
+    // Even asking for ten gets one: the student answers, sees the result, then
+    // asks for the next.
+    $response = $this->actingAs($user)->getJson('/api/v1/feed/next?limit=10');
+
+    expect($response->json('data'))->toHaveCount(1);
+});
+
+it('starts a student on easy questions before harder ones', function () {
     $user = User::factory()->student()->inGrade(4)->create();
 
     Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Hard)->withOptions()->create();
     Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Easy)->withOptions()->create();
     Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Medium)->withOptions()->create();
 
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next?limit=3');
+    $response = $this->actingAs($user)->getJson('/api/v1/feed/next');
 
-    $levels = collect($response->json('data'))
-        ->pluck('difficulty')
-        ->map(fn (string $d): int => Difficulty::from($d)->level());
-
-    expect($levels->all())->toBe($levels->sort()->values()->all());
+    expect($response->json('data.0.difficulty'))->toBe('easy');
 });
 
-it('serves at most three questions at a time', function () {
+it('moves up to harder questions once the easy ones run out', function () {
     $user = User::factory()->student()->inGrade(4)->create();
-    Question::factory()->count(10)->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next?limit=10');
+    $easy = Question::factory()->inGrade(4)->subject('MATHS')
+        ->difficulty(Difficulty::Easy)->withOptions(4, correctIndex: 0)->create();
+    Question::factory()->inGrade(4)->subject('MATHS')
+        ->difficulty(Difficulty::Medium)->withOptions()->create();
 
-    expect($response->json('data'))->toHaveCount(3);
+    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    answerWith($user, $easy->load('options'), correct: true)->assertOk();
+
+    // Easy is exhausted, so the ladder steps up rather than dead-ending.
+    $next = $this->actingAs($user)->getJson('/api/v1/feed/next');
+
+    expect($next->json('data.0.difficulty'))->toBe('medium');
 });
 
 it('does not serve draft or inactive questions', function () {

@@ -12,48 +12,55 @@ use App\Support\PeriodKey;
 /**
  * The single source of truth for points.
  *
- * Points are the ranking currency, and they are awarded under three rules:
+ * A correct answer always earns something, however many attempts it took - but
+ * later attempts earn less. The decay is what keeps the leaderboards honest:
+ * because a retry is always worth less than getting it right first time, nobody
+ * gains by answering wrong on purpose, and because it never reaches zero, a
+ * student who perseveres is still rewarded.
  *
- *  1. Wrong answers score zero. No negative marking - that matches LSS/USS.
- *  2. Only a question's FIRST attempt scores. A question answered wrong and later
- *     answered right earns nothing the second time. Without this, any student
- *     could farm the leaderboards by answering wrong on purpose and correcting,
- *     because wrong questions are re-served by design.
- *  3. A daily cap limits how many answers can score in one day.
+ * A wrong answer earns nothing, and there is no negative marking - that matches
+ * the LSS/USS format.
  *
- * Everything above is configurable in config/quiz.php.
+ * Everything here is configurable in config/quiz.php.
  */
 final class PointsCalculator
 {
     /**
-     * Whether this answer is allowed to score at all.
+     * Whether this answer may earn points at all. The only thing that stops it is
+     * the daily cap, which exists so a marathon session cannot outweigh consistent
+     * daily practice.
      */
-    public function isScorable(User $user, bool $isFirstAttempt): bool
+    public function isScorable(User $user): bool
     {
-        if (config('quiz.scoring.first_attempt_only') && ! $isFirstAttempt) {
-            return false;
-        }
-
         return $this->scoredToday($user) < (int) config('quiz.scoring.daily_cap');
     }
 
     /**
-     * Points for one answer. Zero unless it is both correct and scorable.
+     * Points for one answer.
      *
-     * The speed bonus is judged on `$serverElapsedMs` - the time the SERVER
-     * observed between handing the question out and receiving the answer - never on
-     * the client's own figure. A client that claims it answered in 10ms cannot buy
-     * a bonus it did not earn.
+     * @param  int  $attempt  1 for the first try, 2 for the second, and so on
+     * @param  int  $serverElapsedMs  the window the SERVER observed - never the
+     *                                client's own figure, which cannot be trusted
      */
-    public function points(Question $question, bool $isCorrect, bool $isScored, int $serverElapsedMs): int
-    {
-        if (! $isCorrect || ! $isScored) {
+    public function points(
+        Question $question,
+        bool $isCorrect,
+        bool $isScorable,
+        int $attempt,
+        int $serverElapsedMs,
+    ): int {
+        if (! $isCorrect || ! $isScorable) {
             return (int) config('quiz.scoring.wrong_points', 0);
         }
 
-        $points = $question->pointsValue();
+        $points = (int) round($question->pointsValue() * $this->decay($attempt));
 
-        if ($this->earnsSpeedBonus($serverElapsedMs)) {
+        // A correct answer is worth something no matter how long it took to get there.
+        $points = max($points, (int) config('quiz.scoring.min_points', 1));
+
+        // The speed bonus is first-attempt only: it rewards knowing the answer,
+        // not having seen the question before.
+        if ($attempt === 1 && $this->earnsSpeedBonus($serverElapsedMs)) {
             $points += (int) config('quiz.scoring.speed_bonus.bonus');
         }
 
@@ -61,9 +68,24 @@ final class PointsCalculator
     }
 
     /**
+     * The multiplier for a given attempt. The final configured value repeats, so a
+     * fifth or tenth attempt is worth the same small amount as the fourth rather
+     * than decaying away to nothing.
+     */
+    public function decay(int $attempt): float
+    {
+        /** @var list<float> $decay */
+        $decay = config('quiz.scoring.attempt_decay', [1.0]);
+
+        $index = min(max($attempt, 1), count($decay)) - 1;
+
+        return (float) $decay[$index];
+    }
+
+    /**
      * XP is separate from points: points decide rankings, XP decides levels. XP is
      * awarded for answering at all, so practice always feels like progress even
-     * once the daily scoring cap is hit.
+     * once the daily scoring cap is reached.
      */
     public function xp(bool $isCorrect): int
     {
