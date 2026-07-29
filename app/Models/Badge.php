@@ -34,10 +34,11 @@ final class Badge extends BaseModel
         ];
     }
 
-    /** @return BelongsToMany<User, $this> */
-    public function users(): BelongsToMany
+    /** @return BelongsToMany<Student, $this> */
+    public function students(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withPivot(['progress', 'earned_at']);
+        return $this->belongsToMany(Student::class, 'badge_student')
+            ->withPivot(['progress', 'earned_at']);
     }
 
     /** The number the student has to reach for this badge. */

@@ -16,7 +16,7 @@ beforeEach(function () {
 });
 
 it('derives a category from the class the student is in', function (int $classNumber, string $expected) {
-    $user = User::factory()->student()->inGrade($classNumber)->create();
+    $user = makeStudent($classNumber);
 
     expect($user->examCategory->code)->toBe($expected);
 })->with([
@@ -29,7 +29,7 @@ it('derives a category from the class the student is in', function (int $classNu
 ]);
 
 it('moves a student to the next category when their class changes', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
 
     expect($user->examCategory->code)->toBe('LSS');
 
@@ -39,7 +39,7 @@ it('moves a student to the next category when their class changes', function () 
 });
 
 it('leaves a deliberate category override alone when the class changes', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
 
     // An override is always explicit: the id and the lock are set together, never
     // inferred from the write.
@@ -52,7 +52,7 @@ it('leaves a deliberate category override alone when the class changes', functio
 });
 
 it('keeps the category matching the class while it is unlocked', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
 
     // Writing a category without the lock does not stick - the class still rules.
     $nmms = ExamCategory::query()->where('code', 'NMMS')->first();
@@ -84,7 +84,7 @@ it('resolves overlapping categories by priority order', function () {
 it('ignores inactive categories when deriving', function () {
     ExamCategory::query()->where('code', 'LSS')->first()->deactivate();
 
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
 
     expect($user->exam_category_id)->toBeNull();
 });
@@ -108,13 +108,15 @@ it('lists categories with the classes that define them', function () {
 
 it("honours the student's saved language over the device's Accept-Language", function () {
     // Phones commonly send en-US regardless of what the student chose in the app.
-    $user = User::factory()->student()->inGrade(4)->create(['medium_preference' => 'ml']);
+    $user = makeStudent(4, ['medium_preference' => 'ml']);
 
-    $response = $this->actingAs($user)
-        ->getJson('/api/v1/catalog/exam-categories', ['Accept-Language' => 'en-US,en;q=0.9']);
+    // A student-aware endpoint: the public catalog cannot know who is asking, so
+    // the header wins there and the student's own setting wins here.
+    $response = actingAsStudent($user)
+        ->getJson('/api/v1/catalog/subjects', ['Accept-Language' => 'en-US,en;q=0.9']);
 
-    expect(collect($response->json('data'))->firstWhere('code', 'LSS')['name'])
-        ->toBe('എൽ.എസ്.എസ്');
+    expect(collect($response->json('data'))->firstWhere('code', 'MATHS')['name'])
+        ->toBe('ഗണിതം');
 });
 
 it('creates a category from data alone, with no code change', function () {
@@ -130,7 +132,7 @@ it('creates a category from data alone, with no code change', function () {
         Grade::query()->whereIn('number', [9, 10])->pluck('id'),
     );
 
-    $user = User::factory()->student()->inGrade(9)->create();
+    $user = makeStudent(9);
 
     expect($user->examCategory->code)->toBe('STATE_TALENT');
 });

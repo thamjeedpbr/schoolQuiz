@@ -30,7 +30,7 @@ it cannot be used to discover which accounts exist.
 |---|---|
 | **Content** | Questions, Classes, Subjects, Topics, Exam categories |
 | **Schools** | Schools, States, Districts, Sub districts |
-| **Students** | Students (read-mostly) |
+| **Students** | Students (read-mostly) — children on parent accounts |
 | **Reports** | Leaderboards, Subjects, Schools & districts, Question quality |
 | **Gamification** | Levels, Badges, Rewards |
 
@@ -68,9 +68,12 @@ suspend or restore the account. Points, XP and progress are derived from what th
 actually did and are not editable — editing them would corrupt the leaderboards and the
 audit trail in `question_responses`.
 
+A student here is a *child on an account*, so the list shows the parent's email and
+phone for support, and searching matches either.
+
 ## Reports
 
-All four read `daily_user_stats` or the cached counters on `questions` — never
+All four read `daily_student_stats` or the cached counters on `questions` — never
 `question_responses`, which grows without bound and is the audit trail rather than a
 reporting table.
 

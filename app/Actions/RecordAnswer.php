@@ -9,8 +9,7 @@ use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
 use App\Models\Question;
 use App\Models\QuestionResponse;
-use App\Models\StudentProfile;
-use App\Models\User;
+use App\Models\Student;
 use App\Models\UserQuestionState;
 use App\Models\XpTransaction;
 use App\Services\Grading\GraderFactory;
@@ -48,10 +47,10 @@ final class RecordAnswer
      *     badges_earned: \Illuminate\Support\Collection<int, \App\Models\Badge>,
      * }
      */
-    public function __invoke(User $user, Question $question, array $answer, int $timeTakenMs = 0): array
+    public function __invoke(Student $student, Question $question, array $answer, int $timeTakenMs = 0): array
     {
         $state = UserQuestionState::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('question_id', $question->id)
             ->first();
 
@@ -64,7 +63,7 @@ final class RecordAnswer
         // 1 for the first try, 2 for the second, and so on. A correct answer scores
         // on any attempt, but worth less each time.
         $attempt = $state->attempts + 1;
-        $isScored = $result->isCorrect && $this->points->isScorable($user);
+        $isScored = $result->isCorrect && $this->points->isScorable($student);
 
         // Two different numbers, deliberately. The server-measured window is the
         // only one scoring may look at; the client's figure is kept for analytics
@@ -79,21 +78,21 @@ final class RecordAnswer
         // so a student can never end up with points but no progress, or a badge
         // awarded against a response that was rolled back.
         $outcome = DB::transaction(function () use (
-            $user, $question, $state, $result, $attempt, $isScored, $points, $xp, $timeTakenMs
+            $student, $question, $state, $result, $attempt, $isScored, $points, $xp, $timeTakenMs
         ): array {
             $response = $this->writeResponse(
-                $user, $question, $result->normalisedAnswer, $result->isCorrect,
+                $student, $question, $result->normalisedAnswer, $result->isCorrect,
                 $attempt, $isScored, $points, $xp, $timeTakenMs,
             );
 
-            $this->updateStates($user, $question, $state, $result->isCorrect);
-            $this->awardXp($user, $response, $xp);
+            $this->updateStates($student, $question, $state, $result->isCorrect);
+            $this->awardXp($student, $response, $xp);
 
-            $profile = $this->updateProfile($user, $result->isCorrect, $points, $xp, $timeTakenMs);
+            $this->updateCounters($student, $result->isCorrect, $points, $xp, $timeTakenMs);
             $this->updateQuestionStats($question, $result->isCorrect, $timeTakenMs);
 
-            ($this->updateProgress)($user, $question, $result->isCorrect);
-            ($this->updateStreak)($profile);
+            ($this->updateProgress)($student, $question, $result->isCorrect);
+            ($this->updateStreak)($student);
 
             // Keeps the daily board live rather than waiting for a nightly pass.
             ($this->rollupDailyStats)($response);
@@ -102,8 +101,8 @@ final class RecordAnswer
             // streak this answer just moved.
             return [
                 'response' => $response,
-                'level_up' => ($this->recalculateLevel)($profile),
-                'badges_earned' => ($this->evaluateBadges)($user),
+                'level_up' => ($this->recalculateLevel)($student),
+                'badges_earned' => ($this->evaluateBadges)($student),
             ];
         });
 
@@ -143,7 +142,7 @@ final class RecordAnswer
      * @param  array<string, mixed>  $answer
      */
     private function writeResponse(
-        User $user,
+        Student $student,
         Question $question,
         array $answer,
         bool $isCorrect,
@@ -154,7 +153,7 @@ final class RecordAnswer
         int $timeTakenMs,
     ): QuestionResponse {
         return QuestionResponse::query()->create([
-            'user_id' => $user->id,
+            'student_id' => $student->id,
             'question_id' => $question->id,
             'grade_id' => $question->grade_id,
             'subject_id' => $question->subject_id,
@@ -170,12 +169,12 @@ final class RecordAnswer
             'attempt_number' => $attempt,
             'is_scored' => $isScored,
 
-            'user_grade_id' => $user->grade_id,
-            'exam_category_id' => $user->exam_category_id,
-            'school_id' => $user->school_id,
-            'sub_district_id' => $user->sub_district_id,
-            'district_id' => $user->district_id,
-            'state_id' => $user->state_id,
+            'student_grade_id' => $student->grade_id,
+            'exam_category_id' => $student->exam_category_id,
+            'school_id' => $student->school_id,
+            'sub_district_id' => $student->sub_district_id,
+            'district_id' => $student->district_id,
+            'state_id' => $student->state_id,
 
             'answered_at' => now(),
         ]);
@@ -185,7 +184,7 @@ final class RecordAnswer
      * Updates the state for every question in the translation group, so answering
      * the Malayalam version also retires the English one.
      */
-    private function updateStates(User $user, Question $question, UserQuestionState $state, bool $isCorrect): void
+    private function updateStates(Student $student, Question $question, UserQuestionState $state, bool $isCorrect): void
     {
         $now = CarbonImmutable::now();
         $attempts = $state->attempts + 1;
@@ -206,7 +205,7 @@ final class RecordAnswer
             $isAnswered = $questionId === $question->id;
 
             UserQuestionState::query()->updateOrCreate(
-                ['user_id' => $user->id, 'question_id' => $questionId],
+                ['student_id' => $student->id, 'question_id' => $questionId],
                 [
                     ...$shared,
                     'served_at' => null,
@@ -219,14 +218,14 @@ final class RecordAnswer
         }
     }
 
-    private function awardXp(User $user, QuestionResponse $response, int $xp): void
+    private function awardXp(Student $student, QuestionResponse $response, int $xp): void
     {
         if ($xp === 0) {
             return;
         }
 
         XpTransaction::query()->create([
-            'user_id' => $user->id,
+            'student_id' => $student->id,
             'amount' => $xp,
             'reason' => 'answer',
             'source_type' => $response->getMorphClass(),
@@ -234,25 +233,23 @@ final class RecordAnswer
         ]);
     }
 
-    private function updateProfile(User $user, bool $isCorrect, int $points, int $xp, int $timeTakenMs): StudentProfile
+    /** The cached counters on the student row, which the profile screen reads. */
+    private function updateCounters(Student $student, bool $isCorrect, int $points, int $xp, int $timeTakenMs): void
     {
-        $profile = $user->profile()->firstOrCreate([]);
+        $student->increment('total_answered');
+        $student->increment($isCorrect ? 'total_correct' : 'total_wrong');
+        $student->increment('points_total', $points);
+        $student->increment('xp_total', $xp);
+        $student->increment('total_time_ms', $timeTakenMs);
 
-        $profile->increment('total_answered');
-        $profile->increment($isCorrect ? 'total_correct' : 'total_wrong');
-        $profile->increment('points_total', $points);
-        $profile->increment('xp_total', $xp);
-        $profile->increment('total_time_ms', $timeTakenMs);
+        $student->refresh();
 
-        $profile->refresh();
-
-        $profile->forceFill([
-            'accuracy' => $profile->total_answered > 0
-                ? round($profile->total_correct / $profile->total_answered * 100, 2)
+        $student->forceFill([
+            'accuracy' => $student->total_answered > 0
+                ? round($student->total_correct / $student->total_answered * 100, 2)
                 : 0,
+            'last_active_at' => now(),
         ])->save();
-
-        return $profile;
     }
 
     /** Cached counters that power the admin question-quality report. */

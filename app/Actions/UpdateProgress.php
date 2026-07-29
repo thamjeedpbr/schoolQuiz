@@ -6,7 +6,7 @@ namespace App\Actions;
 
 use App\Enums\Difficulty;
 use App\Models\Question;
-use App\Models\User;
+use App\Models\Student;
 use App\Models\UserSubjectProgress;
 use App\Models\UserTopicProgress;
 
@@ -20,16 +20,16 @@ use App\Models\UserTopicProgress;
  */
 final class UpdateProgress
 {
-    public function __invoke(User $user, Question $question, bool $isCorrect): void
+    public function __invoke(Student $student, Question $question, bool $isCorrect): void
     {
-        $this->updateSubject($user, $question, $isCorrect);
-        $this->updateTopic($user, $question, $isCorrect);
+        $this->updateSubject($student, $question, $isCorrect);
+        $this->updateTopic($student, $question, $isCorrect);
     }
 
-    private function updateSubject(User $user, Question $question, bool $isCorrect): void
+    private function updateSubject(Student $student, Question $question, bool $isCorrect): void
     {
         $progress = UserSubjectProgress::query()->firstOrCreate([
-            'user_id' => $user->id,
+            'student_id' => $student->id,
             'subject_id' => $question->subject_id,
         ]);
 
@@ -54,14 +54,14 @@ final class UpdateProgress
         $progress->save();
     }
 
-    private function updateTopic(User $user, Question $question, bool $isCorrect): void
+    private function updateTopic(Student $student, Question $question, bool $isCorrect): void
     {
         if ($question->topic_id === null) {
             return;
         }
 
         $progress = UserTopicProgress::query()->firstOrCreate([
-            'user_id' => $user->id,
+            'student_id' => $student->id,
             'topic_id' => $question->topic_id,
         ]);
 

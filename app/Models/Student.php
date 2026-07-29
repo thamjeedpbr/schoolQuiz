@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\Medium;
+use App\Enums\UserStatus;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A child studying under an account.
+ *
+ * One login can hold several students - a parent with three children, or an older
+ * student with just themselves. Everything about learning belongs here, never to
+ * the account: class, school, medium, exam category, points, XP, answers and every
+ * ranking. The account holds credentials and nothing else.
+ *
+ * The counters on this row are caches. All of them can be rebuilt from
+ * question_responses and xp_transactions; they exist so the profile screen is one
+ * row read rather than an aggregate.
+ *
+ * @property int $id
+ * @property Medium $medium_preference
+ * @property UserStatus $status
+ * @property bool $exam_category_locked
+ * @property bool $is_default
+ * @property int $points_total
+ * @property int $xp_total
+ * @property int $level
+ * @property int $coins
+ * @property int $streak_current
+ * @property int $streak_best
+ * @property int $total_answered
+ * @property int $total_correct
+ * @property int $total_wrong
+ * @property int $total_time_ms
+ * @property float|string $accuracy
+ * @property \Carbon\CarbonImmutable|null $last_activity_date
+ * @property \Carbon\CarbonImmutable|null $dob
+ */
+final class Student extends BaseModel
+{
+    protected $fillable = [
+        'user_id', 'name', 'grade_id', 'school_id', 'school_name_other',
+        'sub_district_id', 'district_id', 'state_id',
+        'exam_category_id', 'exam_category_locked',
+        'medium_preference', 'dob', 'gender', 'avatar', 'status', 'is_default',
+    ];
+
+    /**
+     * Declared so a freshly created student carries these in memory too - observers
+     * and resources must never read an attribute the insert has not returned.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'exam_category_locked' => false,
+        'medium_preference' => 'ml',
+        'status' => 'active',
+        'is_default' => false,
+        'points_total' => 0,
+        'xp_total' => 0,
+        'level' => 1,
+        'stars' => 0,
+        'coins' => 0,
+        'streak_current' => 0,
+        'streak_best' => 0,
+        'total_answered' => 0,
+        'total_correct' => 0,
+        'total_wrong' => 0,
+        'total_time_ms' => 0,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'medium_preference' => Medium::class,
+            'status' => UserStatus::class,
+            'exam_category_locked' => 'boolean',
+            'is_default' => 'boolean',
+            'dob' => 'date',
+            'last_activity_date' => 'date',
+            'last_daily_reward_at' => 'datetime',
+            'last_active_at' => 'datetime',
+            'points_total' => 'integer',
+            'xp_total' => 'integer',
+            'level' => 'integer',
+            'stars' => 'integer',
+            'coins' => 'integer',
+            'streak_current' => 'integer',
+            'streak_best' => 'integer',
+            'total_answered' => 'integer',
+            'total_correct' => 'integer',
+            'total_wrong' => 'integer',
+            'total_time_ms' => 'integer',
+            'accuracy' => 'decimal:2',
+        ];
+    }
+
+    /** The account this student belongs to. */
+    /** @return BelongsTo<User, $this> */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** @return BelongsTo<Grade, $this> */
+    public function grade(): BelongsTo
+    {
+        return $this->belongsTo(Grade::class);
+    }
+
+    /** @return BelongsTo<School, $this> */
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
+
+    /** @return BelongsTo<SubDistrict, $this> */
+    public function subDistrict(): BelongsTo
+    {
+        return $this->belongsTo(SubDistrict::class);
+    }
+
+    /** @return BelongsTo<District, $this> */
+    public function district(): BelongsTo
+    {
+        return $this->belongsTo(District::class);
+    }
+
+    /** @return BelongsTo<State, $this> */
+    public function state(): BelongsTo
+    {
+        return $this->belongsTo(State::class);
+    }
+
+    /** @return BelongsTo<ExamCategory, $this> */
+    public function examCategory(): BelongsTo
+    {
+        return $this->belongsTo(ExamCategory::class);
+    }
+
+    /** @return HasMany<QuestionResponse, $this> */
+    public function responses(): HasMany
+    {
+        return $this->hasMany(QuestionResponse::class);
+    }
+
+    /** @return HasMany<UserQuestionState, $this> */
+    public function questionStates(): HasMany
+    {
+        return $this->hasMany(UserQuestionState::class);
+    }
+
+    /**
+     * Pivot casts are declared here because they are not inherited from the model:
+     * without them earned_at arrives as a raw string.
+     *
+     * @return BelongsToMany<Badge, $this>
+     */
+    public function badges(): BelongsToMany
+    {
+        return $this->belongsToMany(Badge::class, 'badge_student')
+            ->withPivot(['progress', 'earned_at'])
+            ->withCasts(['earned_at' => 'datetime', 'progress' => 'integer'])
+            ->withTimestamps();
+    }
+
+    /** @return HasMany<RewardClaim, $this> */
+    public function rewardClaims(): HasMany
+    {
+        return $this->hasMany(RewardClaim::class);
+    }
+
+    /**
+     * The school this student attends, however it was recorded - one picked from
+     * the master list, or a name typed because theirs was not listed.
+     */
+    public function schoolLabel(): ?string
+    {
+        return $this->school_id !== null
+            ? $this->school->name_en
+            : $this->school_name_other;
+    }
+}

@@ -24,10 +24,10 @@ pest()->extend(TestCase::class)->in('Unit');
  * wants to answer a particular question has to ask for it. Returns false if the
  * question never comes up, which usually means it is not eligible.
  */
-function serveUntil(App\Models\User $user, App\Models\Question $question, int $tries = 25): bool
+function serveUntil(App\Models\Student $student, App\Models\Question $question, int $tries = 25): bool
 {
     for ($i = 0; $i < $tries; $i++) {
-        $response = test()->actingAs($user)->getJson('/api/v1/feed/next');
+        $response = actingAsStudent($student)->getJson('/api/v1/feed/next');
 
         if ($response->status() !== 200) {
             return false;
@@ -39,6 +39,38 @@ function serveUntil(App\Models\User $user, App\Models\Question $question, int $t
     }
 
     return false;
+}
+
+/**
+ * Make a student on a brand-new account - the common case in tests.
+ */
+function makeStudent(int $classNumber = 4, array $attributes = []): App\Models\Student
+{
+    $account = App\Models\User::factory()->create();
+    $account->assignRole('student');
+
+    return App\Models\Student::factory()
+        ->forAccount($account)
+        ->inGrade($classNumber)
+        ->create($attributes);
+}
+
+/**
+ * Act as a student, using a token bound to them.
+ *
+ * Tests go through a real token rather than actingAs() because the student is
+ * carried BY the token - that binding is the thing under test.
+ */
+function actingAsStudent(App\Models\Student $student): Tests\TestCase
+{
+    $token = app(App\Actions\IssueStudentToken::class)($student->account, $student);
+
+    // The guard caches the resolved user for the lifetime of the test container,
+    // so switching student mid-test would otherwise keep the previous one.
+    // Production gets a fresh container per request.
+    app('auth')->forgetGuards();
+
+    return test()->withHeader('Authorization', "Bearer {$token}");
 }
 
 /*

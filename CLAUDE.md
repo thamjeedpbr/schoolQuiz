@@ -19,6 +19,20 @@ They share models, Actions and validation, and nothing else.
 
 Full design: [`docs/`](docs/) — start with [`docs/architecture.md`](docs/architecture.md).
 
+## An account is not a student
+
+One login (`users`) holds one or more `students`. **Everything about learning belongs
+to the student** — class, school, medium, exam category, answers, points, streaks,
+badges and every ranking. The account holds credentials and nothing else.
+
+Which student a request acts as comes from the **token**
+(`personal_access_tokens.student_id`, read via `Support\CurrentStudent`), never from a
+header or request body. That is what makes it impossible for one child's credential to
+touch a sibling's data, and why only `StudentController` checks ownership.
+
+Registration always creates exactly one student. `NO_STUDENT_SELECTED` means an
+account-level token hit an endpoint that acts for a child.
+
 ## The one thing to understand first
 
 **There are no quizzes.** No quiz, level, paper or attempt entity exists. There is a
@@ -26,6 +40,7 @@ single question bank and a continuous feed:
 
 - Questions are tagged `grade + subject + difficulty + type + status`.
 - A student in grade *N* is served questions from **all grades ≤ N**.
+- A question retired for one child is still served to a sibling who has not seen it.
 - The feed hands out **one question at a time**; the student answers, sees the result,
   then asks for the next. Questions come from the student's current difficulty band,
   easy → hard.
@@ -103,6 +118,7 @@ docs/            design documentation (read before changing schema or feed logic
 
 ```bash
 php artisan test                    # Pest — the primary gate
+php artisan migrate:fresh --seed    # rebuilds, and creates admin@schoolquiz.test / admin1234
 npm run build                       # admin panel styles (Tailwind via Vite)
 php artisan migrate:fresh --seed    # rebuild local DB with demo data
 vendor/bin/phpstan analyse          # Larastan level 6, must stay clean
@@ -131,6 +147,8 @@ it. The tests that must never be deleted or weakened:
 - the feed payload contains no `is_correct` / `explanation` keys
 - wrong-then-right earns less than right-first-time
 - the envelope-consistency sweep across every registered `api/v1` route
+- two children on one account keep separate answers, points, streaks and mediums
+- a token for one child cannot read or write another child's data
 - the incremental daily rollup equals a full recomputation from `question_responses`
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")

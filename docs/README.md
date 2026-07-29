@@ -13,6 +13,7 @@ this repo** at `/admin` — server-rendered, session auth, no SPA.
 |---|---|
 | [architecture.md](architecture.md) | Layers, folder layout, packages, server-authority rules |
 | [conventions.md](conventions.md) | Response envelope, base classes, sanitisers, reusable traits |
+| [accounts-and-students.md](accounts-and-students.md) | One login, several children: how the split works |
 | [admin-panel.md](admin-panel.md) | The Blade admin panel: screens, workflow, how it is built |
 | [database.md](database.md) | Every table, column, index and relationship |
 | [feed-engine.md](feed-engine.md) | How questions are selected, repeated and retired |
@@ -42,5 +43,14 @@ php artisan migrate --seed
 npm install && npm run build      # admin panel styles
 php artisan test
 ```
+
+The seeder creates an administrator for the Blade panel at `/admin`:
+
+```
+admin@schoolquiz.test / admin1234
+```
+
+Override with `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` in `.env`, and
+**change the password before this is reachable from anywhere real.**
 
 Served by Herd at `http://schoolquiz.test`. API docs (Scribe) at `/docs`.

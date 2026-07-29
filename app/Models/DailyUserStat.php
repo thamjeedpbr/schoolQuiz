@@ -22,10 +22,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class DailyUserStat extends BaseModel
 {
+    protected $table = 'daily_student_stats';
+
     protected $fillable = [
-        'user_id', 'stat_date', 'subject_id',
+        'student_id', 'stat_date', 'subject_id',
         'points', 'answered', 'correct', 'wrong', 'time_spent_ms',
-        'user_grade_id', 'exam_category_id', 'school_id',
+        'student_grade_id', 'exam_category_id', 'school_id',
         'sub_district_id', 'district_id', 'state_id',
     ];
 
@@ -41,9 +43,9 @@ final class DailyUserStat extends BaseModel
         ];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Student::class);
     }
 }

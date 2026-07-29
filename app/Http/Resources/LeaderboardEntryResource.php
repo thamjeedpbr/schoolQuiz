@@ -17,9 +17,9 @@ final class LeaderboardEntryResource extends BaseApiResource
             'answered' => $this->resource->answered,
             'correct' => $this->resource->correct,
             'accuracy' => (float) $this->resource->accuracy,
-            'student' => new StudentSummaryResource($this->whenLoaded('user')),
+            'student' => new StudentSummaryResource($this->whenLoaded('student')),
             // Lets the app highlight the row without comparing ids itself.
-            'is_me' => $this->resource->user_id === $request->user()?->id,
+            'is_me' => $this->resource->student_id === \App\Support\CurrentStudent::tryFrom($request)?->id,
         ];
     }
 }

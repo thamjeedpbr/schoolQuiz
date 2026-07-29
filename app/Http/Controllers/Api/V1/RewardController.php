@@ -8,6 +8,7 @@ use App\Actions\ClaimDailyReward;
 use App\Enums\RewardType;
 use App\Http\Resources\RewardResource;
 use App\Models\Reward;
+use App\Support\CurrentStudent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,9 +17,8 @@ final class RewardController extends BaseController
     /** The daily-login cycle, with today's position and whether it is still unclaimed. */
     public function index(Request $request, ClaimDailyReward $claim): JsonResponse
     {
-        $user = $request->user();
-        $profile = $user->profile()->firstOrCreate([]);
-        $streakDay = max(1, $profile->streak_current);
+        $student = CurrentStudent::from($request);
+        $streakDay = max(1, $student->streak_current);
 
         $cycle = Reward::query()
             ->where('type', RewardType::DailyLogin)
@@ -29,23 +29,25 @@ final class RewardController extends BaseController
         return $this->ok([
             'streak_day' => $streakDay,
             'today' => new RewardResource(Reward::forStreakDay($streakDay)),
-            'available' => $claim->isAvailable($user),
+            'available' => $claim->isAvailable($student),
             'cycle' => RewardResource::collection($cycle),
         ]);
     }
 
     public function claimDaily(Request $request, ClaimDailyReward $claim): JsonResponse
     {
-        ['reward' => $reward, 'payload' => $payload, 'level_up' => $levelUp] = $claim($request->user());
+        $student = CurrentStudent::from($request);
 
-        $profile = $request->user()->profile->fresh();
+        ['reward' => $reward, 'payload' => $payload, 'level_up' => $levelUp] = $claim($student);
+
+        $student->refresh();
 
         return $this->ok([
             'reward' => new RewardResource($reward),
             'granted' => $payload,
             'level_up' => $levelUp,
-            'xp_total' => $profile->xp_total,
-            'coins' => $profile->coins,
+            'xp_total' => $student->xp_total,
+            'coins' => $student->coins,
         ], 'Reward claimed.');
     }
 }

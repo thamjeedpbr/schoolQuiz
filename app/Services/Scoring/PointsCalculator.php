@@ -6,7 +6,7 @@ namespace App\Services\Scoring;
 
 use App\Models\Question;
 use App\Models\QuestionResponse;
-use App\Models\User;
+use App\Models\Student;
 use App\Support\PeriodKey;
 
 /**
@@ -30,9 +30,9 @@ final class PointsCalculator
      * the daily cap, which exists so a marathon session cannot outweigh consistent
      * daily practice.
      */
-    public function isScorable(User $user): bool
+    public function isScorable(Student $student): bool
     {
-        return $this->scoredToday($user) < (int) config('quiz.scoring.daily_cap');
+        return $this->scoredToday($student) < (int) config('quiz.scoring.daily_cap');
     }
 
     /**
@@ -92,10 +92,10 @@ final class PointsCalculator
         return (int) config($isCorrect ? 'quiz.xp.correct' : 'quiz.xp.wrong');
     }
 
-    public function scoredToday(User $user): int
+    public function scoredToday(Student $student): int
     {
         return QuestionResponse::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('is_scored', true)
             ->whereDate('answered_at', PeriodKey::day())
             ->count();

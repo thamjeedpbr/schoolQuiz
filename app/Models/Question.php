@@ -82,7 +82,7 @@ final class Question extends BaseModel
      *
      * @return HasMany<UserQuestionState, $this>
      */
-    public function userStates(): HasMany
+    public function studentStates(): HasMany
     {
         return $this->hasMany(UserQuestionState::class);
     }

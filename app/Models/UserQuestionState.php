@@ -24,8 +24,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class UserQuestionState extends BaseModel
 {
+    protected $table = 'student_question_states';
+
     protected $fillable = [
-        'user_id', 'question_id', 'status', 'attempts', 'wrong_attempts',
+        'student_id', 'question_id', 'status', 'attempts', 'wrong_attempts',
         'served_at', 'first_answered_at', 'last_answered_at', 'next_review_at', 'retired_at',
     ];
 
@@ -49,10 +51,10 @@ final class UserQuestionState extends BaseModel
         ];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Student::class);
     }
 
     /** @return BelongsTo<Question, $this> */

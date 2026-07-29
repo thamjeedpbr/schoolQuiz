@@ -10,7 +10,8 @@ use App\Http\Resources\LeaderboardEntryResource;
 use App\Http\Resources\StudentSummaryResource;
 use App\Models\LeaderboardEntry;
 use App\Models\TopperAward;
-use App\Models\User;
+use App\Models\Student;
+use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\Validation\Rule;
 
 final class LeaderboardController extends BaseController
 {
-    private const STUDENT_RELATIONS = ['user.grade', 'user.school', 'user.examCategory'];
+    private const STUDENT_RELATIONS = ['student.grade', 'student.school', 'student.examCategory'];
 
     /**
      * One board. Scope decides who a student is ranked against; subject, exam
@@ -38,11 +39,11 @@ final class LeaderboardController extends BaseController
             'grade_id' => ['nullable', 'integer'],
         ]);
 
-        $user = $request->user();
+        $student = CurrentStudent::from($request);
         $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::Overall;
         $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
 
-        $scopeId = $request->integer('scope_id') ?: $this->scopeIdFor($user, $scope);
+        $scopeId = $request->integer('scope_id') ?: $this->scopeIdFor($student, $scope);
 
         if ($scope !== RankScope::Overall && $scopeId === 0) {
             // e.g. a school board for a student who never picked a school.
@@ -81,7 +82,7 @@ final class LeaderboardController extends BaseController
             'exam_category_id' => ['nullable', 'integer'],
         ]);
 
-        $user = $request->user();
+        $student = CurrentStudent::from($request);
         $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
         $periodKey = PeriodKey::for($period);
         $subjectId = $request->integer('subject_id');
@@ -90,7 +91,7 @@ final class LeaderboardController extends BaseController
         $ranks = [];
 
         foreach (RankScope::cases() as $scope) {
-            $scopeId = $this->scopeIdFor($user, $scope);
+            $scopeId = $this->scopeIdFor($student, $scope);
 
             if ($scope !== RankScope::Overall && $scopeId === 0) {
                 $ranks[$scope->value] = null;   // not part of this board
@@ -100,7 +101,7 @@ final class LeaderboardController extends BaseController
 
             $entry = LeaderboardEntry::query()
                 ->board($scope, $period, $periodKey, $scopeId, $examCategoryId, $subjectId)
-                ->where('user_id', $user->id)
+                ->where('student_id', $student->id)
                 ->first();
 
             $ranks[$scope->value] = $entry === null ? null : [
@@ -134,13 +135,13 @@ final class LeaderboardController extends BaseController
             'exam_category_id' => ['nullable', 'integer'],
         ]);
 
-        $user = $request->user();
+        $student = CurrentStudent::from($request);
         $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::Overall;
         $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Monthly;
 
         $toppers = TopperAward::query()
             ->where('scope', $scope)
-            ->where('scope_id', $request->integer('scope_id') ?: $this->scopeIdFor($user, $scope))
+            ->where('scope_id', $request->integer('scope_id') ?: $this->scopeIdFor($student, $scope))
             ->where('period', $period)
             ->where('subject_id', $request->integer('subject_id'))
             ->where('exam_category_id', $request->integer('exam_category_id'))
@@ -149,7 +150,7 @@ final class LeaderboardController extends BaseController
                 fn ($q) => $q->where('period_key', $request->string('period_key')),
                 fn ($q) => $q->where('period_key', $this->lastClosedKey($period)),
             )
-            ->with(['user.grade', 'user.school', 'user.examCategory'])
+            ->with(['student.grade', 'student.school', 'student.examCategory'])
             ->orderBy('rank')
             ->limit((int) config('quiz.ranking.topper_count'))
             ->get();
@@ -161,21 +162,21 @@ final class LeaderboardController extends BaseController
                 'rank' => $award->rank,
                 'points' => $award->points,
                 'period_key' => $award->period_key,
-                'student' => new StudentSummaryResource($award->user),
+                'student' => new StudentSummaryResource($award->student),
             ]),
         ]);
     }
 
     /** Which school, district and so on this student belongs to for a given scope. */
-    private function scopeIdFor(User $user, RankScope $scope): int
+    private function scopeIdFor(Student $student, RankScope $scope): int
     {
         return match ($scope) {
             RankScope::Overall => 0,
-            RankScope::Grade => (int) $user->grade_id,
-            RankScope::School => (int) $user->school_id,
-            RankScope::SubDistrict => (int) $user->sub_district_id,
-            RankScope::District => (int) $user->district_id,
-            RankScope::State => (int) $user->state_id,
+            RankScope::Grade => (int) $student->grade_id,
+            RankScope::School => (int) $student->school_id,
+            RankScope::SubDistrict => (int) $student->sub_district_id,
+            RankScope::District => (int) $student->district_id,
+            RankScope::State => (int) $student->state_id,
         };
     }
 

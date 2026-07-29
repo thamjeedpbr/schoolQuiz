@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Resolves which language translatable content should be rendered in.
  *
- * Order: the student's medium_preference -> Accept-Language -> fallback.
+ * Order: the current student's medium_preference -> Accept-Language -> fallback.
  *
  * The profile setting deliberately outranks the header: medium_preference is an
  * explicit in-app choice, while Accept-Language is usually just the device default
@@ -41,13 +40,13 @@ final class Locale
      */
     public static function current(): string
     {
-        // getAttribute() rather than ->medium_preference so this stays honest for
-        // guests and for any authenticatable that does not carry the column.
-        $preference = Auth::user()?->getAttribute('medium_preference');
-        $preference = is_object($preference) ? $preference->value : $preference;
+        // The medium belongs to the STUDENT, not the account: two children on one
+        // login can study in different languages, so the answer comes from whichever
+        // child the token is acting as.
+        $preference = CurrentStudent::tryFrom(request())?->medium_preference?->value;
 
         if (self::isSupported($preference)) {
-            return (string) $preference;
+            return $preference;
         }
 
         $header = request()->header('Accept-Language');

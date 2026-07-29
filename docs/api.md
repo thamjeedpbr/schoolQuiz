@@ -5,17 +5,23 @@ Base path `/api/v1`. All responses use the envelope described in
 `/docs` once the app is running.
 
 Auth is **Sanctum bearer tokens**: `Authorization: Bearer <token>`.
-Language: send `Accept-Language: ml` or `en`; otherwise the user's `medium_preference`
-applies, falling back to `ml`.
+
+**An account is not a student.** One login holds one or more children, and the token
+carries which child it acts as — see
+[accounts-and-students.md](accounts-and-students.md). Login returns a token already
+bound to the default student, so a single-child account needs no extra step.
+
+Language: the current student's `medium_preference` wins; `Accept-Language` applies
+where no student is known (the public catalog), falling back to `ml`.
 
 ## Public
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/auth/register` | name, password, grade_id, optional email/phone, optional `school_id` **or** `school_name_other`, optional `medium_preference` (`ml` / `en`, defaults `ml`) |
+| POST | `/auth/register` | creates the account **and its first student**: name, password, grade_id, optional email/phone, optional `student_name` (the child, when it differs), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
 | POST | `/auth/login` | email or phone + password → token |
 | POST | `/auth/logout` | revokes the current token |
-| GET | `/auth/me` | current user + profile |
+| GET | `/auth/me` | the account with all its students |
 | POST | `/auth/forgot-password`, `/auth/reset-password` | |
 | GET | `/catalog/grades` | |
 | GET | `/catalog/exam-categories` | LSS / USS / NMMS with the classes that define each |
@@ -32,7 +38,7 @@ School is **optional** at registration — a student may send neither `school_id
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/catalog/subjects` | subjects across grades 1…my grade |
+| GET | `/catalog/subjects` | **authenticated** — subjects across classes 1…the current student's class, in their medium |
 | GET | `/feed/next?subject_id=` | **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
 | GET | `/me/progress` | points, XP, level (with `xp_to_next` for the bar), streak, totals, per-subject mastery |
@@ -40,7 +46,17 @@ School is **optional** at registration — a student may send neither `school_id
 | GET | `/me/review` | wrong questions due for re-practice |
 | GET | `/me/badges` | every badge with `progress` / `target` / `percent`, earned or not |
 | GET | `/me/rank?period=&subject_id=&exam_category_id=` | rank, points and `out_of` for **every** scope in one call; `null` for scopes the student is not part of |
-| PATCH | `/me/profile` | change class, school, medium, or exam category. Setting `exam_category_id` locks it; sending `null` returns to automatic derivation from the class |
+| — | *profile edits moved* | use `PATCH /students/{id}` — class, school, medium and exam category belong to the child |
+
+### Students on the account
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/students` | every child with progress — the family dashboard |
+| POST | `/students` | add a child |
+| GET · PATCH · DELETE | `/students/{id}` | one child; delete refuses the last (`LAST_STUDENT`) |
+| POST | `/students/{id}/token` | switch child — returns a token bound to them |
+| POST | `/students/{id}/default` | which child the app opens on |
 | GET | `/leaderboards?scope=&period=&subject_id=&exam_category_id=&scope_id=` | Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope |
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
@@ -108,4 +124,6 @@ rejected rather than silently ignored.
 | `DAILY_LIMIT_REACHED` | 429 | daily scored-answer cap hit; answers still record, points do not |
 | `REWARD_ALREADY_CLAIMED` | 409 | |
 | `SCOPE_NOT_AVAILABLE` | 404 | asked for a school/district board without belonging to one |
+| `NO_STUDENT_SELECTED` | 409 | an account-level token hit an endpoint that acts for a child — call `POST /students/{id}/token` |
+| `LAST_STUDENT` | 422 | cannot remove an account's only student |
 | `SERVER_ERROR` | 500 | |

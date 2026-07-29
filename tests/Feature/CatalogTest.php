@@ -40,15 +40,15 @@ it('cascades states to districts to sub-districts', function () {
 
 it('gives a student the subjects for their class and every class below it', function () {
     // EVS stops after class 4; Basic Science starts at class 5.
-    $classThree = User::factory()->student()->inGrade(3)->create();
-    $classSix = User::factory()->student()->inGrade(6)->create();
+    $classThree = makeStudent(3);
+    $classSix = makeStudent(6);
 
     $forClassThree = collect(
-        $this->actingAs($classThree)->getJson('/api/v1/catalog/subjects')->json('data')
+        actingAsStudent($classThree)->getJson('/api/v1/catalog/subjects')->json('data')
     )->pluck('code');
 
     $forClassSix = collect(
-        $this->actingAs($classSix)->getJson('/api/v1/catalog/subjects')->json('data')
+        actingAsStudent($classSix)->getJson('/api/v1/catalog/subjects')->json('data')
     )->pluck('code');
 
     expect($forClassThree)->toContain('EVS')

@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Ranking is three layers, never a live scan of question_responses:
  *
- *   question_responses  --(upsert on each scored answer)-->  daily_user_stats
- *   daily_user_stats    --(scheduled window-function pass)-->  leaderboard_entries
+ *   question_responses  --(upsert on each scored answer)-->  daily_student_stats
+ *   daily_student_stats    --(scheduled window-function pass)-->  leaderboard_entries
  *   leaderboard_entries --(when a period closes)----------->  topper_awards
  *
  * Every "not applicable" column uses 0 rather than NULL, because MySQL unique
@@ -21,9 +21,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('daily_user_stats', function (Blueprint $table): void {
+        Schema::create('daily_student_stats', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->date('stat_date');
             // 0 means "all subjects" - every day has both per-subject rows and one
             // combined row, so a board can be built without summing on the fly.
@@ -37,7 +37,7 @@ return new class extends Migration
 
             // The student's grouping, denormalised so every scope is a single-table
             // GROUP BY with no joins. 0 where the student has no school.
-            $table->unsignedBigInteger('user_grade_id')->default(0);
+            $table->unsignedBigInteger('student_grade_id')->default(0);
             $table->unsignedBigInteger('exam_category_id')->default(0);
             $table->unsignedBigInteger('school_id')->default(0);
             $table->unsignedBigInteger('sub_district_id')->default(0);
@@ -46,10 +46,10 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->unique(['user_id', 'stat_date', 'subject_id']);
+            $table->unique(['student_id', 'stat_date', 'subject_id']);
             $table->index(['stat_date', 'subject_id', 'school_id']);
             $table->index(['stat_date', 'subject_id', 'district_id']);
-            $table->index(['stat_date', 'subject_id', 'user_grade_id']);
+            $table->index(['stat_date', 'subject_id', 'student_grade_id']);
             $table->index(['stat_date', 'subject_id', 'exam_category_id']);
         });
 
@@ -68,7 +68,7 @@ return new class extends Migration
             $table->enum('period', ['daily', 'weekly', 'monthly', 'yearly', 'all_time']);
             $table->string('period_key', 12);                        // 2026-W31, 2026-07, ALL
 
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('points')->default(0);
             $table->unsignedInteger('answered')->default(0);
             $table->unsignedInteger('correct')->default(0);
@@ -77,14 +77,14 @@ return new class extends Migration
             $table->timestamp('computed_at')->nullable();
 
             $table->unique(
-                ['scope', 'scope_id', 'exam_category_id', 'subject_id', 'grade_id', 'period', 'period_key', 'user_id'],
+                ['scope', 'scope_id', 'exam_category_id', 'subject_id', 'grade_id', 'period', 'period_key', 'student_id'],
                 'leaderboard_unique',
             );
             $table->index(
                 ['scope', 'scope_id', 'exam_category_id', 'subject_id', 'grade_id', 'period', 'period_key', 'rank'],
                 'leaderboard_read',
             );
-            $table->index(['user_id', 'period', 'period_key']);
+            $table->index(['student_id', 'period', 'period_key']);
         });
 
         Schema::create('topper_awards', function (Blueprint $table): void {
@@ -99,7 +99,7 @@ return new class extends Migration
             $table->enum('period', ['daily', 'weekly', 'monthly', 'yearly', 'all_time']);
             $table->string('period_key', 12);
 
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('rank');
             $table->unsignedInteger('points')->default(0);
             $table->foreignId('badge_id')->nullable()->constrained()->nullOnDelete();
@@ -112,7 +112,7 @@ return new class extends Migration
                 ['scope', 'scope_id', 'exam_category_id', 'subject_id', 'grade_id', 'period', 'period_key', 'rank'],
                 'topper_unique',
             );
-            $table->index(['user_id', 'awarded_at']);
+            $table->index(['student_id', 'awarded_at']);
         });
     }
 
@@ -120,6 +120,6 @@ return new class extends Migration
     {
         Schema::dropIfExists('topper_awards');
         Schema::dropIfExists('leaderboard_entries');
-        Schema::dropIfExists('daily_user_stats');
+        Schema::dropIfExists('daily_student_stats');
     }
 };

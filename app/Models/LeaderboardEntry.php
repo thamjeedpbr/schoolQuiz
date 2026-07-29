@@ -23,7 +23,7 @@ final class LeaderboardEntry extends BaseModel
 
     protected $fillable = [
         'scope', 'scope_id', 'exam_category_id', 'subject_id', 'grade_id',
-        'period', 'period_key', 'user_id',
+        'period', 'period_key', 'student_id',
         'points', 'answered', 'correct', 'accuracy', 'rank', 'computed_at',
     ];
 
@@ -45,10 +45,10 @@ final class LeaderboardEntry extends BaseModel
         ];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Student::class);
     }
 
     /**

@@ -59,7 +59,7 @@ describe('access', function () {
     });
 
     it('refuses a student, even with the right password', function () {
-        $student = User::factory()->student()->inGrade(4)->create(['password' => 'secret123']);
+        $student = tap(User::factory()->create(['password' => 'secret123']), fn ($u) => $u->assignRole('student'));
 
         $this->from(route('admin.login'))
             ->post(route('admin.login.attempt'), ['email' => $student->email, 'password' => 'secret123'])
@@ -69,9 +69,9 @@ describe('access', function () {
     });
 
     it('blocks a signed-in student from admin pages', function () {
-        $student = User::factory()->student()->inGrade(4)->create();
+        $account = makeStudent(4)->account;
 
-        $this->actingAs($student)->get('/admin')->assertForbidden();
+        $this->actingAs($account)->get('/admin')->assertForbidden();
     });
 });
 
@@ -243,7 +243,7 @@ describe('exam categories', function () {
         expect($category->grades->pluck('number')->sort()->values()->all())->toBe([9, 10]);
 
         // And a class-9 student now lands on it, with no code change anywhere.
-        expect(User::factory()->student()->inGrade(9)->create()->examCategory->code)
+        expect(makeStudent(9)->examCategory->code)
             ->toBe('STATE_TALENT');
     });
 });
@@ -294,7 +294,7 @@ describe('badges', function () {
 
 describe('students', function () {
     it('shows a student with their activity', function () {
-        $student = User::factory()->student()->inGrade(4)->create(['name' => 'Meera']);
+        $student = makeStudent(4, ['name' => 'Meera']);
 
         $this->actingAs($this->admin)
             ->get(route('admin.users.show', $student))
@@ -303,7 +303,7 @@ describe('students', function () {
     });
 
     it('suspends and restores an account', function () {
-        $student = User::factory()->student()->inGrade(4)->create();
+        $student = makeStudent(4);
 
         $this->actingAs($this->admin)
             ->patch(route('admin.users.status', $student), ['status' => 'suspended'])

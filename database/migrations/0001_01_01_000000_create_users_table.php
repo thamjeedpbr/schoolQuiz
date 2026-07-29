@@ -26,6 +26,8 @@ return new class extends Migration
             $table->string('phone', 20)->nullable()->unique();
 
             $table->string('password');
+            $table->enum('status', ['active', 'suspended', 'deleted'])->default('active');
+            $table->timestamp('last_active_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });

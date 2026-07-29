@@ -43,9 +43,9 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('badge_user', function (Blueprint $table): void {
+        Schema::create('badge_student', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->foreignId('badge_id')->constrained()->cascadeOnDelete();
 
             // Progress towards it, so the app can show "72 / 100" before it is earned.
@@ -54,8 +54,8 @@ return new class extends Migration
             $table->timestamps();
 
             // Makes awarding idempotent.
-            $table->unique(['user_id', 'badge_id']);
-            $table->index(['user_id', 'earned_at']);
+            $table->unique(['student_id', 'badge_id']);
+            $table->index(['student_id', 'earned_at']);
         });
 
         Schema::create('rewards', function (Blueprint $table): void {
@@ -74,15 +74,15 @@ return new class extends Migration
 
         Schema::create('reward_claims', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->foreignId('reward_id')->constrained()->cascadeOnDelete();
             $table->date('claimed_for_date');
             $table->json('payload');                     // what was actually granted
             $table->timestamps();
 
             // A double-tapped claim button cannot double-award.
-            $table->unique(['user_id', 'reward_id', 'claimed_for_date']);
-            $table->index(['user_id', 'claimed_for_date']);
+            $table->unique(['student_id', 'reward_id', 'claimed_for_date']);
+            $table->index(['student_id', 'claimed_for_date']);
         });
     }
 
@@ -90,7 +90,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('reward_claims');
         Schema::dropIfExists('rewards');
-        Schema::dropIfExists('badge_user');
+        Schema::dropIfExists('badge_student');
         Schema::dropIfExists('badges');
         Schema::dropIfExists('levels');
     }

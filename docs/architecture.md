@@ -44,9 +44,10 @@ app/
     Requests/                   all extend BaseFormRequest
     Resources/                  all extend BaseApiResource
     Middleware/                 ResolveLocale, EnsureStudent
-  Observers/          UserObserver (geo denormalisation)
+  Observers/          StudentObserver (geo + exam category derivation)
   Policies/ Events/ Listeners/ Jobs/ Rules/
-  Support/            ApiResponse, Sanitizer, Translatable, Locale, PeriodKey
+  Support/            ApiResponse, Sanitizer, Translatable, Locale, PeriodKey,
+                      CurrentStudent (resolves the token's student)
   Console/Commands/   SchoolsImport, RebuildLeaderboards, RepairDailyStats,
                       ArchiveToppers, ReleaseStaleServes
 config/quiz.php       every tunable value
@@ -61,8 +62,10 @@ The client is never trusted for anything that affects a score or a ranking:
 - **Timing** is measured server-side between serve and answer; the client-supplied
   `time_taken_ms` is stored for analytics only and clamped to the server window.
 - **Difficulty progression** is computed from `user_subject_progress`, not requested.
-- **Repeat suppression** is decided by `user_question_states`, not by the client telling
-  us what it has already seen.
+- **Repeat suppression** is decided by `student_question_states`, not by the client
+  telling us what it has already seen.
+- **Which student a request acts as** comes from the access token, never from a header
+  or request body — see [accounts-and-students.md](accounts-and-students.md).
 - **Correct answers and explanations** exist in exactly one response — the one returned
   after an answer is committed.
 

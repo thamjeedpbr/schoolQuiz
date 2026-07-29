@@ -80,8 +80,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         | Students are read-mostly: look up, inspect activity, suspend.
         */
         Route::get('users', [UserController::class, 'index'])->name('users.index');
-        Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
-        Route::patch('users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+        Route::get('users/{student}', [UserController::class, 'show'])->name('users.show');
+        Route::patch('users/{student}/status', [UserController::class, 'updateStatus'])->name('users.status');
 
         /*
         | Reporting, all read from the daily rollup rather than the answer records.

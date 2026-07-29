@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\ProgressController;
+use App\Http\Controllers\Api\V1\StudentController;
 use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\PingController;
 use Illuminate\Support\Facades\Route;
@@ -40,7 +41,6 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('grades', [CatalogController::class, 'grades'])->name('grades');
         Route::get('mediums', [CatalogController::class, 'mediums'])->name('mediums');
         Route::get('exam-categories', [CatalogController::class, 'examCategories'])->name('exam-categories');
-        Route::get('subjects', [CatalogController::class, 'subjects'])->name('subjects');
         Route::get('states', [CatalogController::class, 'states'])->name('states');
         Route::get('districts', [CatalogController::class, 'districts'])->name('districts');
         Route::get('sub-districts', [CatalogController::class, 'subDistricts'])->name('sub-districts');
@@ -54,8 +54,27 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     */
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+
+        // Student-specific: it narrows to the current student's class and renders
+        // in their medium, so it cannot be a public lookup.
+        Route::get('catalog/subjects', [CatalogController::class, 'subjects'])->name('catalog.subjects');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
-        Route::patch('me/profile', [AuthController::class, 'updateProfile'])->name('me.profile.update');
+
+        /*
+        |------------------------------------------------------------------
+        | Students on this account
+        |------------------------------------------------------------------
+        | Account-level: these work with any token, because they are how the
+        | app discovers and switches between children.
+        */
+        Route::get('students', [StudentController::class, 'index'])->name('students.index');
+        Route::post('students', [StudentController::class, 'store'])->name('students.store');
+        Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
+        Route::patch('students/{student}', [StudentController::class, 'update'])->name('students.update');
+        Route::delete('students/{student}', [StudentController::class, 'destroy'])->name('students.destroy');
+        // Switching child = getting a token bound to them.
+        Route::post('students/{student}/token', [StudentController::class, 'token'])->name('students.token');
+        Route::post('students/{student}/default', [StudentController::class, 'makeDefault'])->name('students.default');
     });
 
     /*

@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Builds leaderboard_entries from daily_user_stats.
+ * Builds leaderboard_entries from daily_student_stats.
  *
  * One method covers every board. The scope column becomes the PARTITION BY, so a
  * single query ranks every school, or every district, in one pass rather than one
@@ -71,7 +71,7 @@ final class LeaderboardBuilder
         }
 
         if ($gradeId !== 0) {
-            $filters .= ' AND user_grade_id = ?';
+            $filters .= ' AND student_grade_id = ?';
             $filterBindings[] = $gradeId;
         }
 
@@ -81,7 +81,7 @@ final class LeaderboardBuilder
             $filters .= " AND {$scopeColumn} <> 0";
         }
 
-        $groupBy = $scopeColumn === null ? 'user_id' : "{$scopeColumn}, user_id";
+        $groupBy = $scopeColumn === null ? 'student_id' : "{$scopeColumn}, student_id";
         // Partition on the derived alias, not the source column - the subquery has
         // already renamed it to scope_id.
         $partitionBy = $scopeColumn === null ? '' : 'PARTITION BY scope_id ';
@@ -90,23 +90,23 @@ final class LeaderboardBuilder
         DB::insert(<<<SQL
             INSERT INTO leaderboard_entries
                 (`scope`, `scope_id`, `exam_category_id`, `subject_id`, `grade_id`,
-                 `period`, `period_key`, `user_id`, `points`, `answered`, `correct`,
+                 `period`, `period_key`, `student_id`, `points`, `answered`, `correct`,
                  `accuracy`, `rank`, `computed_at`)
             SELECT
                 ?, scope_id, ?, ?, ?,
-                ?, ?, user_id, points, answered, correct, accuracy,
+                ?, ?, student_id, points, answered, correct, accuracy,
                 RANK() OVER ({$partitionBy}ORDER BY points DESC, accuracy DESC, first_at ASC),
                 NOW()
             FROM (
                 SELECT
                     {$scopeSelect} AS scope_id,
-                    user_id,
+                    student_id,
                     SUM(points) AS points,
                     SUM(answered) AS answered,
                     SUM(correct) AS correct,
                     ROUND(SUM(correct) / NULLIF(SUM(answered), 0) * 100, 2) AS accuracy,
                     MIN(stat_date) AS first_at
-                FROM daily_user_stats
+                FROM daily_student_stats
                 WHERE {$filters}
                 GROUP BY {$groupBy}
                 HAVING SUM(answered) > 0

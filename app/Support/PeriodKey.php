@@ -50,7 +50,7 @@ final class PeriodKey
     }
 
     /**
-     * The inclusive date range a period key covers, for aggregating daily_user_stats.
+     * The inclusive date range a period key covers, for aggregating daily_student_stats.
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */

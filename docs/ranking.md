@@ -4,8 +4,8 @@ Rankings must cover **every scope × every period**, so they are never computed 
 `question_responses`. There are three layers:
 
 ```
-question_responses  ──(incremental upsert on each scored answer)──▶  daily_user_stats
-daily_user_stats    ──(scheduled window-function rebuild)─────────▶  leaderboard_entries
+question_responses  ──(incremental upsert on each scored answer)──▶  daily_student_stats
+daily_student_stats    ──(scheduled window-function rebuild)─────────▶  leaderboard_entries
 leaderboard_entries ──(when a period closes)──────────────────────▶  topper_awards
 ```
 
@@ -32,13 +32,13 @@ deduplicate NULLs.
 **Exam category is a filter, not a scope.** Keeping it orthogonal is what lets it combine
 with every scope: `scope=overall, exam_category=LSS` is the plain LSS board, while
 `scope=district, scope_id=EKM, exam_category=USS` is the USS board for that district. A
-student's category is denormalised onto `daily_user_stats` at answer time, so it is a
+student's category is denormalised onto `daily_student_stats` at answer time, so it is a
 group-by column like any other.
 
 Period keys come from `Support\PeriodKey`, the single source of truth for what "this week"
 means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
 
-## Layer 1 — `daily_user_stats`
+## Layer 1 — `daily_student_stats`
 
 The rollup fact table: one row per (user, date, subject), plus one per (user, date) with
 `subject_id = 0` for all-subjects totals. It carries the student's school, sub-district,
@@ -63,7 +63,7 @@ SELECT :scope, :scope_id, :subject_id, :grade_id, :period, :period_key,
        ROUND(SUM(correct) / NULLIF(SUM(answered),0) * 100, 2) AS accuracy,
        RANK() OVER (ORDER BY SUM(points) DESC, accuracy DESC, MIN(stat_date) ASC),
        NOW()
-FROM daily_user_stats
+FROM daily_student_stats
 WHERE stat_date BETWEEN :from AND :to
   AND subject_id = :subject_id
   AND (:scope_column = :scope_id OR :scope = 'overall')
@@ -119,7 +119,7 @@ profile screen is a single request rather than seven.
 ## Reports
 
 Admin reports (and, in Phase 5, teacher and parent dashboards) read only from
-`daily_user_stats`, `user_subject_progress` and the cached counters on `questions`. They
+`daily_student_stats`, `student_subject_progress` and the cached counters on `questions`. They
 never scan `question_responses`.
 
 | Endpoint | Answers |

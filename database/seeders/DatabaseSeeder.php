@@ -12,6 +12,7 @@ final class DatabaseSeeder extends Seeder
     {
         $this->call([
             RoleSeeder::class,
+            AdminSeeder::class,
             GeographySeeder::class,
             TaxonomySeeder::class,
             // Depends on grades existing, so it runs after TaxonomySeeder.

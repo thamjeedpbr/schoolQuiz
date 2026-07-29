@@ -19,9 +19,9 @@ This is the heart of the product. There are **no quizzes**: one bank, one feed.
 7. A question answered **wrongly returns later**, repeatedly, until it is answered
    correctly.
 
-## The state machine — `user_question_states`
+## The state machine — `student_question_states`
 
-One row per (user, question), unique on `(user_id, question_id)`.
+One row per (student, question), unique on `(student_id, question_id)`.
 
 ```
         served ──answer correct──▶ correct   (retired_at set — terminal, never served again)
@@ -43,8 +43,8 @@ One row per (user, question), unique on `(user_id, question_id)`.
 1. **Build the pool**
    ```sql
    FROM questions q
-   LEFT JOIN user_question_states s
-          ON s.question_id = q.id AND s.user_id = ?
+   LEFT JOIN student_question_states s
+          ON s.question_id = q.id AND s.student_id = ?
    WHERE q.status = 'active'
      AND q.medium = :student_medium
      AND q.grade_id IN (:grades_up_to_student_grade)
@@ -55,7 +55,7 @@ One row per (user, question), unique on `(user_id, question_id)`.
          )
      AND NOT (s.status = 'served' AND s.served_at > NOW() - :grace)
    ```
-   The `unique (user_id, question_id)` index makes this anti-join cheap; the
+   The `unique (student_id, question_id)` index makes this anti-join cheap; the
    `(status, medium, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
 
 2. **Mix in due reviews** — roughly one question in three is a previously wrong one coming
@@ -65,7 +65,7 @@ One row per (user, question), unique on `(user_id, question_id)`.
    reporting the subject finished.
 
 3. **Fill remaining slots** from the student's `current_difficulty` band for that subject
-   (`user_subject_progress`), ordered by difficulty level ascending and randomised within
+   (`student_subject_progress`), ordered by difficulty level ascending and randomised within
    the band (`ORDER BY difficulty_level, RAND()`). If the bank grows past ~100k rows this
    switches to a random-offset/keyset strategy — `RAND()` is fine at current scale.
 
@@ -94,7 +94,7 @@ POST /api/v1/answers   { question_id, answer, time_taken_ms }
 3. Write an append-only `question_responses` row, snapshotting the student's grade,
    school, sub-district, district and state **at answer time**, so historical rankings
    stay correct after a school change or promotion.
-4. Update `user_question_states` — for **every question in the translation group**, so the
+4. Update `student_question_states` — for **every question in the translation group**, so the
    Malayalam and English versions retire together:
    - correct → `status = 'correct'`, `retired_at = now()`, `next_review_at = null`
    - wrong → `status = 'wrong'`, `wrong_attempts++`,
@@ -121,7 +121,7 @@ POST /api/v1/answers   { question_id, answer, time_taken_ms }
 
 ## Difficulty progression — `Actions\AdvanceDifficulty`
 
-Tracked per (student, subject) in `user_subject_progress` using a rolling window
+Tracked per (student, subject) in `student_subject_progress` using a rolling window
 (`band_answered`, `band_correct`):
 
 - **Promote** `easy → medium → hard` when the last `promote_window` answers in the band

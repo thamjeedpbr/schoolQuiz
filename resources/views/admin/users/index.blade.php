@@ -2,7 +2,7 @@
 
 @section('title', 'Students')
 @section('heading', 'Students')
-@section('subheading', 'Look up a student, see their activity, suspend an account. Progress is derived from what they actually did and is not editable.')
+@section('subheading', 'Children on parent accounts. Look one up, see their activity, suspend them. Progress is derived from what they actually did and is not editable.')
 
 @section('content')
     <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -40,13 +40,13 @@
                             <a href="{{ route('admin.users.show', $student) }}" class="text-slate-800 hover:underline">
                                 {{ $student->name }}
                             </a>
-                            <p class="text-xs text-slate-500">{{ $student->email ?? $student->phone }}</p>
+                            <p class="text-xs text-slate-500">{{ $student->account?->email ?? $student->account?->phone }}</p>
                         </td>
                         <td class="px-4 py-2.5">Class {{ $student->grade?->number }}</td>
                         <td class="px-4 py-2.5">{{ $student->examCategory?->code ?? '—' }}</td>
                         <td class="px-4 py-2.5">{{ $student->schoolLabel() ?? '—' }}</td>
-                        <td class="px-4 py-2.5 text-right">{{ number_format($student->profile?->points_total ?? 0) }}</td>
-                        <td class="px-4 py-2.5 text-right">{{ number_format($student->profile?->total_answered ?? 0) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ number_format($student->points_total) }}</td>
+                        <td class="px-4 py-2.5 text-right">{{ number_format($student->total_answered) }}</td>
                         <td class="px-4 py-2.5">
                             <span class="rounded px-2 py-0.5 text-xs font-medium {{ $student->status->value === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700' }}">
                                 {{ $student->status->label() }}

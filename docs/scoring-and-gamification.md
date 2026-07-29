@@ -47,7 +47,7 @@ Alongside it:
 XP is separate from points: points decide rankings, XP decides levels. XP is awarded for
 answering (correct or not, at different rates), streaks, daily rewards and badges.
 
-`xp_transactions` is an **append-only ledger** — `student_profiles.xp_total` is a cached
+`xp_transactions` is an **append-only ledger** — `students.xp_total` is a cached
 sum that can always be rebuilt from it. When XP and the cache disagree, the ledger wins.
 
 ## Levels
@@ -65,7 +65,7 @@ draws the progress bar without doing the arithmetic itself.
 
 ## Streaks
 
-Tracked on `student_profiles` (`streak_current`, `streak_best`, `last_activity_date`),
+Tracked on `students` (`streak_current`, `streak_best`, `last_activity_date`),
 keyed off `PeriodKey::day()` so streaks, daily rewards and daily leaderboards all agree
 on where a day starts.
 
@@ -85,7 +85,7 @@ remembers the high-water mark.
 { "type": "topper",             "scope": "school", "period": "monthly" }
 ```
 
-`badge_user` carries `progress` as well as `earned_at`, so `GET /me/badges` returns the
+`badge_student` carries `progress` as well as `earned_at`, so `GET /me/badges` returns the
 whole set with "72 / 100" progress on the ones still to come, not just what has been
 earned. Unique `(user_id, badge_id)` makes awarding idempotent, and a badge is announced
 in `badges_earned` on exactly one answer — the one that earned it.
@@ -97,7 +97,7 @@ Adding an achievement is a row, not a deploy.
 `rewards` covers `daily_login`, `weekly` and `milestone` types, each with a JSON payload
 (`{"xp": 50, "coins": 10, "badge_code": null}`).
 
-Claiming is idempotent through **unique `(user_id, reward_id, claimed_for_date)`** on
+Claiming is idempotent through **unique `(student_id, reward_id, claimed_for_date)`** on
 `reward_claims` — a double-tapped claim button cannot double-award. A second attempt
 returns `REWARD_ALREADY_CLAIMED`.
 
@@ -113,9 +113,9 @@ response that was rolled back:
 ```
 RecordAnswer
    ├── write question_responses      (the permanent record)
-   ├── update user_question_states   (whole translation group)
+   ├── update student_question_states (whole translation group)
    ├── XpTransaction                 (append-only ledger)
-   ├── update student_profiles       (points, XP, counters, accuracy)
+   ├── update students               (points, XP, counters, accuracy)
    ├── update questions              (cached served/correct/wrong stats)
    ├── UpdateProgress                (subject + topic mastery, difficulty band)
    ├── UpdateStreak

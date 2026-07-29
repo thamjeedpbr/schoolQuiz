@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Badge;
-use App\Models\StudentProfile;
+
 use App\Models\Subject;
-use App\Models\User;
+use App\Models\Student;
 use App\Models\UserSubjectProgress;
 use Illuminate\Support\Collection;
 
@@ -30,18 +30,17 @@ use Illuminate\Support\Collection;
 final class EvaluateBadges
 {
     /** @return Collection<int, Badge> the badges earned by this call, for the response */
-    public function __invoke(User $user): Collection
+    public function __invoke(Student $student): Collection
     {
-        $profile = $user->profile()->firstOrCreate([]);
         $earned = new Collection;
 
-        $already = $user->badges()
+        $already = $student->badges()
             ->wherePivotNotNull('earned_at')
             ->pluck('badges.id')
             ->all();
 
         foreach (Badge::query()->active()->ordered()->get() as $badge) {
-            $progress = $this->progress($user, $profile, $badge);
+            $progress = $this->progress($student, $badge);
             $target = $badge->target();
             $isEarned = $target > 0 && $progress >= $target;
 
@@ -49,7 +48,7 @@ final class EvaluateBadges
                 continue;   // already awarded; nothing to update or re-announce
             }
 
-            $user->badges()->syncWithoutDetaching([
+            $student->badges()->syncWithoutDetaching([
                 $badge->id => [
                     'progress' => $progress,
                     'earned_at' => $isEarned ? now() : null,
@@ -64,26 +63,26 @@ final class EvaluateBadges
         return $earned;
     }
 
-    private function progress(User $user, StudentProfile $profile, Badge $badge): int
+    private function progress(Student $student, Badge $badge): int
     {
         return match ($badge->criteria['type'] ?? '') {
-            'total_correct' => $profile->total_correct,
-            'total_answered' => $profile->total_answered,
-            'daily_streak' => $profile->streak_current,
-            'level' => $profile->level,
+            'total_correct' => $student->total_correct,
+            'total_answered' => $student->total_answered,
+            'daily_streak' => $student->streak_current,
+            'level' => $student->level,
 
             // The best unbroken run of correct answers in any single subject.
             'correct_streak' => (int) UserSubjectProgress::query()
-                ->where('user_id', $user->id)
+                ->where('student_id', $student->id)
                 ->max('streak_correct'),
 
-            'subject_mastery' => $this->subjectMastery($user, $badge),
+            'subject_mastery' => $this->subjectMastery($student, $badge),
 
             default => 0,
         };
     }
 
-    private function subjectMastery(User $user, Badge $badge): int
+    private function subjectMastery(Student $student, Badge $badge): int
     {
         $code = $badge->criteria['subject_code'] ?? null;
 
@@ -98,7 +97,7 @@ final class EvaluateBadges
         }
 
         return (int) UserSubjectProgress::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('subject_id', $subjectId)
             ->value('mastery');
     }

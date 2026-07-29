@@ -24,10 +24,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class UserSubjectProgress extends BaseModel
 {
-    protected $table = 'user_subject_progress';
+    protected $table = 'student_subject_progress';
 
     protected $fillable = [
-        'user_id', 'subject_id', 'current_difficulty',
+        'student_id', 'subject_id', 'current_difficulty',
         'answered', 'correct', 'wrong', 'accuracy', 'mastery',
         'streak_correct', 'band_answered', 'band_correct', 'last_activity_at',
     ];
@@ -58,10 +58,10 @@ final class UserSubjectProgress extends BaseModel
         ];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Student::class);
     }
 
     /** @return BelongsTo<Subject, $this> */

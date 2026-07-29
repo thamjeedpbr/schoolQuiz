@@ -11,6 +11,7 @@ use App\Http\Resources\AnsweredQuestionResource;
 use App\Http\Resources\FeedQuestionResource;
 use App\Models\Question;
 use App\Models\UserQuestionState;
+use App\Support\CurrentStudent;
 use App\Models\UserSubjectProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ final class FeedController extends BaseController
     public function next(Request $request, ServeQuestions $serve): JsonResponse
     {
         $questions = $serve(
-            $request->user(),
+            CurrentStudent::from($request),
             $request->integer('subject_id') ?: null,
             $request->integer('limit') ?: null,
         );
@@ -38,7 +39,7 @@ final class FeedController extends BaseController
      */
     public function answer(AnswerRequest $request, RecordAnswer $record): JsonResponse
     {
-        $user = $request->user();
+        $student = CurrentStudent::from($request);
         $question = Question::query()->findOrFail($request->integer('question_id'));
 
         [
@@ -47,19 +48,19 @@ final class FeedController extends BaseController
             'level_up' => $levelUp,
             'badges_earned' => $badgesEarned,
         ] = $record(
-            $user,
+            $student,
             $question,
             $request->array('answer'),
             $request->integer('time_taken_ms'),
         );
 
         $streak = UserSubjectProgress::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('subject_id', $question->subject_id)
             ->value('streak_correct') ?? 0;
 
         $nextReviewAt = UserQuestionState::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('question_id', $question->id)
             ->value('next_review_at');
 
@@ -80,10 +81,10 @@ final class FeedController extends BaseController
     /** How many previously wrong questions are waiting to come back. */
     public function review(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $student = CurrentStudent::from($request);
 
         $due = UserQuestionState::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('status', \App\Enums\QuestionStateStatus::Wrong)
             ->whereNotNull('next_review_at');
 

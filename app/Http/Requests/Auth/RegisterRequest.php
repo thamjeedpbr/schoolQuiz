@@ -12,7 +12,7 @@ use Illuminate\Validation\Rules\Password;
 final class RegisterRequest extends BaseFormRequest
 {
     /** @var list<string> */
-    protected array $sanitizeText = ['name', 'school_name_other', 'device_name'];
+    protected array $sanitizeText = ['name', 'student_name', 'school_name_other', 'device_name'];
 
     /** @var list<string> */
     protected array $sanitizeEmail = ['email'];
@@ -24,7 +24,11 @@ final class RegisterRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
+            // The account holder's name.
             'name' => ['required', 'string', 'max:150'],
+            // The first child's name, when it differs - a parent registering for
+            // their daughter rather than an older student registering themselves.
+            'student_name' => ['nullable', 'string', 'max:150'],
 
             // Either identifier is enough - a young student may only have a parent's
             // phone number.

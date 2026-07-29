@@ -64,7 +64,7 @@ final class ArchiveToppers extends Command
                     'rank' => $entry->rank,
                 ],
                 [
-                    'user_id' => $entry->user_id,
+                    'student_id' => $entry->student_id,
                     'points' => $entry->points,
                     'awarded_at' => now(),
                 ],

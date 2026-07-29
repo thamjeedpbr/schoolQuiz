@@ -2,7 +2,7 @@
 
 @section('title', $student->name)
 @section('heading', $student->name)
-@section('subheading', 'Class '.$student->grade?->number.' · '.($student->examCategory?->code ?? 'no exam category').' · '.($student->schoolLabel() ?? 'no school'))
+@section('subheading', 'Class '.$student->grade?->number.' · '.($student->examCategory?->code ?? 'no exam category').' · '.($student->schoolLabel() ?? 'no school').' · account: '.($student->account?->email ?? $student->account?->phone ?? '—'))
 
 @section('actions')
     <a href="{{ route('admin.users.index') }}" class="text-sm text-slate-600 underline">Back to students</a>
@@ -11,14 +11,14 @@
 @section('content')
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ([
-            'Points' => $student->profile?->points_total ?? 0,
-            'XP' => $student->profile?->xp_total ?? 0,
-            'Level' => $student->profile?->level ?? 1,
-            'Day streak' => $student->profile?->streak_current ?? 0,
-            'Answered' => $student->profile?->total_answered ?? 0,
-            'Correct' => $student->profile?->total_correct ?? 0,
-            'Wrong' => $student->profile?->total_wrong ?? 0,
-            'Accuracy %' => $student->profile?->accuracy ?? 0,
+            'Points' => $student->points_total,
+            'XP' => $student->xp_total,
+            'Level' => $student->level,
+            'Day streak' => $student->streak_current,
+            'Answered' => $student->total_answered,
+            'Correct' => $student->total_correct,
+            'Wrong' => $student->total_wrong,
+            'Accuracy %' => $student->accuracy,
         ] as $label => $value)
             <div class="bg-white border border-slate-200 rounded shadow-sm p-4">
                 <p class="text-sm text-slate-500">{{ $label }}</p>

@@ -9,8 +9,7 @@ use App\Enums\QuestionStateStatus;
 use App\Exceptions\NoQuestionsAvailableException;
 use App\Models\Grade;
 use App\Models\Question;
-use App\Models\StudentProfile;
-use App\Models\User;
+use App\Models\Student;
 use App\Models\UserQuestionState;
 use App\Models\UserSubjectProgress;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,26 +28,26 @@ use Illuminate\Support\Facades\DB;
 final class ServeQuestions
 {
     /** @return Collection<int, Question> */
-    public function __invoke(User $user, ?int $subjectId = null, ?int $limit = null): Collection
+    public function __invoke(Student $student, ?int $subjectId = null, ?int $limit = null): Collection
     {
         $limit = min($limit ?? (int) config('quiz.feed.default_limit'), (int) config('quiz.feed.max_limit'));
 
-        $reviews = $this->dueReviews($user, $subjectId, $this->reviewSlots($user, $limit));
-        $fresh = $this->fresh($user, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all());
+        $reviews = $this->dueReviews($student, $subjectId, $this->reviewSlots($student, $limit));
+        $fresh = $this->fresh($student, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all());
 
         $questions = $reviews->merge($fresh);
 
         // Nothing new left, and it was not this turn's review slot: fall back to a
         // due review rather than telling a student with a backlog they are done.
         if ($questions->isEmpty()) {
-            $questions = $this->dueReviews($user, $subjectId, $limit);
+            $questions = $this->dueReviews($student, $subjectId, $limit);
         }
 
         if ($questions->isEmpty()) {
-            throw new NoQuestionsAvailableException($this->nextReviewAt($user, $subjectId));
+            throw new NoQuestionsAvailableException($this->nextReviewAt($student, $subjectId));
         }
 
-        $this->reserve($user, $questions);
+        $this->reserve($student, $questions);
 
         // Easy first, whatever mix of review and fresh questions came back.
         return $questions
@@ -65,7 +64,7 @@ final class ServeQuestions
      * decided from how many the student has answered so far - deterministic, and no
      * extra state to keep.
      */
-    private function reviewSlots(User $user, int $limit): int
+    private function reviewSlots(Student $student, int $limit): int
     {
         $ratio = (float) config('quiz.feed.review_ratio');
         $slots = (int) floor($limit * $ratio);
@@ -76,11 +75,7 @@ final class ServeQuestions
 
         $everyNth = max(2, (int) round(1 / max($ratio, 0.01)));
 
-        $answered = (int) StudentProfile::query()
-            ->where('user_id', $user->id)
-            ->value('total_answered');
-
-        return $answered > 0 && $answered % $everyNth === 0 ? 1 : 0;
+        return $student->total_answered > 0 && $student->total_answered % $everyNth === 0 ? 1 : 0;
     }
 
     /**
@@ -88,14 +83,14 @@ final class ServeQuestions
      *
      * @return Collection<int, Question>
      */
-    private function dueReviews(User $user, ?int $subjectId, int $limit): Collection
+    private function dueReviews(Student $student, ?int $subjectId, int $limit): Collection
     {
         if ($limit < 1) {
             return new Collection;
         }
 
         $dueIds = UserQuestionState::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('status', QuestionStateStatus::Wrong)
             ->whereNotNull('next_review_at')
             ->where('next_review_at', '<=', now())
@@ -107,7 +102,7 @@ final class ServeQuestions
             return new Collection;
         }
 
-        return $this->pool($user, $subjectId)
+        return $this->pool($student, $subjectId)
             ->whereIn('questions.id', $dueIds)
             ->limit($limit)
             ->get();
@@ -120,13 +115,13 @@ final class ServeQuestions
      * @param  list<int>  $exclude
      * @return Collection<int, Question>
      */
-    private function fresh(User $user, ?int $subjectId, int $limit, array $exclude): Collection
+    private function fresh(Student $student, ?int $subjectId, int $limit, array $exclude): Collection
     {
         if ($limit < 1) {
             return new Collection;
         }
 
-        $bands = $this->bandLadder($user, $subjectId);
+        $bands = $this->bandLadder($student, $subjectId);
         $picked = new Collection;
 
         foreach ($bands as $band) {
@@ -137,8 +132,8 @@ final class ServeQuestions
             }
 
             $picked = $picked->merge(
-                $this->pool($user, $subjectId)
-                    ->whereDoesntHave('userStates', fn (Builder $q) => $q->where('user_id', $user->id))
+                $this->pool($student, $subjectId)
+                    ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id))
                     ->whereNotIn('questions.id', [...$exclude, ...$picked->pluck('id')->all()])
                     ->where('difficulty', $band)
                     ->inRandomOrder()
@@ -157,12 +152,12 @@ final class ServeQuestions
      *
      * @return list<Difficulty>
      */
-    private function bandLadder(User $user, ?int $subjectId): array
+    private function bandLadder(Student $student, ?int $subjectId): array
     {
         $current = $subjectId === null
             ? Difficulty::Easy
             : UserSubjectProgress::query()
-                ->where('user_id', $user->id)
+                ->where('student_id', $student->id)
                 ->where('subject_id', $subjectId)
                 ->value('current_difficulty') ?? Difficulty::Easy;
 
@@ -187,27 +182,27 @@ final class ServeQuestions
      *
      * @return Builder<Question>
      */
-    private function pool(User $user, ?int $subjectId): Builder
+    private function pool(Student $student, ?int $subjectId): Builder
     {
         $gradeIds = Grade::query()
             ->active()
-            ->where('number', '<=', $user->grade_id === null ? 0 : $user->grade->number)
+            ->where('number', '<=', $student->grade_id === null ? 0 : $student->grade->number)
             ->pluck('id');
 
         return Question::query()
             ->with('options')
             ->servable()
-            ->where('medium', $user->medium_preference)
+            ->where('medium', $student->medium_preference)
             ->whereIn('grade_id', $gradeIds)
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             // Never re-serve anything already retired for this student, including
             // the other-medium twin of a question they answered.
-            ->whereDoesntHave('userStates', fn (Builder $q) => $q
-                ->where('user_id', $user->id)
+            ->whereDoesntHave('studentStates', fn (Builder $q) => $q
+                ->where('student_id', $student->id)
                 ->where('status', QuestionStateStatus::Correct))
             // Nor anything currently reserved and still inside its grace window.
-            ->whereDoesntHave('userStates', fn (Builder $q) => $q
-                ->where('user_id', $user->id)
+            ->whereDoesntHave('studentStates', fn (Builder $q) => $q
+                ->where('student_id', $student->id)
                 ->where('status', QuestionStateStatus::Served)
                 ->where('served_at', '>', now()->subMinutes((int) config('quiz.feed.serve_grace_minutes'))));
     }
@@ -218,14 +213,14 @@ final class ServeQuestions
      *
      * @param  Collection<int, Question>  $questions
      */
-    private function reserve(User $user, Collection $questions): void
+    private function reserve(Student $student, Collection $questions): void
     {
         $now = now();
 
-        DB::transaction(function () use ($user, $questions, $now): void {
+        DB::transaction(function () use ($student, $questions, $now): void {
             foreach ($questions as $question) {
                 UserQuestionState::query()->updateOrCreate(
-                    ['user_id' => $user->id, 'question_id' => $question->id],
+                    ['student_id' => $student->id, 'question_id' => $question->id],
                     ['status' => QuestionStateStatus::Served, 'served_at' => $now],
                 );
             }
@@ -235,10 +230,10 @@ final class ServeQuestions
     }
 
     /** When the student's next review falls due, for the empty-pool message. */
-    private function nextReviewAt(User $user, ?int $subjectId): ?string
+    private function nextReviewAt(Student $student, ?int $subjectId): ?string
     {
         return UserQuestionState::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('status', QuestionStateStatus::Wrong)
             ->whereNotNull('next_review_at')
             ->when($subjectId !== null, fn (Builder $q) => $q->whereHas(

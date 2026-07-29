@@ -15,17 +15,17 @@ final class XpTransaction extends BaseModel
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['user_id', 'amount', 'reason', 'source_type', 'source_id'];
+    protected $fillable = ['student_id', 'amount', 'reason', 'source_type', 'source_id'];
 
     protected function casts(): array
     {
         return ['amount' => 'integer'];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Student::class);
     }
 
     /** @return MorphTo<\Illuminate\Database\Eloquent\Model, $this> */

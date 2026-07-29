@@ -110,6 +110,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | First administrator
+    |--------------------------------------------------------------------------
+    | Seeded so a fresh install has a way into the Blade panel at /admin.
+    | Change the password before this is reachable from anywhere real.
+    */
+
+    'admin' => [
+        'name' => env('ADMIN_NAME', 'Administrator'),
+        'email' => env('ADMIN_EMAIL', 'admin@schoolquiz.test'),
+        'password' => env('ADMIN_PASSWORD', 'admin1234'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Ranking
     |--------------------------------------------------------------------------
     */

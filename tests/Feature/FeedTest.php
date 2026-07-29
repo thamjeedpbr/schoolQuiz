@@ -19,11 +19,11 @@ beforeEach(function () {
 });
 
 /** Answer a question by picking the option with the given correctness. */
-function answerWith(User $user, Question $question, bool $correct): Illuminate\Testing\TestResponse
+function answerWith(App\Models\Student $user, Question $question, bool $correct): Illuminate\Testing\TestResponse
 {
     $option = $question->options->firstWhere('is_correct', $correct);
 
-    return test()->actingAs($user)->postJson('/api/v1/answers', [
+    return actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $question->id,
         'answer' => ['option_id' => $option->id],
         'time_taken_ms' => 5000,
@@ -31,10 +31,10 @@ function answerWith(User $user, Question $question, bool $correct): Illuminate\T
 }
 
 it('never puts an answer or an explanation in the feed', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next');
+    $response = actingAsStudent($user)->getJson('/api/v1/feed/next');
 
     $response->assertOk();
 
@@ -48,7 +48,7 @@ it('never puts an answer or an explanation in the feed', function () {
 });
 
 it('serves only questions from the student class and below', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
 
     Question::factory()->inGrade(2)->subject('MATHS')->withOptions()->create();
     Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
@@ -57,7 +57,7 @@ it('serves only questions from the student class and below', function () {
     $served = collect();
 
     for ($i = 0; $i < 3; $i++) {
-        $response = $this->actingAs($user)->getJson('/api/v1/feed/next?limit=3');
+        $response = actingAsStudent($user)->getJson('/api/v1/feed/next?limit=3');
 
         if ($response->status() === 200) {
             $served = $served->merge($response->json('data'));
@@ -76,26 +76,26 @@ it('serves only questions from the student class and below', function () {
 });
 
 it('serves only questions in the student medium', function () {
-    $user = User::factory()->student()->inGrade(4)->create(['medium_preference' => 'ml']);
+    $user = makeStudent(4, ['medium_preference' => 'ml']);
 
     Question::factory()->medium(Medium::Malayalam)->inGrade(4)->subject('MATHS')->withOptions()->create();
     Question::factory()->medium(Medium::English)->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next?limit=3');
+    $response = actingAsStudent($user)->getJson('/api/v1/feed/next?limit=3');
 
     expect(collect($response->json('data'))->pluck('medium')->unique()->all())->toBe(['ml']);
 });
 
 it('never serves a correctly answered question again', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $question, correct: true)->assertOk();
 
     // The pool is now empty for this student, so the feed says so rather than
     // repeating a question they have already mastered.
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next');
+    $response = actingAsStudent($user)->getJson('/api/v1/feed/next');
 
     expect($response)->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
     expect(UserQuestionState::query()->where('question_id', $question->id)->first())
@@ -104,10 +104,10 @@ it('never serves a correctly answered question again', function () {
 });
 
 it('brings a wrong question back once its review time has passed', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $question, correct: false)->assertOk();
 
     $state = UserQuestionState::query()->where('question_id', $question->id)->first();
@@ -118,25 +118,25 @@ it('brings a wrong question back once its review time has passed', function () {
         ->and($state->next_review_at->isAfter(now()))->toBeTrue();
 
     // Not yet due.
-    expect($this->actingAs($user)->getJson('/api/v1/feed/next'))
+    expect(actingAsStudent($user)->getJson('/api/v1/feed/next'))
         ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
 
     $this->travel(2)->hours();
 
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next');
+    $response = actingAsStudent($user)->getJson('/api/v1/feed/next');
 
     expect($response->json('data.0.id'))->toBe($question->id);
 });
 
 it('retires a re-served question once it is finally answered right', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $question, correct: false);
 
     $this->travel(2)->hours();
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $question, correct: true)->assertOk();
 
     $state = UserQuestionState::query()->where('question_id', $question->id)->first();
@@ -148,19 +148,19 @@ it('retires a re-served question once it is finally answered right', function ()
 });
 
 it('retires the other-medium twin too, so switching medium cannot repeat a question', function () {
-    $user = User::factory()->student()->inGrade(4)->create(['medium_preference' => 'ml']);
+    $user = makeStudent(4, ['medium_preference' => 'ml']);
 
     $malayalam = Question::factory()->medium(Medium::Malayalam)->inGrade(4)->subject('MATHS')->withOptions()->create();
     $english = Question::factory()->medium(Medium::English)->inGrade(4)->subject('MATHS')->withOptions()->create();
     $malayalam->linkTranslation($english);
 
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $malayalam->load('options'), correct: true)->assertOk();
 
     // The student switches to English - the twin must not come back.
     $user->update(['medium_preference' => 'en']);
 
-    expect($this->actingAs($user->fresh())->getJson('/api/v1/feed/next'))
+    expect(actingAsStudent($user->fresh())->getJson('/api/v1/feed/next'))
         ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
 
     expect(UserQuestionState::query()->where('question_id', $english->id)->first())
@@ -168,61 +168,61 @@ it('retires the other-medium twin too, so switching medium cannot repeat a quest
 });
 
 it('serves one question at a time', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     Question::factory()->count(10)->inGrade(4)->subject('MATHS')->withOptions()->create();
 
     // Even asking for ten gets one: the student answers, sees the result, then
     // asks for the next.
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next?limit=10');
+    $response = actingAsStudent($user)->getJson('/api/v1/feed/next?limit=10');
 
     expect($response->json('data'))->toHaveCount(1);
 });
 
 it('starts a student on easy questions before harder ones', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
 
     Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Hard)->withOptions()->create();
     Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Easy)->withOptions()->create();
     Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Medium)->withOptions()->create();
 
-    $response = $this->actingAs($user)->getJson('/api/v1/feed/next');
+    $response = actingAsStudent($user)->getJson('/api/v1/feed/next');
 
     expect($response->json('data.0.difficulty'))->toBe('easy');
 });
 
 it('moves up to harder questions once the easy ones run out', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
 
     $easy = Question::factory()->inGrade(4)->subject('MATHS')
         ->difficulty(Difficulty::Easy)->withOptions(4, correctIndex: 0)->create();
     Question::factory()->inGrade(4)->subject('MATHS')
         ->difficulty(Difficulty::Medium)->withOptions()->create();
 
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $easy->load('options'), correct: true)->assertOk();
 
     // Easy is exhausted, so the ladder steps up rather than dead-ending.
-    $next = $this->actingAs($user)->getJson('/api/v1/feed/next');
+    $next = actingAsStudent($user)->getJson('/api/v1/feed/next');
 
     expect($next->json('data.0.difficulty'))->toBe('medium');
 });
 
 it('does not serve draft or inactive questions', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     Question::factory()->draft()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    expect($this->actingAs($user)->getJson('/api/v1/feed/next'))
+    expect(actingAsStudent($user)->getJson('/api/v1/feed/next'))
         ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
 });
 
 it('reports how many wrong questions are waiting', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $question, correct: false);
 
-    $response = $this->actingAs($user)->getJson('/api/v1/me/review');
+    $response = actingAsStudent($user)->getJson('/api/v1/me/review');
 
     expect($response->json('data.pending'))->toBe(1)
         ->and($response->json('data.due_now'))->toBe(0)

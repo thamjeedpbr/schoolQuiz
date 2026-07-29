@@ -32,7 +32,7 @@ final class RollupDailyStats
     private function upsert(QuestionResponse $response, string $date, int $subjectId): void
     {
         $stat = DailyUserStat::query()->firstOrNew([
-            'user_id' => $response->user_id,
+            'student_id' => $response->student_id,
             'stat_date' => $date,
             'subject_id' => $subjectId,
         ]);
@@ -40,7 +40,7 @@ final class RollupDailyStats
         // Set on every write, not only on create: a student who changes school
         // mid-day should have the rest of that day counted where they are now.
         $stat->fill([
-            'user_grade_id' => (int) $response->user_grade_id,
+            'student_grade_id' => (int) $response->student_grade_id,
             'exam_category_id' => (int) $response->exam_category_id,
             'school_id' => (int) $response->school_id,
             'sub_district_id' => (int) $response->sub_district_id,
@@ -67,20 +67,20 @@ final class RollupDailyStats
         DailyUserStat::query()->whereBetween('stat_date', [$from, $to])->delete();
 
         $rows = DB::table('question_responses')
-            ->selectRaw('user_id, DATE(answered_at) AS stat_date, subject_id')
+            ->selectRaw('student_id, DATE(answered_at) AS stat_date, subject_id')
             ->selectRaw('SUM(points_awarded) AS points, COUNT(*) AS answered')
             ->selectRaw('SUM(is_correct) AS correct, SUM(1 - is_correct) AS wrong')
             ->selectRaw('SUM(time_taken_ms) AS time_spent_ms')
             // The grouping as at the LAST answer of that day, matching what the
             // incremental path leaves behind.
-            ->selectRaw('MAX(COALESCE(user_grade_id, 0)) AS user_grade_id')
+            ->selectRaw('MAX(COALESCE(student_grade_id, 0)) AS student_grade_id')
             ->selectRaw('MAX(COALESCE(exam_category_id, 0)) AS exam_category_id')
             ->selectRaw('MAX(COALESCE(school_id, 0)) AS school_id')
             ->selectRaw('MAX(COALESCE(sub_district_id, 0)) AS sub_district_id')
             ->selectRaw('MAX(COALESCE(district_id, 0)) AS district_id')
             ->selectRaw('MAX(COALESCE(state_id, 0)) AS state_id')
             ->whereBetween(DB::raw('DATE(answered_at)'), [$from, $to])
-            ->groupBy('user_id', DB::raw('DATE(answered_at)'), 'subject_id')
+            ->groupBy('student_id', DB::raw('DATE(answered_at)'), 'subject_id')
             ->get();
 
         $written = 0;
@@ -92,16 +92,16 @@ final class RollupDailyStats
 
         // The combined rows are summed back out of the per-subject rows just
         // written, so the two can never disagree with each other.
-        $combined = DB::table('daily_user_stats')
-            ->selectRaw('user_id, stat_date')
+        $combined = DB::table('daily_student_stats')
+            ->selectRaw('student_id, stat_date')
             ->selectRaw('SUM(points) AS points, SUM(answered) AS answered')
             ->selectRaw('SUM(correct) AS correct, SUM(wrong) AS wrong, SUM(time_spent_ms) AS time_spent_ms')
-            ->selectRaw('MAX(user_grade_id) AS user_grade_id, MAX(exam_category_id) AS exam_category_id')
+            ->selectRaw('MAX(student_grade_id) AS student_grade_id, MAX(exam_category_id) AS exam_category_id')
             ->selectRaw('MAX(school_id) AS school_id, MAX(sub_district_id) AS sub_district_id')
             ->selectRaw('MAX(district_id) AS district_id, MAX(state_id) AS state_id')
             ->whereBetween('stat_date', [$from, $to])
             ->where('subject_id', '!=', 0)
-            ->groupBy('user_id', 'stat_date')
+            ->groupBy('student_id', 'stat_date')
             ->get();
 
         foreach ($combined as $row) {
@@ -117,7 +117,7 @@ final class RollupDailyStats
     {
         DailyUserStat::query()->updateOrCreate(
             [
-                'user_id' => $row['user_id'],
+                'student_id' => $row['student_id'],
                 'stat_date' => $row['stat_date'],
                 'subject_id' => $subjectId,
             ],
@@ -127,7 +127,7 @@ final class RollupDailyStats
                 'correct' => (int) $row['correct'],
                 'wrong' => (int) $row['wrong'],
                 'time_spent_ms' => (int) $row['time_spent_ms'],
-                'user_grade_id' => (int) $row['user_grade_id'],
+                'student_grade_id' => (int) $row['student_grade_id'],
                 'exam_category_id' => (int) $row['exam_category_id'],
                 'school_id' => (int) $row['school_id'],
                 'sub_district_id' => (int) $row['sub_district_id'],

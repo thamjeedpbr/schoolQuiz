@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Grade;
 use App\Models\School;
+use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
@@ -17,7 +18,7 @@ beforeEach(function () {
     $this->classFour = Grade::query()->where('number', 4)->value('id');
 });
 
-it('registers a student who picked their school from the list', function () {
+it('creates an account and its first student in one step', function () {
     $school = School::factory()->create();
 
     $response = $this->postJson('/api/v1/auth/register', [
@@ -33,49 +34,51 @@ it('registers a student who picked their school from the list', function () {
     expect($response)->toBeSuccessEnvelope();
     expect($response->json('data.token'))->toBeString();
 
-    $user = User::query()->where('email', 'meera@example.com')->firstOrFail();
+    $account = User::query()->where('email', 'meera@example.com')->firstOrFail();
+    $student = $account->students()->firstOrFail();
 
-    expect($user->hasRole('student'))->toBeTrue()
-        ->and($user->profile)->not->toBeNull()
+    expect($account->hasRole('student'))->toBeTrue()
+        // Exactly one student, and it is the default.
+        ->and($account->students()->count())->toBe(1)
+        ->and($student->is_default)->toBeTrue()
+        ->and($student->name)->toBe('Meera')
         // Geography is copied off the school so ranking never has to join.
-        ->and($user->district_id)->toBe($school->district_id)
-        ->and($user->state_id)->toBe($school->state_id)
+        ->and($student->district_id)->toBe($school->district_id)
+        ->and($student->state_id)->toBe($school->state_id)
         // Class 4 puts them on the LSS board.
-        ->and($user->examCategory->code)->toBe('LSS');
+        ->and($student->examCategory->code)->toBe('LSS');
 });
 
-it('registers a student with no school at all', function () {
-    $response = $this->postJson('/api/v1/auth/register', [
-        'name' => 'Arjun',
+it('names the first student separately when a parent registers for a child', function () {
+    $this->postJson('/api/v1/auth/register', [
+        'name' => 'Rajan',                 // the parent
+        'student_name' => 'Anjali',        // the child
         'phone' => '9847012345',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => $this->classFour,
-    ]);
+    ])->assertCreated();
 
-    $response->assertCreated();
+    $account = User::query()->where('phone', '9847012345')->firstOrFail();
 
-    $user = User::query()->where('phone', '9847012345')->firstOrFail();
-
-    expect($user->school_id)->toBeNull()
-        ->and($user->district_id)->toBeNull()
-        ->and($user->examCategory->code)->toBe('LSS');
+    expect($account->name)->toBe('Rajan')
+        ->and($account->students()->value('name'))->toBe('Anjali');
 });
 
-it('registers a student who typed a school name not in the list', function () {
-    $response = $this->postJson('/api/v1/auth/register', [
-        'name' => 'Fathima',
-        'phone' => '9847099999',
+it('registers with no school at all', function () {
+    $this->postJson('/api/v1/auth/register', [
+        'name' => 'Arjun',
+        'phone' => '9847011111',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => $this->classFour,
-        'school_name_other' => 'St Marys LP School, Kanjirappally',
-    ]);
+    ])->assertCreated();
 
-    $response->assertCreated();
+    $student = User::query()->where('phone', '9847011111')->firstOrFail()->students()->firstOrFail();
 
-    expect(User::query()->where('phone', '9847099999')->value('school_name_other'))
-        ->toBe('St Marys LP School, Kanjirappally');
+    expect($student->school_id)->toBeNull()
+        ->and($student->district_id)->toBeNull()
+        ->and($student->examCategory->code)->toBe('LSS');
 });
 
 it('rejects registration with neither email nor phone', function () {
@@ -92,13 +95,10 @@ it('rejects registration with neither email nor phone', function () {
 });
 
 it('logs in with either an email address or a phone number', function () {
-    User::factory()->student()->inGrade(4)->create([
-        'email' => 'student@example.com',
-        'phone' => '9847011111',
-        'password' => 'secret123',
-    ]);
+    $account = makeStudent(4)->account;
+    $account->update(['email' => 'student@example.com', 'phone' => '9847022222', 'password' => 'secret123']);
 
-    foreach (['student@example.com', '9847011111'] as $login) {
+    foreach (['student@example.com', '9847022222'] as $login) {
         $response = $this->postJson('/api/v1/auth/login', [
             'login' => $login,
             'password' => 'secret123',
@@ -109,11 +109,23 @@ it('logs in with either an email address or a phone number', function () {
     }
 });
 
-it('does not reveal whether an account exists when credentials fail', function () {
-    User::factory()->student()->inGrade(4)->create([
-        'email' => 'real@example.com',
-        'password' => 'secret123',
+it('returns a token already bound to the default student', function () {
+    $student = makeStudent(4, ['name' => 'Anjali']);
+    $student->account->update(['email' => 'one@example.com', 'password' => 'secret123']);
+
+    $response = $this->postJson('/api/v1/auth/login', [
+        'login' => 'one@example.com', 'password' => 'secret123',
     ]);
+
+    // A one-child account can start answering with no extra round trip.
+    expect($response->json('data.student.id'))->toBe($student->id)
+        ->and($response->json('data.student.name'))->toBe('Anjali')
+        ->and($response->json('data.user.students'))->toHaveCount(1);
+});
+
+it('does not reveal whether an account exists when credentials fail', function () {
+    $account = makeStudent(4)->account;
+    $account->update(['email' => 'real@example.com', 'password' => 'secret123']);
 
     $wrongPassword = $this->postJson('/api/v1/auth/login', [
         'login' => 'real@example.com', 'password' => 'nope',
@@ -127,11 +139,8 @@ it('does not reveal whether an account exists when credentials fail', function (
 });
 
 it('refuses login for a suspended account', function () {
-    User::factory()->student()->inGrade(4)->create([
-        'email' => 'banned@example.com',
-        'password' => 'secret123',
-        'status' => 'suspended',
-    ]);
+    $account = makeStudent(4)->account;
+    $account->update(['email' => 'banned@example.com', 'password' => 'secret123', 'status' => 'suspended']);
 
     $response = $this->postJson('/api/v1/auth/login', [
         'login' => 'banned@example.com', 'password' => 'secret123',
@@ -141,21 +150,21 @@ it('refuses login for a suspended account', function () {
     expect($response)->toBeErrorEnvelope('ACCOUNT_INACTIVE');
 });
 
-it('returns the current user with their class, school and exam category', function () {
+it('returns the account with its children', function () {
     $school = School::factory()->create();
-    $user = User::factory()->student()->inGrade(7)->atSchool($school)->create();
+    $student = makeStudent(7, ['school_id' => $school->id]);
 
-    $response = $this->actingAs($user)->getJson('/api/v1/auth/me');
+    $response = actingAsStudent($student)->getJson('/api/v1/auth/me');
 
     $response->assertOk();
-    expect($response->json('data.exam_category.code'))->toBe('USS')
-        ->and($response->json('data.grade.number'))->toBe(7)
-        ->and($response->json('data.school.code'))->toBe($school->code);
+    expect($response->json('data.students.0.exam_category.code'))->toBe('USS')
+        ->and($response->json('data.students.0.grade.number'))->toBe(7)
+        ->and($response->json('data.students.0.school.code'))->toBe($school->code);
 });
 
 it('revokes the token on logout', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
-    $token = $user->createToken('test')->plainTextToken;
+    $student = makeStudent(4);
+    $token = app(App\Actions\IssueStudentToken::class)($student->account, $student);
 
     $this->withHeader('Authorization', "Bearer {$token}")
         ->postJson('/api/v1/auth/logout')
@@ -171,9 +180,9 @@ it('revokes the token on logout', function () {
 });
 
 it('re-derives the exam category when a student moves up a class', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $student = makeStudent(4);
 
-    $response = $this->actingAs($user)->patchJson('/api/v1/me/profile', [
+    $response = actingAsStudent($student)->patchJson("/api/v1/students/{$student->id}", [
         'grade_id' => Grade::query()->where('number', 5)->value('id'),
     ]);
 
@@ -182,17 +191,17 @@ it('re-derives the exam category when a student moves up a class', function () {
 });
 
 it('lets a student switch exam category and switch back to automatic', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $student = makeStudent(4);
     $nmms = App\Models\ExamCategory::query()->where('code', 'NMMS')->value('id');
 
-    $switched = $this->actingAs($user)->patchJson('/api/v1/me/profile', [
+    $switched = actingAsStudent($student)->patchJson("/api/v1/students/{$student->id}", [
         'exam_category_id' => $nmms,
     ]);
 
     expect($switched->json('data.exam_category.code'))->toBe('NMMS')
         ->and($switched->json('data.exam_category_locked'))->toBeTrue();
 
-    $reset = $this->actingAs($user->fresh())->patchJson('/api/v1/me/profile', [
+    $reset = actingAsStudent($student->fresh())->patchJson("/api/v1/students/{$student->id}", [
         'exam_category_id' => null,
     ]);
 
@@ -204,10 +213,23 @@ it('updates geography when a student changes school', function () {
     $first = School::factory()->create();
     $second = School::factory()->create();
 
-    $user = User::factory()->student()->inGrade(4)->atSchool($first)->create();
+    $student = makeStudent(4, ['school_id' => $first->id]);
 
-    $this->actingAs($user)->patchJson('/api/v1/me/profile', ['school_id' => $second->id])
+    actingAsStudent($student)
+        ->patchJson("/api/v1/students/{$student->id}", ['school_id' => $second->id])
         ->assertOk();
 
-    expect($user->fresh()->district_id)->toBe($second->district_id);
+    expect($student->fresh()->district_id)->toBe($second->district_id);
+});
+
+it('refuses to act for a student without choosing one', function () {
+    $account = makeStudent(4)->account;
+
+    // An account-level token can list children, but not answer as one.
+    $token = app(App\Actions\IssueStudentToken::class)($account);
+
+    $response = $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/v1/feed/next');
+
+    expect($response)->toBeErrorEnvelope('NO_STUDENT_SELECTED');
 });

@@ -21,7 +21,7 @@ final class TopperAward extends BaseModel
 {
     protected $fillable = [
         'scope', 'scope_id', 'exam_category_id', 'subject_id', 'grade_id',
-        'period', 'period_key', 'user_id', 'rank', 'points', 'badge_id', 'awarded_at',
+        'period', 'period_key', 'student_id', 'rank', 'points', 'badge_id', 'awarded_at',
     ];
 
     protected function casts(): array
@@ -35,10 +35,10 @@ final class TopperAward extends BaseModel
         ];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Student::class);
     }
 
     /** @return BelongsTo<Badge, $this> */

@@ -39,12 +39,12 @@
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-2.5 font-medium">{{ $entry->rank }}</td>
                     <td class="px-4 py-2.5">
-                        <a href="{{ route('admin.users.show', $entry->user_id) }}" class="text-slate-800 hover:underline">
-                            {{ $entry->user?->name }}
+                        <a href="{{ route('admin.users.show', $entry->student_id) }}" class="text-slate-800 hover:underline">
+                            {{ $entry->student?->name }}
                         </a>
                     </td>
-                    <td class="px-4 py-2.5">Class {{ $entry->user?->grade?->number }}</td>
-                    <td class="px-4 py-2.5">{{ $entry->user?->school?->name_en ?? '—' }}</td>
+                    <td class="px-4 py-2.5">Class {{ $entry->student?->grade?->number }}</td>
+                    <td class="px-4 py-2.5">{{ $entry->student?->school?->name_en ?? '—' }}</td>
                     <td class="px-4 py-2.5 text-right">{{ number_format($entry->points) }}</td>
                     <td class="px-4 py-2.5 text-right">{{ number_format($entry->answered) }}</td>
                     <td class="px-4 py-2.5 text-right">{{ $entry->accuracy }}%</td>

@@ -7,20 +7,23 @@ namespace App\Actions;
 use App\Exceptions\RewardAlreadyClaimedException;
 use App\Models\Reward;
 use App\Models\RewardClaim;
-use App\Models\User;
+use App\Models\Student;
 use App\Models\XpTransaction;
 use App\Support\PeriodKey;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Grants today's daily-login reward.
+ * Grants today's daily-login reward to one student.
  *
- * Which reward depends on how many days running the student has practised, so the
+ * Which reward depends on how many days running that student has practised, so the
  * run is worth keeping. Claiming is idempotent: the unique index on
- * (user_id, reward_id, claimed_for_date) does the real work, and a second tap
+ * (student_id, reward_id, claimed_for_date) does the real work, and a second tap
  * collides rather than double-awarding - checking first would still leave a race
  * between two taps arriving together.
+ *
+ * Rewards belong to the student, not the account: two children sharing one login
+ * each keep their own streak and claim separately.
  */
 final class ClaimDailyReward
 {
@@ -29,21 +32,19 @@ final class ClaimDailyReward
     /**
      * @return array{reward: Reward, payload: array<string, mixed>, level_up: bool}
      */
-    public function __invoke(User $user): array
+    public function __invoke(Student $student): array
     {
-        $profile = $user->profile()->firstOrCreate([]);
         $today = PeriodKey::day();
-
-        $reward = Reward::forStreakDay(max(1, $profile->streak_current));
+        $reward = Reward::forStreakDay(max(1, $student->streak_current));
 
         if ($reward === null) {
             throw new RewardAlreadyClaimedException('There is no reward to claim right now.');
         }
 
-        return DB::transaction(function () use ($user, $profile, $reward, $today): array {
+        return DB::transaction(function () use ($student, $reward, $today): array {
             try {
                 RewardClaim::query()->create([
-                    'user_id' => $user->id,
+                    'student_id' => $student->id,
                     'reward_id' => $reward->id,
                     'claimed_for_date' => $today,
                     'payload' => $reward->payload,
@@ -62,43 +63,42 @@ final class ClaimDailyReward
 
             if ($xp > 0) {
                 XpTransaction::query()->create([
-                    'user_id' => $user->id,
+                    'student_id' => $student->id,
                     'amount' => $xp,
                     'reason' => 'daily_reward',
                     'source_type' => $reward->getMorphClass(),
                     'source_id' => $reward->id,
                 ]);
 
-                $profile->increment('xp_total', $xp);
+                $student->increment('xp_total', $xp);
             }
 
             if ($coins > 0) {
-                $profile->increment('coins', $coins);
+                $student->increment('coins', $coins);
             }
 
-            $profile->forceFill(['last_daily_reward_at' => now()])->save();
-            $profile->refresh();
+            $student->forceFill(['last_daily_reward_at' => now()])->save();
+            $student->refresh();
 
             return [
                 'reward' => $reward,
                 'payload' => $reward->payload,
-                'level_up' => ($this->recalculateLevel)($profile),
+                'level_up' => ($this->recalculateLevel)($student),
             ];
         });
     }
 
     /** Whether today's reward is still unclaimed, for the rewards screen. */
-    public function isAvailable(User $user): bool
+    public function isAvailable(Student $student): bool
     {
-        $profile = $user->profile()->first();
-        $reward = Reward::forStreakDay(max(1, $profile === null ? 1 : $profile->streak_current));
+        $reward = Reward::forStreakDay(max(1, $student->streak_current));
 
         if ($reward === null) {
             return false;
         }
 
         return ! RewardClaim::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->where('reward_id', $reward->id)
             ->whereDate('claimed_for_date', PeriodKey::day())
             ->exists();

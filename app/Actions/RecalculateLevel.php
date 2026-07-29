@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Level;
-use App\Models\StudentProfile;
+use App\Models\Student;
 
 /**
  * Recomputes a student's level from their XP.
@@ -19,17 +19,17 @@ use App\Models\StudentProfile;
  */
 final class RecalculateLevel
 {
-    public function __invoke(StudentProfile $profile): bool
+    public function __invoke(Student $student): bool
     {
         // Null when no curve has been seeded yet - everybody stays at level 1.
-        $reached = Level::forXp($profile->xp_total);
+        $reached = Level::forXp($student->xp_total);
         $level = $reached === null ? 1 : $reached->level_number;
 
-        if ($level <= $profile->level) {
+        if ($level <= $student->level) {
             return false;
         }
 
-        $profile->forceFill(['level' => $level])->save();
+        $student->forceFill(['level' => $level])->save();
 
         return true;
     }

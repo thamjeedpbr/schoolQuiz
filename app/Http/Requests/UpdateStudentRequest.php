@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Requests\Auth;
+namespace App\Http\Requests;
 
 use App\Enums\Medium;
-use App\Http\Requests\BaseFormRequest;
 use Illuminate\Validation\Rule;
 
-final class UpdateProfileRequest extends BaseFormRequest
+final class UpdateStudentRequest extends BaseFormRequest
 {
     /** @var list<string> */
     protected array $sanitizeText = ['name', 'school_name_other'];

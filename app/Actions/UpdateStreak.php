@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\Models\StudentProfile;
+use App\Models\Student;
 use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 
@@ -19,22 +19,22 @@ use Carbon\CarbonImmutable;
  */
 final class UpdateStreak
 {
-    public function __invoke(StudentProfile $profile): void
+    public function __invoke(Student $student): void
     {
         $today = CarbonImmutable::parse(PeriodKey::day())->startOfDay();
-        $last = $profile->last_activity_date?->startOfDay();
+        $last = $student->last_activity_date?->startOfDay();
 
         if ($last !== null && $last->equalTo($today)) {
             return;   // already counted today
         }
 
-        $profile->streak_current = $last !== null && $last->addDay()->equalTo($today)
-            ? $profile->streak_current + 1
+        $student->streak_current = $last !== null && $last->addDay()->equalTo($today)
+            ? $student->streak_current + 1
             : 1;
 
-        $profile->streak_best = max($profile->streak_best, $profile->streak_current);
-        $profile->last_activity_date = $today;
+        $student->streak_best = max($student->streak_best, $student->streak_current);
+        $student->last_activity_date = $today;
 
-        $profile->save();
+        $student->save();
     }
 }

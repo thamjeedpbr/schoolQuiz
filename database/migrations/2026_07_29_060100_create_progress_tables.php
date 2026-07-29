@@ -17,9 +17,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('user_subject_progress', function (Blueprint $table): void {
+        Schema::create('student_subject_progress', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->foreignId('subject_id')->constrained()->cascadeOnDelete();
 
             // The band the feed serves from for this student in this subject.
@@ -39,12 +39,12 @@ return new class extends Migration
             $table->timestamp('last_activity_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['user_id', 'subject_id']);
+            $table->unique(['student_id', 'subject_id']);
         });
 
-        Schema::create('user_topic_progress', function (Blueprint $table): void {
+        Schema::create('student_topic_progress', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->foreignId('topic_id')->constrained()->cascadeOnDelete();
 
             $table->unsignedInteger('answered')->default(0);
@@ -54,25 +54,25 @@ return new class extends Migration
             $table->timestamp('last_activity_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['user_id', 'topic_id']);
+            $table->unique(['student_id', 'topic_id']);
         });
 
         Schema::create('xp_transactions', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('student_id')->constrained()->cascadeOnDelete();
             $table->integer('amount');
             $table->string('reason', 50);
             $table->nullableMorphs('source');
             $table->timestamp('created_at')->nullable();
 
-            $table->index(['user_id', 'created_at']);
+            $table->index(['student_id', 'created_at']);
         });
     }
 
     public function down(): void
     {
         Schema::dropIfExists('xp_transactions');
-        Schema::dropIfExists('user_topic_progress');
-        Schema::dropIfExists('user_subject_progress');
+        Schema::dropIfExists('student_topic_progress');
+        Schema::dropIfExists('student_subject_progress');
     }
 };

@@ -19,11 +19,11 @@ beforeEach(function () {
     $this->seed(ExamCategorySeeder::class);
 });
 
-function serveAndAnswer(User $user, Question $question, array $answer, int $timeMs = 5000): Illuminate\Testing\TestResponse
+function serveAndAnswer(App\Models\Student $user, Question $question, array $answer, int $timeMs = 5000): Illuminate\Testing\TestResponse
 {
-    test()->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
 
-    return test()->actingAs($user)->postJson('/api/v1/answers', [
+    return actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $question->id,
         'answer' => $answer,
         'time_taken_ms' => $timeMs,
@@ -32,7 +32,7 @@ function serveAndAnswer(User $user, Question $question, array $answer, int $time
 
 it('permanently records which option the student selected', function () {
     $school = School::factory()->create();
-    $user = User::factory()->student()->inGrade(4)->atSchool($school)->create();
+    $user = makeStudent(4, ['school_id' => $school->id]);
 
     $question = Question::factory()->inGrade(4)->subject('MATHS')
         ->difficulty(Difficulty::Medium)->withOptions(4, correctIndex: 1)->create();
@@ -41,7 +41,7 @@ it('permanently records which option the student selected', function () {
 
     serveAndAnswer($user, $question, ['option_id' => $chosen->id])->assertOk();
 
-    $record = QuestionResponse::query()->where('user_id', $user->id)->firstOrFail();
+    $record = QuestionResponse::query()->where('student_id', $user->id)->firstOrFail();
 
     expect($record->question_id)->toBe($question->id)
         // Exactly what they picked, kept forever.
@@ -54,7 +54,7 @@ it('permanently records which option the student selected', function () {
         ->and($record->subject_id)->toBe($question->subject_id)
         ->and($record->difficulty)->toBe(Difficulty::Medium)
         // And the student's grouping at answer time.
-        ->and($record->user_grade_id)->toBe($user->grade_id)
+        ->and($record->student_grade_id)->toBe($user->grade_id)
         ->and($record->school_id)->toBe($school->id)
         ->and($record->district_id)->toBe($school->district_id)
         ->and($record->exam_category_id)->toBe($user->exam_category_id);
@@ -64,7 +64,7 @@ it('keeps the historical record correct after the student changes school', funct
     $oldSchool = School::factory()->create();
     $newSchool = School::factory()->create();
 
-    $user = User::factory()->student()->inGrade(4)->atSchool($oldSchool)->create();
+    $user = makeStudent(4, ['school_id' => $oldSchool->id]);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
     serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
@@ -72,7 +72,7 @@ it('keeps the historical record correct after the student changes school', funct
     $user->update(['school_id' => $newSchool->id]);
 
     // The answer still belongs to the school they were at when they gave it.
-    expect(QuestionResponse::query()->where('user_id', $user->id)->value('school_id'))
+    expect(QuestionResponse::query()->where('student_id', $user->id)->value('school_id'))
         ->toBe($oldSchool->id);
 });
 
@@ -80,7 +80,7 @@ it('stores the points earned on the answer and on the profile', function () {
     config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 15]);
     config()->set('quiz.scoring.speed_bonus.enabled', false);
 
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')
         ->difficulty(Difficulty::Hard)->withOptions(4, correctIndex: 0)->create();
 
@@ -90,13 +90,13 @@ it('stores the points earned on the answer and on the profile', function () {
     expect($response->json('data.points_awarded'))->toBe(15)
         ->and($response->json('data.scored'))->toBeTrue();
 
-    $record = QuestionResponse::query()->where('user_id', $user->id)->firstOrFail();
+    $record = QuestionResponse::query()->where('student_id', $user->id)->firstOrFail();
 
     expect($record->points_awarded)->toBe(15)
         ->and($record->is_scored)->toBeTrue();
 
     // The running total the profile screen and leaderboards read.
-    expect($user->profile->fresh())
+    expect($user->fresh())
         ->points_total->toBe(15)
         ->total_answered->toBe(1)
         ->total_correct->toBe(1)
@@ -104,37 +104,37 @@ it('stores the points earned on the answer and on the profile', function () {
 });
 
 it('awards no points for a wrong answer but still records it', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
     $response = serveAndAnswer($user, $question, ['option_id' => $question->options[1]->id]);
 
     expect($response->json('data.points_awarded'))->toBe(0);
 
-    $record = QuestionResponse::query()->where('user_id', $user->id)->firstOrFail();
+    $record = QuestionResponse::query()->where('student_id', $user->id)->firstOrFail();
 
     expect($record->points_awarded)->toBe(0)
         ->and($record->is_correct)->toBeFalse()
         ->and($record->is_scored)->toBeFalse();
 
-    expect($user->profile->fresh())->points_total->toBe(0)->total_wrong->toBe(1);
+    expect($user->fresh())->points_total->toBe(0)->total_wrong->toBe(1);
 });
 
 it('writes every XP award to the ledger', function () {
     config()->set('quiz.xp.correct', 10);
 
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
     serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
 
-    $entry = XpTransaction::query()->where('user_id', $user->id)->firstOrFail();
+    $entry = XpTransaction::query()->where('student_id', $user->id)->firstOrFail();
 
     expect($entry->amount)->toBe(10)
         ->and($entry->reason)->toBe('answer')
         // The cached total on the profile must agree with the ledger.
-        ->and($user->profile->fresh()->xp_total)
-        ->toBe((int) XpTransaction::query()->where('user_id', $user->id)->sum('amount'));
+        ->and($user->fresh()->xp_total)
+        ->toBe((int) XpTransaction::query()->where('student_id', $user->id)->sum('amount'));
 });
 
 it('still scores a correct answer given on a later attempt, but for less', function () {
@@ -142,7 +142,7 @@ it('still scores a correct answer given on a later attempt, but for less', funct
     config()->set('quiz.scoring.attempt_decay', [1.0, 0.6, 0.4, 0.25]);
     config()->set('quiz.scoring.speed_bonus.enabled', false);
 
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')
         ->difficulty(Difficulty::Hard)->withOptions(4, correctIndex: 0)->create();
 
@@ -162,10 +162,10 @@ it('still scores a correct answer given on a later attempt, but for less', funct
         ->and($second->json('data.points_awarded'))->toBe(12)
         ->and($second->json('data.scored'))->toBeTrue();
 
-    expect($user->profile->fresh()->points_total)->toBe(12);
+    expect($user->fresh()->points_total)->toBe(12);
 
     // Both attempts are on the permanent record.
-    expect(QuestionResponse::query()->where('user_id', $user->id)->count())->toBe(2);
+    expect(QuestionResponse::query()->where('student_id', $user->id)->count())->toBe(2);
 });
 
 it('pays less the more attempts it takes, and never nothing', function () {
@@ -174,7 +174,7 @@ it('pays less the more attempts it takes, and never nothing', function () {
     config()->set('quiz.scoring.min_points', 1);
     config()->set('quiz.scoring.speed_bonus.enabled', false);
 
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')
         ->difficulty(Difficulty::Hard)->withOptions(4, correctIndex: 0)->create();
 
@@ -208,7 +208,7 @@ it('leaves no incentive to answer wrong on purpose', function () {
 it('stops awarding points once the daily cap is reached', function () {
     config()->set('quiz.scoring.daily_cap', 2);
 
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     Question::factory()->count(3)->inGrade(4)->subject('MATHS')
         ->withOptions(4, correctIndex: 0)->create();
 
@@ -216,10 +216,10 @@ it('stops awarding points once the daily cap is reached', function () {
 
     // Answer whatever the feed hands over, one at a time.
     for ($i = 0; $i < 3; $i++) {
-        $served = $this->actingAs($user)->getJson('/api/v1/feed/next');
+        $served = actingAsStudent($user)->getJson('/api/v1/feed/next');
         $question = Question::query()->with('options')->findOrFail($served->json('data.0.id'));
 
-        $scored[] = $this->actingAs($user)->postJson('/api/v1/answers', [
+        $scored[] = actingAsStudent($user)->postJson('/api/v1/answers', [
             'question_id' => $question->id,
             'answer' => ['option_id' => $question->options->firstWhere('is_correct', true)->id],
         ])->json('data.scored');
@@ -228,29 +228,29 @@ it('stops awarding points once the daily cap is reached', function () {
     expect($scored)->toBe([true, true, false]);
 
     // The third answer still counts as practice - it just earns nothing.
-    expect($user->profile->fresh()->total_correct)->toBe(3);
+    expect($user->fresh()->total_correct)->toBe(3);
 });
 
 it('refuses a second answer to a question already answered correctly', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
     serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
 
-    $again = $this->actingAs($user)->postJson('/api/v1/answers', [
+    $again = actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $question->id,
         'answer' => ['option_id' => $question->options[0]->id],
     ]);
 
     expect($again)->toBeErrorEnvelope('QUESTION_ALREADY_ANSWERED');
-    expect(QuestionResponse::query()->where('user_id', $user->id)->count())->toBe(1);
+    expect(QuestionResponse::query()->where('student_id', $user->id)->count())->toBe(1);
 });
 
 it('refuses an answer to a question that was never served', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-    $response = $this->actingAs($user)->postJson('/api/v1/answers', [
+    $response = actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $question->id,
         'answer' => ['option_id' => $question->options[0]->id],
     ]);
@@ -262,13 +262,13 @@ it('will not let a faked timer buy a speed bonus', function () {
     config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 15]);
     config()->set('quiz.scoring.speed_bonus', ['enabled' => true, 'within_ms' => 1000, 'bonus' => 50]);
 
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
     $this->travel(30)->seconds();
 
-    $response = $this->actingAs($user)->postJson('/api/v1/answers', [
+    $response = actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $question->id,
         'answer' => ['option_id' => $question->options[0]->id],
         'time_taken_ms' => 10,      // the client claims it was instant
@@ -279,9 +279,9 @@ it('will not let a faked timer buy a speed bonus', function () {
 
     // An honest fast answer still earns it.
     $other = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
-    $this->actingAs($user)->getJson('/api/v1/feed/next');
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
 
-    $honest = $this->actingAs($user)->postJson('/api/v1/answers', [
+    $honest = actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $other->id,
         'answer' => ['option_id' => $other->options[0]->id],
         'time_taken_ms' => 500,
@@ -291,7 +291,7 @@ it('will not let a faked timer buy a speed bonus', function () {
 });
 
 it('updates the cached counters on the question itself', function () {
-    $user = User::factory()->student()->inGrade(4)->create();
+    $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
     serveAndAnswer($user, $question, ['option_id' => $question->options[1]->id])->assertOk();
@@ -304,7 +304,7 @@ it('updates the cached counters on the question itself', function () {
 
 describe('grading each question type', function () {
     it('grades a true/false answer', function () {
-        $user = User::factory()->student()->inGrade(4)->create();
+        $user = makeStudent(4);
         $question = Question::factory()->inGrade(4)->subject('MATHS')->create([
             'type' => QuestionType::TrueFalse,
         ]);
@@ -321,7 +321,7 @@ describe('grading each question type', function () {
     });
 
     it('grades a match answer, and rejects a partial one', function () {
-        $user = User::factory()->student()->inGrade(4)->create();
+        $user = makeStudent(4);
         $question = Question::factory()->inGrade(4)->subject('MATHS')->create([
             'type' => QuestionType::Match,
             'payload' => ['pairs' => [
@@ -345,7 +345,7 @@ describe('grading each question type', function () {
         $wrong = serveAndAnswer($user, $other, ['pairs' => [0 => 1, 1 => 0]]);
         expect($wrong->json('data.is_correct'))->toBeFalse();
 
-        $partial = $this->actingAs($user)->postJson('/api/v1/answers', [
+        $partial = actingAsStudent($user)->postJson('/api/v1/answers', [
             'question_id' => $other->id,
             'answer' => ['pairs' => [0 => 0]],
         ]);
@@ -353,7 +353,7 @@ describe('grading each question type', function () {
     });
 
     it('accepts any of the listed answers for a blank', function () {
-        $user = User::factory()->student()->inGrade(4)->create();
+        $user = makeStudent(4);
 
         $question = Question::factory()->inGrade(4)->subject('MATHS')->create([
             'type' => QuestionType::FillBlank,
@@ -369,7 +369,7 @@ describe('grading each question type', function () {
     });
 
     it('matches malayalam answers regardless of unicode composition', function () {
-        $user = User::factory()->student()->inGrade(4)->create();
+        $user = makeStudent(4);
 
         $question = Question::factory()->inGrade(4)->subject('MALAYALAM')->create([
             'type' => QuestionType::FillBlank,

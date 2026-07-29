@@ -10,6 +10,7 @@ use App\Http\Resources\SubjectResource;
 use App\Models\Level;
 use App\Models\QuestionResponse;
 use App\Models\UserSubjectProgress;
+use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
 use App\Enums\RankPeriod;
 use Illuminate\Http\JsonResponse;
@@ -23,14 +24,13 @@ final class ProgressController extends BaseController
 {
     public function progress(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $profile = $user->profile()->firstOrCreate([]);
+        $student = CurrentStudent::from($request);
 
-        $current = Level::forXp($profile->xp_total);
-        $next = Level::nextAfter($profile->xp_total);
+        $current = Level::forXp($student->xp_total);
+        $next = Level::nextAfter($student->xp_total);
 
         $subjects = UserSubjectProgress::query()
-            ->where('user_id', $user->id)
+            ->where('student_id', $student->id)
             ->with('subject')
             ->get()
             ->map(fn (UserSubjectProgress $p): array => [
@@ -45,32 +45,32 @@ final class ProgressController extends BaseController
             ]);
 
         return $this->ok([
-            'points_total' => $profile->points_total,
-            'xp_total' => $profile->xp_total,
-            'coins' => $profile->coins,
+            'points_total' => $student->points_total,
+            'xp_total' => $student->xp_total,
+            'coins' => $student->coins,
 
             'level' => [
-                'number' => $profile->level,
+                'number' => $student->level,
                 'title' => $current?->translate('title'),
                 // Everything the app needs to draw the progress bar.
-                'xp_into_level' => $current === null ? $profile->xp_total : $profile->xp_total - $current->xp_required,
+                'xp_into_level' => $current === null ? $student->xp_total : $student->xp_total - $current->xp_required,
                 'xp_for_next' => $next?->xp_required,
-                'xp_to_next' => $next === null ? null : max(0, $next->xp_required - $profile->xp_total),
+                'xp_to_next' => $next === null ? null : max(0, $next->xp_required - $student->xp_total),
                 'is_max' => $next === null,
             ],
 
             'streak' => [
-                'current' => $profile->streak_current,
-                'best' => $profile->streak_best,
-                'last_active_on' => $profile->last_activity_date?->toDateString(),
+                'current' => $student->streak_current,
+                'best' => $student->streak_best,
+                'last_active_on' => $student->last_activity_date?->toDateString(),
             ],
 
             'totals' => [
-                'answered' => $profile->total_answered,
-                'correct' => $profile->total_correct,
-                'wrong' => $profile->total_wrong,
-                'accuracy' => (float) $profile->accuracy,
-                'time_spent_ms' => $profile->total_time_ms,
+                'answered' => $student->total_answered,
+                'correct' => $student->total_correct,
+                'wrong' => $student->total_wrong,
+                'accuracy' => (float) $student->accuracy,
+                'time_spent_ms' => $student->total_time_ms,
             ],
 
             'subjects' => $subjects,
@@ -91,7 +91,7 @@ final class ProgressController extends BaseController
         [$from, $to] = PeriodKey::range($period);
 
         $responses = QuestionResponse::query()
-            ->where('user_id', $request->user()->id)
+            ->where('student_id', CurrentStudent::from($request)->id)
             ->whereBetween('answered_at', [$from, $to]);
 
         $answered = (clone $responses)->count();
@@ -118,12 +118,12 @@ final class ProgressController extends BaseController
      */
     public function badges(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $student = CurrentStudent::from($request);
 
         // Explicitly loaded: strict mode forbids lazy loading, and this is a list
         // endpoint where an accidental query per badge would be exactly the bug
         // strict mode exists to catch.
-        $held = $user->badges()->get()->keyBy('id');
+        $held = $student->badges()->get()->keyBy('id');
 
         $badges = Badge::query()
             ->active()

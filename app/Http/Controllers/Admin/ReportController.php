@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Reporting.
  *
- * Everything here reads daily_user_stats or the cached counters on questions -
+ * Everything here reads daily_student_stats or the cached counters on questions -
  * never question_responses, which grows without bound and is the audit trail
  * rather than a reporting table.
  */
@@ -40,7 +40,7 @@ final class ReportController extends AdminController
             ->where('exam_category_id', $request->integer('exam_category_id'))
             ->where('subject_id', $request->integer('subject_id'))
             ->when($request->integer('scope_id'), fn ($q, $id) => $q->where('scope_id', $id))
-            ->with(['user.grade', 'user.school'])
+            ->with(['student.grade', 'student.school'])
             ->orderBy('scope_id')
             ->orderBy('rank')
             ->paginate(50)
@@ -62,7 +62,7 @@ final class ReportController extends AdminController
 
         $rows = DailyUserStat::query()
             ->select('subject_id')
-            ->selectRaw('COUNT(DISTINCT user_id) AS students')
+            ->selectRaw('COUNT(DISTINCT student_id) AS students')
             ->selectRaw('SUM(answered) AS answered, SUM(correct) AS correct, SUM(points) AS points')
             ->where('subject_id', '!=', 0)
             ->whereBetween('stat_date', [$from, $to])
@@ -88,7 +88,7 @@ final class ReportController extends AdminController
 
         $schools = DailyUserStat::query()
             ->select('school_id')
-            ->selectRaw('COUNT(DISTINCT user_id) AS students')
+            ->selectRaw('COUNT(DISTINCT student_id) AS students')
             ->selectRaw('SUM(answered) AS answered, SUM(points) AS points')
             ->where('subject_id', 0)
             ->where('school_id', '!=', 0)
@@ -100,7 +100,7 @@ final class ReportController extends AdminController
 
         $districts = DailyUserStat::query()
             ->select('district_id')
-            ->selectRaw('COUNT(DISTINCT user_id) AS students')
+            ->selectRaw('COUNT(DISTINCT student_id) AS students')
             ->selectRaw('SUM(answered) AS answered, SUM(points) AS points')
             ->where('subject_id', 0)
             ->where('district_id', '!=', 0)

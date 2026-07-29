@@ -68,56 +68,61 @@ and arrives as a spreadsheet.
 
 ---
 
-## B. Users
+## B. Accounts and students
 
-### `users`
+**An account is not a student.** One login holds one or more children; everything
+about learning belongs to the student. See
+[accounts-and-students.md](accounts-and-students.md).
+
+### `users` — the account
 | Column | Type | Notes |
 |---|---|---|
-| `name` | varchar(150) | |
+| `name` | varchar(150) | the account holder |
 | `email` | varchar(191) | nullable, unique |
 | `phone` | varchar(20) | nullable, unique |
 | `password` | varchar(255) | |
-| `grade_id` | FK → `grades` | the student's current class |
-| `school_id` | FK → `schools` | **nullable — school is not mandatory** |
-| `school_name_other` | varchar(255) | nullable — typed name when not in the list |
-| `sub_district_id`, `district_id`, `state_id` | FK nullable | **denormalised from the school** |
-| `exam_category_id` | FK nullable | **derived from the class** — which board they compete on |
-| `exam_category_locked` | boolean | true when the student deliberately chose a different exam |
-| `medium_preference` | enum | `ml, en` — default `ml` |
-| `dob` | date | nullable |
-| `gender` | enum | `male, female, other` — nullable |
-| `avatar` | varchar(255) | nullable |
 | `status` | enum | `active, suspended, deleted` |
 | `last_active_at` | timestamp | nullable |
 
-Indexes `(grade_id, status)` · `(school_id)` · `(district_id)` · `(state_id)` ·
-`(exam_category_id)`
-
 Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
-`super_admin`. `UserObserver` keeps the geo columns in sync with the chosen school and the
-exam category in sync with the class — that denormalisation is what makes every ranking
-scope a single-table group-by.
+`super_admin`. Administrators are accounts with no students.
 
-### `student_profiles` — cached counters, one row per student
+### `students` — a child on an account
 | Column | Type | Notes |
 |---|---|---|
-| `user_id` | FK | unique, cascade |
-| `points_total` | unsigned int | ranking currency |
-| `xp_total` | unsigned int | progression currency |
-| `level` | unsigned smallint | default 1 |
-| `stars`, `coins` | unsigned int | |
-| `streak_current`, `streak_best` | unsigned smallint | |
-| `last_activity_date` | date | nullable — streak calculation |
-| `total_answered`, `total_correct`, `total_wrong` | unsigned int | |
-| `accuracy` | decimal(5,2) | cached % |
-| `total_time_ms` | unsigned bigint | |
-| `last_daily_reward_at` | timestamp | nullable |
+| `user_id` | FK → `users` | the account, cascade |
+| `name` | varchar(150) | |
+| `grade_id` | FK → `grades` | this child's class |
+| `school_id` | FK → `schools` | **nullable — school is not mandatory** |
+| `school_name_other` | varchar(255) | nullable — typed name when not in the list |
+| `sub_district_id`, `district_id`, `state_id` | FK nullable | **denormalised from the school** |
+| `exam_category_id` | FK nullable | **derived from the class** |
+| `exam_category_locked` | boolean | true when the child deliberately chose another exam |
+| `medium_preference` | enum | `ml, en` — per child, not per account |
+| `dob`, `gender`, `avatar` | | nullable |
+| `status` | enum | `active, suspended, deleted` |
+| `is_default` | boolean | exactly one per account — the one the app opens on |
+| `points_total`, `xp_total`, `level`, `stars`, `coins` | unsigned int | cached counters |
+| `streak_current`, `streak_best`, `last_activity_date` | | per child |
+| `total_answered`, `total_correct`, `total_wrong`, `accuracy`, `total_time_ms` | | cached |
+| `last_daily_reward_at`, `last_active_at` | timestamp | nullable |
+
+Indexes `(user_id, status)` · `(grade_id, status)` · `(school_id)` · `(district_id)` ·
+`(state_id)` · `(exam_category_id)`
+
+`StudentObserver` keeps the geo columns in sync with the chosen school and the exam
+category in sync with the class. Every counter here is a cache rebuildable from
+`question_responses` and `xp_transactions`.
+
+### `personal_access_tokens.student_id`
+Which child a token acts as. Carrying it on the credential rather than in a request
+parameter is what makes it impossible for one child's token to reach another's data.
+A token with no `student_id` is account-level: it can list and switch students, and
+nothing else.
 
 ### `device_tokens`
 `user_id` FK · `token` varchar(255) unique · `platform` enum(`android`,`ios`,`web`) ·
-`last_used_at`. Index `(user_id)`.
-
----
+`last_used_at`. Belongs to the **account** — a device is shared by the whole family.
 
 ## C. Content taxonomy
 
@@ -231,7 +236,7 @@ options with exactly one correct.
 
 ## E. Feed state & answer facts
 
-### `user_question_states` — the repeat rule
+### `student_question_states` — the repeat rule
 | Column | Type | Notes |
 |---|---|---|
 | `user_id` | FK | cascade |
@@ -243,14 +248,14 @@ options with exactly one correct.
 | `next_review_at` | timestamp | nullable — set when wrong, cleared when correct |
 | `retired_at` | timestamp | nullable — set when correct; **excluded from the feed forever** |
 
-Indexes: **unique `(user_id, question_id)`** (the exclusion anti-join) ·
-`(user_id, status, next_review_at)` (review query) · `(status, served_at)`
+Indexes: **unique `(student_id, question_id)`** (the exclusion anti-join) ·
+`(student_id, status, next_review_at)` (review query) · `(status, served_at)`
 (stale-serve release)
 
 ### `question_responses` — append-only, one row per answer ever submitted
 | Column | Type | Notes |
 |---|---|---|
-| `user_id`, `question_id` | FK | |
+| `student_id`, `question_id` | FK | |
 | `grade_id`, `subject_id`, `topic_id`, `difficulty` | | copied from the question |
 | `answer` | json | the raw submission |
 | `is_correct` | boolean | |
@@ -258,32 +263,32 @@ Indexes: **unique `(user_id, question_id)`** (the exclusion anti-join) ·
 | `time_taken_ms` | unsigned int | server-clamped |
 | `is_first_attempt` | boolean | |
 | `is_scored` | boolean | **only first attempts score** |
-| `school_id`, `sub_district_id`, `district_id`, `state_id`, `user_grade_id` | FK nullable | **snapshot at answer time** |
+| `school_id`, `sub_district_id`, `district_id`, `state_id`, `student_grade_id` | FK nullable | **snapshot at answer time** |
 | `answered_at` | timestamp | |
 
-Indexes `(user_id, answered_at)` · `(answered_at)` · `(question_id)` ·
+Indexes `(student_id, answered_at)` · `(answered_at)` · `(question_id)` ·
 `(subject_id, answered_at)`
 
 The geo/grade snapshot is why historical rankings stay correct when a student changes
 school or moves up a class.
 
-### `user_subject_progress`
-`user_id` FK · `subject_id` FK · `current_difficulty` enum · `answered`, `correct`,
+### `student_subject_progress`
+`student_id` FK · `subject_id` FK · `current_difficulty` enum · `answered`, `correct`,
 `wrong` · `accuracy` decimal(5,2) · `mastery` decimal(5,2) · `streak_correct` ·
 `band_answered`, `band_correct` (rolling promotion window) · `last_activity_at`.
-**Unique `(user_id, subject_id)`**
+**Unique `(student_id, subject_id)`**
 
-### `user_topic_progress`
+### `student_topic_progress`
 Same shape keyed `(user_id, topic_id)` — powers weak/strong topic analysis.
-Unique `(user_id, topic_id)`.
+Unique `(student_id, topic_id)`.
 
 ---
 
 ## F. Gamification
 
 ### `xp_transactions` — append-only ledger
-`user_id` FK · `amount` int · `reason` varchar(50) · `source_type` / `source_id` (morph) ·
-`created_at`. Index `(user_id, created_at)`. `student_profiles.xp_total` is the cached sum.
+`student_id` FK · `amount` int · `reason` varchar(50) · `source_type` / `source_id` (morph) ·
+`created_at`. Index `(student_id, created_at)`. `students.xp_total` is the cached sum.
 
 ### `levels`
 `level_number` smallint unique · `xp_required` unsigned int · `title` **json¹** ·
@@ -293,9 +298,9 @@ Unique `(user_id, topic_id)`.
 `code` varchar(50) unique · `name` **json¹** · `description` **json¹** · `icon` ·
 `criteria` json (e.g. `{"type":"correct_streak","value":25}`) · `is_active`
 
-### `badge_user`
-`user_id` FK · `badge_id` FK · `progress` unsigned int · `earned_at` nullable.
-Unique `(user_id, badge_id)` — makes awarding idempotent. `progress` is stored even before
+### `badge_student`
+`student_id` FK · `badge_id` FK · `progress` unsigned int · `earned_at` nullable.
+Unique `(student_id, badge_id)` — makes awarding idempotent. `progress` is stored even before
 the badge is earned, so the app can show "72 / 100".
 
 ### `rewards`
@@ -303,27 +308,27 @@ the badge is earned, so the app can show "72 / 100".
 `payload` json (`{"xp":50,"coins":10,"badge_code":null}`) · `is_active`
 
 ### `reward_claims`
-`user_id` FK · `reward_id` FK · `claimed_for_date` date · `payload` json.
-**Unique `(user_id, reward_id, claimed_for_date)`** — idempotent claiming.
+`student_id` FK · `reward_id` FK · `claimed_for_date` date · `payload` json.
+**Unique `(student_id, reward_id, claimed_for_date)`** — idempotent claiming.
 
 ---
 
 ## G. Ranking & reporting
 
-### `daily_user_stats` — the rollup fact table
-One row per (user, date, subject), **plus** one per (user, date) with `subject_id = 0`
+### `daily_student_stats` — the rollup fact table
+One row per (user, date, subject), **plus** one per (student, date) with `subject_id = 0`
 meaning "all subjects".
 
 | Column | Type | Notes |
 |---|---|---|
-| `user_id` | FK | |
+| `student_id` | FK | |
 | `stat_date` | date | |
 | `subject_id` | unsigned bigint | **0 = all subjects** (sentinel, not NULL) |
 | `points`, `answered`, `correct`, `wrong` | unsigned int | |
 | `time_spent_ms` | unsigned bigint | |
-| `user_grade_id`, `exam_category_id`, `school_id`, `sub_district_id`, `district_id`, `state_id` | FK nullable | denormalised at answer time |
+| `student_grade_id`, `exam_category_id`, `school_id`, `sub_district_id`, `district_id`, `state_id` | FK nullable | denormalised at answer time |
 
-Indexes: **unique `(user_id, stat_date, subject_id)`** ·
+Indexes: **unique `(student_id, stat_date, subject_id)`** ·
 `(stat_date, subject_id, school_id)` · `(stat_date, subject_id, district_id)` ·
 `(stat_date, subject_id, user_grade_id)`
 
@@ -341,18 +346,18 @@ aggregate this one table.
 | `grade_id` | unsigned bigint | **0 = all grades** |
 | `period` | enum | `daily, weekly, monthly, yearly, all_time` |
 | `period_key` | varchar(12) | `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL` |
-| `user_id` | FK | |
+| `student_id` | FK | |
 | `points`, `answered`, `correct` | unsigned int | |
 | `accuracy` | decimal(5,2) | |
 | `rank` | unsigned int | |
 | `computed_at` | timestamp | |
 
-**Unique `(scope, scope_id, exam_category_id, subject_id, grade_id, period, period_key, user_id)`** —
+**Unique `(scope, scope_id, exam_category_id, subject_id, grade_id, period, period_key, student_id)`** —
 sentinels are `0`, never `NULL`, because MySQL unique indexes do not dedupe NULLs.
 Read index `(scope, scope_id, exam_category_id, subject_id, grade_id, period, period_key, rank)`.
 
 ### `topper_awards` — permanent archive
-`scope`, `scope_id`, `exam_category_id`, `subject_id`, `grade_id`, `period`, `period_key`, `user_id`, `rank`,
+`scope`, `scope_id`, `exam_category_id`, `subject_id`, `grade_id`, `period`, `period_key`, `student_id`, `rank`,
 `points`, `badge_id` nullable, `awarded_at`.
 Unique `(scope, scope_id, exam_category_id, subject_id, grade_id, period, period_key, rank)`.
 Written when a period closes, so "March's school topper" stays correct forever even after
@@ -375,20 +380,22 @@ leaderboards are rebuilt.
 ## Relationships
 
 ```
-states → districts → sub_districts → schools → users → student_profiles
-                                                  ├── device_tokens
-                                                  ├── user_question_states ── questions
-                                                  ├── question_responses ──── questions
-                                                  ├── user_subject_progress ─ subjects
-                                                  ├── user_topic_progress ─── topics
-                                                  ├── xp_transactions
-                                                  ├── badge_user ──────────── badges
-                                                  ├── reward_claims ───────── rewards
-                                                  ├── daily_user_stats
-                                                  ├── leaderboard_entries
-                                                  └── topper_awards
+states → districts → sub_districts → schools
+                                        │
+users (account) ──┬── device_tokens     │
+                  └── students ─────────┘
+                        ├── student_question_states ── questions
+                        ├── question_responses ─────── questions
+                        ├── student_subject_progress ─ subjects
+                        ├── student_topic_progress ─── topics
+                        ├── xp_transactions
+                        ├── badge_student ──────────── badges
+                        ├── reward_claims ──────────── rewards
+                        ├── daily_student_stats
+                        ├── leaderboard_entries
+                        └── topper_awards
 
 grades ─┬─ grade_subject ─ subjects ─ topics
+        ├─ exam_category_grade ─ exam_categories
         └─ questions ─ question_options
-           questions ─ exam_categories
 ```

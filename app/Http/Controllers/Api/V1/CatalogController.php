@@ -17,6 +17,7 @@ use App\Models\School;
 use App\Models\State;
 use App\Models\SubDistrict;
 use App\Models\Subject;
+use App\Support\CurrentStudent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -63,12 +64,14 @@ final class CatalogController extends BaseController
     }
 
     /**
-     * Subjects for the caller's class and every class below it. Falls back to all
-     * active subjects for a guest filling in the registration form.
+     * Subjects for the current student's class and every class below it.
+     *
+     * Reads the student rather than the account: two children on one login are in
+     * different classes and see different subject lists.
      */
     public function subjects(Request $request): JsonResponse
     {
-        $gradeNumber = $request->user()?->grade?->number;
+        $gradeNumber = CurrentStudent::tryFrom($request)?->grade?->number;
 
         $subjects = Subject::query()
             ->active()

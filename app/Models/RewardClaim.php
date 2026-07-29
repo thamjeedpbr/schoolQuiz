@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class RewardClaim extends BaseModel
 {
-    protected $fillable = ['user_id', 'reward_id', 'claimed_for_date', 'payload'];
+    protected $fillable = ['student_id', 'reward_id', 'claimed_for_date', 'payload'];
 
     protected function casts(): array
     {
@@ -25,10 +25,10 @@ final class RewardClaim extends BaseModel
         ];
     }
 
-    /** @return BelongsTo<User, $this> */
-    public function user(): BelongsTo
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Student::class);
     }
 
     /** @return BelongsTo<Reward, $this> */

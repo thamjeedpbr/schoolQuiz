@@ -25,14 +25,14 @@ enum RankScope: string
     case State = 'state';
 
     /**
-     * The daily_user_stats column this scope groups by. Null for `overall`, which
+     * The daily_student_stats column this scope groups by. Null for `overall`, which
      * groups by nothing - everyone is in one board.
      */
     public function column(): ?string
     {
         return match ($this) {
             self::Overall => null,
-            self::Grade => 'user_grade_id',
+            self::Grade => 'student_grade_id',
             self::School => 'school_id',
             self::SubDistrict => 'sub_district_id',
             self::District => 'district_id',
