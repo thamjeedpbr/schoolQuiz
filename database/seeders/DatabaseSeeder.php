@@ -17,6 +17,7 @@ final class DatabaseSeeder extends Seeder
             // Depends on grades existing, so it runs after TaxonomySeeder.
             ExamCategorySeeder::class,
             QuestionSeeder::class,
+            GamificationSeeder::class,
         ]);
     }
 }

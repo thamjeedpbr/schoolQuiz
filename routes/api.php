@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\V1\Admin\QuestionController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\FeedController;
+use App\Http\Controllers\Api\V1\ProgressController;
+use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\PingController;
 use Illuminate\Support\Facades\Route;
 
@@ -66,7 +68,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('answers', [FeedController::class, 'answer'])->name('answers.store');
         Route::get('me/review', [FeedController::class, 'review'])->name('me.review');
 
-        // M4: progress + rewards    M5: leaderboards
+        Route::get('me/progress', [ProgressController::class, 'progress'])->name('me.progress');
+        Route::get('me/stats', [ProgressController::class, 'stats'])->name('me.stats');
+        Route::get('me/badges', [ProgressController::class, 'badges'])->name('me.badges');
+
+        Route::get('rewards', [RewardController::class, 'index'])->name('rewards.index');
+        Route::post('rewards/daily/claim', [RewardController::class, 'claimDaily'])->name('rewards.daily.claim');
+
+        // M5: leaderboards
     });
 
     /*

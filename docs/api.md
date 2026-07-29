@@ -35,15 +35,16 @@ School is **optional** at registration — a student may send neither `school_id
 | GET | `/catalog/subjects` | subjects across grades 1…my grade |
 | GET | `/feed/next?subject_id=` | **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
-| GET | `/me/progress` | xp, level, points, streak, per-subject mastery |
+| GET | `/me/progress` | points, XP, level (with `xp_to_next` for the bar), streak, totals, per-subject mastery |
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
 | GET | `/me/review` | wrong questions due for re-practice |
-| GET | `/me/badges` | earned + in-progress |
+| GET | `/me/badges` | every badge with `progress` / `target` / `percent`, earned or not |
 | GET | `/me/rank?period=weekly&subject_id=` | rank in **every** scope in one call |
 | PATCH | `/me/profile` | change class, school, medium, or exam category. Setting `exam_category_id` locks it; sending `null` returns to automatic derivation from the class |
 | GET | `/leaderboards?scope=&period=&subject_id=&grade_id=` | |
 | GET | `/toppers?scope=&period=` | |
-| GET | `/rewards` · POST `/rewards/daily/claim` | claim is idempotent per day |
+| GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
+| POST | `/rewards/daily/claim` | grants today's XP and coins; idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
 | POST | `/devices` | register an FCM token |
 | GET | `/notifications` · POST `/notifications/{id}/read` | |
 
@@ -60,7 +61,9 @@ School is **optional** at registration — a student may send neither `school_id
     "explanation": "…",
     "points_awarded": 10, "xp_awarded": 10, "scored": true,
     "attempt": 1,
-    "streak_current": 6, "level_up": false, "badges_earned": [],
+    "streak_correct": 6,
+    "level_up": false,
+    "badges_earned": [ { "code": "TEN_CORRECT", "name": "Ten Correct", … } ],
     "next_review_at": null
 }}
 ```

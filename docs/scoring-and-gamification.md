@@ -52,15 +52,26 @@ sum that can always be rebuilt from it. When XP and the cache disagree, the ledg
 
 ## Levels
 
-`levels` holds the curve: `level_number`, `xp_required`, `title`, `reward`. On every XP
-award, `AwardXp` re-evaluates the student's level and returns a `level_up` flag in the
-answer response so the app can celebrate immediately.
+`levels` holds the curve: `level_number`, `xp_required`, `title`, `reward`.
+
+A student's level is **derived, never incremented** — it is the highest level whose
+`xp_required` they have reached. That means the curve can be re-costed or extended at any
+time and everybody's level simply recalculates from their existing XP, with no migration
+and no drift. `RecalculateLevel` runs on every XP award and returns a `level_up` flag in
+the answer response so the app can celebrate immediately.
+
+`GET /me/progress` returns `xp_into_level`, `xp_for_next` and `xp_to_next`, so the app
+draws the progress bar without doing the arithmetic itself.
 
 ## Streaks
 
 Tracked on `student_profiles` (`streak_current`, `streak_best`, `last_activity_date`),
 keyed off `PeriodKey::day()` so streaks, daily rewards and daily leaderboards all agree
 on where a day starts.
+
+`UpdateStreak` runs on every answer: answering again the same day changes nothing, a gap
+of exactly one day extends the run, and a longer gap starts it over — but `streak_best`
+remembers the high-water mark.
 
 ## Badges
 
@@ -74,8 +85,12 @@ on where a day starts.
 { "type": "topper",             "scope": "school", "period": "monthly" }
 ```
 
-`badge_user` carries `progress` as well as `earned_at`, so the app can show partial
-progress toward a badge, and unique `(user_id, badge_id)` makes awarding idempotent.
+`badge_user` carries `progress` as well as `earned_at`, so `GET /me/badges` returns the
+whole set with "72 / 100" progress on the ones still to come, not just what has been
+earned. Unique `(user_id, badge_id)` makes awarding idempotent, and a badge is announced
+in `badges_earned` on exactly one answer — the one that earned it.
+
+Adding an achievement is a row, not a deploy.
 
 ## Rewards
 
@@ -91,20 +106,25 @@ returns `REWARD_ALREADY_CLAIMED`.
 Everything above hangs off one event, so the feed, a review question and any future
 multiplayer answer all progress identically:
 
+`RecordAnswer` is that path. Everything below happens inside **one transaction**, so a
+student can never end up with points but no progress, or a badge awarded against a
+response that was rolled back:
+
 ```
-RecordAnswer ──▶ QuestionAnswered
-                    ├── AwardPoints           (decayed by attempt, daily cap)
-                    ├── AwardXp               (+ level re-evaluation)
-                    ├── UpdateStreak
-                    ├── UpdateSubjectProgress (+ UpdateTopicProgress)
-                    ├── AdvanceDifficulty
-                    ├── ScheduleReview
-                    ├── RollupDailyStats      (incremental upsert)
-                    └── EvaluateBadges
+RecordAnswer
+   ├── write question_responses      (the permanent record)
+   ├── update user_question_states   (whole translation group)
+   ├── XpTransaction                 (append-only ledger)
+   ├── update student_profiles       (points, XP, counters, accuracy)
+   ├── update questions              (cached served/correct/wrong stats)
+   ├── UpdateProgress                (subject + topic mastery, difficulty band)
+   ├── UpdateStreak
+   ├── RecalculateLevel              -> level_up flag
+   └── EvaluateBadges                -> badges_earned
 ```
 
-If a new reward mechanic is added, it becomes another listener here — never a branch
-inside a controller.
+Badges run last because several of them read counters and the streak this same answer
+just moved. A new reward mechanic belongs here — never as a branch inside a controller.
 
 ## Configuration
 

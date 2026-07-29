@@ -294,8 +294,9 @@ Unique `(user_id, topic_id)`.
 `criteria` json (e.g. `{"type":"correct_streak","value":25}`) · `is_active`
 
 ### `badge_user`
-`user_id` FK · `badge_id` FK · `progress` smallint · `earned_at` nullable.
-Unique `(user_id, badge_id)`
+`user_id` FK · `badge_id` FK · `progress` unsigned int · `earned_at` nullable.
+Unique `(user_id, badge_id)` — makes awarding idempotent. `progress` is stored even before
+the badge is earned, so the app can show "72 / 100".
 
 ### `rewards`
 `type` enum(`daily_login`,`weekly`,`milestone`) · `day_index` tinyint nullable ·

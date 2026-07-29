@@ -41,7 +41,12 @@ final class FeedController extends BaseController
         $user = $request->user();
         $question = Question::query()->findOrFail($request->integer('question_id'));
 
-        ['response' => $response, 'correct_answer' => $correctAnswer] = $record(
+        [
+            'response' => $response,
+            'correct_answer' => $correctAnswer,
+            'level_up' => $levelUp,
+            'badges_earned' => $badgesEarned,
+        ] = $record(
             $user,
             $question,
             $request->array('answer'),
@@ -65,6 +70,8 @@ final class FeedController extends BaseController
                 $question->explanation,
                 $nextReviewAt?->toIso8601String(),
                 (int) $streak,
+                $levelUp,
+                $badgesEarned,
             ),
             $response->is_correct ? 'Correct!' : 'Not quite - try again later.',
         );

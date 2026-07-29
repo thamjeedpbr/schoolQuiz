@@ -18,12 +18,18 @@ final class AnsweredQuestionResource extends BaseApiResource
     /**
      * @param  array<string, mixed>  $correctAnswer
      */
+    /**
+     * @param  array<string, mixed>  $correctAnswer
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Badge>  $badgesEarned
+     */
     public function __construct(
         mixed $resource,
         private readonly array $correctAnswer,
         private readonly ?string $explanation,
         private readonly ?string $nextReviewAt,
         private readonly int $streak,
+        private readonly bool $levelUp = false,
+        private readonly ?\Illuminate\Support\Collection $badgesEarned = null,
     ) {
         parent::__construct($resource);
     }
@@ -50,6 +56,10 @@ final class AnsweredQuestionResource extends BaseApiResource
             'streak_correct' => $this->streak,
             // Set when the question will come back for another try.
             'next_review_at' => $this->nextReviewAt,
+
+            // Things for the app to celebrate right away.
+            'level_up' => $this->levelUp,
+            'badges_earned' => BadgeResource::collection($this->badgesEarned ?? collect()),
         ];
     }
 }

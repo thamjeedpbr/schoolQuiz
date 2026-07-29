@@ -1,0 +1,289 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Badge;
+use App\Models\Question;
+use App\Models\Reward;
+use App\Models\RewardClaim;
+use App\Models\User;
+use App\Models\XpTransaction;
+use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\GamificationSeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\TaxonomySeeder;
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->seed(TaxonomySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
+    $this->seed(GamificationSeeder::class);
+
+    $this->student = User::factory()->student()->inGrade(4)->create();
+});
+
+/** Answer one question from the feed, correctly or not. */
+function answerNext(User $user, bool $correct = true): ?Illuminate\Testing\TestResponse
+{
+    $served = test()->actingAs($user)->getJson('/api/v1/feed/next');
+
+    if ($served->status() !== 200) {
+        return null;
+    }
+
+    $question = Question::query()->with('options')->findOrFail($served->json('data.0.id'));
+
+    return test()->actingAs($user)->postJson('/api/v1/answers', [
+        'question_id' => $question->id,
+        'answer' => ['option_id' => $question->options->firstWhere('is_correct', $correct)->id],
+    ]);
+}
+
+describe('levels', function () {
+    it('derives the level from XP rather than counting up', function () {
+        config()->set('quiz.xp.correct', 10);
+
+        Question::factory()->count(12)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        for ($i = 0; $i < 11; $i++) {
+            answerNext($this->student);
+        }
+
+        // 110 XP crosses level 2's 100 XP threshold.
+        expect($this->student->profile->fresh())
+            ->xp_total->toBe(110)
+            ->level->toBe(2);
+    });
+
+    it('announces a level up on the answer that causes it', function () {
+        config()->set('quiz.xp.correct', 60);
+
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        $first = answerNext($this->student);
+        expect($first->json('data.level_up'))->toBeFalse();
+
+        // 120 XP - past the 100 needed for level 2.
+        $second = answerNext($this->student);
+        expect($second->json('data.level_up'))->toBeTrue();
+    });
+
+    it('recalculates everyone when the curve is re-costed', function () {
+        config()->set('quiz.xp.correct', 10);
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        expect($this->student->profile->fresh()->level)->toBe(1);
+
+        // Make level 2 cheap; the next answer picks it up with no migration.
+        App\Models\Level::query()->where('level_number', 2)->update(['xp_required' => 5]);
+
+        answerNext($this->student);
+
+        expect($this->student->profile->fresh()->level)->toBe(2);
+    });
+
+    it('reports how much XP the next level needs', function () {
+        config()->set('quiz.xp.correct', 10);
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+
+        $response = $this->actingAs($this->student)->getJson('/api/v1/me/progress');
+
+        expect($response->json('data.level.number'))->toBe(1)
+            ->and($response->json('data.level.xp_for_next'))->toBe(100)
+            ->and($response->json('data.level.xp_to_next'))->toBe(90)
+            ->and($response->json('data.level.is_max'))->toBeFalse();
+    });
+});
+
+describe('streaks', function () {
+    it('counts one day however many questions are answered', function () {
+        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        answerNext($this->student);
+        answerNext($this->student);
+
+        expect($this->student->profile->fresh()->streak_current)->toBe(1);
+    });
+
+    it('extends across consecutive days and resets after a gap', function () {
+        Question::factory()->count(10)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        expect($this->student->profile->fresh()->streak_current)->toBe(1);
+
+        $this->travel(1)->day();
+        answerNext($this->student);
+        expect($this->student->profile->fresh()->streak_current)->toBe(2);
+
+        $this->travel(1)->day();
+        answerNext($this->student);
+        expect($this->student->profile->fresh())->streak_current->toBe(3)->streak_best->toBe(3);
+
+        // Miss a day and the run starts over, but the best is remembered.
+        $this->travel(3)->days();
+        answerNext($this->student);
+        expect($this->student->profile->fresh())->streak_current->toBe(1)->streak_best->toBe(3);
+    });
+});
+
+describe('badges', function () {
+    it('awards a badge as soon as its target is met', function () {
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        $response = answerNext($this->student);
+
+        // FIRST_STEPS needs a single answer.
+        expect(collect($response->json('data.badges_earned'))->pluck('code'))
+            ->toContain('FIRST_STEPS');
+
+        expect($this->student->badges()->where('code', 'FIRST_STEPS')->first()->pivot->earned_at)
+            ->not->toBeNull();
+    });
+
+    it('announces a badge only once', function () {
+        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        $second = answerNext($this->student);
+
+        expect(collect($second->json('data.badges_earned'))->pluck('code'))
+            ->not->toContain('FIRST_STEPS');
+
+        expect(RewardClaim::query()->count())->toBe(0);   // unrelated, but nothing leaked
+        expect($this->student->badges()->wherePivot('badge_id', Badge::query()->where('code', 'FIRST_STEPS')->value('id'))->count())
+            ->toBe(1);
+    });
+
+    it('tracks progress towards a badge not yet earned', function () {
+        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        answerNext($this->student);
+
+        $response = $this->actingAs($this->student)->getJson('/api/v1/me/badges');
+
+        $tenCorrect = collect($response->json('data'))->firstWhere('code', 'TEN_CORRECT');
+
+        expect($tenCorrect['progress'])->toBe(2)
+            ->and($tenCorrect['target'])->toBe(10)
+            ->and($tenCorrect['percent'])->toBe(20)
+            ->and($tenCorrect['earned'])->toBeFalse();
+    });
+
+    it('adds a new badge from data alone', function () {
+        Badge::query()->create([
+            'code' => 'TRY_HARD',
+            'name' => ['en' => 'Try Hard', 'ml' => 'ശ്രമശാലി'],
+            'criteria' => ['type' => 'total_answered', 'value' => 2],
+            'is_active' => true,
+        ]);
+
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        $second = answerNext($this->student);
+
+        expect(collect($second->json('data.badges_earned'))->pluck('code'))->toContain('TRY_HARD');
+    });
+});
+
+describe('daily rewards', function () {
+    it('offers the reward for the current day of the run', function () {
+        $response = $this->actingAs($this->student)->getJson('/api/v1/rewards');
+
+        $response->assertOk();
+
+        expect($response->json('data.streak_day'))->toBe(1)
+            ->and($response->json('data.available'))->toBeTrue()
+            ->and($response->json('data.today.day_index'))->toBe(1)
+            ->and($response->json('data.cycle'))->toHaveCount(7);
+    });
+
+    it('grants the XP and coins, and records the claim', function () {
+        $response = $this->actingAs($this->student)->postJson('/api/v1/rewards/daily/claim');
+
+        $response->assertOk();
+
+        expect($response->json('data.granted.xp'))->toBe(20)
+            ->and($response->json('data.granted.coins'))->toBe(5);
+
+        expect($this->student->profile->fresh())->xp_total->toBe(20)->coins->toBe(5);
+
+        // The XP shows up in the ledger too, not just the cached total.
+        expect((int) XpTransaction::query()->where('reason', 'daily_reward')->sum('amount'))->toBe(20);
+
+        expect(RewardClaim::query()->where('user_id', $this->student->id)->count())->toBe(1);
+    });
+
+    it('cannot be claimed twice in a day', function () {
+        $this->actingAs($this->student)->postJson('/api/v1/rewards/daily/claim')->assertOk();
+
+        $again = $this->actingAs($this->student)->postJson('/api/v1/rewards/daily/claim');
+
+        expect($again)->toBeErrorEnvelope('REWARD_ALREADY_CLAIMED');
+
+        // A double tap must not double-award.
+        expect($this->student->profile->fresh()->xp_total)->toBe(20);
+    });
+
+    it('moves up the cycle as the streak grows', function () {
+        Question::factory()->count(10)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        $this->travel(1)->day();
+        answerNext($this->student);
+
+        $response = $this->actingAs($this->student)->getJson('/api/v1/rewards');
+
+        expect($response->json('data.streak_day'))->toBe(2)
+            ->and($response->json('data.today.day_index'))->toBe(2)
+            ->and($response->json('data.today.xp'))->toBe(25);
+    });
+
+    it('wraps back to day one after the cycle completes', function () {
+        expect(Reward::forStreakDay(8)->day_index)->toBe(1);
+        expect(Reward::forStreakDay(15)->day_index)->toBe(1);
+    });
+});
+
+describe('progress and stats', function () {
+    it('reports per-subject mastery alongside the totals', function () {
+        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student, correct: true);
+        answerNext($this->student, correct: false);
+
+        $response = $this->actingAs($this->student)->getJson('/api/v1/me/progress');
+
+        $response->assertOk();
+
+        expect($response->json('data.totals.answered'))->toBe(2)
+            ->and($response->json('data.totals.correct'))->toBe(1)
+            ->and((float) $response->json('data.totals.accuracy'))->toBe(50.0)
+            ->and($response->json('data.subjects.0.subject.code'))->toBe('MATHS')
+            ->and((float) $response->json('data.subjects.0.accuracy'))->toBe(50.0);
+    });
+
+    it('reports activity for a period', function () {
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+
+        $response = $this->actingAs($this->student)->getJson('/api/v1/me/stats?period=daily');
+
+        expect($response->json('data.period'))->toBe('daily')
+            ->and($response->json('data.answered'))->toBe(1)
+            ->and($response->json('data.correct'))->toBe(1)
+            ->and((float) $response->json('data.accuracy'))->toBe(100.0);
+    });
+
+    it('rejects an unknown period', function () {
+        $response = $this->actingAs($this->student)->getJson('/api/v1/me/stats?period=fortnightly');
+
+        expect($response)->toBeErrorEnvelope('VALIDATION_ERROR');
+    });
+});

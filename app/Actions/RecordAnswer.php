@@ -9,6 +9,7 @@ use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
 use App\Models\Question;
 use App\Models\QuestionResponse;
+use App\Models\StudentProfile;
 use App\Models\User;
 use App\Models\UserQuestionState;
 use App\Models\XpTransaction;
@@ -31,11 +32,20 @@ final class RecordAnswer
         private readonly PointsCalculator $points,
         private readonly ScheduleReview $scheduleReview,
         private readonly UpdateProgress $updateProgress,
+        private readonly UpdateStreak $updateStreak,
+        private readonly RecalculateLevel $recalculateLevel,
+        private readonly EvaluateBadges $evaluateBadges,
     ) {}
 
     /**
      * @param  array<string, mixed>  $answer
-     * @return array{response: QuestionResponse, correct_answer: array<string, mixed>, question: Question}
+     * @return array{
+     *     response: QuestionResponse,
+     *     correct_answer: array<string, mixed>,
+     *     question: Question,
+     *     level_up: bool,
+     *     badges_earned: \Illuminate\Support\Collection<int, \App\Models\Badge>,
+     * }
      */
     public function __invoke(User $user, Question $question, array $answer, int $timeTakenMs = 0): array
     {
@@ -64,9 +74,12 @@ final class RecordAnswer
         $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, $serverElapsedMs);
         $xp = $this->points->xp($result->isCorrect);
 
-        $response = DB::transaction(function () use (
+        // One transaction, one path. Every consequence of an answer happens here,
+        // so a student can never end up with points but no progress, or a badge
+        // awarded against a response that was rolled back.
+        $outcome = DB::transaction(function () use (
             $user, $question, $state, $result, $attempt, $isScored, $points, $xp, $timeTakenMs
-        ): QuestionResponse {
+        ): array {
             $response = $this->writeResponse(
                 $user, $question, $result->normalisedAnswer, $result->isCorrect,
                 $attempt, $isScored, $points, $xp, $timeTakenMs,
@@ -74,16 +87,24 @@ final class RecordAnswer
 
             $this->updateStates($user, $question, $state, $result->isCorrect);
             $this->awardXp($user, $response, $xp);
-            $this->updateProfile($user, $result->isCorrect, $points, $xp, $timeTakenMs);
+
+            $profile = $this->updateProfile($user, $result->isCorrect, $points, $xp, $timeTakenMs);
             $this->updateQuestionStats($question, $result->isCorrect, $timeTakenMs);
 
             ($this->updateProgress)($user, $question, $result->isCorrect);
+            ($this->updateStreak)($profile);
 
-            return $response;
+            // Badges are evaluated last: several of them read the counters and the
+            // streak this answer just moved.
+            return [
+                'response' => $response,
+                'level_up' => ($this->recalculateLevel)($profile),
+                'badges_earned' => ($this->evaluateBadges)($user),
+            ];
         });
 
         return [
-            'response' => $response,
+            ...$outcome,
             'correct_answer' => $grader->correctAnswer($question),
             'question' => $question,
         ];
@@ -209,7 +230,7 @@ final class RecordAnswer
         ]);
     }
 
-    private function updateProfile(User $user, bool $isCorrect, int $points, int $xp, int $timeTakenMs): void
+    private function updateProfile(User $user, bool $isCorrect, int $points, int $xp, int $timeTakenMs): StudentProfile
     {
         $profile = $user->profile()->firstOrCreate([]);
 
@@ -226,6 +247,8 @@ final class RecordAnswer
                 ? round($profile->total_correct / $profile->total_answered * 100, 2)
                 : 0,
         ])->save();
+
+        return $profile;
     }
 
     /** Cached counters that power the admin question-quality report. */

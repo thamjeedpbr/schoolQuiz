@@ -10,6 +10,21 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Cached counters for a student. Everything here is derivable from
  * question_responses and xp_transactions - this row exists so the profile screen is
  * a single read.
+ *
+ * @property int $points_total
+ * @property int $xp_total
+ * @property int $level
+ * @property int $stars
+ * @property int $coins
+ * @property int $streak_current
+ * @property int $streak_best
+ * @property int $total_answered
+ * @property int $total_correct
+ * @property int $total_wrong
+ * @property int $total_time_ms
+ * @property float|string $accuracy
+ * @property \Carbon\CarbonImmutable|null $last_activity_date
+ * @property \Carbon\CarbonImmutable|null $last_daily_reward_at
  */
 final class StudentProfile extends BaseModel
 {

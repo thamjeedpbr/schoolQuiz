@@ -9,6 +9,7 @@ use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -131,6 +132,26 @@ class User extends Authenticatable
     public function deviceTokens(): HasMany
     {
         return $this->hasMany(DeviceToken::class);
+    }
+
+    /**
+     * Pivot casts are declared here because they are not inherited from the model:
+     * without them earned_at arrives as a raw string.
+     *
+     * @return BelongsToMany<Badge, $this>
+     */
+    public function badges(): BelongsToMany
+    {
+        return $this->belongsToMany(Badge::class)
+            ->withPivot(['progress', 'earned_at'])
+            ->withCasts(['earned_at' => 'datetime', 'progress' => 'integer'])
+            ->withTimestamps();
+    }
+
+    /** @return HasMany<RewardClaim, $this> */
+    public function rewardClaims(): HasMany
+    {
+        return $this->hasMany(RewardClaim::class);
     }
 
     /**
