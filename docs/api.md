@@ -79,14 +79,50 @@ Answer shapes by question type:
 | `/states`, `/districts`, `/sub-districts` | |
 | `/schools` | `POST /schools/import` (xlsx/csv) |
 | `/grades`, `/subjects`, `/topics`, `/exam-types` | |
-| `/questions` | `POST /questions/import`, `POST /questions/{id}/activate`, `POST /questions/bulk-status`, `POST /questions/{id}/media` |
+| `/questions` | `POST /questions/{id}/activate`, `POST /questions/{id}/link-translation`, `POST /questions-bulk-status` |
 | `/users`, `/badges`, `/rewards`, `/levels` | |
 | `GET /enums` | every enum with labels, for admin dropdowns |
 | `GET /dashboard/stats` | |
 | `GET /reports/{students,subjects,schools,districts,toppers,question-quality}` | |
 
-Admin question endpoints return `AdminQuestionResource` — raw `{"ml":…,"en":…}` objects so
-both languages are editable, plus usage stats.
+### Creating a question
+
+A question is written in one medium. Post the Malayalam version and the English version as
+two separate questions, then link them so a student never meets both.
+
+```jsonc
+POST /api/v1/admin/questions
+{
+  "medium": "ml",                  // ml | en
+  "grade_id": 4, "subject_id": 3,
+  "type": "mcq",                   // mcq | true_false | image_identify | match | fill_blank
+  "difficulty": "easy",            // easy | medium | hard
+  "body": "കേരളത്തിന്റെ തലസ്ഥാനം ഏതാണ്?",
+  "explanation": "തിരുവനന്തപുരമാണ് കേരളത്തിന്റെ തലസ്ഥാനം.",
+  "exam_category_id": 1,           // optional tag, e.g. LSS past paper
+  "options": [                     // 2-6 options; four is the norm
+    { "body": "തിരുവനന്തപുരം", "is_correct": true },
+    { "body": "കൊച്ചി",        "is_correct": false },
+    { "body": "കോഴിക്കോട്",    "is_correct": false },
+    { "body": "തൃശൂർ",         "is_correct": false }
+  ]
+}
+
+POST /api/v1/admin/questions/{malayalamId}/link-translation
+{ "question_id": 42 }              // the English twin - must be a different medium
+```
+
+`is_correct` is per option, so multiple-correct questions need no schema change.
+True/false is constrained to exactly two options with exactly one correct.
+`match` and `fill_blank` send no options — their answers go in `payload`.
+
+New questions start as `draft`; `POST /questions/{id}/activate` publishes one and
+`POST /questions-bulk-status` publishes a batch. Deleting archives rather than removes, so
+past answers and question-quality stats survive.
+
+Admin question endpoints return `AdminQuestionResource` — the full answer key, the
+explanation and usage stats. The student-facing feed uses a resource that has no such
+fields at all.
 
 ## Listing conventions
 

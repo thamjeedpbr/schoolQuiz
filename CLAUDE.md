@@ -56,9 +56,14 @@ questions from classes 1–6.
    that keeps leaderboards honest — do not "fix" it.
 5. **Business logic lives in Actions/Services**, not controllers. Controllers validate,
    invoke, and serialise.
-6. **Bilingual by default.** Translatable content is a JSON column
-   `{"ml": "...", "en": "..."}` via the `Translatable` cast. Resolve to a string only in
-   API Resources, never in a controller or model.
+6. **Two different bilingual strategies — do not mix them up.**
+   - *Interface labels* (class, subject, topic, exam category names) are a JSON column
+     `{"ml": "...", "en": "..."}` via the `Translatable` cast, resolved to a string only
+     in API Resources.
+   - *Questions are not translatable rows.* A question is written in **one** medium
+     (`questions.medium`) as plain text. The Malayalam and English versions of a question
+     are **separate rows** linked by `translation_group_id`. A student is served only
+     their own medium, and answering one retires the whole group.
 7. **Sentinel `0`, never `NULL`**, in ranking tables for "all subjects" / "all grades" /
    "not applicable" — MySQL unique indexes do not dedupe NULLs.
 8. **Nothing is hard-coded.** Points, caps, review ladder, difficulty thresholds, feed
@@ -103,6 +108,8 @@ it. The tests that must never be deleted or weakened:
 - a correctly answered question never appears in the feed again
 - a wrong question reappears after its interval and retires once answered correctly
 - a grade-*N* student receives only grade ≤ *N* questions
+- a student receives only questions in their own medium, and answering one retires its
+  translation twin
 - the feed payload contains no `is_correct` / `explanation` keys
 - wrong-then-right cannot inflate points
 - the envelope-consistency sweep across every registered `api/v1` route

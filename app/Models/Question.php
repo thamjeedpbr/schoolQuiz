@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\ContentStatus;
+use App\Enums\Difficulty;
+use App\Enums\Medium;
+use App\Enums\QuestionType;
+use App\Models\Concerns\HasContentStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+/**
+ * One question, written in one medium.
+ *
+ * The Malayalam and English versions of the same question are separate rows.
+ * `translation_group_id` links them when they are a pair, so a student who has
+ * already answered one is never served the other.
+ *
+ * @property int $id
+ * @property Medium $medium
+ * @property string|null $translation_group_id
+ * @property QuestionType $type
+ * @property Difficulty $difficulty
+ * @property ContentStatus $status
+ * @property string $body
+ * @property string|null $explanation
+ * @property array<string, mixed>|null $payload
+ * @property int|null $points
+ */
+final class Question extends BaseModel
+{
+    use HasContentStatus;
+
+    protected $fillable = [
+        'medium', 'translation_group_id',
+        'grade_id', 'subject_id', 'topic_id', 'exam_category_id',
+        'type', 'difficulty', 'body', 'payload', 'explanation',
+        'points', 'status', 'is_premium', 'year', 'source', 'tags',
+        'created_by', 'approved_by', 'approved_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'medium' => Medium::class,
+            'type' => QuestionType::class,
+            'difficulty' => Difficulty::class,
+            'status' => ContentStatus::class,
+            'payload' => 'array',
+            'tags' => 'array',
+            'is_premium' => 'boolean',
+            'points' => 'integer',
+            'year' => 'integer',
+            'approved_at' => 'datetime',
+            'served_count' => 'integer',
+            'correct_count' => 'integer',
+            'wrong_count' => 'integer',
+            'avg_time_ms' => 'integer',
+        ];
+    }
+
+    /** @return HasMany<QuestionOption, $this> */
+    public function options(): HasMany
+    {
+        return $this->hasMany(QuestionOption::class)->orderBy('order');
+    }
+
+    /** @return HasMany<QuestionOption, $this> */
+    public function correctOptions(): HasMany
+    {
+        return $this->options()->where('is_correct', true);
+    }
+
+    /** @return BelongsTo<Grade, $this> */
+    public function grade(): BelongsTo
+    {
+        return $this->belongsTo(Grade::class);
+    }
+
+    /** @return BelongsTo<Subject, $this> */
+    public function subject(): BelongsTo
+    {
+        return $this->belongsTo(Subject::class);
+    }
+
+    /** @return BelongsTo<Topic, $this> */
+    public function topic(): BelongsTo
+    {
+        return $this->belongsTo(Topic::class);
+    }
+
+    /** @return BelongsTo<ExamCategory, $this> */
+    public function examCategory(): BelongsTo
+    {
+        return $this->belongsTo(ExamCategory::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * The same question in the other medium, when the two have been linked.
+     *
+     * @return HasMany<Question, $this>
+     */
+    public function translations(): HasMany
+    {
+        return $this->hasMany(self::class, 'translation_group_id', 'translation_group_id')
+            ->whereKeyNot($this->getKey());
+    }
+
+    /**
+     * Questions a student of this medium may be served.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeForMedium(Builder $query, Medium $medium): Builder
+    {
+        return $query->where('medium', $medium);
+    }
+
+    /**
+     * Cumulative class eligibility: a class-6 student gets classes 1-6.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeForGradeUpTo(Builder $query, int $gradeNumber): Builder
+    {
+        return $query->whereHas(
+            'grade',
+            fn (Builder $q) => $q->where('number', '<=', $gradeNumber)->where('is_active', true),
+        );
+    }
+
+    /** Points awarded for a correct first answer. */
+    public function pointsValue(): int
+    {
+        return $this->points ?? $this->difficulty->points();
+    }
+
+    /**
+     * Marks this question and another as the same question in two mediums, so a
+     * student who answers one is never served the other.
+     */
+    public function linkTranslation(self $other): void
+    {
+        $group = $this->translation_group_id
+            ?? $other->translation_group_id
+            ?? (string) Str::uuid();
+
+        $this->forceFill(['translation_group_id' => $group])->save();
+        $other->forceFill(['translation_group_id' => $group])->save();
+    }
+
+    /**
+     * Every question in this one's translation group, including itself. Used when
+     * recording an answer, so the whole group retires together.
+     *
+     * @return list<int>
+     */
+    public function translationGroupIds(): array
+    {
+        if ($this->translation_group_id === null) {
+            return [$this->getKey()];
+        }
+
+        return self::query()
+            ->where('translation_group_id', $this->translation_group_id)
+            ->pluck('id')
+            ->all();
+    }
+}

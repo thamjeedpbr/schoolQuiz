@@ -70,10 +70,17 @@ Translatable fields are JSON columns shaped `{"ml": "...", "en": "..."}`, cast b
 
 Admin endpoints return the raw JSON object so both languages can be edited.
 
-**Exception:** `schools.name_en` / `schools.name_ml` are real indexed columns, because
-both are searched (FULLTEXT) and sorted directly by the registration dropdown.
+**This applies to interface labels only** — class names, subject names, topic names, exam
+category names. Adding a third language for those needs no migration, only a new key.
 
-Adding a third language in a later phase requires no migration — only a new key.
+**Questions are different.** A question is written in one medium and stored as plain text;
+the Malayalam and English versions of a question are *separate rows*, linked by
+`translation_group_id`. Real LSS/USS papers arrive that way, and it means a question can go
+live in one language without waiting for the other to be written. A student is served only
+questions matching their `medium_preference`.
+
+**Schools are also different:** `name_en` / `name_ml` are real indexed columns, because both
+are searched (FULLTEXT) and sorted directly by the registration dropdown.
 
 ## Packages
 

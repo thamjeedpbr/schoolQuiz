@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Admin\QuestionController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\PingController;
@@ -72,6 +73,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         ->prefix('admin')
         ->name('admin.')
         ->group(function (): void {
-            // M1: geography + taxonomy    M2: questions    M5: reports
+            Route::apiResource('questions', QuestionController::class);
+            Route::post('questions/{question}/activate', [QuestionController::class, 'activate'])
+                ->name('questions.activate');
+            Route::post('questions/{question}/link-translation', [QuestionController::class, 'linkTranslation'])
+                ->name('questions.link-translation');
+            Route::post('questions-bulk-status', [QuestionController::class, 'bulkStatus'])
+                ->name('questions.bulk-status');
+
+            // M5: reports
         });
 });

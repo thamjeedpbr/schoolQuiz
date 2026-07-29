@@ -7,10 +7,14 @@ This is the heart of the product. There are **no quizzes**: one bank, one feed.
 1. A student in grade *N* is eligible for questions of **all grades ≤ N**. A grade-6
    student sees grades 1–6 — old content stays available for revision.
 2. Only `questions.status = 'active'` is ever served.
-3. The feed returns **1–3 questions** per request (`config('quiz.feed.default_limit')`).
-4. Questions come out **ordered easy → hard**, randomised *within* a difficulty band.
-5. A question answered **correctly is retired** — never served to that student again.
-6. A question answered **wrongly returns later**, repeatedly, until it is answered
+3. Only questions whose `medium` matches the student's `medium_preference` are served.
+   The Malayalam and English versions of a question are separate rows; a student sees only
+   their own medium. Answering one retires its whole `translation_group_id`, so a student
+   who switches medium never meets the same question again.
+4. The feed returns **1–3 questions** per request (`config('quiz.feed.default_limit')`).
+5. Questions come out **ordered easy → hard**, randomised *within* a difficulty band.
+6. A question answered **correctly is retired** — never served to that student again.
+7. A question answered **wrongly returns later**, repeatedly, until it is answered
    correctly.
 
 ## The state machine — `user_question_states`
@@ -40,6 +44,7 @@ One row per (user, question), unique on `(user_id, question_id)`.
    LEFT JOIN user_question_states s
           ON s.question_id = q.id AND s.user_id = ?
    WHERE q.status = 'active'
+     AND q.medium = :student_medium
      AND q.grade_id IN (:grades_up_to_student_grade)
      AND q.subject_id = :subject          -- or IN (student's subjects) when unfiltered
      AND (
@@ -49,7 +54,7 @@ One row per (user, question), unique on `(user_id, question_id)`.
      AND NOT (s.status = 'served' AND s.served_at > NOW() - :grace)
    ```
    The `unique (user_id, question_id)` index makes this anti-join cheap; the
-   `(status, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
+   `(status, medium, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
 
 2. **Mix in due reviews** — up to `config('quiz.feed.review_ratio')` of the slots
    (default 1 in 3) go to wrong questions past their `next_review_at`, oldest first.
@@ -84,7 +89,8 @@ POST /api/v1/answers   { question_id, answer, time_taken_ms }
 3. Write an append-only `question_responses` row, snapshotting the student's grade,
    school, sub-district, district and state **at answer time**, so historical rankings
    stay correct after a school change or promotion.
-4. Update `user_question_states`:
+4. Update `user_question_states` — for **every question in the translation group**, so the
+   Malayalam and English versions retire together:
    - correct → `status = 'correct'`, `retired_at = now()`, `next_review_at = null`
    - wrong → `status = 'wrong'`, `wrong_attempts++`,
      `next_review_at = now() + ladder[wrong_attempts]`

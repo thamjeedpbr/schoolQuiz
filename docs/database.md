@@ -167,17 +167,28 @@ tracks the class. The lock is never inferred from a write.
 ## D. Question bank
 
 ### `questions`
+
+**A question is written in ONE medium.** The Malayalam version and the English version
+of the same question are separate rows, entered independently — which is how real
+LSS/USS papers arrive. `translation_group_id` optionally marks two rows as the same
+question, so a student is never served both.
+
+That differs deliberately from `grades` / `subjects` / `topics`, whose names stay
+bilingual JSON: those are interface labels, not content.
+
 | Column | Type | Notes |
 |---|---|---|
+| `medium` | enum | `ml, en` — **a student is only served questions in their own medium** |
+| `translation_group_id` | uuid | nullable — shared by the ml and en versions of one question |
 | `grade_id` | FK | **the class the question belongs to** |
 | `subject_id` | FK | |
 | `topic_id` | FK | nullable |
 | `exam_category_id` | FK | nullable — optional tag, e.g. "LSS 2024 past paper" |
 | `type` | enum | `mcq, true_false, image_identify, match, fill_blank` |
 | `difficulty` | enum | `easy, medium, hard` (enum exposes int level 1–3 for ordering) |
-| `body` | **json¹** | question text |
-| `payload` | json | nullable — per-type extras, below |
-| `explanation` | **json¹** | nullable — only ever returned after answering |
+| `body` | text | the question, in this row's medium |
+| `payload` | json | nullable — per-type answer data, below |
+| `explanation` | text | nullable — **only ever returned after answering** |
 | `points` | unsigned smallint | nullable — overrides the difficulty default |
 | `status` | enum | `draft, active, inactive, archived` — **only `active` is served** |
 | `is_premium` | boolean | default false (Phase 6) |
@@ -190,23 +201,31 @@ tracks the class. The lock is never inferred from a write.
 | `avg_time_ms` | unsigned int | cached |
 
 Indexes — the first is the exact feed query shape and matters most:
-`(status, subject_id, grade_id, difficulty)` · `(subject_id, topic_id)` ·
-`(exam_category_id)` · `(status, grade_id)`
+`(status, medium, subject_id, grade_id, difficulty)` · `(status, medium, grade_id)` ·
+`(subject_id, topic_id)` · `(exam_category_id)` · `(translation_group_id)`
 
-**`payload` by type**
+**`payload` by type** — only the two types whose answers are not options:
 ```jsonc
 // match
-{ "pairs": [ { "left": {"ml":"…","en":"…"}, "right": {"ml":"…","en":"…"} } ] }
+{ "pairs": [ { "left": "Heart", "right": "Pumps blood" } ] }
 // fill_blank
-{ "blanks": [ { "position": 1, "accepted": ["കേരളം","Kerala"],
+{ "blanks": [ { "position": 1, "accepted": ["180", "one hundred eighty"],
                 "case_sensitive": false } ] }
-// image_identify
-{ "hint": {"ml":"…","en":"…"} }   // the image itself is a MediaLibrary attachment
+// image_identify - options carry the answers; payload only holds a hint
+{ "hint": "The national bird of India" }
 ```
 
 ### `question_options` — MCQ / true-false / image-identify
-`question_id` FK cascade · `body` **json¹** · `is_correct` boolean · `order` tinyint.
-Index `(question_id)`. Option images via MediaLibrary.
+| Column | Type | Notes |
+|---|---|---|
+| `question_id` | FK | cascade |
+| `body` | text | the option, in the question's medium |
+| `is_correct` | boolean | **the answer key lives here**, so several options may be correct |
+| `order` | unsigned tinyint | |
+
+Index `(question_id, order)`. **Four options is the norm, not a rule** — two to six are
+accepted, validated by `StoreQuestionRequest`. True/false is constrained to exactly two
+options with exactly one correct.
 
 ---
 
