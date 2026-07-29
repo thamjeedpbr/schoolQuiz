@@ -26,7 +26,7 @@ The schema is already shaped for these, so none of them requires a destructive m
 | **3 — Multiplayer** | 1 v 1 live quiz, random opponent, invite a friend, live leaderboard | `matches`, `match_participants`, `match_questions`, `match_answers` — reuses the same bank and graders. **Requires Redis + Reverb** |
 | **4 — Advanced learning** | weak/strong topic analysis, smarter re-asking, student & monthly reports | none — `student_topic_progress` and `question_responses` already carry the data |
 | **5 — Teacher & parent** | teacher dashboard and own question sets. *A parent already sees every child's progress via `GET /students`.* | `teacher_student` |
-| **6 — Premium** | subscriptions, premium question packs, payments (UPI / card / net banking) | `plans`, `subscriptions`, `payments`, `entitlements` — `is_premium` already exists on `questions` |
+| **6 — Premium** | subscriptions, a 7-day trial, 2 included students with paid extras, payments (UPI / card / net banking) | `plans`, `plan_prices`, `subscriptions`, `payments` — `is_premium` already exists on `questions`. **Designed in [subscriptions.md](subscriptions.md); not built.** |
 | **7 — AI** | personalised sets, AI question generation, learning-path suggestions | `ai_generation_jobs`, `ai_suggestions` |
 | **8 — Expansion** | more languages, offline mode, school accounts, district/state competitions, cloud backup | `content_versions` + sync cursors, `audit_logs`. Extra languages need no migration — translatable columns are JSON |
 
