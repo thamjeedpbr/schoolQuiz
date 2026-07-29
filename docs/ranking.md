@@ -23,10 +23,17 @@ leaderboard_entries ──(when a period closes)──────────�
 
 Periods: `daily`, `weekly`, `monthly`, `yearly`, `all_time`.
 
-Each scope can additionally be filtered by subject and by grade, so "Maths topper in
-Class 6 at this school this month" is one row, not a special query. `subject_id = 0` means
-all subjects and `grade_id = 0` means all grades — **`0`, never `NULL`**, because MySQL
-unique indexes do not deduplicate NULLs.
+Each scope can additionally be filtered by **exam category**, subject and grade, so
+"LSS topper in Maths at this school this month" is one row, not a special query.
+`exam_category_id = 0` means all categories, `subject_id = 0` all subjects and
+`grade_id = 0` all grades — **`0`, never `NULL`**, because MySQL unique indexes do not
+deduplicate NULLs.
+
+**Exam category is a filter, not a scope.** Keeping it orthogonal is what lets it combine
+with every scope: `scope=overall, exam_category=LSS` is the plain LSS board, while
+`scope=district, scope_id=EKM, exam_category=USS` is the USS board for that district. A
+student's category is denormalised onto `daily_user_stats` at answer time, so it is a
+group-by column like any other.
 
 Period keys come from `Support\PeriodKey`, the single source of truth for what "this week"
 means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
@@ -35,8 +42,8 @@ means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
 
 The rollup fact table: one row per (user, date, subject), plus one per (user, date) with
 `subject_id = 0` for all-subjects totals. It carries the student's school, sub-district,
-district, state and grade **denormalised**, so every ranking scope is a single-table
-`GROUP BY` with no joins.
+district, state, grade **and exam category** denormalised, so every ranking scope is a
+single-table `GROUP BY` with no joins.
 
 Written by `Actions\RollupDailyStats` as an **incremental upsert on every scored answer**,
 so the daily board is always live. The nightly `RepairDailyStats` command recomputes from
@@ -84,8 +91,8 @@ When a period closes, the top N of each (scope, subject, grade, period) is copie
 ## Student-facing endpoints
 
 ```
-GET /api/v1/leaderboards?scope=school&period=monthly&subject_id=&grade_id=
-GET /api/v1/toppers?scope=district&period=monthly
+GET /api/v1/leaderboards?scope=school&period=monthly&exam_category_id=&subject_id=&grade_id=
+GET /api/v1/toppers?scope=district&period=monthly&exam_category_id=
 GET /api/v1/me/rank?period=weekly&subject_id=
 ```
 

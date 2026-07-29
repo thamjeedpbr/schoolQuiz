@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\Auth;
+
+use App\Enums\Medium;
+use App\Http\Requests\BaseFormRequest;
+use Illuminate\Validation\Rule;
+
+final class UpdateProfileRequest extends BaseFormRequest
+{
+    /** @var list<string> */
+    protected array $sanitizeText = ['name', 'school_name_other'];
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return [
+            'name' => ['sometimes', 'string', 'max:150'],
+            'grade_id' => ['sometimes', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
+            'school_id' => ['sometimes', 'nullable', 'integer', Rule::exists('schools', 'id')->where('is_active', true)],
+            'school_name_other' => ['sometimes', 'nullable', 'string', 'max:255'],
+
+            // Optional override: a student may prepare for a different exam than
+            // their class implies. Setting it locks the automatic derivation.
+            'exam_category_id' => ['sometimes', 'nullable', 'integer', Rule::exists('exam_categories', 'id')->where('is_active', true)],
+
+            'medium_preference' => ['sometimes', Rule::enum(Medium::class)],
+            'dob' => ['sometimes', 'nullable', 'date', 'before:today'],
+            'gender' => ['sometimes', 'nullable', Rule::in(['male', 'female', 'other'])],
+        ];
+    }
+}

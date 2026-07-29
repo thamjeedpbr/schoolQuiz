@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\PingController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,8 +27,30 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     | Public
     |----------------------------------------------------------------------
     */
-    Route::middleware('throttle:60,1')->group(function (): void {
-        // M1: auth + catalog + school dropdown
+    Route::middleware('throttle:30,1')->group(function (): void {
+        Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
+        Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
+    });
+
+    Route::prefix('catalog')->name('catalog.')->group(function (): void {
+        Route::get('grades', [CatalogController::class, 'grades'])->name('grades');
+        Route::get('exam-categories', [CatalogController::class, 'examCategories'])->name('exam-categories');
+        Route::get('subjects', [CatalogController::class, 'subjects'])->name('subjects');
+        Route::get('states', [CatalogController::class, 'states'])->name('states');
+        Route::get('districts', [CatalogController::class, 'districts'])->name('districts');
+        Route::get('sub-districts', [CatalogController::class, 'subDistricts'])->name('sub-districts');
+        Route::get('schools', [CatalogController::class, 'schools'])->name('schools');
+    });
+
+    /*
+    |----------------------------------------------------------------------
+    | Authenticated
+    |----------------------------------------------------------------------
+    */
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::patch('me/profile', [AuthController::class, 'updateProfile'])->name('me.profile.update');
     });
 
     /*

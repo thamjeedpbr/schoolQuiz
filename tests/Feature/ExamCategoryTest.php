@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\ExamCategory;
+use App\Models\Grade;
+use App\Models\User;
+use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\TaxonomySeeder;
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->seed(TaxonomySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
+});
+
+it('derives a category from the class the student is in', function (int $classNumber, string $expected) {
+    $user = User::factory()->student()->inGrade($classNumber)->create();
+
+    expect($user->examCategory->code)->toBe($expected);
+})->with([
+    'class 1 -> LSS' => [1, 'LSS'],
+    'class 4 -> LSS' => [4, 'LSS'],
+    'class 5 -> USS' => [5, 'USS'],
+    'class 7 -> USS' => [7, 'USS'],
+    'class 8 -> NMMS' => [8, 'NMMS'],
+    'class 10 -> NMMS' => [10, 'NMMS'],
+]);
+
+it('moves a student to the next category when their class changes', function () {
+    $user = User::factory()->student()->inGrade(4)->create();
+
+    expect($user->examCategory->code)->toBe('LSS');
+
+    $user->update(['grade_id' => Grade::query()->where('number', 5)->value('id')]);
+
+    expect($user->fresh()->examCategory->code)->toBe('USS');
+});
+
+it('leaves a deliberate category override alone when the class changes', function () {
+    $user = User::factory()->student()->inGrade(4)->create();
+
+    // An override is always explicit: the id and the lock are set together, never
+    // inferred from the write.
+    $uss = ExamCategory::query()->where('code', 'USS')->first();
+    $user->update(['exam_category_id' => $uss->id, 'exam_category_locked' => true]);
+
+    $user->update(['grade_id' => Grade::query()->where('number', 3)->value('id')]);
+
+    expect($user->fresh()->examCategory->code)->toBe('USS');
+});
+
+it('keeps the category matching the class while it is unlocked', function () {
+    $user = User::factory()->student()->inGrade(4)->create();
+
+    // Writing a category without the lock does not stick - the class still rules.
+    $nmms = ExamCategory::query()->where('code', 'NMMS')->first();
+    $user->update(['exam_category_id' => $nmms->id]);
+
+    expect($user->fresh()->examCategory->code)->toBe('LSS');
+});
+
+it('resolves overlapping categories by priority order', function () {
+    $classFour = Grade::query()->where('number', 4)->first();
+
+    // A second category also claiming class 4, but at a lower priority.
+    $extra = ExamCategory::query()->create([
+        'code' => 'EXTRA',
+        'name' => ['en' => 'Extra', 'ml' => 'എക്സ്ട്രാ'],
+        'order' => 99,
+        'is_active' => true,
+    ]);
+    $extra->grades()->attach($classFour->id);
+
+    expect(ExamCategory::forGrade($classFour->id)->code)->toBe('LSS');
+
+    // Give the new category the higher priority and it wins instead.
+    $extra->update(['order' => 0]);
+
+    expect(ExamCategory::forGrade($classFour->id)->code)->toBe('EXTRA');
+});
+
+it('ignores inactive categories when deriving', function () {
+    ExamCategory::query()->where('code', 'LSS')->first()->deactivate();
+
+    $user = User::factory()->student()->inGrade(4)->create();
+
+    expect($user->exam_category_id)->toBeNull();
+});
+
+it('lists categories with the classes that define them', function () {
+    $response = $this->getJson('/api/v1/catalog/exam-categories', ['Accept-Language' => 'ml']);
+
+    $response->assertOk();
+    expect($response)->toBeSuccessEnvelope();
+
+    $lss = collect($response->json('data'))->firstWhere('code', 'LSS');
+
+    expect($lss['name'])->toBe('എൽ.എസ്.എസ്')
+        ->and(collect($lss['grades'])->pluck('number')->all())->toBe([1, 2, 3, 4]);
+
+    // Same endpoint, English client.
+    $english = $this->getJson('/api/v1/catalog/exam-categories', ['Accept-Language' => 'en']);
+
+    expect(collect($english->json('data'))->firstWhere('code', 'LSS')['name'])->toBe('LSS');
+});
+
+it("honours the student's saved language over the device's Accept-Language", function () {
+    // Phones commonly send en-US regardless of what the student chose in the app.
+    $user = User::factory()->student()->inGrade(4)->create(['medium_preference' => 'ml']);
+
+    $response = $this->actingAs($user)
+        ->getJson('/api/v1/catalog/exam-categories', ['Accept-Language' => 'en-US,en;q=0.9']);
+
+    expect(collect($response->json('data'))->firstWhere('code', 'LSS')['name'])
+        ->toBe('എൽ.എസ്.എസ്');
+});
+
+it('creates a category from data alone, with no code change', function () {
+    // Proves the pattern is configurable: a new exam covering classes 9-10.
+    $category = ExamCategory::query()->create([
+        'code' => 'STATE_TALENT',
+        'name' => ['en' => 'State Talent Search', 'ml' => 'സ്റ്റേറ്റ് ടാലന്റ്'],
+        'order' => 0,
+        'is_active' => true,
+    ]);
+
+    $category->grades()->sync(
+        Grade::query()->whereIn('number', [9, 10])->pluck('id'),
+    );
+
+    $user = User::factory()->student()->inGrade(9)->create();
+
+    expect($user->examCategory->code)->toBe('STATE_TALENT');
+});

@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+
+final class ExamCategoryResource extends BaseApiResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->resource->id,
+            'code' => $this->resource->code,
+            'name' => $this->whenAdmin('name'),
+            'short_name' => $this->resource->short_name,
+            'description' => $this->whenAdmin('description'),
+            'icon' => $this->resource->icon,
+            'order' => $this->resource->order,
+            'is_active' => $this->resource->is_active,
+            // The classes that define this category - the whole rule, as data.
+            'grades' => GradeResource::collection($this->whenLoaded('grades')),
+        ];
+    }
+}

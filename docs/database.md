@@ -1,6 +1,6 @@
 # Database design
 
-MySQL 9.3, InnoDB, `utf8mb4_unicode_ci` (required for Malayalam). Every table has
+MySQL 8.0, InnoDB, `utf8mb4_unicode_ci` (required for Malayalam). Every table has
 `id BIGINT UNSIGNED AUTO_INCREMENT` plus `created_at` / `updated_at` unless noted.
 
 **`json¹`** marks a translatable column shaped `{"ml": "...", "en": "..."}`.
@@ -81,6 +81,8 @@ and arrives as a spreadsheet.
 | `school_id` | FK → `schools` | **nullable — school is not mandatory** |
 | `school_name_other` | varchar(255) | nullable — typed name when not in the list |
 | `sub_district_id`, `district_id`, `state_id` | FK nullable | **denormalised from the school** |
+| `exam_category_id` | FK nullable | **derived from the class** — which board they compete on |
+| `exam_category_locked` | boolean | true when the student deliberately chose a different exam |
 | `medium_preference` | enum | `ml, en` — default `ml` |
 | `dob` | date | nullable |
 | `gender` | enum | `male, female, other` — nullable |
@@ -88,12 +90,13 @@ and arrives as a spreadsheet.
 | `status` | enum | `active, suspended, deleted` |
 | `last_active_at` | timestamp | nullable |
 
-Indexes `(grade_id, status)` · `(school_id)` · `(district_id)` · `(state_id)`
+Indexes `(grade_id, status)` · `(school_id)` · `(district_id)` · `(state_id)` ·
+`(exam_category_id)`
 
 Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
-`super_admin`. `UserObserver` keeps the three geo columns in sync whenever `school_id`
-changes — that denormalisation is what makes school/district/state ranking a single-table
-group-by.
+`super_admin`. `UserObserver` keeps the geo columns in sync with the chosen school and the
+exam category in sync with the class — that denormalisation is what makes every ranking
+scope a single-table group-by.
 
 ### `student_profiles` — cached counters, one row per student
 | Column | Type | Notes |
@@ -134,10 +137,30 @@ Drives the student's subject list across grades 1…N.
 `subject_id` FK · `grade_id` FK nullable · `parent_id` self-FK nullable (chapter →
 sub-topic) · `name` **json¹** · `order` · `is_active`. Index `(subject_id, grade_id)`.
 
-### `exam_types`
-`code` varchar(20) unique (`LSS`, `USS`, `GENERAL`) · `name` **json¹** ·
-`target_grade_id` FK nullable · `is_active`.
-A **question tag only** — not a paper structure.
+### `exam_categories` — LSS, USS, NMMS, and anything added later
+| Column | Type | Notes |
+|---|---|---|
+| `code` | varchar(30) | unique — `LSS`, `USS`, `NMMS` |
+| `name` | **json¹** | |
+| `short_name` | varchar(30) | nullable |
+| `description` | **json¹** | nullable |
+| `icon` | varchar(255) | nullable |
+| `order` | unsigned smallint | **priority** — lowest wins when a class belongs to several categories |
+| `is_active` | boolean | |
+
+### `exam_category_grade` — what defines a category
+`exam_category_id` FK · `grade_id` FK. Unique `(exam_category_id, grade_id)`,
+index `(grade_id)`.
+
+**This pivot is the entire rule.** "Class 4 and below prepare for LSS" is three rows
+here, not a condition in code. An admin can add a fourth category, move a class from one
+category to another, or rename them — all without a deploy. A student's category is
+derived from their class by `ExamCategory::forGrade()`, cached onto
+`users.exam_category_id`, and re-derived by `UserObserver` whenever their class changes.
+
+A student who deliberately prepares for a different exam sets `exam_category_id` **and**
+`exam_category_locked` together; while `exam_category_locked` is false the category always
+tracks the class. The lock is never inferred from a write.
 
 ---
 
@@ -149,7 +172,7 @@ A **question tag only** — not a paper structure.
 | `grade_id` | FK | **the class the question belongs to** |
 | `subject_id` | FK | |
 | `topic_id` | FK | nullable |
-| `exam_type_id` | FK | nullable — tag |
+| `exam_category_id` | FK | nullable — optional tag, e.g. "LSS 2024 past paper" |
 | `type` | enum | `mcq, true_false, image_identify, match, fill_blank` |
 | `difficulty` | enum | `easy, medium, hard` (enum exposes int level 1–3 for ordering) |
 | `body` | **json¹** | question text |
@@ -168,7 +191,7 @@ A **question tag only** — not a paper structure.
 
 Indexes — the first is the exact feed query shape and matters most:
 `(status, subject_id, grade_id, difficulty)` · `(subject_id, topic_id)` ·
-`(exam_type_id)` · `(status, grade_id)`
+`(exam_category_id)` · `(status, grade_id)`
 
 **`payload` by type**
 ```jsonc
@@ -278,7 +301,7 @@ meaning "all subjects".
 | `subject_id` | unsigned bigint | **0 = all subjects** (sentinel, not NULL) |
 | `points`, `answered`, `correct`, `wrong` | unsigned int | |
 | `time_spent_ms` | unsigned bigint | |
-| `user_grade_id`, `school_id`, `sub_district_id`, `district_id`, `state_id` | FK nullable | denormalised |
+| `user_grade_id`, `exam_category_id`, `school_id`, `sub_district_id`, `district_id`, `state_id` | FK nullable | denormalised at answer time |
 
 Indexes: **unique `(user_id, stat_date, subject_id)`** ·
 `(stat_date, subject_id, school_id)` · `(stat_date, subject_id, district_id)` ·
@@ -293,6 +316,7 @@ aggregate this one table.
 |---|---|---|
 | `scope` | enum | `overall, subject, grade, school, sub_district, district, state` |
 | `scope_id` | unsigned bigint | **0 when not applicable** |
+| `exam_category_id` | unsigned bigint | **0 = all categories** (LSS / USS / NMMS board) |
 | `subject_id` | unsigned bigint | **0 = all subjects** |
 | `grade_id` | unsigned bigint | **0 = all grades** |
 | `period` | enum | `daily, weekly, monthly, yearly, all_time` |
@@ -303,14 +327,14 @@ aggregate this one table.
 | `rank` | unsigned int | |
 | `computed_at` | timestamp | |
 
-**Unique `(scope, scope_id, subject_id, grade_id, period, period_key, user_id)`** —
+**Unique `(scope, scope_id, exam_category_id, subject_id, grade_id, period, period_key, user_id)`** —
 sentinels are `0`, never `NULL`, because MySQL unique indexes do not dedupe NULLs.
-Read index `(scope, scope_id, subject_id, grade_id, period, period_key, rank)`.
+Read index `(scope, scope_id, exam_category_id, subject_id, grade_id, period, period_key, rank)`.
 
 ### `topper_awards` — permanent archive
-`scope`, `scope_id`, `subject_id`, `grade_id`, `period`, `period_key`, `user_id`, `rank`,
+`scope`, `scope_id`, `exam_category_id`, `subject_id`, `grade_id`, `period`, `period_key`, `user_id`, `rank`,
 `points`, `badge_id` nullable, `awarded_at`.
-Unique `(scope, scope_id, subject_id, grade_id, period, period_key, rank)`.
+Unique `(scope, scope_id, exam_category_id, subject_id, grade_id, period, period_key, rank)`.
 Written when a period closes, so "March's school topper" stays correct forever even after
 leaderboards are rebuilt.
 
@@ -346,5 +370,5 @@ states → districts → sub_districts → schools → users → student_profile
 
 grades ─┬─ grade_subject ─ subjects ─ topics
         └─ questions ─ question_options
-           questions ─ exam_types
+           questions ─ exam_categories
 ```

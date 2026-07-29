@@ -9,7 +9,13 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Resolves which language translatable content should be rendered in.
  *
- * Order: Accept-Language header -> the user's medium_preference -> fallback.
+ * Order: the student's medium_preference -> Accept-Language -> fallback.
+ *
+ * The profile setting deliberately outranks the header: medium_preference is an
+ * explicit in-app choice, while Accept-Language is usually just the device default
+ * (HTTP clients send "en-US" whether or not anyone chose English). A Malayalam
+ * student on an English-locale phone must still get Malayalam.
+ *
  * This is the only place that order is defined.
  */
 final class Locale
@@ -35,6 +41,15 @@ final class Locale
      */
     public static function current(): string
     {
+        // getAttribute() rather than ->medium_preference so this stays honest for
+        // guests and for any authenticatable that does not carry the column.
+        $preference = Auth::user()?->getAttribute('medium_preference');
+        $preference = is_object($preference) ? $preference->value : $preference;
+
+        if (self::isSupported($preference)) {
+            return (string) $preference;
+        }
+
         $header = request()->header('Accept-Language');
 
         if ($header !== null) {
@@ -44,15 +59,6 @@ final class Locale
             if (self::isSupported($primary)) {
                 return $primary;
             }
-        }
-
-        // getAttribute() rather than ->medium_preference so this stays honest for
-        // guests and for any authenticatable that does not carry the column.
-        $preference = Auth::user()?->getAttribute('medium_preference');
-        $preference = is_object($preference) ? $preference->value : $preference;
-
-        if (self::isSupported($preference)) {
-            return (string) $preference;
         }
 
         return self::fallback();

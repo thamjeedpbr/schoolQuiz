@@ -18,6 +18,7 @@ applies, falling back to `ml`.
 | GET | `/auth/me` | current user + profile |
 | POST | `/auth/forgot-password`, `/auth/reset-password` | |
 | GET | `/catalog/grades` | |
+| GET | `/catalog/exam-categories` | LSS / USS / NMMS with the classes that define each |
 | GET | `/catalog/states` | |
 | GET | `/catalog/districts?state_id=` | |
 | GET | `/catalog/sub-districts?district_id=` | |
@@ -38,7 +39,7 @@ School is **optional** at registration — a student may send neither `school_id
 | GET | `/me/review` | wrong questions due for re-practice |
 | GET | `/me/badges` | earned + in-progress |
 | GET | `/me/rank?period=weekly&subject_id=` | rank in **every** scope in one call |
-| PATCH | `/me/profile` | change grade, school or medium |
+| PATCH | `/me/profile` | change class, school, medium, or exam category. Setting `exam_category_id` locks it; sending `null` returns to automatic derivation from the class |
 | GET | `/leaderboards?scope=&period=&subject_id=&grade_id=` | |
 | GET | `/toppers?scope=&period=` | |
 | GET | `/rewards` · POST `/rewards/daily/claim` | claim is idempotent per day |

@@ -1,6 +1,6 @@
 # Architecture
 
-Laravel 13, PHP 8.4, MySQL 9.3. API-only — no Blade views, no admin package. Everything is
+Laravel 13, PHP 8.4, MySQL 8.0. API-only — no Blade views, no admin package. Everything is
 exposed under `/api/v1`.
 
 ## Layers

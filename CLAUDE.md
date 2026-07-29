@@ -27,6 +27,19 @@ single question bank and a continuous feed:
 
 If you find yourself adding a `quizzes` table, stop — that is not this product.
 
+## Exam categories are data, not code
+
+LSS, USS and NMMS are rows in `exam_categories`, each defined by the classes ticked
+against it in `exam_category_grade`. There is **no `if ($class <= 4) return 'LSS'`
+anywhere** — an admin adds a category, moves a class between categories, or renames one
+without a deploy. A student's category is derived by `ExamCategory::forGrade()` and cached
+on `users.exam_category_id` by `UserObserver`; overlapping categories are resolved by
+`order` (lowest wins). While `exam_category_locked` is false the category always tracks
+the class — a deliberate override sets the id and the lock together, never inferred.
+
+Categories group **rankings and tags**, not the feed: a class-6 student is still served
+questions from classes 1–6.
+
 ## Non-negotiable rules
 
 1. **One response envelope.** Every controller extends `Api\V1\BaseController` and returns
