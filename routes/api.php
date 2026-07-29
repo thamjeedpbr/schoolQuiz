@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\FeedController;
+use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\PingController;
@@ -74,7 +75,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('rewards', [RewardController::class, 'index'])->name('rewards.index');
         Route::post('rewards/daily/claim', [RewardController::class, 'claimDaily'])->name('rewards.daily.claim');
 
-        // M5: leaderboards
+        Route::get('leaderboards', [LeaderboardController::class, 'index'])->name('leaderboards.index');
+        Route::get('toppers', [LeaderboardController::class, 'toppers'])->name('toppers.index');
+        Route::get('me/rank', [LeaderboardController::class, 'myRank'])->name('me.rank');
     });
 
     // Administration is not part of this API - it is a Blade panel served under

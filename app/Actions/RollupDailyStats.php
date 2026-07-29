@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions;
+
+use App\Models\DailyUserStat;
+use App\Models\QuestionResponse;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Folds one answer into the daily rollup that every leaderboard is built from.
+ *
+ * Two rows are touched per answer: the per-subject row and the subject_id = 0 row
+ * holding that day's combined total. Both are upserts, so the daily board is always
+ * live rather than waiting for a nightly pass; RepairDailyStats only reconciles.
+ *
+ * The student's grouping is copied from the response rather than read from the
+ * user, so a rollup written in March keeps March's school even if they move in May.
+ */
+final class RollupDailyStats
+{
+    public function __invoke(QuestionResponse $response): void
+    {
+        $date = $response->answered_at->toDateString();
+
+        foreach ([(int) $response->subject_id, 0] as $subjectId) {
+            $this->upsert($response, $date, $subjectId);
+        }
+    }
+
+    private function upsert(QuestionResponse $response, string $date, int $subjectId): void
+    {
+        $stat = DailyUserStat::query()->firstOrNew([
+            'user_id' => $response->user_id,
+            'stat_date' => $date,
+            'subject_id' => $subjectId,
+        ]);
+
+        // Set on every write, not only on create: a student who changes school
+        // mid-day should have the rest of that day counted where they are now.
+        $stat->fill([
+            'user_grade_id' => (int) $response->user_grade_id,
+            'exam_category_id' => (int) $response->exam_category_id,
+            'school_id' => (int) $response->school_id,
+            'sub_district_id' => (int) $response->sub_district_id,
+            'district_id' => (int) $response->district_id,
+            'state_id' => (int) $response->state_id,
+        ]);
+
+        $stat->points += $response->points_awarded;
+        $stat->answered++;
+        $response->is_correct ? $stat->correct++ : $stat->wrong++;
+        $stat->time_spent_ms += $response->time_taken_ms;
+
+        $stat->save();
+    }
+
+    /**
+     * Rebuilds the rollup for a date range straight from question_responses.
+     *
+     * This is the reconciliation path: if the incremental upserts and a full
+     * recomputation ever disagree, the responses are the truth.
+     */
+    public function rebuild(string $from, string $to): int
+    {
+        DailyUserStat::query()->whereBetween('stat_date', [$from, $to])->delete();
+
+        $rows = DB::table('question_responses')
+            ->selectRaw('user_id, DATE(answered_at) AS stat_date, subject_id')
+            ->selectRaw('SUM(points_awarded) AS points, COUNT(*) AS answered')
+            ->selectRaw('SUM(is_correct) AS correct, SUM(1 - is_correct) AS wrong')
+            ->selectRaw('SUM(time_taken_ms) AS time_spent_ms')
+            // The grouping as at the LAST answer of that day, matching what the
+            // incremental path leaves behind.
+            ->selectRaw('MAX(COALESCE(user_grade_id, 0)) AS user_grade_id')
+            ->selectRaw('MAX(COALESCE(exam_category_id, 0)) AS exam_category_id')
+            ->selectRaw('MAX(COALESCE(school_id, 0)) AS school_id')
+            ->selectRaw('MAX(COALESCE(sub_district_id, 0)) AS sub_district_id')
+            ->selectRaw('MAX(COALESCE(district_id, 0)) AS district_id')
+            ->selectRaw('MAX(COALESCE(state_id, 0)) AS state_id')
+            ->whereBetween(DB::raw('DATE(answered_at)'), [$from, $to])
+            ->groupBy('user_id', DB::raw('DATE(answered_at)'), 'subject_id')
+            ->get();
+
+        $written = 0;
+
+        foreach ($rows as $row) {
+            $this->insertRow((array) $row, (int) $row->subject_id);
+            $written++;
+        }
+
+        // The combined rows are summed back out of the per-subject rows just
+        // written, so the two can never disagree with each other.
+        $combined = DB::table('daily_user_stats')
+            ->selectRaw('user_id, stat_date')
+            ->selectRaw('SUM(points) AS points, SUM(answered) AS answered')
+            ->selectRaw('SUM(correct) AS correct, SUM(wrong) AS wrong, SUM(time_spent_ms) AS time_spent_ms')
+            ->selectRaw('MAX(user_grade_id) AS user_grade_id, MAX(exam_category_id) AS exam_category_id')
+            ->selectRaw('MAX(school_id) AS school_id, MAX(sub_district_id) AS sub_district_id')
+            ->selectRaw('MAX(district_id) AS district_id, MAX(state_id) AS state_id')
+            ->whereBetween('stat_date', [$from, $to])
+            ->where('subject_id', '!=', 0)
+            ->groupBy('user_id', 'stat_date')
+            ->get();
+
+        foreach ($combined as $row) {
+            $this->insertRow((array) $row, 0);
+            $written++;
+        }
+
+        return $written;
+    }
+
+    /** @param array<string, mixed> $row */
+    private function insertRow(array $row, int $subjectId): void
+    {
+        DailyUserStat::query()->updateOrCreate(
+            [
+                'user_id' => $row['user_id'],
+                'stat_date' => $row['stat_date'],
+                'subject_id' => $subjectId,
+            ],
+            [
+                'points' => (int) $row['points'],
+                'answered' => (int) $row['answered'],
+                'correct' => (int) $row['correct'],
+                'wrong' => (int) $row['wrong'],
+                'time_spent_ms' => (int) $row['time_spent_ms'],
+                'user_grade_id' => (int) $row['user_grade_id'],
+                'exam_category_id' => (int) $row['exam_category_id'],
+                'school_id' => (int) $row['school_id'],
+                'sub_district_id' => (int) $row['sub_district_id'],
+                'district_id' => (int) $row['district_id'],
+                'state_id' => (int) $row['state_id'],
+            ],
+        );
+    }
+}

@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Enums\RankPeriod;
+use App\Enums\RankScope;
+use App\Http\Resources\LeaderboardEntryResource;
+use App\Http\Resources\StudentSummaryResource;
+use App\Models\LeaderboardEntry;
+use App\Models\TopperAward;
+use App\Models\User;
+use App\Support\PeriodKey;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+final class LeaderboardController extends BaseController
+{
+    private const STUDENT_RELATIONS = ['user.grade', 'user.school', 'user.examCategory'];
+
+    /**
+     * One board. Scope decides who a student is ranked against; subject, exam
+     * category and class are filters that combine with any scope.
+     *
+     * The scope id defaults to the caller's own school, district and so on, so the
+     * app can ask for "my school this month" without knowing any ids.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $request->validate([
+            'scope' => ['nullable', Rule::enum(RankScope::class)],
+            'period' => ['nullable', Rule::enum(RankPeriod::class)],
+            'scope_id' => ['nullable', 'integer'],
+            'subject_id' => ['nullable', 'integer'],
+            'exam_category_id' => ['nullable', 'integer'],
+            'grade_id' => ['nullable', 'integer'],
+        ]);
+
+        $user = $request->user();
+        $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::Overall;
+        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
+
+        $scopeId = $request->integer('scope_id') ?: $this->scopeIdFor($user, $scope);
+
+        if ($scope !== RankScope::Overall && $scopeId === 0) {
+            // e.g. a school board for a student who never picked a school.
+            return $this->fail(
+                'You are not part of a '.strtolower($scope->label()).' board yet.',
+                404,
+                errorCode: 'SCOPE_NOT_AVAILABLE',
+            );
+        }
+
+        $periodKey = PeriodKey::for($period);
+
+        $entries = LeaderboardEntry::query()
+            ->board(
+                $scope, $period, $periodKey, $scopeId,
+                $request->integer('exam_category_id'),
+                $request->integer('subject_id'),
+                $request->integer('grade_id'),
+            )
+            ->with(self::STUDENT_RELATIONS)
+            ->orderBy('rank')
+            ->paginate(min($request->integer('per_page', (int) config('quiz.ranking.page_size')), 100));
+
+        return $this->paginated($entries, LeaderboardEntryResource::class);
+    }
+
+    /**
+     * The student's standing in EVERY scope for a period, in one call - so the
+     * profile screen is one request rather than six.
+     */
+    public function myRank(Request $request): JsonResponse
+    {
+        $request->validate([
+            'period' => ['nullable', Rule::enum(RankPeriod::class)],
+            'subject_id' => ['nullable', 'integer'],
+            'exam_category_id' => ['nullable', 'integer'],
+        ]);
+
+        $user = $request->user();
+        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
+        $periodKey = PeriodKey::for($period);
+        $subjectId = $request->integer('subject_id');
+        $examCategoryId = $request->integer('exam_category_id');
+
+        $ranks = [];
+
+        foreach (RankScope::cases() as $scope) {
+            $scopeId = $this->scopeIdFor($user, $scope);
+
+            if ($scope !== RankScope::Overall && $scopeId === 0) {
+                $ranks[$scope->value] = null;   // not part of this board
+
+                continue;
+            }
+
+            $entry = LeaderboardEntry::query()
+                ->board($scope, $period, $periodKey, $scopeId, $examCategoryId, $subjectId)
+                ->where('user_id', $user->id)
+                ->first();
+
+            $ranks[$scope->value] = $entry === null ? null : [
+                'rank' => $entry->rank,
+                'points' => $entry->points,
+                'accuracy' => (float) $entry->accuracy,
+                'out_of' => LeaderboardEntry::query()
+                    ->board($scope, $period, $periodKey, $scopeId, $examCategoryId, $subjectId)
+                    ->count(),
+            ];
+        }
+
+        return $this->ok([
+            'period' => $period->value,
+            'period_key' => $periodKey,
+            'subject_id' => $subjectId,
+            'exam_category_id' => $examCategoryId,
+            'ranks' => $ranks,
+        ]);
+    }
+
+    /** Archived winners of closed periods - permanent, unlike the live boards. */
+    public function toppers(Request $request): JsonResponse
+    {
+        $request->validate([
+            'scope' => ['nullable', Rule::enum(RankScope::class)],
+            'period' => ['nullable', Rule::enum(RankPeriod::class)],
+            'period_key' => ['nullable', 'string', 'max:12'],
+            'scope_id' => ['nullable', 'integer'],
+            'subject_id' => ['nullable', 'integer'],
+            'exam_category_id' => ['nullable', 'integer'],
+        ]);
+
+        $user = $request->user();
+        $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::Overall;
+        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Monthly;
+
+        $toppers = TopperAward::query()
+            ->where('scope', $scope)
+            ->where('scope_id', $request->integer('scope_id') ?: $this->scopeIdFor($user, $scope))
+            ->where('period', $period)
+            ->where('subject_id', $request->integer('subject_id'))
+            ->where('exam_category_id', $request->integer('exam_category_id'))
+            ->when(
+                $request->filled('period_key'),
+                fn ($q) => $q->where('period_key', $request->string('period_key')),
+                fn ($q) => $q->where('period_key', $this->lastClosedKey($period)),
+            )
+            ->with(['user.grade', 'user.school', 'user.examCategory'])
+            ->orderBy('rank')
+            ->limit((int) config('quiz.ranking.topper_count'))
+            ->get();
+
+        return $this->ok([
+            'scope' => $scope->value,
+            'period' => $period->value,
+            'toppers' => $toppers->map(fn (TopperAward $award): array => [
+                'rank' => $award->rank,
+                'points' => $award->points,
+                'period_key' => $award->period_key,
+                'student' => new StudentSummaryResource($award->user),
+            ]),
+        ]);
+    }
+
+    /** Which school, district and so on this student belongs to for a given scope. */
+    private function scopeIdFor(User $user, RankScope $scope): int
+    {
+        return match ($scope) {
+            RankScope::Overall => 0,
+            RankScope::Grade => (int) $user->grade_id,
+            RankScope::School => (int) $user->school_id,
+            RankScope::SubDistrict => (int) $user->sub_district_id,
+            RankScope::District => (int) $user->district_id,
+            RankScope::State => (int) $user->state_id,
+        };
+    }
+
+    /** The most recent period that has actually finished. */
+    private function lastClosedKey(RankPeriod $period): string
+    {
+        $now = \Carbon\CarbonImmutable::now();
+
+        return PeriodKey::for($period, match ($period) {
+            RankPeriod::Daily => $now->subDay(),
+            RankPeriod::Weekly => $now->subWeek(),
+            RankPeriod::Monthly => $now->subMonth(),
+            RankPeriod::Yearly => $now->subYear(),
+            RankPeriod::AllTime => $now,
+        });
+    }
+}

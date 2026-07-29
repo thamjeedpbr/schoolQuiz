@@ -35,6 +35,12 @@ final class AdminNavServiceProvider extends ServiceProvider
                 'Students' => [
                     ['label' => 'Students', 'route' => 'admin.users.index', 'active' => 'admin.users.*'],
                 ],
+                'Reports' => [
+                    ['label' => 'Leaderboards', 'route' => 'admin.reports.leaderboards', 'active' => 'admin.reports.leaderboards'],
+                    ['label' => 'Subjects', 'route' => 'admin.reports.subjects', 'active' => 'admin.reports.subjects'],
+                    ['label' => 'Schools & districts', 'route' => 'admin.reports.schools', 'active' => 'admin.reports.schools'],
+                    ['label' => 'Question quality', 'route' => 'admin.reports.question-quality', 'active' => 'admin.reports.question-quality'],
+                ],
                 'Gamification' => [
                     ['label' => 'Levels', 'route' => 'admin.levels.index', 'active' => 'admin.levels.*'],
                     ['label' => 'Badges', 'route' => 'admin.badges.index', 'active' => 'admin.badges.*'],

@@ -52,8 +52,9 @@ the full recomputation.
 
 ## Layer 2 — `leaderboard_entries`
 
-Built by `Services\Ranking\LeaderboardBuilder` — **one** builder parameterised by
-scope × period × subject × grade, rather than ~35 near-identical queries:
+Built by `Services\Ranking\LeaderboardBuilder` — **one** method covers every board. The
+scope column becomes the `PARTITION BY`, so a single query ranks every school, or every
+district, in one pass rather than one query per school:
 
 ```sql
 INSERT INTO leaderboard_entries (…)
@@ -70,7 +71,22 @@ GROUP BY user_id
 ON DUPLICATE KEY UPDATE …
 ```
 
-**Tie-break order: points → accuracy → who reached it first.**
+**Tie-break order: points → accuracy → who reached it first.** Ties share a rank and the
+next place is skipped, which is what `RANK()` means — two students tied on 1st are
+followed by 3rd, not 2nd.
+
+Two details that are easy to get wrong and are covered by tests:
+
+- The board is **deleted and rebuilt**, not upserted. A student who stops answering has to
+  drop off, and an upsert-only pass would leave them there forever.
+- A scoped board excludes students whose scope column is `0` — a student with no school is
+  not "rank 1 of school 0".
+
+`quiz:rebuild-leaderboards` builds a **bounded, reported set**: every scope × the chosen
+periods for all-subjects/all-categories, plus per-subject and per-category boards behind
+`--subjects` and `--categories`. The full product of scope × subject × category × class
+runs to thousands of boards nobody asks for, so what was skipped is printed rather than
+silently omitted — a missing board and an empty board look identical otherwise.
 
 Schedule:
 

@@ -6,12 +6,18 @@ namespace App\Enums;
 
 use App\Enums\Concerns\HasEnumHelpers;
 
+/**
+ * Who a student is ranked against.
+ *
+ * Subject and exam category are deliberately NOT scopes: they are filters that
+ * combine with every scope, which is what makes "USS Maths toppers in this
+ * district" a single row rather than a special case.
+ */
 enum RankScope: string
 {
     use HasEnumHelpers;
 
     case Overall = 'overall';
-    case Subject = 'subject';
     case Grade = 'grade';
     case School = 'school';
     case SubDistrict = 'sub_district';
@@ -19,13 +25,13 @@ enum RankScope: string
     case State = 'state';
 
     /**
-     * The daily_user_stats column this scope groups by. Null means no grouping
-     * column - the scope covers everyone.
+     * The daily_user_stats column this scope groups by. Null for `overall`, which
+     * groups by nothing - everyone is in one board.
      */
     public function column(): ?string
     {
         return match ($this) {
-            self::Overall, self::Subject => null,
+            self::Overall => null,
             self::Grade => 'user_grade_id',
             self::School => 'school_id',
             self::SubDistrict => 'sub_district_id',
@@ -38,10 +44,9 @@ enum RankScope: string
     {
         return match ($this) {
             self::Overall => 'Overall',
-            self::Subject => 'Subject',
             self::Grade => 'Class',
             self::School => 'School',
-            self::SubDistrict => 'Sub District',
+            self::SubDistrict => 'Sub district',
             self::District => 'District',
             self::State => 'State',
         };

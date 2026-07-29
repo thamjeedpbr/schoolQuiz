@@ -39,10 +39,10 @@ School is **optional** at registration — a student may send neither `school_id
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
 | GET | `/me/review` | wrong questions due for re-practice |
 | GET | `/me/badges` | every badge with `progress` / `target` / `percent`, earned or not |
-| GET | `/me/rank?period=weekly&subject_id=` | rank in **every** scope in one call |
+| GET | `/me/rank?period=&subject_id=&exam_category_id=` | rank, points and `out_of` for **every** scope in one call; `null` for scopes the student is not part of |
 | PATCH | `/me/profile` | change class, school, medium, or exam category. Setting `exam_category_id` locks it; sending `null` returns to automatic derivation from the class |
-| GET | `/leaderboards?scope=&period=&subject_id=&grade_id=` | |
-| GET | `/toppers?scope=&period=` | |
+| GET | `/leaderboards?scope=&period=&subject_id=&exam_category_id=&scope_id=` | Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope |
+| GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
 | POST | `/rewards/daily/claim` | grants today's XP and coins; idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
 | POST | `/devices` | register an FCM token |
@@ -107,4 +107,5 @@ rejected rather than silently ignored.
 | `SERVE_EXPIRED` | 409 | the serve grace window elapsed — re-fetch the feed |
 | `DAILY_LIMIT_REACHED` | 429 | daily scored-answer cap hit; answers still record, points do not |
 | `REWARD_ALREADY_CLAIMED` | 409 | |
+| `SCOPE_NOT_AVAILABLE` | 404 | asked for a school/district board without belonging to one |
 | `SERVER_ERROR` | 500 | |

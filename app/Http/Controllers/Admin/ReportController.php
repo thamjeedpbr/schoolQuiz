@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\RankPeriod;
+use App\Enums\RankScope;
+use App\Models\DailyUserStat;
+use App\Models\District;
+use App\Models\ExamCategory;
+use App\Models\LeaderboardEntry;
+use App\Models\Question;
+use App\Models\Subject;
+use App\Support\PeriodKey;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Reporting.
+ *
+ * Everything here reads daily_user_stats or the cached counters on questions -
+ * never question_responses, which grows without bound and is the audit trail
+ * rather than a reporting table.
+ */
+final class ReportController extends AdminController
+{
+    /** Leaderboards as the admin sees them, for any scope and period. */
+    public function leaderboards(Request $request): View
+    {
+        $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::Overall;
+        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
+        $periodKey = $request->string('period_key')->value() ?: PeriodKey::for($period);
+
+        $entries = LeaderboardEntry::query()
+            ->where('scope', $scope)
+            ->where('period', $period)
+            ->where('period_key', $periodKey)
+            ->where('exam_category_id', $request->integer('exam_category_id'))
+            ->where('subject_id', $request->integer('subject_id'))
+            ->when($request->integer('scope_id'), fn ($q, $id) => $q->where('scope_id', $id))
+            ->with(['user.grade', 'user.school'])
+            ->orderBy('scope_id')
+            ->orderBy('rank')
+            ->paginate(50)
+            ->withQueryString();
+
+        return $this->view('reports.leaderboards', [
+            'entries' => $entries,
+            'scope' => $scope,
+            'period' => $period,
+            'periodKey' => $periodKey,
+            ...$this->filterOptions(),
+        ]);
+    }
+
+    /** Activity by subject over a period. */
+    public function subjects(Request $request): View
+    {
+        [$from, $to] = $this->range($request);
+
+        $rows = DailyUserStat::query()
+            ->select('subject_id')
+            ->selectRaw('COUNT(DISTINCT user_id) AS students')
+            ->selectRaw('SUM(answered) AS answered, SUM(correct) AS correct, SUM(points) AS points')
+            ->where('subject_id', '!=', 0)
+            ->whereBetween('stat_date', [$from, $to])
+            ->groupBy('subject_id')
+            ->orderByDesc('answered')
+            ->get();
+
+        $subjects = Subject::query()->get()->keyBy('id');
+
+        return $this->view('reports.subjects', [
+            'rows' => $rows,
+            'subjects' => $subjects,
+            'from' => $from,
+            'to' => $to,
+            ...$this->filterOptions(),
+        ]);
+    }
+
+    /** Which schools and districts are actually using the app. */
+    public function schools(Request $request): View
+    {
+        [$from, $to] = $this->range($request);
+
+        $schools = DailyUserStat::query()
+            ->select('school_id')
+            ->selectRaw('COUNT(DISTINCT user_id) AS students')
+            ->selectRaw('SUM(answered) AS answered, SUM(points) AS points')
+            ->where('subject_id', 0)
+            ->where('school_id', '!=', 0)
+            ->whereBetween('stat_date', [$from, $to])
+            ->groupBy('school_id')
+            ->orderByDesc('points')
+            ->limit(50)
+            ->get();
+
+        $districts = DailyUserStat::query()
+            ->select('district_id')
+            ->selectRaw('COUNT(DISTINCT user_id) AS students')
+            ->selectRaw('SUM(answered) AS answered, SUM(points) AS points')
+            ->where('subject_id', 0)
+            ->where('district_id', '!=', 0)
+            ->whereBetween('stat_date', [$from, $to])
+            ->groupBy('district_id')
+            ->orderByDesc('points')
+            ->get();
+
+        return $this->view('reports.schools', [
+            'schools' => $schools,
+            'schoolNames' => \App\Models\School::query()
+                ->whereIn('id', $schools->pluck('school_id'))->pluck('name_en', 'id'),
+            'districts' => $districts,
+            'districtNames' => District::query()->pluck('name_en', 'id'),
+            'from' => $from,
+            'to' => $to,
+            ...$this->filterOptions(),
+        ]);
+    }
+
+    /**
+     * Questions students get wrong most often.
+     *
+     * A question almost nobody answers correctly is usually mis-tagged as the wrong
+     * difficulty, or has a bad answer key - this is the fastest way to find both.
+     */
+    public function questionQuality(Request $request): View
+    {
+        $minimum = max(1, $request->integer('minimum', 5));
+
+        $questions = Question::query()
+            ->with(['subject', 'grade'])
+            ->whereRaw('(correct_count + wrong_count) >= ?', [$minimum])
+            ->select('*')
+            ->selectRaw('ROUND(correct_count / NULLIF(correct_count + wrong_count, 0) * 100, 1) AS success_rate')
+            ->orderByRaw('correct_count / NULLIF(correct_count + wrong_count, 0) ASC')
+            ->paginate(50)
+            ->withQueryString();
+
+        return $this->view('reports.question-quality', [
+            'questions' => $questions,
+            'minimum' => $minimum,
+        ]);
+    }
+
+    /** @return array{0: string, 1: string} */
+    private function range(Request $request): array
+    {
+        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Monthly;
+        [$from, $to] = PeriodKey::range($period);
+
+        return [
+            $request->string('from')->value() ?: $from->toDateString(),
+            $request->string('to')->value() ?: $to->toDateString(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function filterOptions(): array
+    {
+        return [
+            'scopes' => RankScope::options(),
+            'periods' => RankPeriod::options(),
+            'subjectOptions' => Subject::query()->active()->ordered()->get()
+                ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
+            'categoryOptions' => ExamCategory::query()->active()->ordered()->pluck('code', 'id')->all(),
+        ];
+    }
+}

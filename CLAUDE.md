@@ -106,8 +106,10 @@ php artisan test                    # Pest — the primary gate
 npm run build                       # admin panel styles (Tailwind via Vite)
 php artisan migrate:fresh --seed    # rebuild local DB with demo data
 vendor/bin/phpstan analyse          # Larastan level 6, must stay clean
-php artisan schools:import file.xlsx
-php artisan quiz:rebuild-leaderboards
+php artisan quiz:rebuild-leaderboards --period=daily
+php artisan quiz:repair-daily-stats      # reconcile the rollup against the answers
+php artisan quiz:archive-toppers --period=monthly
+php artisan quiz:release-stale-serves
 ```
 
 Served locally by Herd at `http://schoolquiz.test`. Database: MySQL `school_quiz`,
@@ -129,3 +131,6 @@ it. The tests that must never be deleted or weakened:
 - the feed payload contains no `is_correct` / `explanation` keys
 - wrong-then-right earns less than right-first-time
 - the envelope-consistency sweep across every registered `api/v1` route
+- the incremental daily rollup equals a full recomputation from `question_responses`
+- a scoped board excludes students who are not part of that scope (no school = not
+  "rank 1 of school 0")

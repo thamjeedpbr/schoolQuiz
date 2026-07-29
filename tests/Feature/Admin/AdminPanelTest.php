@@ -93,6 +93,10 @@ describe('every screen loads', function () {
         'admin.badges.index',
         'admin.rewards.index',
         'admin.users.index',
+        'admin.reports.leaderboards',
+        'admin.reports.subjects',
+        'admin.reports.schools',
+        'admin.reports.question-quality',
     ]);
 
     it('renders each create form', function (string $route) {

@@ -35,6 +35,7 @@ final class RecordAnswer
         private readonly UpdateStreak $updateStreak,
         private readonly RecalculateLevel $recalculateLevel,
         private readonly EvaluateBadges $evaluateBadges,
+        private readonly RollupDailyStats $rollupDailyStats,
     ) {}
 
     /**
@@ -93,6 +94,9 @@ final class RecordAnswer
 
             ($this->updateProgress)($user, $question, $result->isCorrect);
             ($this->updateStreak)($profile);
+
+            // Keeps the daily board live rather than waiting for a nightly pass.
+            ($this->rollupDailyStats)($response);
 
             // Badges are evaluated last: several of them read the counters and the
             // streak this answer just moved.

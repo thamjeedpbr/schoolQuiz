@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ExamCategoryController;
 use App\Http\Controllers\Admin\GradeController;
 use App\Http\Controllers\Admin\LevelController;
 use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RewardController;
 use App\Http\Controllers\Admin\SchoolController;
 use App\Http\Controllers\Admin\StateController;
@@ -81,5 +82,15 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
         Route::patch('users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+
+        /*
+        | Reporting, all read from the daily rollup rather than the answer records.
+        */
+        Route::prefix('reports')->name('reports.')->group(function (): void {
+            Route::get('leaderboards', [ReportController::class, 'leaderboards'])->name('leaderboards');
+            Route::get('subjects', [ReportController::class, 'subjects'])->name('subjects');
+            Route::get('schools', [ReportController::class, 'schools'])->name('schools');
+            Route::get('question-quality', [ReportController::class, 'questionQuality'])->name('question-quality');
+        });
     });
 });

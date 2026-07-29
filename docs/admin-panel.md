@@ -31,6 +31,7 @@ it cannot be used to discover which accounts exist.
 | **Content** | Questions, Classes, Subjects, Topics, Exam categories |
 | **Schools** | Schools, States, Districts, Sub districts |
 | **Students** | Students (read-mostly) |
+| **Reports** | Leaderboards, Subjects, Schools & districts, Question quality |
 | **Gamification** | Levels, Badges, Rewards |
 
 The dashboard shows question-bank and activity counts, the questions students get wrong
@@ -66,6 +67,20 @@ Deliberately read-mostly: look a student up, see their subject bands and recent 
 suspend or restore the account. Points, XP and progress are derived from what the student
 actually did and are not editable — editing them would corrupt the leaderboards and the
 audit trail in `question_responses`.
+
+## Reports
+
+All four read `daily_user_stats` or the cached counters on `questions` — never
+`question_responses`, which grows without bound and is the audit trail rather than a
+reporting table.
+
+**Question quality** is the one to check regularly: a question almost nobody answers
+correctly usually has a mis-tagged difficulty or a wrong answer key, and this sorts them
+worst-first.
+
+**Leaderboards** shows any scope and period. If a board looks empty, it has not been built
+yet — `php artisan quiz:rebuild-leaderboards` runs on a schedule, and the command reports
+which boards it skipped.
 
 ## How it is built
 

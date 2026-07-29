@@ -17,6 +17,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property array<string, mixed> $answer
  * @property Difficulty $difficulty
+ * @property \Carbon\CarbonImmutable $answered_at
+ * @property bool $is_correct
+ * @property int $points_awarded
+ * @property int $xp_awarded
+ * @property int $time_taken_ms
+ * @property int $attempt_number
  */
 final class QuestionResponse extends BaseModel
 {
