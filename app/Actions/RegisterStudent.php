@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Exceptions\StudentLimitReachedException;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\CurrentSubscription;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,7 +23,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class RegisterStudent
 {
-    public function __construct(private readonly IssueStudentToken $issueToken) {}
+    public function __construct(
+        private readonly IssueStudentToken $issueToken,
+        private readonly StartTrial $startTrial,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -38,6 +43,10 @@ final class RegisterStudent
             ]);
 
             $user->assignRole('student');
+
+            // Inside the transaction: an account without a subscription is an
+            // account with no entitlement, which is worse than no account.
+            ($this->startTrial)($user);
 
             $student = $this->addStudent($user, [
                 ...$data,
@@ -63,6 +72,8 @@ final class RegisterStudent
      */
     public function addStudent(User $user, array $data, bool $isDefault = false): Student
     {
+        $this->assertSlotAvailable($user, $isDefault);
+
         $student = $user->students()->create([
             'name' => $data['name'],
             'grade_id' => $data['grade_id'] ?? null,
@@ -78,6 +89,27 @@ final class RegisterStudent
         }
 
         return $student->load(['grade', 'school', 'examCategory']);
+    }
+
+    /**
+     * Refuses a child the account has no room for.
+     *
+     * Skipped for the very first student: registration creates the account, the
+     * trial and the child together, and a family must never be able to sign up
+     * and immediately be told they have no room for anybody.
+     */
+    private function assertSlotAvailable(User $user, bool $isFirst): void
+    {
+        if ($isFirst) {
+            return;
+        }
+
+        $slots = CurrentSubscription::slotsFor($user);
+        $used = $user->students()->count();
+
+        if ($used >= $slots) {
+            throw new StudentLimitReachedException($used, $slots);
+        }
     }
 
     /** Exactly one student per account is the default the app opens on. */

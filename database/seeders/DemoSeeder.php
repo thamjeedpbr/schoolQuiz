@@ -6,10 +6,14 @@ namespace Database\Seeders;
 
 use App\Actions\RecordAnswer;
 use App\Actions\ServeQuestions;
+use App\Actions\StartTrial;
+use App\Enums\BillingPeriod;
+use App\Enums\SubscriptionStatus;
 use App\Enums\Difficulty;
 use App\Enums\Medium;
 use App\Exceptions\NoQuestionsAvailableException;
 use App\Models\District;
+use App\Models\PlanPrice;
 use App\Models\Question;
 use App\Models\School;
 use App\Models\Student;
@@ -62,6 +66,8 @@ final class DemoSeeder extends Seeder
 
         $this->command->info("Answering questions for {$students->count()} students...");
         $this->simulate($students, $serve, $record);
+
+        $this->varySubscriptions();
 
         $this->command->info('Rebuilding leaderboards...');
         Artisan::call('quiz:rebuild-leaderboards', ['--subjects' => true, '--categories' => true]);
@@ -195,6 +201,10 @@ final class DemoSeeder extends Seeder
 
         $user->syncRoles(['student']);
 
+        // Every real account has one, so a demo account without one would read
+        // as lapsed and be capped at five answers a day.
+        app(StartTrial::class)($user);
+
         return $user;
     }
 
@@ -294,6 +304,42 @@ final class DemoSeeder extends Seeder
             ['option_ids' => [$chosen->id]],
             fake()->numberBetween(4_000, 25_000),
         );
+    }
+
+    /**
+     * Not every demo family is mid-trial.
+     *
+     * One account is put on a paid yearly plan and one is expired, because the
+     * states worth looking at in a demo are the ones the app has to handle
+     * differently - a subscriber, and somebody who has run out.
+     */
+    private function varySubscriptions(): void
+    {
+        $paidPrice = PlanPrice::query()
+            ->whereRelation('plan', 'code', 'FAMILY')
+            ->where('period', BillingPeriod::Yearly)
+            ->first();
+
+        $subscriber = User::query()->where('email', 'uss@demo.test')->first();
+
+        if ($subscriber !== null && $paidPrice !== null) {
+            $subscriber->subscription?->forceFill([
+                'plan_id' => $paidPrice->plan_id,
+                'plan_price_id' => $paidPrice->id,
+                'status' => SubscriptionStatus::Active,
+                'extra_students' => 1,
+                'ends_at' => CarbonImmutable::now()->addMonths(11),
+                'trial_ends_at' => null,
+                'auto_renew' => true,
+            ])->save();
+        }
+
+        $lapsed = User::query()->where('email', 'noschool@demo.test')->first();
+
+        $lapsed?->subscription?->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => CarbonImmutable::now()->subDays(3),
+        ])->save();
     }
 
     /** @param \Illuminate\Support\Collection<int, Student> $students */

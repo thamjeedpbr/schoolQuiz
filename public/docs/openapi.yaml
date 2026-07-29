@@ -20,6 +20,8 @@ tags:
     description: ''
   - name: 'Devices and notifications'
     description: ''
+  - name: Subscription
+    description: ''
 components:
   securitySchemes:
     default:
@@ -86,7 +88,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: en
+                  example: ml
                   enum:
                     - ml
                     - en
@@ -280,7 +282,7 @@ paths:
                 gender:
                   type: string
                   description: ''
-                  example: male
+                  example: other
                   enum:
                     - male
                     - female
@@ -351,7 +353,7 @@ paths:
                 gender:
                   type: string
                   description: ''
-                  example: male
+                  example: other
                   enum:
                     - male
                     - female
@@ -568,7 +570,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: monthly
+                  example: daily
                   enum:
                     - daily
                     - weekly
@@ -622,7 +624,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: sub_district
+                  example: state
                   enum:
                     - overall
                     - grade
@@ -634,7 +636,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: all_time
+                  example: monthly
                   enum:
                     - daily
                     - weekly
@@ -681,7 +683,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: overall
+                  example: district
                   enum:
                     - overall
                     - grade
@@ -740,7 +742,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: all_time
+                  example: daily
                   enum:
                     - daily
                     - weekly
@@ -781,7 +783,7 @@ paths:
                 platform:
                   type: string
                   description: ''
-                  example: web
+                  example: ios
                   enum:
                     - android
                     - ios
@@ -834,7 +836,7 @@ paths:
                 unread:
                   type: boolean
                   description: ''
-                  example: true
+                  example: false
                   nullable: true
   /api/v1/notifications/unread-count:
     get:
@@ -872,3 +874,22 @@ paths:
         required: true
         schema:
           type: string
+  /api/v1/plans:
+    get:
+      summary: 'The price list.'
+      operationId: thePriceList
+      description: "Public, because the pricing page has to be crawlable and is the first\nquestion every parent asks."
+      parameters: []
+      responses: {}
+      tags:
+        - Subscription
+      security: []
+  /api/v1/subscription:
+    get:
+      summary: 'What this account is on, and how many child slots it has left.'
+      operationId: whatThisAccountIsOnAndHowManyChildSlotsItHasLeft
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Subscription

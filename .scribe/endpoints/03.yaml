@@ -1,22 +1,54 @@
-name: 'Devices and notifications'
+name: 'Students on the account'
 description: ''
 endpoints:
   -
     custom: []
     httpMethods:
-      - POST
-    uri: api/v1/devices
+      - GET
+    uri: api/v1/students
     metadata:
       custom: []
-      groupName: 'Devices and notifications'
+      groupName: 'Students on the account'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: 'Register, or re-register, this device.'
-      description: |-
-        Idempotent by token. The app calls this on every launch, and a phone that
-        changes hands has to move to whoever is signed in now rather than keep
-        pushing a stranger's child's results to them.
+      title: 'The family dashboard: every child with their progress.'
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/students
+    metadata:
+      custom: []
+      groupName: 'Students on the account'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: ''
+      description: ''
       authenticated: true
       deprecated: false
     headers:
@@ -28,10 +60,10 @@ endpoints:
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters:
-      token:
+      name:
         custom: []
-        name: token
-        description: 'Must not be greater than 255 characters.'
+        name: name
+        description: 'Must not be greater than 150 characters.'
         required: true
         example: b
         type: string
@@ -39,23 +71,280 @@ endpoints:
         exampleWasSpecified: false
         nullable: false
         deprecated: false
-      platform:
+      grade_id:
         custom: []
-        name: platform
-        description: ''
+        name: grade_id
+        description: 'Must match an existing stored value.'
         required: true
-        example: web
-        type: string
-        enumValues:
-          - android
-          - ios
-          - web
+        example: 16
+        type: integer
+        enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
+      school_id:
+        custom: []
+        name: school_id
+        description: 'Must match an existing stored value.'
+        required: false
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      school_name_other:
+        custom: []
+        name: school_name_other
+        description: 'Must not be greater than 255 characters.'
+        required: false
+        example: 'n'
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      medium_preference:
+        custom: []
+        name: medium_preference
+        description: ''
+        required: false
+        example: ml
+        type: string
+        enumValues:
+          - ml
+          - en
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      dob:
+        custom: []
+        name: dob
+        description: 'Must be a valid date. Must be a date before <code>today</code>.'
+        required: false
+        example: '2022-08-22'
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      gender:
+        custom: []
+        name: gender
+        description: ''
+        required: false
+        example: other
+        type: string
+        enumValues:
+          - male
+          - female
+          - other
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
     cleanBodyParameters:
-      token: b
-      platform: web
+      name: b
+      grade_id: 16
+      school_id: 16
+      school_name_other: 'n'
+      medium_preference: ml
+      dob: '2022-08-22'
+      gender: other
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: 'api/v1/students/{id}'
+    metadata:
+      custom: []
+      groupName: 'Students on the account'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: ''
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'The ID of the student.'
+        required: true
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 1
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - PATCH
+    uri: 'api/v1/students/{id}'
+    metadata:
+      custom: []
+      groupName: 'Students on the account'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: ''
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'The ID of the student.'
+        required: true
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 1
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      name:
+        custom: []
+        name: name
+        description: 'Must not be greater than 150 characters.'
+        required: false
+        example: b
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      grade_id:
+        custom: []
+        name: grade_id
+        description: 'Must match an existing stored value.'
+        required: false
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      school_id:
+        custom: []
+        name: school_id
+        description: 'Must match an existing stored value.'
+        required: false
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      school_name_other:
+        custom: []
+        name: school_name_other
+        description: 'Must not be greater than 255 characters.'
+        required: false
+        example: 'n'
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      exam_category_id:
+        custom: []
+        name: exam_category_id
+        description: 'Must match an existing stored value.'
+        required: false
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      medium_preference:
+        custom: []
+        name: medium_preference
+        description: ''
+        required: false
+        example: en
+        type: string
+        enumValues:
+          - ml
+          - en
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      dob:
+        custom: []
+        name: dob
+        description: 'Must be a valid date. Must be a date before <code>today</code>.'
+        required: false
+        example: '2022-08-22'
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      gender:
+        custom: []
+        name: gender
+        description: ''
+        required: false
+        example: other
+        type: string
+        enumValues:
+          - male
+          - female
+          - other
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+    cleanBodyParameters:
+      name: b
+      grade_id: 16
+      school_id: 16
+      school_name_other: 'n'
+      exam_category_id: 16
+      medium_preference: en
+      dob: '2022-08-22'
+      gender: other
     fileParameters: []
     responses: []
     responseFields: []
@@ -70,41 +359,41 @@ endpoints:
     custom: []
     httpMethods:
       - DELETE
-    uri: api/v1/devices
+    uri: 'api/v1/students/{id}'
     metadata:
       custom: []
-      groupName: 'Devices and notifications'
+      groupName: 'Students on the account'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: 'Stop pushing to this device - what the app calls when the user signs out.'
+      title: 'Removes a child from the account.'
       description: |-
-        Scoped to the caller's own devices, so a leaked token cannot be used to
-        silence somebody else's phone.
+        Their answers and rankings go with them - keeping orphaned history would
+        leave a student on the leaderboards that nobody can open.
       authenticated: true
       deprecated: false
     headers:
       Authorization: 'Bearer {YOUR_AUTH_KEY}'
       Content-Type: application/json
       Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters:
-      token:
+    urlParameters:
+      id:
         custom: []
-        name: token
-        description: 'Must not be greater than 255 characters.'
+        name: id
+        description: 'The ID of the student.'
         required: true
-        example: b
-        type: string
+        example: 1
+        type: integer
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
-    cleanBodyParameters:
-      token: b
+    cleanUrlParameters:
+      id: 1
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
     fileParameters: []
     responses: []
     responseFields: []
@@ -118,83 +407,38 @@ endpoints:
   -
     custom: []
     httpMethods:
-      - GET
-    uri: api/v1/notifications
+      - POST
+    uri: 'api/v1/students/{student_id}/token'
     metadata:
       custom: []
-      groupName: 'Devices and notifications'
+      groupName: 'Students on the account'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: ''
-      description: ''
+      title: 'Switches to a child: returns a token bound to them.'
+      description: |-
+        The old token stays valid, so a shared tablet can keep separate sessions per
+        child rather than fighting over one "currently selected" flag.
       authenticated: true
       deprecated: false
     headers:
       Authorization: 'Bearer {YOUR_AUTH_KEY}'
       Content-Type: application/json
       Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters:
+    urlParameters:
       student_id:
         custom: []
         name: student_id
-        description: ''
-        required: false
-        example: 16
+        description: 'The ID of the student.'
+        required: true
+        example: 1
         type: integer
         enumValues: []
         exampleWasSpecified: false
-        nullable: true
+        nullable: false
         deprecated: false
-      unread:
-        custom: []
-        name: unread
-        description: ''
-        required: false
-        example: true
-        type: boolean
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-    cleanBodyParameters:
-      student_id: 16
-      unread: true
-    fileParameters: []
-    responses: []
-    responseFields: []
-    auth:
-      - headers
-      - Authorization
-      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
-    controller: null
-    method: null
-    route: null
-  -
-    custom: []
-    httpMethods:
-      - GET
-    uri: api/v1/notifications/unread-count
-    metadata:
-      custom: []
-      groupName: 'Devices and notifications'
-      groupDescription: ''
-      subgroup: ''
-      subgroupDescription: ''
-      title: 'The badge on the bell icon - cheap enough to poll.'
-      description: ''
-      authenticated: true
-      deprecated: false
-    headers:
-      Authorization: 'Bearer {YOUR_AUTH_KEY}'
-      Content-Type: application/json
-      Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
+    cleanUrlParameters:
+      student_id: 1
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []
@@ -213,49 +457,14 @@ endpoints:
     custom: []
     httpMethods:
       - POST
-    uri: api/v1/notifications/read-all
+    uri: 'api/v1/students/{student_id}/default'
     metadata:
       custom: []
-      groupName: 'Devices and notifications'
+      groupName: 'Students on the account'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: ''
-      description: ''
-      authenticated: true
-      deprecated: false
-    headers:
-      Authorization: 'Bearer {YOUR_AUTH_KEY}'
-      Content-Type: application/json
-      Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters: []
-    cleanBodyParameters: []
-    fileParameters: []
-    responses: []
-    responseFields: []
-    auth:
-      - headers
-      - Authorization
-      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
-    controller: null
-    method: null
-    route: null
-  -
-    custom: []
-    httpMethods:
-      - POST
-    uri: 'api/v1/notifications/{notification}/read'
-    metadata:
-      custom: []
-      groupName: 'Devices and notifications'
-      groupDescription: ''
-      subgroup: ''
-      subgroupDescription: ''
-      title: ''
+      title: 'Which child the app opens on next time.'
       description: ''
       authenticated: true
       deprecated: false
@@ -264,19 +473,19 @@ endpoints:
       Content-Type: application/json
       Accept: application/json
     urlParameters:
-      notification:
+      student_id:
         custom: []
-        name: notification
-        description: 'The notification.'
+        name: student_id
+        description: 'The ID of the student.'
         required: true
-        example: architecto
-        type: string
+        example: 1
+        type: integer
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      notification: architecto
+      student_id: 1
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []

@@ -12,6 +12,7 @@ use App\Models\Question;
 use App\Models\Student;
 use App\Models\UserQuestionState;
 use App\Models\UserSubjectProgress;
+use App\Support\CurrentSubscription;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -197,6 +198,9 @@ final class ServeQuestions
             ->servable()
             ->where('medium', $student->medium_preference)
             ->whereIn('grade_id', $gradeIds)
+            // Premium questions are simply absent from the pool for a family
+            // whose plan does not include them - never served and then blocked.
+            ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             // Never re-serve anything already retired for this student, including
             // the other-medium twin of a question they answered.
@@ -208,6 +212,14 @@ final class ServeQuestions
                 ->where('student_id', $student->id)
                 ->where('status', QuestionStateStatus::Served)
                 ->where('served_at', '>', now()->subMinutes((int) config('quiz.feed.serve_grace_minutes'))));
+    }
+
+    /** Whether this student's account may be served `is_premium` questions. */
+    private function allowsPremium(Student $student): bool
+    {
+        $account = $student->loadMissing('account')->account;
+
+        return $account !== null && CurrentSubscription::allowsPremium($account);
     }
 
     /**

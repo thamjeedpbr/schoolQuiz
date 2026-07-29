@@ -27,6 +27,10 @@ beforeEach(function () {
         ->create(['name' => 'Anjali', 'is_default' => true]);
     $this->younger = Student::factory()->forAccount($this->parent)->inGrade(3)
         ->create(['name' => 'Kiran']);
+
+    // Every real account has a subscription; one built by hand needs the same,
+    // or it reads as lapsed and gets the five-answer daily cap.
+    app(App\Actions\StartTrial::class)($this->parent);
 });
 
 it('lists every child on the account with their progress', function () {
@@ -43,6 +47,11 @@ it('lists every child on the account with their progress', function () {
 });
 
 it('adds another child to the account', function () {
+    // Two children fill the included slots, so a third needs one bought. The
+    // limit itself is covered in SubscriptionTest; this is about what happens
+    // once there is room.
+    $this->parent->subscription->forceFill(['extra_students' => 1])->save();
+
     $response = actingAsStudent($this->elder)->postJson('/api/v1/students', [
         'name' => 'Devika',
         'grade_id' => Grade::query()->where('number', 5)->value('id'),

@@ -96,6 +96,25 @@ questions from classes 1–6.
 8. **Nothing is hard-coded.** Points, caps, review ladder, difficulty thresholds, feed
    size and grace windows all live in `config/quiz.php`.
 
+## Subscriptions belong to the account
+
+One subscription per **account**, never per child. Every plan includes two student
+slots; a third child needs one bought. Registration puts every new account on a
+**7-day trial**, and the trial is an ordinary `subscriptions` row rather than a flag -
+so one code path answers "what may this family do".
+
+A lapsed account is **capped, not locked out**: it keeps answering
+`config('quiz.subscription.lapsed_daily_limit')` questions a day, shared across the
+whole family, and keeps every point it earned. Nothing is ever deleted.
+
+Three enforcement points and no others - `POST /students` (a free slot?),
+`RecordAnswer` (within today's allowance?) and `ServeQuestions` (may premium questions
+be served?). Read them through `Support\CurrentSubscription`, which mirrors
+`CurrentStudent`. An account with **no** subscription row is lapsed, never unlimited.
+
+Design and the decisions behind it: [`docs/subscriptions.md`](docs/subscriptions.md).
+Taking money is not built.
+
 ## Layout
 
 ```
@@ -129,7 +148,7 @@ php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
 php artisan schools:import file.xlsx      # school master list
 php artisan questions:import file.xlsx    # a batch of past papers
-php artisan db:seed --class=DemoSeeder    # families, history, populated boards
+php artisan db:seed --class=DemoSeeder    # families, history, boards, mixed subscription states
 php artisan scribe:generate               # regenerate public/docs
 ```
 

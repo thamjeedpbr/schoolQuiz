@@ -315,6 +315,17 @@ Same shape as `student_subject_progress` — `answered`, `correct`, `wrong`, `ac
 `last_activity_at` — keyed on the topic. Powers weak/strong topic analysis.
 Unique `(student_id, topic_id)`.
 
+### `plans` / `plan_prices` / `subscriptions` / `payments`
+
+See [subscriptions.md](subscriptions.md) for the columns and the reasoning. Two rules
+worth repeating here:
+
+- **Every money column is an unsigned integer of PAISE.** `₹199` is `19900`. No floats,
+  no decimals, no arithmetic outside the server.
+- **`subscriptions.included_students` is a snapshot**, copied from the plan at purchase
+  and never read through it. Changing a plan must not silently change what an existing
+  subscriber already paid for, in either direction.
+
 ---
 
 ## F. Gamification

@@ -238,6 +238,19 @@ profile screen is one request rather than six.</a>
                             </li>
                                                                         </ul>
                             </ul>
+                    <ul id="tocify-header-subscription" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="subscription">
+                    <a href="#subscription">Subscription</a>
+                </li>
+                                    <ul id="tocify-subheader-subscription" class="tocify-subheader">
+                                                    <li class="tocify-item level-2" data-unique="subscription-GETapi-v1-plans">
+                                <a href="#subscription-GETapi-v1-plans">The price list.</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="subscription-GETapi-v1-subscription">
+                                <a href="#subscription-GETapi-v1-subscription">What this account is on, and how many child slots it has left.</a>
+                            </li>
+                                                                        </ul>
+                            </ul>
             </div>
 
     <ul class="toc-footer" id="toc-footer">
@@ -329,7 +342,7 @@ is already bound to that child.</p>
     \"grade_id\": 16,
     \"school_id\": 16,
     \"school_name_other\": \"n\",
-    \"medium_preference\": \"en\",
+    \"medium_preference\": \"ml\",
     \"dob\": \"2022-08-22\",
     \"gender\": \"female\",
     \"device_name\": \"n\"
@@ -356,7 +369,7 @@ let body = {
     "grade_id": 16,
     "school_id": 16,
     "school_name_other": "n",
-    "medium_preference": "en",
+    "medium_preference": "ml",
     "dob": "2022-08-22",
     "gender": "female",
     "device_name": "n"
@@ -547,10 +560,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="medium_preference"                data-endpoint="POSTapi-v1-auth-register"
-               value="en"
+               value="ml"
                data-component="body">
     <br>
-<p>Example: <code>en</code></p>
+<p>Example: <code>ml</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>ml</code></li> <li><code>en</code></li></ul>
         </div>
@@ -1455,7 +1468,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"school_name_other\": \"n\",
     \"medium_preference\": \"ml\",
     \"dob\": \"2022-08-22\",
-    \"gender\": \"male\"
+    \"gender\": \"other\"
 }"
 </code></pre></div>
 
@@ -1478,7 +1491,7 @@ let body = {
     "school_name_other": "n",
     "medium_preference": "ml",
     "dob": "2022-08-22",
-    "gender": "male"
+    "gender": "other"
 };
 
 fetch(url, {
@@ -1656,10 +1669,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="POSTapi-v1-students"
-               value="male"
+               value="other"
                data-component="body">
     <br>
-<p>Example: <code>male</code></p>
+<p>Example: <code>other</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -1830,7 +1843,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"exam_category_id\": 16,
     \"medium_preference\": \"en\",
     \"dob\": \"2022-08-22\",
-    \"gender\": \"male\"
+    \"gender\": \"other\"
 }"
 </code></pre></div>
 
@@ -1854,7 +1867,7 @@ let body = {
     "exam_category_id": 16,
     "medium_preference": "en",
     "dob": "2022-08-22",
-    "gender": "male"
+    "gender": "other"
 };
 
 fetch(url, {
@@ -2057,10 +2070,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="PATCHapi-v1-students--id-"
-               value="male"
+               value="other"
                data-component="body">
     <br>
-<p>Example: <code>male</code></p>
+<p>Example: <code>other</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -3983,7 +3996,7 @@ rollup table, this switches to that without changing the response shape.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"monthly\"
+    \"period\": \"daily\"
 }"
 </code></pre></div>
 
@@ -4000,7 +4013,7 @@ const headers = {
 };
 
 let body = {
-    "period": "monthly"
+    "period": "daily"
 };
 
 fetch(url, {
@@ -4104,10 +4117,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-stats"
-               value="monthly"
+               value="daily"
                data-component="body">
     <br>
-<p>Example: <code>monthly</code></p>
+<p>Example: <code>daily</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4517,8 +4530,8 @@ app can ask for "my school this month" without knowing any ids.</p>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"sub_district\",
-    \"period\": \"all_time\",
+    \"scope\": \"state\",
+    \"period\": \"monthly\",
     \"scope_id\": 16,
     \"subject_id\": 16,
     \"exam_category_id\": 16,
@@ -4539,8 +4552,8 @@ const headers = {
 };
 
 let body = {
-    "scope": "sub_district",
-    "period": "all_time",
+    "scope": "state",
+    "period": "monthly",
     "scope_id": 16,
     "subject_id": 16,
     "exam_category_id": 16,
@@ -4648,10 +4661,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-leaderboards"
-               value="sub_district"
+               value="state"
                data-component="body">
     <br>
-<p>Example: <code>sub_district</code></p>
+<p>Example: <code>state</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4662,10 +4675,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-leaderboards"
-               value="all_time"
+               value="monthly"
                data-component="body">
     <br>
-<p>Example: <code>all_time</code></p>
+<p>Example: <code>monthly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4738,7 +4751,7 @@ Must be one of:
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"overall\",
+    \"scope\": \"district\",
     \"period\": \"weekly\",
     \"period_key\": \"bngz\",
     \"scope_id\": 16,
@@ -4760,7 +4773,7 @@ const headers = {
 };
 
 let body = {
-    "scope": "overall",
+    "scope": "district",
     "period": "weekly",
     "period_key": "bngz",
     "scope_id": 16,
@@ -4869,10 +4882,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-toppers"
-               value="overall"
+               value="district"
                data-component="body">
     <br>
-<p>Example: <code>overall</code></p>
+<p>Example: <code>district</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4960,7 +4973,7 @@ profile screen is one request rather than six.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"all_time\",
+    \"period\": \"daily\",
     \"subject_id\": 16,
     \"exam_category_id\": 16
 }"
@@ -4979,7 +4992,7 @@ const headers = {
 };
 
 let body = {
-    "period": "all_time",
+    "period": "daily",
     "subject_id": 16,
     "exam_category_id": 16
 };
@@ -5085,10 +5098,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-rank"
-               value="all_time"
+               value="daily"
                data-component="body">
     <br>
-<p>Example: <code>all_time</code></p>
+<p>Example: <code>daily</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -5144,7 +5157,7 @@ pushing a stranger's child's results to them.</p>
     --header "Accept: application/json" \
     --data "{
     \"token\": \"b\",
-    \"platform\": \"web\"
+    \"platform\": \"ios\"
 }"
 </code></pre></div>
 
@@ -5162,7 +5175,7 @@ const headers = {
 
 let body = {
     "token": "b",
-    "platform": "web"
+    "platform": "ios"
 };
 
 fetch(url, {
@@ -5278,10 +5291,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="platform"                data-endpoint="POSTapi-v1-devices"
-               value="web"
+               value="ios"
                data-component="body">
     <br>
-<p>Example: <code>web</code></p>
+<p>Example: <code>ios</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>android</code></li> <li><code>ios</code></li> <li><code>web</code></li></ul>
         </div>
@@ -5455,7 +5468,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     --header "Accept: application/json" \
     --data "{
     \"student_id\": 16,
-    \"unread\": true
+    \"unread\": false
 }"
 </code></pre></div>
 
@@ -5473,7 +5486,7 @@ const headers = {
 
 let body = {
     "student_id": 16,
-    "unread": true
+    "unread": false
 };
 
 fetch(url, {
@@ -5602,7 +5615,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
             <code>false</code>
         </label>
     <br>
-<p>Example: <code>true</code></p>
+<p>Example: <code>false</code></p>
         </div>
         </form>
 
@@ -5996,6 +6009,248 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <p>The notification. Example: <code>architecto</code></p>
             </div>
                     </form>
+
+                <h1 id="subscription">Subscription</h1>
+
+    
+
+                                <h2 id="subscription-GETapi-v1-plans">The price list.</h2>
+
+<p>
+</p>
+
+<p>Public, because the pricing page has to be crawlable and is the first
+question every parent asks.</p>
+
+<span id="example-requests-GETapi-v1-plans">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "http://schoolquiz.test/api/v1/plans" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://schoolquiz.test/api/v1/plans"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-v1-plans">
+    </span>
+<span id="execution-results-GETapi-v1-plans" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-v1-plans"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-v1-plans"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-v1-plans" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-v1-plans">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-v1-plans" data-method="GET"
+      data-path="api/v1/plans"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-v1-plans', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-v1-plans"
+                    onclick="tryItOut('GETapi-v1-plans');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-v1-plans"
+                    onclick="cancelTryOut('GETapi-v1-plans');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-v1-plans"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/v1/plans</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-v1-plans"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-v1-plans"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        </form>
+
+                    <h2 id="subscription-GETapi-v1-subscription">What this account is on, and how many child slots it has left.</h2>
+
+<p>
+<small class="badge badge-darkred">requires authentication</small>
+</p>
+
+
+
+<span id="example-requests-GETapi-v1-subscription">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "http://schoolquiz.test/api/v1/subscription" \
+    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://schoolquiz.test/api/v1/subscription"
+);
+
+const headers = {
+    "Authorization": "Bearer {YOUR_AUTH_KEY}",
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-v1-subscription">
+    </span>
+<span id="execution-results-GETapi-v1-subscription" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-v1-subscription"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-v1-subscription"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-v1-subscription" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-v1-subscription">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-v1-subscription" data-method="GET"
+      data-path="api/v1/subscription"
+      data-authed="1"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-v1-subscription', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-v1-subscription"
+                    onclick="tryItOut('GETapi-v1-subscription');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-v1-subscription"
+                    onclick="cancelTryOut('GETapi-v1-subscription');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-v1-subscription"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/v1/subscription</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Authorization" class="auth-value"               data-endpoint="GETapi-v1-subscription"
+               value="Bearer {YOUR_AUTH_KEY}"
+               data-component="header">
+    <br>
+<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-v1-subscription"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-v1-subscription"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        </form>
 
             
 

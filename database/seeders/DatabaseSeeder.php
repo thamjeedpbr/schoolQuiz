@@ -13,6 +13,9 @@ final class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             AdminSeeder::class,
+            // Before anything creates an account: registration puts every new
+            // account on the default plan, which has to exist by then.
+            PlanSeeder::class,
             GeographySeeder::class,
             TaxonomySeeder::class,
             // Depends on grades existing, so it runs after TaxonomySeeder.

@@ -1,7 +1,7 @@
 # Subscriptions — design
 
-**Status: proposed. Nothing here is built yet.** This is the plan for Phase 6, written
-before any code so the schema and the rules can be argued with cheaply.
+**Status: S1 built. S2 and S3 not started.** Written before any code so the schema and
+the rules could be argued with cheaply; the decisions taken are recorded at the foot.
 
 ## What we are selling
 
@@ -277,12 +277,18 @@ Razorpay account are needed.
 
 ---
 
+## Decisions taken
+
+1. **Lapsed behaviour: B, the small daily cap.** `config('quiz.subscription.lapsed_daily_limit')`,
+   default 5. Setting it to `0` makes it option A (read-only) with no code change.
+2. **Gateway: deferred.** S1 is built behind a `PaymentGateway` contract with a fake
+   implementation, so nothing in the model, the trial or the enforcement depends on
+   which gateway is eventually chosen.
+
 ## Decisions still open
 
-1. **Lapsed behaviour** — B is recommended above; A and C are one config value away.
-2. **Prices** — the table above is illustrative.
-3. **Gateway** — Razorpay is assumed (UPI matters most here). Cashfree and PhonePe are
-   the alternatives.
+1. **Prices** — the table above is illustrative and seeded as such.
+2. **Gateway** — Razorpay, Cashfree or PhonePe, decided at S2.
 4. **Does the trial need an account at all?** Today registration creates an account and
    a child before anything can be practised. The public taster already lets a visitor
    answer two questions with no account, so the trial is deliberately *after*

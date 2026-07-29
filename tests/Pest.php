@@ -49,10 +49,33 @@ function makeStudent(int $classNumber = 4, array $attributes = []): App\Models\S
     $account = App\Models\User::factory()->create();
     $account->assignRole('student');
 
-    return App\Models\Student::factory()
+    $student = App\Models\Student::factory()
         ->forAccount($account)
         ->inGrade($classNumber)
         ->create($attributes);
+
+    // Registration always starts a trial, so a test account without one is not a
+    // simpler case - it is a LAPSED account, and every feed test would quietly
+    // run against a five-answer daily cap.
+    app(App\Actions\StartTrial::class)($account);
+
+    return $student;
+}
+
+/**
+ * Act as the ACCOUNT, with a token bound to no child.
+ *
+ * This is what the app holds before a child is chosen, and what every
+ * account-level endpoint - students, devices, the inbox, the subscription - is
+ * reached with.
+ */
+function actingAsAccount(App\Models\User $account): Tests\TestCase
+{
+    $token = app(App\Actions\IssueStudentToken::class)($account);
+
+    app('auth')->forgetGuards();
+
+    return test()->withHeader('Authorization', "Bearer {$token}");
 }
 
 /**

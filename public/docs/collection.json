@@ -10,7 +10,7 @@
     ],
     "info": {
         "name": "School Quiz API Documentation",
-        "_postman_id": "8533acf0-91a1-494a-9862-8de335b6217a",
+        "_postman_id": "a08365a5-9e4c-4c22-b12b-773d5c9e9473",
         "description": "The student API for the School Quiz app - one question bank, a continuous feed, and rankings across seven scopes.",
         "schema": "https:\/\/schema.getpostman.com\/json\/collection\/v2.1.0\/collection.json"
     },
@@ -41,7 +41,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"student_name\":\"n\",\"email\":\"ashly64@example.com\",\"phone\":\"1374491716806\",\"password\":\"architecto\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"en\",\"dob\":\"2022-08-22\",\"gender\":\"female\",\"device_name\":\"n\"}"
+                            "raw": "{\"name\":\"b\",\"student_name\":\"n\",\"email\":\"ashly64@example.com\",\"phone\":\"1374491716806\",\"password\":\"architecto\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"ml\",\"dob\":\"2022-08-22\",\"gender\":\"female\",\"device_name\":\"n\"}"
                         },
                         "description": "Registration always creates exactly one student. The token that comes back\nis already bound to that child.",
                         "auth": {
@@ -246,7 +246,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"ml\",\"dob\":\"2022-08-22\",\"gender\":\"male\"}"
+                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"ml\",\"dob\":\"2022-08-22\",\"gender\":\"other\"}"
                         },
                         "description": ""
                     },
@@ -315,7 +315,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"en\",\"dob\":\"2022-08-22\",\"gender\":\"male\"}"
+                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"en\",\"dob\":\"2022-08-22\",\"gender\":\"other\"}"
                         },
                         "description": ""
                     },
@@ -784,7 +784,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"monthly\"}"
+                            "raw": "{\"period\":\"daily\"}"
                         },
                         "description": ""
                     },
@@ -893,7 +893,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"sub_district\",\"period\":\"all_time\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
+                            "raw": "{\"scope\":\"state\",\"period\":\"monthly\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
                         },
                         "description": "The scope id defaults to the caller's own school, district and so on, so the\napp can ask for \"my school this month\" without knowing any ids."
                     },
@@ -921,7 +921,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"overall\",\"period\":\"weekly\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"scope\":\"district\",\"period\":\"weekly\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },
@@ -949,7 +949,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"all_time\",\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"period\":\"daily\",\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },
@@ -983,7 +983,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"token\":\"b\",\"platform\":\"web\"}"
+                            "raw": "{\"token\":\"b\",\"platform\":\"ios\"}"
                         },
                         "description": "Idempotent by token. The app calls this on every launch, and a phone that\nchanges hands has to move to whoever is signed in now rather than keep\npushing a stranger's child's results to them."
                     },
@@ -1039,7 +1039,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"student_id\":16,\"unread\":true}"
+                            "raw": "{\"student_id\":16,\"unread\":false}"
                         },
                         "description": ""
                     },
@@ -1113,6 +1113,65 @@
                             ]
                         },
                         "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": null,
+                        "description": ""
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Subscription",
+            "description": "",
+            "item": [
+                {
+                    "name": "The price list.",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/plans",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/plans"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Public, because the pricing page has to be crawlable and is the first\nquestion every parent asks.",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "What this account is on, and how many child slots it has left.",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/subscription",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/subscription"
+                        },
+                        "method": "GET",
                         "header": [
                             {
                                 "key": "Content-Type",

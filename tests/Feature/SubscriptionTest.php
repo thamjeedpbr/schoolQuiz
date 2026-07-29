@@ -1,0 +1,355 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\SubscriptionStatus;
+use App\Models\Plan;
+use App\Models\Question;
+use App\Models\Student;
+use App\Models\User;
+use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\PlanSeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\TaxonomySeeder;
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->seed(TaxonomySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
+    $this->seed(PlanSeeder::class);
+});
+
+/** Registers through the real endpoint, so the trial is created the way it is in life. */
+function registerAccount(array $overrides = []): array
+{
+    $grade = App\Models\Grade::query()->where('number', 4)->firstOrFail();
+
+    $response = test()->postJson('/api/v1/auth/register', [
+        'name' => 'Reshma',
+        'email' => 'reshma@example.com',
+        'password' => 'secret123',
+        'password_confirmation' => 'secret123',
+        'grade_id' => $grade->id,
+        ...$overrides,
+    ]);
+
+    $response->assertCreated();
+
+    return [$response, User::query()->where('email', $overrides['email'] ?? 'reshma@example.com')->firstOrFail()];
+}
+
+describe('the trial', function () {
+    it('starts one for every new account', function () {
+        [, $account] = registerAccount();
+
+        $subscription = $account->subscription;
+
+        expect($subscription)->not->toBeNull()
+            ->and($subscription->status)->toBe(SubscriptionStatus::Trialing)
+            ->and($subscription->isEntitled())->toBeTrue()
+            ->and($subscription->plan->code)->toBe('TRIAL');
+    });
+
+    it('runs for the configured number of days', function () {
+        [, $account] = registerAccount();
+
+        expect($account->subscription->daysRemaining())
+            ->toBe((int) config('quiz.subscription.trial_days'));
+    });
+
+    it('includes two children', function () {
+        [, $account] = registerAccount();
+
+        expect($account->subscription->studentSlots())->toBe(2);
+    });
+
+    it('does not renew - there is nothing to charge', function () {
+        [, $account] = registerAccount();
+
+        expect($account->subscription->auto_renew)->toBeFalse()
+            ->and($account->subscription->plan_price_id)->toBeNull();
+    });
+
+    it('is not started twice', function () {
+        [, $account] = registerAccount();
+
+        app(App\Actions\StartTrial::class)($account);
+
+        // Registration is retried more often than anyone expects.
+        expect($account->subscriptions ?? App\Models\Subscription::query()->where('user_id', $account->id)->count())
+            ->toBe(1);
+    });
+});
+
+describe('student slots', function () {
+    it('lets an account add a second child', function () {
+        [, $account] = registerAccount();
+
+        actingAsAccount($account)->postJson('/api/v1/students', [
+            'name' => 'Ananya',
+            'grade_id' => App\Models\Grade::query()->where('number', 6)->value('id'),
+        ])->assertCreated();
+
+        expect($account->students()->count())->toBe(2);
+    });
+
+    it('refuses a third, and says what it would cost to fix', function () {
+        [, $account] = registerAccount();
+        Student::factory()->forAccount($account)->inGrade(6)->create();
+
+        $response = actingAsAccount($account)->postJson('/api/v1/students', [
+            'name' => 'Third',
+            'grade_id' => App\Models\Grade::query()->where('number', 5)->value('id'),
+        ]);
+
+        expect($response)->toBeErrorEnvelope('STUDENT_LIMIT_REACHED');
+
+        // The numbers travel with the refusal so the app can offer the upgrade
+        // rather than showing a dead end.
+        expect($response->json('students_used'))->toBe(2)
+            ->and($response->json('student_slots'))->toBe(2)
+            ->and($account->students()->count())->toBe(2);
+    });
+
+    it('allows a third once a slot is bought', function () {
+        [, $account] = registerAccount();
+        Student::factory()->forAccount($account)->inGrade(6)->create();
+
+        $account->subscription->forceFill(['extra_students' => 1])->save();
+
+        actingAsAccount($account->fresh())->postJson('/api/v1/students', [
+            'name' => 'Third',
+            'grade_id' => App\Models\Grade::query()->where('number', 5)->value('id'),
+        ])->assertCreated();
+
+        expect($account->students()->count())->toBe(3);
+    });
+
+    it('never blocks the first child at registration', function () {
+        // An account is created, put on a plan and given a child in one
+        // transaction. If the slot check ran on the first student, signing up
+        // would fail for everybody.
+        Plan::query()->where('is_default', true)->update(['included_students' => 0]);
+
+        [, $account] = registerAccount(['email' => 'zero@example.com']);
+
+        expect($account->students()->count())->toBe(1);
+    });
+});
+
+describe('a lapsed account', function () {
+    beforeEach(function () {
+        [, $this->account] = registerAccount();
+        $this->student = $this->account->students()->firstOrFail();
+
+        Question::factory()->count(30)->inGrade(4)->subject('MATHS')->withOptions()->create();
+    });
+
+    /** Answers questions until the API stops accepting them, or the cap is hit. */
+    function answerUpTo(Student $student, int $tries): array
+    {
+        $codes = [];
+
+        for ($i = 0; $i < $tries; $i++) {
+            $next = actingAsStudent($student)->getJson('/api/v1/feed/next');
+
+            if ($next->status() !== 200) {
+                $codes[] = $next->json('error_code');
+
+                continue;
+            }
+
+            $question = $next->json('data.0');
+
+            $answer = actingAsStudent($student)->postJson('/api/v1/answers', [
+                'question_id' => $question['id'],
+                'answer' => ['option_ids' => [$question['options'][0]['id']]],
+            ]);
+
+            $codes[] = $answer->status() === 200 ? 'ok' : $answer->json('error_code');
+        }
+
+        return $codes;
+    }
+
+    it('answers freely while the trial is running', function () {
+        expect(answerUpTo($this->student, 8))->each->toBe('ok');
+    });
+
+    it('is capped, not locked out, once it expires', function () {
+        $this->account->subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        $limit = (int) config('quiz.subscription.lapsed_daily_limit');
+        $codes = answerUpTo($this->student, $limit + 3);
+
+        // The first few work - that is the whole point of a cap over a lock.
+        expect(array_slice($codes, 0, $limit))->each->toBe('ok');
+        expect($codes[$limit])->toBe('SUBSCRIPTION_REQUIRED');
+    });
+
+    it('still serves the question - the paywall comes after answering', function () {
+        $this->account->subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        answerUpTo($this->student, (int) config('quiz.subscription.lapsed_daily_limit'));
+
+        // A family whose subscription ran out should see the question and be
+        // told afterwards, not stare at a paywall where a question should be.
+        actingAsStudent($this->student)->getJson('/api/v1/feed/next')->assertOk();
+    });
+
+    it('shares one allowance across the whole family', function () {
+        $sibling = Student::factory()->forAccount($this->account)->inGrade(4)->create();
+
+        $this->account->subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        $limit = (int) config('quiz.subscription.lapsed_daily_limit');
+
+        answerUpTo($this->student, $limit);
+
+        // Splitting the allowance per child would hand a three-child family
+        // three times the free ride.
+        expect(answerUpTo($sibling, 1)[0])->toBe('SUBSCRIPTION_REQUIRED');
+    });
+
+    it('keeps everything it earned', function () {
+        answerUpTo($this->student, 3);
+        $points = $this->student->fresh()->points_total;
+
+        $this->account->subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        // Nothing is ever taken away - only what they can still do changes.
+        expect($this->student->fresh()->points_total)->toBe($points)
+            ->and(actingAsStudent($this->student)->getJson('/api/v1/me/progress')->status())->toBe(200);
+    });
+});
+
+describe('premium questions', function () {
+    it('are hidden from an account whose plan does not include them', function () {
+        [, $account] = registerAccount();
+        $student = $account->students()->firstOrFail();
+
+        $account->subscription->plan->forceFill(['includes_premium' => false])->save();
+
+        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()
+            ->create(['is_premium' => true]);
+
+        // Absent from the pool, rather than served and then refused.
+        expect(actingAsStudent($student)->getJson('/api/v1/feed/next'))
+            ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
+    });
+
+    it('are served while the plan includes them', function () {
+        [, $account] = registerAccount();
+        $student = $account->students()->firstOrFail();
+
+        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()
+            ->create(['is_premium' => true]);
+
+        actingAsStudent($student)->getJson('/api/v1/feed/next')->assertOk();
+    });
+
+    it('are hidden once the subscription lapses, whatever the plan says', function () {
+        [, $account] = registerAccount();
+        $student = $account->students()->firstOrFail();
+
+        $account->subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()
+            ->create(['is_premium' => true]);
+
+        expect(actingAsStudent($student)->getJson('/api/v1/feed/next'))
+            ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
+    });
+});
+
+describe('the endpoints', function () {
+    it('lists plans without a token', function () {
+        $response = $this->getJson('/api/v1/plans');
+
+        expect($response)->toBeSuccessEnvelope();
+
+        $family = collect($response->json('data'))->firstWhere('code', 'FAMILY');
+
+        expect($family['prices'])->toHaveCount(3)
+            ->and(collect($family['prices'])->pluck('period')->all())
+            ->toEqualCanonicalizing(['monthly', 'half_yearly', 'yearly']);
+    });
+
+    it('formats money the Indian way', function () {
+        $family = collect($this->getJson('/api/v1/plans')->json('data'))->firstWhere('code', 'FAMILY');
+        $yearly = collect($family['prices'])->firstWhere('period', 'yearly');
+
+        // 169900 paise is 1,69,900 - not 169,900.
+        expect($yearly['amount'])->toBe(169900)
+            ->and($yearly['amount_display'])->toBe('₹1,699');
+    });
+
+    it('reports the account standing with slots used and free', function () {
+        [, $account] = registerAccount();
+
+        $response = actingAsAccount($account)->getJson('/api/v1/subscription');
+
+        expect($response)->toBeSuccessEnvelope()
+            ->and($response->json('data.status'))->toBe('trialing')
+            ->and($response->json('data.is_entitled'))->toBeTrue()
+            ->and($response->json('data.slots_total'))->toBe(2)
+            ->and($response->json('data.slots_used'))->toBe(1)
+            ->and($response->json('data.slots_free'))->toBe(1);
+    });
+
+    it('reports a lapsed account as not entitled, with its daily limit', function () {
+        [, $account] = registerAccount();
+
+        $account->subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        $response = actingAsAccount($account->fresh())->getJson('/api/v1/subscription');
+
+        expect($response->json('data.is_entitled'))->toBeFalse()
+            ->and($response->json('data.days_remaining'))->toBe(0)
+            ->and($response->json('data.daily_answer_limit'))
+            ->toBe((int) config('quiz.subscription.lapsed_daily_limit'));
+    });
+});
+
+describe('accounts that predate subscriptions', function () {
+    it('are treated as lapsed, never as unlimited', function () {
+        $student = makeStudent(4);
+        $account = $student->account;
+
+        App\Models\Subscription::query()->where('user_id', $account->id)->delete();
+
+        // Absent entitlement is not full entitlement.
+        expect(App\Support\CurrentSubscription::dailyLimitFor($account->fresh()))
+            ->toBe((int) config('quiz.subscription.lapsed_daily_limit'))
+            ->and(App\Support\CurrentSubscription::allowsPremium($account->fresh()))->toBeFalse();
+    });
+
+    it('are given a trial by the backfill', function () {
+        $student = makeStudent(4);
+        $account = $student->account;
+
+        App\Models\Subscription::query()->where('user_id', $account->id)->delete();
+
+        app(App\Actions\StartTrial::class)($account->fresh());
+
+        expect($account->fresh()->subscription->status)->toBe(SubscriptionStatus::Trialing);
+    });
+});

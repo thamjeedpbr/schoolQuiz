@@ -66,6 +66,23 @@ class User extends Authenticatable
         return $this->hasMany(Student::class);
     }
 
+    /**
+     * What this account is entitled to. One per account - the newest row wins if
+     * history has left more than one behind.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne<Subscription, $this>
+     */
+    public function subscription(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Subscription::class)->latestOfMany();
+    }
+
+    /** @return HasMany<Payment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     /** @return HasMany<DeviceToken, $this> */
     public function deviceTokens(): HasMany
     {

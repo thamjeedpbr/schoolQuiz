@@ -119,7 +119,7 @@ endpoints:
         name: medium_preference
         description: ''
         required: false
-        example: en
+        example: ml
         type: string
         enumValues:
           - ml
@@ -172,7 +172,7 @@ endpoints:
       grade_id: 16
       school_id: 16
       school_name_other: 'n'
-      medium_preference: en
+      medium_preference: ml
       dob: '2022-08-22'
       gender: female
       device_name: 'n'

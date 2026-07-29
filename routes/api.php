@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProgressController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\StudentController;
 use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\PingController;
@@ -45,6 +46,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])
             ->name('auth.reset-password');
     });
+
+    // The price list is public: a parent asks what it costs before anything else,
+    // and the pricing page has to be crawlable.
+    Route::get('plans', [SubscriptionController::class, 'plans'])
+        ->middleware('throttle:public')->name('plans.index');
 
     Route::middleware('throttle:public')->prefix('catalog')->name('catalog.')->group(function (): void {
         Route::get('grades', [CatalogController::class, 'grades'])->name('grades');
@@ -94,6 +100,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         */
         Route::post('devices', [DeviceController::class, 'store'])->name('devices.store');
         Route::delete('devices', [DeviceController::class, 'destroy'])->name('devices.destroy');
+
+        // Account-level: what the family is entitled to, not what one child did.
+        Route::get('subscription', [SubscriptionController::class, 'show'])->name('subscription.show');
 
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount'])

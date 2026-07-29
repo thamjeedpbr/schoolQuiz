@@ -1,21 +1,191 @@
-name: 'The feed'
+name: 'Devices and notifications'
 description: ''
 endpoints:
   -
     custom: []
     httpMethods:
-      - GET
-    uri: api/v1/feed/next
+      - POST
+    uri: api/v1/devices
     metadata:
       custom: []
-      groupName: 'The feed'
+      groupName: 'Devices and notifications'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: |-
-        The next question. One at a time - the student answers, sees the result, then
-        calls this again. Never contains answers or explanations -
-        FeedQuestionResource has no such fields.
+      title: 'Register, or re-register, this device.'
+      description: |-
+        Idempotent by token. The app calls this on every launch, and a phone that
+        changes hands has to move to whoever is signed in now rather than keep
+        pushing a stranger's child's results to them.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      token:
+        custom: []
+        name: token
+        description: 'Must not be greater than 255 characters.'
+        required: true
+        example: b
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      platform:
+        custom: []
+        name: platform
+        description: ''
+        required: true
+        example: ios
+        type: string
+        enumValues:
+          - android
+          - ios
+          - web
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      token: b
+      platform: ios
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - DELETE
+    uri: api/v1/devices
+    metadata:
+      custom: []
+      groupName: 'Devices and notifications'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Stop pushing to this device - what the app calls when the user signs out.'
+      description: |-
+        Scoped to the caller's own devices, so a leaked token cannot be used to
+        silence somebody else's phone.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      token:
+        custom: []
+        name: token
+        description: 'Must not be greater than 255 characters.'
+        required: true
+        example: b
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      token: b
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/notifications
+    metadata:
+      custom: []
+      groupName: 'Devices and notifications'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: ''
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      student_id:
+        custom: []
+        name: student_id
+        description: ''
+        required: false
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      unread:
+        custom: []
+        name: unread
+        description: ''
+        required: false
+        example: false
+        type: boolean
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+    cleanBodyParameters:
+      student_id: 16
+      unread: false
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/notifications/unread-count
+    metadata:
+      custom: []
+      groupName: 'Devices and notifications'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'The badge on the bell icon - cheap enough to poll.'
       description: ''
       authenticated: true
       deprecated: false
@@ -43,16 +213,14 @@ endpoints:
     custom: []
     httpMethods:
       - POST
-    uri: api/v1/answers
+    uri: api/v1/notifications/read-all
     metadata:
       custom: []
-      groupName: 'The feed'
+      groupName: 'Devices and notifications'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: |-
-        Records one answer permanently and returns the verdict, the correct answer
-        and the explanation - the only response that carries them.
+      title: ''
       description: ''
       authenticated: true
       deprecated: false
@@ -64,44 +232,8 @@ endpoints:
     cleanUrlParameters: []
     queryParameters: []
     cleanQueryParameters: []
-    bodyParameters:
-      question_id:
-        custom: []
-        name: question_id
-        description: 'Must match an existing stored value.'
-        required: true
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      answer:
-        custom: []
-        name: answer
-        description: ''
-        required: true
-        example: []
-        type: object
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      time_taken_ms:
-        custom: []
-        name: time_taken_ms
-        description: 'Must be at least 0. Must not be greater than 3600000.'
-        required: false
-        example: 1
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-    cleanBodyParameters:
-      question_id: 16
-      answer: []
-      time_taken_ms: 1
+    bodyParameters: []
+    cleanBodyParameters: []
     fileParameters: []
     responses: []
     responseFields: []
@@ -115,15 +247,15 @@ endpoints:
   -
     custom: []
     httpMethods:
-      - GET
-    uri: api/v1/me/review
+      - POST
+    uri: 'api/v1/notifications/{notification}/read'
     metadata:
       custom: []
-      groupName: 'The feed'
+      groupName: 'Devices and notifications'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: 'How many previously wrong questions are waiting to come back.'
+      title: ''
       description: ''
       authenticated: true
       deprecated: false
@@ -131,8 +263,20 @@ endpoints:
       Authorization: 'Bearer {YOUR_AUTH_KEY}'
       Content-Type: application/json
       Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
+    urlParameters:
+      notification:
+        custom: []
+        name: notification
+        description: 'The notification.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      notification: architecto
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []

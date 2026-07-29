@@ -1,140 +1,18 @@
-name: Leaderboards
+name: 'Progress and rewards'
 description: ''
 endpoints:
   -
     custom: []
     httpMethods:
       - GET
-    uri: api/v1/leaderboards
+    uri: api/v1/me/progress
     metadata:
       custom: []
-      groupName: Leaderboards
+      groupName: 'Progress and rewards'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: |-
-        One board. Scope decides who a student is ranked against; subject, exam
-        category and class are filters that combine with any scope.
-      description: |-
-        The scope id defaults to the caller's own school, district and so on, so the
-        app can ask for "my school this month" without knowing any ids.
-      authenticated: true
-      deprecated: false
-    headers:
-      Authorization: 'Bearer {YOUR_AUTH_KEY}'
-      Content-Type: application/json
-      Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters:
-      scope:
-        custom: []
-        name: scope
-        description: ''
-        required: false
-        example: sub_district
-        type: string
-        enumValues:
-          - overall
-          - grade
-          - school
-          - sub_district
-          - district
-          - state
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      period:
-        custom: []
-        name: period
-        description: ''
-        required: false
-        example: all_time
-        type: string
-        enumValues:
-          - daily
-          - weekly
-          - monthly
-          - yearly
-          - all_time
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      scope_id:
-        custom: []
-        name: scope_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      subject_id:
-        custom: []
-        name: subject_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      exam_category_id:
-        custom: []
-        name: exam_category_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      grade_id:
-        custom: []
-        name: grade_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-    cleanBodyParameters:
-      scope: sub_district
-      period: all_time
-      scope_id: 16
-      subject_id: 16
-      exam_category_id: 16
-      grade_id: 16
-    fileParameters: []
-    responses: []
-    responseFields: []
-    auth:
-      - headers
-      - Authorization
-      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
-    controller: null
-    method: null
-    route: null
-  -
-    custom: []
-    httpMethods:
-      - GET
-    uri: api/v1/toppers
-    metadata:
-      custom: []
-      groupName: Leaderboards
-      groupDescription: ''
-      subgroup: ''
-      subgroupDescription: ''
-      title: 'Archived winners of closed periods - permanent, unlike the live boards.'
+      title: ''
       description: ''
       authenticated: true
       deprecated: false
@@ -146,91 +24,8 @@ endpoints:
     cleanUrlParameters: []
     queryParameters: []
     cleanQueryParameters: []
-    bodyParameters:
-      scope:
-        custom: []
-        name: scope
-        description: ''
-        required: false
-        example: overall
-        type: string
-        enumValues:
-          - overall
-          - grade
-          - school
-          - sub_district
-          - district
-          - state
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      period:
-        custom: []
-        name: period
-        description: ''
-        required: false
-        example: weekly
-        type: string
-        enumValues:
-          - daily
-          - weekly
-          - monthly
-          - yearly
-          - all_time
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      period_key:
-        custom: []
-        name: period_key
-        description: 'Must not be greater than 12 characters.'
-        required: false
-        example: bngz
-        type: string
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      scope_id:
-        custom: []
-        name: scope_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      subject_id:
-        custom: []
-        name: subject_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      exam_category_id:
-        custom: []
-        name: exam_category_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-    cleanBodyParameters:
-      scope: overall
-      period: weekly
-      period_key: bngz
-      scope_id: 16
-      subject_id: 16
-      exam_category_id: 16
+    bodyParameters: []
+    cleanBodyParameters: []
     fileParameters: []
     responses: []
     responseFields: []
@@ -245,16 +40,16 @@ endpoints:
     custom: []
     httpMethods:
       - GET
-    uri: api/v1/me/rank
+    uri: api/v1/me/stats
     metadata:
       custom: []
-      groupName: Leaderboards
+      groupName: 'Progress and rewards'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
       title: |-
-        The student's standing in EVERY scope for a period, in one call - so the
-        profile screen is one request rather than six.
+        Activity over a period. Reads question_responses directly - once M5 lands its
+        rollup table, this switches to that without changing the response shape.
       description: ''
       authenticated: true
       deprecated: false
@@ -272,7 +67,7 @@ endpoints:
         name: period
         description: ''
         required: false
-        example: all_time
+        example: daily
         type: string
         enumValues:
           - daily
@@ -283,32 +78,115 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      subject_id:
-        custom: []
-        name: subject_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      exam_category_id:
-        custom: []
-        name: exam_category_id
-        description: ''
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
     cleanBodyParameters:
-      period: all_time
-      subject_id: 16
-      exam_category_id: 16
+      period: daily
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/me/badges
+    metadata:
+      custom: []
+      groupName: 'Progress and rewards'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: |-
+        Every badge, earned or not, with progress towards the ones still to come -
+        so the app can show the whole set rather than only what has been achieved.
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/rewards
+    metadata:
+      custom: []
+      groupName: 'Progress and rewards'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: "The daily-login cycle, with today's position and whether it is still unclaimed."
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/rewards/daily/claim
+    metadata:
+      custom: []
+      groupName: 'Progress and rewards'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: ''
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
     fileParameters: []
     responses: []
     responseFields: []

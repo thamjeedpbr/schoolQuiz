@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Enums\QuestionStateStatus;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
+use App\Exceptions\SubscriptionRequiredException;
 use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionResponse;
@@ -17,6 +18,8 @@ use App\Notifications\BadgeEarned;
 use App\Notifications\LevelledUp;
 use App\Services\Grading\GraderFactory;
 use App\Services\Scoring\PointsCalculator;
+use App\Support\CurrentSubscription;
+use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +62,7 @@ final class RecordAnswer
             ->first();
 
         $this->assertAnswerable($state);
+        $this->assertWithinAllowance($student);
 
         $question->loadMissing('options');
         $grader = $this->graders->for($question->type);
@@ -145,6 +149,42 @@ final class RecordAnswer
 
         foreach ($badges as $badge) {
             $account->notify(new BadgeEarned($student, $badge));
+        }
+    }
+
+    /**
+     * A lapsed account keeps answering, just less.
+     *
+     * Checked here rather than on the feed on purpose: a family whose
+     * subscription ran out should see the question and be told afterwards, not
+     * find a paywall where a question should be. The allowance counts answers,
+     * not serves, so a question handed out and abandoned costs nothing.
+     *
+     * It counts the WHOLE account's answers, not one child's - the allowance is
+     * what the family is entitled to, and splitting it per child would hand a
+     * three-child family three times the free ride.
+     */
+    private function assertWithinAllowance(Student $student): void
+    {
+        $account = $student->loadMissing('account')->account;
+
+        if ($account === null) {
+            return;
+        }
+
+        $limit = CurrentSubscription::dailyLimitFor($account);
+
+        if ($limit === null) {
+            return;   // entitled: only the ordinary scoring cap applies
+        }
+
+        $answeredToday = QuestionResponse::query()
+            ->whereIn('student_id', $account->students()->select('students.id'))
+            ->whereDate('answered_at', PeriodKey::day())
+            ->count();
+
+        if ($answeredToday >= $limit) {
+            throw new SubscriptionRequiredException($limit);
         }
     }
 

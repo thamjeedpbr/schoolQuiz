@@ -110,6 +110,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Subscriptions
+    |--------------------------------------------------------------------------
+    | One subscription per account. Every plan includes a number of student
+    | slots; a family with more children buys extra ones.
+    |
+    | A lapsed family is capped, not locked out. The product's mechanic is a
+    | daily habit, and a habit you are locked out of for a week is a habit you
+    | have lost - so they keep practising, just less, and are reminded every day.
+    | Set lapsed_daily_limit to 0 to make expiry read-only instead.
+    */
+
+    'subscription' => [
+        'trial_days' => 7,
+        'included_students' => 2,
+        'lapsed_daily_limit' => 5,
+        'currency' => 'INR',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Password reset
     |--------------------------------------------------------------------------
     | A short numeric code emailed to the account, not a link: the client is a

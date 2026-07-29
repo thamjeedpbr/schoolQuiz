@@ -28,6 +28,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | POST | `/auth/logout` | revokes the current token |
 | GET | `/auth/me` | the account with all its students |
 | GET | `/ping` | health check; returns the app name, version and resolved locale |
+| GET | `/plans` | the price list — public, because the pricing page must be crawlable |
 | GET | `/catalog/grades` | |
 | GET | `/catalog/exam-categories` | LSS / USS / NMMS with the classes that define each |
 | GET | `/catalog/mediums` | Malayalam / English, each labelled in its own language |
@@ -68,6 +69,11 @@ School is **optional** at registration — a student may send neither `school_id
 | GET · PATCH · DELETE | `/students/{id}` | one child; delete refuses the last (`LAST_STUDENT`) |
 | POST | `/students/{id}/token` | switch child — returns a token bound to them |
 | POST | `/students/{id}/default` | which child the app opens on |
+| GET | `/subscription` | plan, status, days left, slots used and free |
+
+Adding a child past the plan's limit returns **`STUDENT_LIMIT_REACHED`** (409) carrying
+`students_used` and `student_slots`, so the app can offer the extra slot rather than
+showing a dead end.
 | GET | `/leaderboards?scope=&period=&subject_id=&exam_category_id=&scope_id=` | Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope |
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
@@ -179,6 +185,8 @@ throttle the third child for the first two's activity. Exceeding one returns
 | `SCOPE_NOT_AVAILABLE` | 404 | asked for a school/district board without belonging to one |
 | `NO_STUDENT_SELECTED` | 409 | an account-level token hit an endpoint that acts for a child — call `POST /students/{id}/token` |
 | `LAST_STUDENT` | 422 | cannot remove an account's only student |
+| `STUDENT_LIMIT_REACHED` | 409 | the plan's student slots are all used; carries `students_used` and `student_slots` |
+| `SUBSCRIPTION_REQUIRED` | 402 | a lapsed account has used its small daily allowance; carries `daily_limit` |
 | `SERVER_ERROR` | 500 | |
 
 ## Generated reference
