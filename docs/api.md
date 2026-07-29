@@ -22,6 +22,8 @@ where no student is known (the public catalog), falling back to `ml`.
 |---|---|---|
 | POST | `/auth/register` | creates the account **and its first student**: name, password, grade_id, optional email/phone, optional `student_name` (the child, when it differs), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
 | POST | `/auth/login` | email or phone + password → token |
+| POST | `/auth/forgot-password` | `{login}` — email or phone. **Always the same reply**, so it cannot be used to discover which accounts exist |
+| POST | `/auth/reset-password` | `{email, code, password, password_confirmation}` → a fresh token; every other device is signed out |
 | POST | `/auth/logout` | revokes the current token |
 | GET | `/auth/me` | the account with all its students |
 | GET | `/ping` | health check; returns the app name, version and resolved locale |
@@ -32,6 +34,12 @@ where no student is known (the public catalog), falling back to `ml`.
 | GET | `/catalog/districts?state_id=` | |
 | GET | `/catalog/sub-districts?district_id=` | |
 | GET | `/catalog/schools?search=&district_id=&sub_district_id=` | paginated dropdown; `search` matches English name, Malayalam name and school code |
+
+Password reset sends a short **numeric code** by email, not a link — the client is a
+phone app and the code is typed in. It expires after 15 minutes and burns itself after
+5 wrong guesses. Accounts registered with a **phone number only** cannot self-serve:
+there is no SMS gateway yet, and `forgot-password` answers them identically anyway
+rather than confirming the number is registered.
 
 School is **optional** at registration — a student may send neither `school_id` nor
 `school_name_other`.
@@ -63,6 +71,23 @@ School is **optional** at registration — a student may send neither `school_id
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
 | POST | `/rewards/daily/claim` | grants today's XP and coins; idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
+
+### Devices and the inbox
+
+Both belong to the **account**, not to a child: one tablet shared by three siblings is
+one device with one inbox. Which child a notification concerns is in its payload.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/devices` | `{token, platform}` — idempotent by token; the app calls it on every launch, and a phone that changes hands moves to whoever is signed in now |
+| DELETE | `/devices` | `{token}` — what sign-out calls. Scoped to the caller's own devices, and never 404s on a retry |
+| GET | `/notifications?unread=1&student_id=` | paginated, unread first then newest; `title` and `body` already resolved to the reader's language |
+| GET | `/notifications/unread-count` | the bell badge |
+| POST | `/notifications/{id}/read` | |
+| POST | `/notifications/read-all` | |
+
+Today two things reach the inbox: a badge earned and a level gained. Nothing is
+dispatched to FCM or APNs yet — registering a device stores it, and no more.
 
 ### `POST /answers`
 
@@ -107,8 +132,19 @@ Every list endpoint is paginated and takes plain query parameters:
 
 `per_page` is capped per endpoint. Unknown parameters are ignored.
 
-`spatie/laravel-query-builder` is installed but **not yet wired in** — filters are
-hand-written per controller today. Standardising on it is an M7 task.
+What each list offers is declared on the **model**, in `$filterable`, and read by
+`Support\Http\BuildsListQueries` — so the same list behaves the same way wherever it
+is served, and a filter nobody declared is **rejected** (`INVALID_QUERY`) rather than
+silently ignored, which would look like a match on every row.
+
+The package's own syntax works too, and brings sorting and includes with it:
+
+```
+?filter[district_id]=3&sort=-code&include=district
+```
+
+Both forms are equivalent for declared filters; the flat one is what a mobile client
+naturally writes.
 
 ### Rate limits
 
@@ -144,16 +180,24 @@ throttle the third child for the first two's activity. Exceeding one returns
 | `LAST_STUDENT` | 422 | cannot remove an account's only student |
 | `SERVER_ERROR` | 500 | |
 
+## Generated reference
+
+Browsable docs, an OpenAPI 3 spec and a Postman collection are generated from the
+routes themselves and committed under `public/docs`:
+
+- `http://schoolquiz.test/docs`
+- `public/docs/openapi.yaml`
+- `public/docs/collection.json`
+
+Regenerate with `php artisan scribe:generate` after changing routes. This page stays
+the hand-written overview; the generated reference is the exhaustive one.
+
 ## Not built yet
 
-Documented elsewhere in this repo as planned, but **absent from the routes above**:
-
-| Missing | Where it lands |
+| Missing | Why it matters |
 |---|---|
-| `POST /auth/forgot-password`, `/auth/reset-password` | M7 |
-| `POST /devices` — FCM token registration | M7 |
-| `GET /notifications`, `POST /notifications/{id}/read` | M7 |
-| Generated OpenAPI docs at `/docs` (Scribe not installed) | M7 |
+| SMS delivery | password reset reaches accounts with an **email address** only |
+| Push dispatch to FCM / APNs | devices register and the inbox fills, but nothing is sent |
 
 Anything not in the tables above does not exist. Check `php artisan route:list` before
 building a client against it.

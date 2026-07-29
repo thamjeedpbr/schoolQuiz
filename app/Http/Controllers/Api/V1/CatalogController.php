@@ -25,9 +25,16 @@ use Illuminate\Http\Request;
  * Lookup data for the registration form and the app's filters. All public - none
  * of it is student-specific except `subjects`, which narrows to the caller's class
  * when they are logged in.
+ *
+ * @group Catalogue
  */
 final class CatalogController extends BaseController
 {
+    /**
+     * Classes 1-10.
+     *
+     * @unauthenticated
+     */
     public function grades(): JsonResponse
     {
         return $this->ok(GradeResource::collection(
@@ -40,6 +47,8 @@ final class CatalogController extends BaseController
      *
      * Each label is written in its own language, so a student reading the dropdown
      * recognises their medium without already knowing the other one.
+     *
+     * @unauthenticated
      */
     public function mediums(): JsonResponse
     {
@@ -55,7 +64,14 @@ final class CatalogController extends BaseController
         );
     }
 
-    /** The exam boards - LSS, USS, NMMS, and anything an admin has added. */
+    /**
+     * The exam boards - LSS, USS, NMMS, and anything an admin has added.
+     *
+     * Which classes belong to which board is data, not code: an admin moves a
+     * class between boards without a deploy.
+     *
+     * @unauthenticated
+     */
     public function examCategories(): JsonResponse
     {
         return $this->ok(ExamCategoryResource::collection(
@@ -82,6 +98,11 @@ final class CatalogController extends BaseController
         return $this->ok(SubjectResource::collection($subjects));
     }
 
+    /**
+     * Kerala, and anywhere else an admin has added.
+     *
+     * @unauthenticated
+     */
     public function states(): JsonResponse
     {
         return $this->ok(GeoResource::collection(
@@ -89,6 +110,11 @@ final class CatalogController extends BaseController
         ));
     }
 
+    /**
+     * Districts, optionally within one state.
+     *
+     * @unauthenticated
+     */
     public function districts(Request $request): JsonResponse
     {
         $districts = District::query()
@@ -100,6 +126,11 @@ final class CatalogController extends BaseController
         return $this->ok(GeoResource::collection($districts));
     }
 
+    /**
+     * Educational sub-districts, optionally within one district.
+     *
+     * @unauthenticated
+     */
     public function subDistricts(Request $request): JsonResponse
     {
         $subDistricts = SubDistrict::query()
@@ -115,16 +146,19 @@ final class CatalogController extends BaseController
      * The registration dropdown. Searches the English name, the Malayalam name and
      * the official school code; paginated because the master list runs to
      * thousands of rows.
+     *
+     * Filters, sorts and includes may also be given in the package form -
+     * `filter[district_id]=3&sort=-code&include=district`. Anything not offered
+     * is rejected with `INVALID_QUERY` rather than quietly ignored.
+     *
+     * @unauthenticated
      */
     public function schools(Request $request): JsonResponse
     {
-        $schools = School::query()
-            ->active()
-            ->with(['subDistrict', 'district'])
-            ->when($request->filled('search'), fn ($q) => $q->search($request->string('search')->value()))
-            ->when($request->integer('district_id'), fn ($q, $id) => $q->where('district_id', $id))
-            ->when($request->integer('sub_district_id'), fn ($q, $id) => $q->where('sub_district_id', $id))
-            ->orderBy('name_en')
+        // What may be filtered, sorted and included is declared on the School
+        // model, not here - see Support\Http\BuildsListQueries. `active()` stays
+        // outside it: an inactive school is not something a caller may ask for.
+        $schools = $this->filtered(School::query()->active()->with(['subDistrict', 'district']), $request)
             ->paginate(perPage: min($request->integer('per_page', 25), 100));
 
         return $this->paginated($schools, SchoolResource::class);

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\StudentController;
 use App\Http\Controllers\Api\V1\RewardController;
@@ -35,6 +37,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
+
+        // Both sit behind the auth limiter: forgot-password sends mail, and
+        // reset-password accepts a short numeric code worth guessing at.
+        Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword'])
+            ->name('auth.forgot-password');
+        Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])
+            ->name('auth.reset-password');
     });
 
     Route::middleware('throttle:public')->prefix('catalog')->name('catalog.')->group(function (): void {
@@ -75,6 +84,24 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // Switching child = getting a token bound to them.
         Route::post('students/{student}/token', [StudentController::class, 'token'])->name('students.token');
         Route::post('students/{student}/default', [StudentController::class, 'makeDefault'])->name('students.default');
+
+        /*
+        |------------------------------------------------------------------
+        | Devices and the inbox
+        |------------------------------------------------------------------
+        | Both belong to the account, not to a child: one tablet shared by
+        | three siblings is one device with one inbox.
+        */
+        Route::post('devices', [DeviceController::class, 'store'])->name('devices.store');
+        Route::delete('devices', [DeviceController::class, 'destroy'])->name('devices.destroy');
+
+        Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount'])
+            ->name('notifications.unread-count');
+        Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])
+            ->name('notifications.read-all');
+        Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])
+            ->name('notifications.read');
     });
 
     /*

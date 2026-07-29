@@ -12,6 +12,12 @@ use App\Support\CurrentStudent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Daily login rewards. Claiming is idempotent - one claim per reward per day, so a
+ * retry on a flaky connection cannot pay twice.
+ *
+ * @group Progress and rewards
+ */
 final class RewardController extends BaseController
 {
     /** The daily-login cycle, with today's position and whether it is still unclaimed. */

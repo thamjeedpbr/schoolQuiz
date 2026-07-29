@@ -128,6 +128,8 @@ php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
 php artisan schools:import file.xlsx      # school master list
 php artisan questions:import file.xlsx    # a batch of past papers
+php artisan db:seed --class=DemoSeeder    # families, history, populated boards
+php artisan scribe:generate               # regenerate public/docs
 ```
 
 Served locally by Herd at `http://schoolquiz.test`. Database: MySQL `school_quiz`,
@@ -159,8 +161,10 @@ it. The tests that must never be deleted or weakened:
 
 Do not assume these exist because `docs/` mentions them:
 
-- password reset, device tokens and notification endpoints
-- generated API docs (Scribe is not installed)
-- `spatie/laravel-query-builder` wiring - list filters are hand-written per controller
+- **SMS.** Password reset reaches accounts with an email address only; phone-only
+  accounts are reset by an administrator.
+- **Actually sending pushes.** Devices register and the inbox fills, but nothing
+  dispatches to FCM or APNs.
+- Multiplayer, teacher/parent portals, premium plans, AI generation, offline sync.
 
 Run `php artisan route:list` or `php artisan list` before building against anything.

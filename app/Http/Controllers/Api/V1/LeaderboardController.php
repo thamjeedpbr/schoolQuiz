@@ -17,6 +17,15 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/**
+ * Rankings across seven scopes - overall, subject, class, school, sub-district,
+ * district and state - for five periods: daily, weekly, monthly, yearly, all-time.
+ *
+ * Boards are materialised, not computed on request. A student with no school is
+ * absent from school boards rather than ranked first in a phantom one.
+ *
+ * @group Leaderboards
+ */
 final class LeaderboardController extends BaseController
 {
     private const STUDENT_RELATIONS = ['student.grade', 'student.school', 'student.examCategory'];

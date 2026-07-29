@@ -110,6 +110,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Password reset
+    |--------------------------------------------------------------------------
+    | A short numeric code emailed to the account, not a link: the client is a
+    | phone app, and a child reads the code out of the email and types it in.
+    |
+    | Short codes are guessable, so the window is deliberately narrow and a code
+    | burns itself after a few wrong guesses. Rate limiting caps guesses per
+    | minute; only the attempt counter caps guesses per code.
+    */
+
+    'password_reset' => [
+        'code_length' => 6,
+        'expires_minutes' => 15,
+        'max_attempts' => 5,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | First administrator
     |--------------------------------------------------------------------------
     | Seeded so a fresh install has a way into the Blade panel at /admin.

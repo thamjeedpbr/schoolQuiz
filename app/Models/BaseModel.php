@@ -24,17 +24,21 @@ abstract class BaseModel extends Model
      * Filters, sorts and includes allowed on list endpoints. Anything not listed
      * here is rejected rather than silently ignored.
      *
-     * @var array{filters?: list<string>, sorts?: list<string>, includes?: list<string>}
+     * Read by Support\Http\BuildsListQueries. A filter name may carry a kind:
+     * `scope:search`, `partial:name_en`; plain names are exact matches.
+     *
+     * @var array{filters?: list<string>, sorts?: list<string>, includes?: list<string>, default_sort?: string}
      */
     protected array $filterable = [];
 
-    /** @return array{filters: list<string>, sorts: list<string>, includes: list<string>} */
+    /** @return array{filters: list<string>, sorts: list<string>, includes: list<string>, default_sort: string|null} */
     public function filterable(): array
     {
         return [
             'filters' => $this->filterable['filters'] ?? [],
             'sorts' => $this->filterable['sorts'] ?? [],
             'includes' => $this->filterable['includes'] ?? [],
+            'default_sort' => $this->filterable['default_sort'] ?? null,
         ];
     }
 }

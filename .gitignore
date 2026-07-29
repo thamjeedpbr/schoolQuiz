@@ -25,3 +25,9 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Scribe's extraction cache. The generated docs in public/docs ARE committed, so
+# an app developer can read them without a working PHP environment; these are the
+# working files behind them.
+/.scribe/endpoints.cache
+/.scribe/.filehashes

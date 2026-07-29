@@ -99,8 +99,9 @@ are searched (FULLTEXT) and sorted directly by the registration dropdown.
 | `laravel/sanctum` | token auth for the Flutter app |
 | `spatie/laravel-permission` | roles: student, teacher, parent, content_editor, admin, super_admin |
 | `spatie/laravel-medialibrary` | one picture per question, uploaded from the admin form |
-| `spatie/laravel-query-builder` | installed, **not yet used** — list filters are hand-written today (M7) |
+| `spatie/laravel-query-builder` | list filtering, sorting and includes, driven by each model's `$filterable` declaration via `Support\Http\BuildsListQueries` |
 | `maatwebsite/excel` | `schools:import` and `questions:import`, both with row-level error reporting |
+| `knuckleswtf/scribe` | generates `public/docs` — browsable docs, OpenAPI 3 spec and a Postman collection — from the routes themselves |
 | `pestphp/pest`, `larastan` | tests and static analysis |
 
 ## Infrastructure notes

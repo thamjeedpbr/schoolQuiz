@@ -51,6 +51,22 @@ final class Question extends BaseModel implements HasMedia
         'created_by', 'approved_by', 'approved_at',
     ];
 
+    /**
+     * What the question bank listing may be narrowed and ordered by.
+     *
+     * @var array{filters?: list<string>, sorts?: list<string>, includes?: list<string>, default_sort?: string}
+     */
+    protected array $filterable = [
+        'filters' => [
+            'scope:search', 'medium', 'status', 'type', 'difficulty',
+            'grade_id', 'subject_id', 'topic_id', 'exam_category_id', 'year',
+        ],
+        'sorts' => ['id', 'created_at', 'difficulty', 'year', 'served_count', 'wrong_count'],
+        'includes' => ['grade', 'subject', 'topic', 'examCategory', 'options'],
+        // Newest first: an editor is nearly always looking for what they just added.
+        'default_sort' => '-id',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -169,6 +185,29 @@ final class Question extends BaseModel implements HasMedia
     public function scopeForMedium(Builder $query, Medium $medium): Builder
     {
         return $query->where('medium', $medium);
+    }
+
+    /**
+     * Free-text search across the bank, for the admin listing.
+     *
+     * Matches the question text and its explanation - an editor looking for "കടൽ"
+     * usually remembers the wording, not the id.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeSearch(Builder $query, string $term): Builder
+    {
+        $term = trim($term);
+
+        if ($term === '') {
+            return $query;
+        }
+
+        return $query->where(function (Builder $q) use ($term): void {
+            $q->where('body', 'like', "%{$term}%")
+                ->orWhere('explanation', 'like', "%{$term}%");
+        });
     }
 
     /**

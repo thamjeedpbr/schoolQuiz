@@ -5,9 +5,10 @@ MySQL 8.0, InnoDB, `utf8mb4_unicode_ci` (required for Malayalam). Every table ha
 
 **`json¹`** marks a translatable column shaped `{"ml": "...", "en": "..."}`.
 
-Framework/package tables used as-is: `password_reset_tokens`, `personal_access_tokens`,
-`sessions`, `cache`, `jobs`, `failed_jobs`, `notifications`, `media` (MediaLibrary),
-`roles` / `permissions` / `model_has_roles` (spatie).
+Framework/package tables used as-is: `personal_access_tokens`, `sessions`, `cache`,
+`jobs`, `failed_jobs`, `media` (MediaLibrary), `roles` / `permissions` /
+`model_has_roles` (spatie). Two framework tables are **not** stock — see
+`password_reset_tokens` and `notifications` below.
 
 ---
 
@@ -124,6 +125,25 @@ nothing else.
 ### `device_tokens`
 `user_id` FK · `token` varchar(255) unique · `platform` enum(`android`,`ios`,`web`) ·
 `last_used_at`. Belongs to the **account** — a device is shared by the whole family.
+
+### `password_reset_tokens` — Laravel's table, plus one column
+`email` primary · `token` (the **hashed** reset code) · `attempts` tinyint ·
+`created_at`.
+
+The reset credential is a six-digit code, because the client is a phone app and a
+child types the code out of an email. A short code is guessable in a way a long token
+is not, so `attempts` counts wrong guesses and the code burns itself after five.
+Rate limiting caps guesses per minute; only this caps guesses per code.
+
+### `notifications` — Laravel's table, with `data` as real JSON
+`id` uuid primary · `type` · `notifiable_type` / `notifiable_id` morph · `data` **json**
+· `read_at` nullable · timestamps. Index `(notifiable_type, notifiable_id, read_at)`.
+
+Addressed to the **account**, which is what owns the devices a push lands on. Which
+child a notification concerns lives in the payload as `student_id`, and the inbox
+filters on `data->student_id` — which is why `data` is `json` rather than Laravel's
+default `text`. Titles and bodies are stored bilingually and resolved on read: one row
+may be read by a child in Malayalam and their parent in English.
 
 ## C. Content taxonomy
 

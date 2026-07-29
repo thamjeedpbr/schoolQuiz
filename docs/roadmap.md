@@ -11,9 +11,10 @@
 | **M4** | Scoring, XP, gamification | `PointsCalculator`, first-attempt-only scoring, daily cap, answer-path updates, levels/badges/rewards |
 | **M5** | Ranking & reporting | `daily_student_stats` upsert + repair, `LeaderboardBuilder` across all scope × period combinations, `ArchiveToppers`, leaderboard/topper/rank endpoints, admin reports |
 | **Accounts & students** | One login, many children | `students` table; every learning table re-keyed to `student_id`; token-bound student; `/students` endpoints |
-| **M6** | Hardening & docs | rate limits, policies, envelope-consistency sweep, Scribe docs, Postman export, demo seed, README |
+| **M6** | Hardening | school and question imports, question images, rate limits, model policies, envelope-consistency sweep |
+| **M7** | Docs & the last endpoints | password reset, device registration + inbox, query-builder wiring, generated API docs, demo seed, README |
 
-Estimated ~10–12 working days for M0–M6.
+Estimated ~10–12 working days for M0–M7.
 
 ## Product phases beyond the MVP
 

@@ -33,16 +33,10 @@ final class QuestionController extends AdminController
 
     public function index(Request $request): View
     {
-        $questions = Question::query()
-            ->with(self::RELATIONS)
-            ->when($request->filled('medium'), fn ($q) => $q->where('medium', $request->string('medium')))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
-            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')))
-            ->when($request->filled('difficulty'), fn ($q) => $q->where('difficulty', $request->string('difficulty')))
-            ->when($request->integer('grade_id'), fn ($q, $id) => $q->where('grade_id', $id))
-            ->when($request->integer('subject_id'), fn ($q, $id) => $q->where('subject_id', $id))
-            ->when($request->filled('search'), fn ($q) => $q->where('body', 'like', '%'.$request->string('search')->value().'%'))
-            ->latest('id')
+        // Which filters exist is declared on the Question model, so the panel and
+        // any future list endpoint cannot drift apart. The form fields keep their
+        // plain names - ?status=draft - and still reach it.
+        $questions = $this->filtered(Question::query()->with(self::RELATIONS), $request)
             ->paginate(25)
             ->withQueryString();
 

@@ -1,58 +1,234 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# School Quiz
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A gamified practice app for Kerala school students in Classes 1–10, aimed at the
+**LSS (Class 4)** and **USS (Class 7)** scholarship exams — renamed **CM Kids
+Scholarship** from 2026.
 
-## About Laravel
+This repository is the Laravel backend. It has two front doors, deliberately separate:
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| | What it is | Auth |
+|---|---|---|
+| **`/api/v1`** | The student API, consumed by a Flutter app built elsewhere | Sanctum bearer tokens |
+| **`/admin`** | The administration panel, server-rendered Blade | Session |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+They share models, Actions and validation, and nothing else. **There are no admin
+endpoints on the API.**
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## The three things to understand first
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 1. There are no quizzes
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+No quiz, level, paper or attempt entity exists. There is **one question bank** and a
+continuous feed:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- Questions are tagged `class + subject + difficulty + type + status`.
+- A student in class *N* is served questions from **every class up to N**.
+- The feed hands out **one question at a time**. The student answers, sees the
+  result, then asks for the next.
+- Answered **correctly → retired, never served to that student again**.
+- Answered **wrongly → comes back later** on a spaced ladder until it is right.
+- Every answer feeds points, XP, badges and rankings across seven scopes and five
+  periods.
 
-## Agentic Development
+### 2. An account is not a student
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+One login (`users`) holds one or more `students`. **Everything about learning belongs
+to the student** — class, school, medium, exam category, answers, points, streaks,
+badges and every ranking. The account holds credentials and nothing else.
+
+Which student a request acts as comes from the **token**, never from a header or a
+request body. That is what makes it impossible for one child's credential to touch a
+sibling's data.
+
+### 3. The answer never travels with the question
+
+`GET /feed/next` cannot contain `is_correct`, the correct option or the explanation —
+not by convention, but because it is serialised by `FeedQuestionResource`, which has
+no field to put them in. They appear only in the response to `POST /answers`, after
+the student has committed.
+
+---
+
+## Getting it running
+
+Requirements: PHP 8.4, Composer, MySQL 8, Node 20, and [Herd](https://herd.laravel.com)
+(or any local server). Redis is **not** required — queue and cache use the `database`
+driver.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Create the database — the collation matters, Malayalam will not survive `latin1`:
 
-## Contributing
+```bash
+mysql -e "CREATE DATABASE school_quiz CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Then:
 
-## Code of Conduct
+```bash
+php artisan migrate --seed
+npm run build
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Served by Herd at `http://schoolquiz.test`.
 
-## Security Vulnerabilities
+### Demo data
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+The baseline seed gives you a taxonomy, geography, a handful of real questions and one
+administrator. To get something that looks like a running product — families, schools,
+ten days of answers, populated leaderboards and a full inbox:
 
-## License
+```bash
+php artisan db:seed --class=DemoSeeder
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+It answers questions through the same `ServeQuestions` / `RecordAnswer` path the API
+uses, so the streaks, badges, levels and rankings it produces are the ones the real
+code produces — not a fixture that happens to look plausible. It prints the accounts
+it created; the password is `demo1234`.
+
+One of the demo students has **no school**, on purpose: they must appear on the
+overall and class boards and on none of the geographic ones.
+
+### Signing in
+
+| | Where | Credentials |
+|---|---|---|
+| Admin panel | `/admin` | `admin@schoolquiz.test` / `admin1234` |
+| API | `POST /api/v1/auth/login` | any demo account / `demo1234` |
+
+Change the administrator password before this is reachable from anywhere real —
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`.
+
+---
+
+## For the app developers
+
+Generated API documentation, an OpenAPI 3 spec and a Postman collection live in
+`public/docs` and are committed, so you can read them without a PHP environment:
+
+- **`http://schoolquiz.test/docs`** — browsable, with request examples
+- `public/docs/openapi.yaml`
+- `public/docs/collection.json` — import straight into Postman
+
+Regenerate after changing routes:
+
+```bash
+php artisan scribe:generate
+```
+
+### The response envelope
+
+Three shapes, and only three:
+
+```jsonc
+{ "success": true,  "message": "Answer recorded", "data": { }, "meta": null }
+
+{ "success": true,  "data": [ ],
+  "meta": { "current_page": 1, "per_page": 20, "total": 134, "last_page": 7 } }
+
+{ "success": false, "message": "Validation failed",
+  "errors": { "email": ["..."] }, "error_code": "VALIDATION_ERROR" }
+```
+
+**Branch on `error_code`, never on the message text.** The codes are stable; the
+prose is not. `NO_QUESTIONS_AVAILABLE`, `QUESTION_ALREADY_ANSWERED`, `SERVE_EXPIRED`,
+`DAILY_LIMIT_REACHED`, `NO_STUDENT_SELECTED`, `INVALID_RESET_CODE` and
+`TOO_MANY_REQUESTS` are the ones worth handling explicitly.
+
+### The loop, end to end
+
+```
+POST /api/v1/auth/login          → token (already bound to the default child)
+GET  /api/v1/feed/next           → one question, no answer in it
+POST /api/v1/answers             → correct/wrong, explanation, points, badges
+GET  /api/v1/feed/next           → the next one
+```
+
+A parent with several children calls `GET /students`, then
+`POST /students/{id}/token` to switch. An account-level token hitting an endpoint
+that acts for a child returns `NO_STUDENT_SELECTED`.
+
+---
+
+## Everyday commands
+
+```bash
+php artisan test                       # Pest - the primary gate
+vendor/bin/phpstan analyse --memory-limit=1G   # Larastan level 6, must stay clean
+php artisan migrate:fresh --seed       # rebuild the database
+npm run build                          # admin panel styles
+php artisan scribe:generate            # regenerate the API docs
+```
+
+Bulk import:
+
+```bash
+php artisan schools:import storage/app/schools.xlsx
+php artisan questions:import storage/app/lss-2024.xlsx
+```
+
+Header names are matched loosely, and a bad row is reported by line number and
+skipped rather than aborting the file. Imported questions always land as **drafts**.
+
+Scheduled work:
+
+```bash
+php artisan quiz:rebuild-leaderboards --period=daily
+php artisan quiz:repair-daily-stats
+php artisan quiz:archive-toppers --period=monthly
+php artisan quiz:release-stale-serves
+```
+
+---
+
+## Layout
+
+```
+app/
+  Actions/       one invokable class per operation (ServeQuestions, RecordAnswer, ...)
+  Services/      Feed/, Grading/, Ranking/, Scoring/, Reports/, Import/
+  Enums/         backed enums - the source of truth for every type/status column
+  Http/Controllers/Api/V1/     student + public endpoints
+  Http/Controllers/Admin/      the Blade panel
+  Http/Requests/               all extend BaseFormRequest (sanitisation lives there)
+  Http/Resources/              all extend BaseApiResource
+  Notifications/               badge earned, level up, password reset code
+  Support/                     ApiResponse, Sanitizer, Translatable, Locale, PeriodKey
+config/quiz.php  every tunable knob - points, caps, review ladder, feed size
+docs/            design documentation
+```
+
+## Documentation
+
+Start with [`docs/architecture.md`](docs/architecture.md). Then, by subject:
+
+| | |
+|---|---|
+| [`docs/accounts-and-students.md`](docs/accounts-and-students.md) | one login, many children |
+| [`docs/feed-engine.md`](docs/feed-engine.md) | how the next question is chosen |
+| [`docs/scoring-and-gamification.md`](docs/scoring-and-gamification.md) | points, XP, badges |
+| [`docs/ranking.md`](docs/ranking.md) | the three-layer ranking pipeline |
+| [`docs/database.md`](docs/database.md) | every table |
+| [`docs/api.md`](docs/api.md) | the endpoint surface |
+| [`docs/admin-panel.md`](docs/admin-panel.md) | the Blade panel |
+| [`docs/conventions.md`](docs/conventions.md) | how to add things without drift |
+
+## Not built yet
+
+Do not assume these exist because `docs/` mentions them:
+
+- SMS delivery — password reset reaches accounts with an **email address** only.
+  Phone-only accounts are reset by an administrator until a gateway is wired.
+- Actually **sending** push notifications. Devices register and the inbox fills;
+  nothing dispatches to FCM or APNs yet.
+- Multiplayer, teacher/parent portals, premium plans, AI generation, offline sync.
+
+Run `php artisan route:list` before building against anything.

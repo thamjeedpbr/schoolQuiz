@@ -1,0 +1,267 @@
+name: Catalogue
+description: ''
+endpoints:
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/grades
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Classes 1-10.'
+      description: ''
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/mediums
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'The medium options for the registration form - Malayalam or English.'
+      description: |-
+        Each label is written in its own language, so a student reading the dropdown
+        recognises their medium without already knowing the other one.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/exam-categories
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'The exam boards - LSS, USS, NMMS, and anything an admin has added.'
+      description: |-
+        Which classes belong to which board is data, not code: an admin moves a
+        class between boards without a deploy.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/states
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Kerala, and anywhere else an admin has added.'
+      description: ''
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/districts
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Districts, optionally within one state.'
+      description: ''
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/sub-districts
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Educational sub-districts, optionally within one district.'
+      description: ''
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/schools
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: |-
+        The registration dropdown. Searches the English name, the Malayalam name and
+        the official school code; paginated because the master list runs to
+        thousands of rows.
+      description: |-
+        Filters, sorts and includes may also be given in the package form -
+        `filter[district_id]=3&sort=-code&include=district`. Anything not offered
+        is rejected with `INVALID_QUERY` rather than quietly ignored.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/catalog/subjects
+    metadata:
+      custom: []
+      groupName: Catalogue
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: "Subjects for the current student's class and every class below it."
+      description: |-
+        Reads the student rather than the account: two children on one login are in
+        different classes and see different subject lists.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null

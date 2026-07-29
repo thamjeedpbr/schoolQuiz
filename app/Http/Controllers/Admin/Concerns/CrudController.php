@@ -84,7 +84,9 @@ trait CrudController
 
     public function index(Request $request): View
     {
-        $query = $this->query($request)->with($this->listWith());
+        // Filters, sorts and includes come from the model's own declaration; a
+        // screen that declares none gets the plain listing it had before.
+        $query = $this->filtered($this->query($request)->with($this->listWith()), $request);
 
         return view("admin.{$this->viewPath()}.index", [
             'records' => $query->paginate($this->perPage())->withQueryString(),

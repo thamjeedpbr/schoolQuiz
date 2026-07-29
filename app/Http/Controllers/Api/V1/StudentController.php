@@ -20,6 +20,8 @@ use Illuminate\Http\Request;
  * Every route here checks the student belongs to the caller's account. That is the
  * one place ownership is enforced, because everywhere else the student arrives on
  * the token rather than as a parameter.
+ *
+ * @group Students on the account
  */
 final class StudentController extends BaseController
 {

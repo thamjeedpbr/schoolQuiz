@@ -7,14 +7,18 @@ namespace App\Actions;
 use App\Enums\QuestionStateStatus;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
+use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\Student;
 use App\Models\UserQuestionState;
 use App\Models\XpTransaction;
+use App\Notifications\BadgeEarned;
+use App\Notifications\LevelledUp;
 use App\Services\Grading\GraderFactory;
 use App\Services\Scoring\PointsCalculator;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -106,11 +110,42 @@ final class RecordAnswer
             ];
         });
 
+        // Outside the transaction, deliberately: an inbox row is worth losing if it
+        // fails, an answer is not.
+        $this->announce($student, $outcome['level_up'], $outcome['badges_earned']);
+
         return [
             ...$outcome,
             'correct_answer' => $grader->correctAnswer($question),
             'question' => $question,
         ];
+    }
+
+    /**
+     * Files the good news in the account's inbox, so it survives the app being
+     * closed and can be pushed to a device later.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Badge>  $badges
+     */
+    private function announce(Student $student, bool $levelledUp, Collection $badges): void
+    {
+        $account = $student->loadMissing('account')->account;
+
+        if ($account === null) {
+            return;
+        }
+
+        if ($levelledUp) {
+            $account->notify(new LevelledUp(
+                $student,
+                $student->level,
+                Level::forXp($student->xp_total)?->translate('title'),
+            ));
+        }
+
+        foreach ($badges as $badge) {
+            $account->notify(new BadgeEarned($student, $badge));
+        }
     }
 
     private function assertAnswerable(?UserQuestionState $state): void

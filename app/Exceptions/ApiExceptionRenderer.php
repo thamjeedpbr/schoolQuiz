@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Spatie\QueryBuilder\Exceptions\InvalidQuery;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -54,6 +55,11 @@ final class ApiExceptionRenderer
             ),
             $e instanceof TooManyRequestsHttpException => $this->make(
                 'Too many requests. Please slow down.', 429, 'TOO_MANY_REQUESTS',
+            ),
+            // Asking to filter, sort or include by something the endpoint does not
+            // offer. Says so plainly, rather than silently returning every row.
+            $e instanceof InvalidQuery => $this->make(
+                $e->getMessage(), 400, 'INVALID_QUERY',
             ),
             default => $this->serverError($e),
         };

@@ -1,0 +1,874 @@
+openapi: 3.0.3
+info:
+  title: 'School Quiz API Documentation'
+  description: 'The student API for the School Quiz app - one question bank, a continuous feed, and rankings across seven scopes.'
+  version: 1.0.0
+servers:
+  - url: 'http://schoolquiz.test'
+tags:
+  - name: Authentication
+    description: ''
+  - name: 'Students on the account'
+    description: ''
+  - name: Catalogue
+    description: ''
+  - name: 'The feed'
+    description: ''
+  - name: 'Progress and rewards'
+    description: ''
+  - name: Leaderboards
+    description: ''
+  - name: 'Devices and notifications'
+    description: ''
+components:
+  securitySchemes:
+    default:
+      type: http
+      scheme: bearer
+      description: "Get a token from <code>POST /auth/register</code> or <code>POST /auth/login</code>. The token that comes back is already bound to the account's default child; <code>POST /students/{id}/token</code> mints one bound to a different child."
+security:
+  -
+    default: []
+paths:
+  /api/v1/auth/register:
+    post:
+      summary: 'Create an account and its first child.'
+      operationId: createAnAccountAndItsFirstChild
+      description: "Registration always creates exactly one student. The token that comes back\nis already bound to that child."
+      parameters: []
+      responses: {}
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 'Must not be greater than 150 characters.'
+                  example: b
+                student_name:
+                  type: string
+                  description: 'Must not be greater than 150 characters.'
+                  example: 'n'
+                  nullable: true
+                email:
+                  type: string
+                  description: 'This field is required when <code>phone</code> is not present. Must be a valid email address. Must not be greater than 191 characters.'
+                  example: ashly64@example.com
+                  nullable: true
+                phone:
+                  type: string
+                  description: 'This field is required when <code>email</code> is not present. Must be between 10 and 15 digits.'
+                  example: '1374491716806'
+                  nullable: true
+                password:
+                  type: string
+                  description: ''
+                  example: architecto
+                grade_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                school_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                  nullable: true
+                school_name_other:
+                  type: string
+                  description: 'Must not be greater than 255 characters.'
+                  example: 'n'
+                  nullable: true
+                medium_preference:
+                  type: string
+                  description: ''
+                  example: en
+                  enum:
+                    - ml
+                    - en
+                  nullable: true
+                dob:
+                  type: string
+                  description: 'Must be a valid date. Must be a date before <code>today</code>.'
+                  example: '2022-08-22'
+                  nullable: true
+                gender:
+                  type: string
+                  description: ''
+                  example: female
+                  enum:
+                    - male
+                    - female
+                    - other
+                  nullable: true
+                device_name:
+                  type: string
+                  description: 'Must not be greater than 100 characters.'
+                  example: 'n'
+                  nullable: true
+              required:
+                - name
+                - password
+                - grade_id
+      security: []
+  /api/v1/auth/login:
+    post:
+      summary: 'Sign in with an email address or a phone number.'
+      operationId: signInWithAnEmailAddressOrAPhoneNumber
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                login:
+                  type: string
+                  description: 'Must not be greater than 191 characters.'
+                  example: b
+                password:
+                  type: string
+                  description: ''
+                  example: '|]|{+-'
+                device_name:
+                  type: string
+                  description: 'Must not be greater than 100 characters.'
+                  example: v
+                  nullable: true
+              required:
+                - login
+                - password
+      security: []
+  /api/v1/auth/forgot-password:
+    post:
+      summary: 'Start a password reset.'
+      operationId: startAPasswordReset
+      description: "Always the same reply, whether or not the account exists - otherwise this\nendpoint becomes a way to test which phone numbers and email addresses are\nregistered."
+      parameters: []
+      responses: {}
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                login:
+                  type: string
+                  description: 'Must not be greater than 191 characters.'
+                  example: b
+              required:
+                - login
+      security: []
+  /api/v1/auth/reset-password:
+    post:
+      summary: 'Finish a password reset, and hand back a token so the app can carry on.'
+      operationId: finishAPasswordResetAndHandBackATokenSoTheAppCanCarryOn
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  description: 'Must be a valid email address. Must not be greater than 191 characters.'
+                  example: gbailey@example.net
+                code:
+                  type: string
+                  description: 'Must be 6 digits.'
+                  example: '569775'
+                password:
+                  type: string
+                  description: ''
+                  example: architecto
+              required:
+                - email
+                - code
+                - password
+      security: []
+  /api/v1/auth/me:
+    get:
+      summary: ''
+      operationId: getApiV1AuthMe
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Authentication
+  /api/v1/auth/logout:
+    post:
+      summary: ''
+      operationId: postApiV1AuthLogout
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Authentication
+  /api/v1/students:
+    get:
+      summary: 'The family dashboard: every child with their progress.'
+      operationId: theFamilyDashboardEveryChildWithTheirProgress
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Students on the account'
+    post:
+      summary: ''
+      operationId: postApiV1Students
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Students on the account'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 'Must not be greater than 150 characters.'
+                  example: b
+                grade_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                school_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                  nullable: true
+                school_name_other:
+                  type: string
+                  description: 'Must not be greater than 255 characters.'
+                  example: 'n'
+                  nullable: true
+                medium_preference:
+                  type: string
+                  description: ''
+                  example: ml
+                  enum:
+                    - ml
+                    - en
+                  nullable: true
+                dob:
+                  type: string
+                  description: 'Must be a valid date. Must be a date before <code>today</code>.'
+                  example: '2022-08-22'
+                  nullable: true
+                gender:
+                  type: string
+                  description: ''
+                  example: male
+                  enum:
+                    - male
+                    - female
+                    - other
+                  nullable: true
+              required:
+                - name
+                - grade_id
+  '/api/v1/students/{id}':
+    get:
+      summary: ''
+      operationId: getApiV1StudentsId
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Students on the account'
+    patch:
+      summary: ''
+      operationId: patchApiV1StudentsId
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Students on the account'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 'Must not be greater than 150 characters.'
+                  example: b
+                grade_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                school_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                  nullable: true
+                school_name_other:
+                  type: string
+                  description: 'Must not be greater than 255 characters.'
+                  example: 'n'
+                  nullable: true
+                exam_category_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                  nullable: true
+                medium_preference:
+                  type: string
+                  description: ''
+                  example: en
+                  enum:
+                    - ml
+                    - en
+                dob:
+                  type: string
+                  description: 'Must be a valid date. Must be a date before <code>today</code>.'
+                  example: '2022-08-22'
+                  nullable: true
+                gender:
+                  type: string
+                  description: ''
+                  example: other
+                  enum:
+                    - male
+                    - female
+                    - other
+                  nullable: true
+    delete:
+      summary: 'Removes a child from the account.'
+      operationId: removesAChildFromTheAccount
+      description: "Their answers and rankings go with them - keeping orphaned history would\nleave a student on the leaderboards that nobody can open."
+      parameters: []
+      responses: {}
+      tags:
+        - 'Students on the account'
+    parameters:
+      -
+        in: path
+        name: id
+        description: 'The ID of the student.'
+        example: 1
+        required: true
+        schema:
+          type: integer
+  '/api/v1/students/{student_id}/token':
+    post:
+      summary: 'Switches to a child: returns a token bound to them.'
+      operationId: switchesToAChildReturnsATokenBoundToThem
+      description: "The old token stays valid, so a shared tablet can keep separate sessions per\nchild rather than fighting over one \"currently selected\" flag."
+      parameters: []
+      responses: {}
+      tags:
+        - 'Students on the account'
+    parameters:
+      -
+        in: path
+        name: student_id
+        description: 'The ID of the student.'
+        example: 1
+        required: true
+        schema:
+          type: integer
+  '/api/v1/students/{student_id}/default':
+    post:
+      summary: 'Which child the app opens on next time.'
+      operationId: whichChildTheAppOpensOnNextTime
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Students on the account'
+    parameters:
+      -
+        in: path
+        name: student_id
+        description: 'The ID of the student.'
+        example: 1
+        required: true
+        schema:
+          type: integer
+  /api/v1/catalog/grades:
+    get:
+      summary: 'Classes 1-10.'
+      operationId: classes110
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+      security: []
+  /api/v1/catalog/mediums:
+    get:
+      summary: 'The medium options for the registration form - Malayalam or English.'
+      operationId: theMediumOptionsForTheRegistrationFormMalayalamOrEnglish
+      description: "Each label is written in its own language, so a student reading the dropdown\nrecognises their medium without already knowing the other one."
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+      security: []
+  /api/v1/catalog/exam-categories:
+    get:
+      summary: 'The exam boards - LSS, USS, NMMS, and anything an admin has added.'
+      operationId: theExamBoardsLSSUSSNMMSAndAnythingAnAdminHasAdded
+      description: "Which classes belong to which board is data, not code: an admin moves a\nclass between boards without a deploy."
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+      security: []
+  /api/v1/catalog/states:
+    get:
+      summary: 'Kerala, and anywhere else an admin has added.'
+      operationId: keralaAndAnywhereElseAnAdminHasAdded
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+      security: []
+  /api/v1/catalog/districts:
+    get:
+      summary: 'Districts, optionally within one state.'
+      operationId: districtsOptionallyWithinOneState
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+      security: []
+  /api/v1/catalog/sub-districts:
+    get:
+      summary: 'Educational sub-districts, optionally within one district.'
+      operationId: educationalSubDistrictsOptionallyWithinOneDistrict
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+      security: []
+  /api/v1/catalog/schools:
+    get:
+      summary: "The registration dropdown. Searches the English name, the Malayalam name and\nthe official school code; paginated because the master list runs to\nthousands of rows."
+      operationId: theRegistrationDropdownSearchesTheEnglishNameTheMalayalamNameAndTheOfficialSchoolCodePaginatedBecauseTheMasterListRunsToThousandsOfRows
+      description: "Filters, sorts and includes may also be given in the package form -\n`filter[district_id]=3&sort=-code&include=district`. Anything not offered\nis rejected with `INVALID_QUERY` rather than quietly ignored."
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+      security: []
+  /api/v1/catalog/subjects:
+    get:
+      summary: "Subjects for the current student's class and every class below it."
+      operationId: subjectsForTheCurrentStudentsClassAndEveryClassBelowIt
+      description: "Reads the student rather than the account: two children on one login are in\ndifferent classes and see different subject lists."
+      parameters: []
+      responses: {}
+      tags:
+        - Catalogue
+  /api/v1/feed/next:
+    get:
+      summary: "The next one to three questions. Never contains answers or explanations -\nFeedQuestionResource has no such fields."
+      operationId: theNextOneToThreeQuestionsNeverContainsAnswersOrExplanationsFeedQuestionResourceHasNoSuchFields
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'The feed'
+  /api/v1/answers:
+    post:
+      summary: "Records one answer permanently and returns the verdict, the correct answer\nand the explanation - the only response that carries them."
+      operationId: recordsOneAnswerPermanentlyAndReturnsTheVerdictTheCorrectAnswerAndTheExplanationTheOnlyResponseThatCarriesThem
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'The feed'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question_id:
+                  type: integer
+                  description: 'Must match an existing stored value.'
+                  example: 16
+                answer:
+                  type: object
+                  description: ''
+                  example: []
+                  properties: {}
+                time_taken_ms:
+                  type: integer
+                  description: 'Must be at least 0. Must not be greater than 3600000.'
+                  example: 1
+                  nullable: true
+              required:
+                - question_id
+                - answer
+  /api/v1/me/review:
+    get:
+      summary: 'How many previously wrong questions are waiting to come back.'
+      operationId: howManyPreviouslyWrongQuestionsAreWaitingToComeBack
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'The feed'
+  /api/v1/me/progress:
+    get:
+      summary: ''
+      operationId: getApiV1MeProgress
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Progress and rewards'
+  /api/v1/me/stats:
+    get:
+      summary: "Activity over a period. Reads question_responses directly - once M5 lands its\nrollup table, this switches to that without changing the response shape."
+      operationId: activityOverAPeriodReadsQuestionResponsesDirectlyOnceM5LandsItsRollupTableThisSwitchesToThatWithoutChangingTheResponseShape
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Progress and rewards'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                period:
+                  type: string
+                  description: ''
+                  example: all_time
+                  enum:
+                    - daily
+                    - weekly
+                    - monthly
+                    - yearly
+                    - all_time
+                  nullable: true
+  /api/v1/me/badges:
+    get:
+      summary: "Every badge, earned or not, with progress towards the ones still to come -\nso the app can show the whole set rather than only what has been achieved."
+      operationId: everyBadgeEarnedOrNotWithProgressTowardsTheOnesStillToComeSoTheAppCanShowTheWholeSetRatherThanOnlyWhatHasBeenAchieved
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Progress and rewards'
+  /api/v1/rewards:
+    get:
+      summary: "The daily-login cycle, with today's position and whether it is still unclaimed."
+      operationId: theDailyLoginCycleWithTodaysPositionAndWhetherItIsStillUnclaimed
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Progress and rewards'
+  /api/v1/rewards/daily/claim:
+    post:
+      summary: ''
+      operationId: postApiV1RewardsDailyClaim
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Progress and rewards'
+  /api/v1/leaderboards:
+    get:
+      summary: "One board. Scope decides who a student is ranked against; subject, exam\ncategory and class are filters that combine with any scope."
+      operationId: oneBoardScopeDecidesWhoAStudentIsRankedAgainstSubjectExamCategoryAndClassAreFiltersThatCombineWithAnyScope
+      description: "The scope id defaults to the caller's own school, district and so on, so the\napp can ask for \"my school this month\" without knowing any ids."
+      parameters: []
+      responses: {}
+      tags:
+        - Leaderboards
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope:
+                  type: string
+                  description: ''
+                  example: overall
+                  enum:
+                    - overall
+                    - grade
+                    - school
+                    - sub_district
+                    - district
+                    - state
+                  nullable: true
+                period:
+                  type: string
+                  description: ''
+                  example: all_time
+                  enum:
+                    - daily
+                    - weekly
+                    - monthly
+                    - yearly
+                    - all_time
+                  nullable: true
+                scope_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+                subject_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+                exam_category_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+                grade_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+  /api/v1/toppers:
+    get:
+      summary: 'Archived winners of closed periods - permanent, unlike the live boards.'
+      operationId: archivedWinnersOfClosedPeriodsPermanentUnlikeTheLiveBoards
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Leaderboards
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope:
+                  type: string
+                  description: ''
+                  example: overall
+                  enum:
+                    - overall
+                    - grade
+                    - school
+                    - sub_district
+                    - district
+                    - state
+                  nullable: true
+                period:
+                  type: string
+                  description: ''
+                  example: monthly
+                  enum:
+                    - daily
+                    - weekly
+                    - monthly
+                    - yearly
+                    - all_time
+                  nullable: true
+                period_key:
+                  type: string
+                  description: 'Must not be greater than 12 characters.'
+                  example: bngz
+                  nullable: true
+                scope_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+                subject_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+                exam_category_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+  /api/v1/me/rank:
+    get:
+      summary: "The student's standing in EVERY scope for a period, in one call - so the\nprofile screen is one request rather than six."
+      operationId: theStudentsStandingInEVERYScopeForAPeriodInOneCallSoTheProfileScreenIsOneRequestRatherThanSix
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - Leaderboards
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                period:
+                  type: string
+                  description: ''
+                  example: daily
+                  enum:
+                    - daily
+                    - weekly
+                    - monthly
+                    - yearly
+                    - all_time
+                  nullable: true
+                subject_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+                exam_category_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+  /api/v1/devices:
+    post:
+      summary: 'Register, or re-register, this device.'
+      operationId: registerOrReRegisterThisDevice
+      description: "Idempotent by token. The app calls this on every launch, and a phone that\nchanges hands has to move to whoever is signed in now rather than keep\npushing a stranger's child's results to them."
+      parameters: []
+      responses: {}
+      tags:
+        - 'Devices and notifications'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: 'Must not be greater than 255 characters.'
+                  example: b
+                platform:
+                  type: string
+                  description: ''
+                  example: android
+                  enum:
+                    - android
+                    - ios
+                    - web
+              required:
+                - token
+                - platform
+    delete:
+      summary: 'Stop pushing to this device - what the app calls when the user signs out.'
+      operationId: stopPushingToThisDeviceWhatTheAppCallsWhenTheUserSignsOut
+      description: "Scoped to the caller's own devices, so a leaked token cannot be used to\nsilence somebody else's phone."
+      parameters: []
+      responses: {}
+      tags:
+        - 'Devices and notifications'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: 'Must not be greater than 255 characters.'
+                  example: b
+              required:
+                - token
+  /api/v1/notifications:
+    get:
+      summary: ''
+      operationId: getApiV1Notifications
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Devices and notifications'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                student_id:
+                  type: integer
+                  description: ''
+                  example: 16
+                  nullable: true
+                unread:
+                  type: boolean
+                  description: ''
+                  example: false
+                  nullable: true
+  /api/v1/notifications/unread-count:
+    get:
+      summary: 'The badge on the bell icon - cheap enough to poll.'
+      operationId: theBadgeOnTheBellIconCheapEnoughToPoll
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Devices and notifications'
+  /api/v1/notifications/read-all:
+    post:
+      summary: ''
+      operationId: postApiV1NotificationsReadAll
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Devices and notifications'
+  '/api/v1/notifications/{notification}/read':
+    post:
+      summary: ''
+      operationId: postApiV1NotificationsNotificationRead
+      description: ''
+      parameters: []
+      responses: {}
+      tags:
+        - 'Devices and notifications'
+    parameters:
+      -
+        in: path
+        name: notification
+        description: 'The notification.'
+        example: architecto
+        required: true
+        schema:
+          type: string

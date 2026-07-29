@@ -16,6 +16,19 @@ use App\Models\UserSubjectProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * The loop that is the product: one question, one answer, the next question.
+ *
+ * There is no quiz, level or paper. A student in class N is served questions from
+ * every class up to N, in their own medium, from their current difficulty band. A
+ * question answered correctly is never served to that student again; one answered
+ * wrongly comes back later until it is right.
+ *
+ * `GET /feed/next` never contains the answer - not by convention, but because
+ * FeedQuestionResource has no field to put it in.
+ *
+ * @group The feed
+ */
 final class FeedController extends BaseController
 {
     /**

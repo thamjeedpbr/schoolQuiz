@@ -24,6 +24,19 @@ final class School extends BaseModel
         'category', 'management', 'medium', 'phone', 'email', 'is_active',
     ];
 
+    /**
+     * What the registration dropdown may narrow by. `search` runs the scope
+     * below; anything not listed here is rejected rather than ignored.
+     *
+     * @var array{filters?: list<string>, sorts?: list<string>, includes?: list<string>, default_sort?: string}
+     */
+    protected array $filterable = [
+        'filters' => ['scope:search', 'district_id', 'sub_district_id', 'state_id', 'category', 'management'],
+        'sorts' => ['name_en', 'name_ml', 'code'],
+        'includes' => ['district', 'subDistrict', 'state'],
+        'default_sort' => 'name_en',
+    ];
+
     protected function casts(): array
     {
         return ['is_active' => 'boolean'];

@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Requests\StoreDeviceTokenRequest;
+use App\Models\DeviceToken;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Where push notifications get delivered.
+ *
+ * A device belongs to the ACCOUNT, not to a child: one tablet shared by three
+ * siblings is one device, and a notification about any of them lands on it.
+ *
+ * @group Devices and notifications
+ */
+final class DeviceController extends BaseController
+{
+    /**
+     * Register, or re-register, this device.
+     *
+     * Idempotent by token. The app calls this on every launch, and a phone that
+     * changes hands has to move to whoever is signed in now rather than keep
+     * pushing a stranger's child's results to them.
+     */
+    public function store(StoreDeviceTokenRequest $request): JsonResponse
+    {
+        $device = DeviceToken::query()->updateOrCreate(
+            ['token' => $request->string('token')->value()],
+            [
+                'user_id' => $request->user()->id,
+                'platform' => $request->string('platform')->value(),
+                'last_used_at' => now(),
+            ],
+        );
+
+        return $this->ok([
+            'id' => $device->id,
+            'platform' => $device->platform,
+        ], 'Device registered.');
+    }
+
+    /**
+     * Stop pushing to this device - what the app calls when the user signs out.
+     *
+     * Scoped to the caller's own devices, so a leaked token cannot be used to
+     * silence somebody else's phone.
+     */
+    public function destroy(Request $request): JsonResponse
+    {
+        $request->validate(['token' => ['required', 'string', 'max:255']]);
+
+        $request->user()->deviceTokens()
+            ->where('token', $request->string('token')->value())
+            ->delete();
+
+        // Not a 404 when it was already gone: unregistering is something the app
+        // does while signing out, and it must not fail on a retry.
+        return $this->ok(null, 'Device removed.');
+    }
+}

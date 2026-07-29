@@ -6,9 +6,13 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Actions\IssueStudentToken;
 use App\Actions\RegisterStudent;
+use App\Actions\ResetPassword;
+use App\Actions\SendPasswordResetCode;
 use App\Http\Controllers\Api\V1\BaseController;
+use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Resources\StudentResource;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -22,11 +26,21 @@ use Illuminate\Support\Facades\Hash;
  * An account logs in; a STUDENT answers questions. Login therefore returns the
  * account with its children and a token already bound to the default student, so
  * the common case - one login, one child - needs no extra step.
+ *
+ * @group Authentication
  */
 final class AuthController extends BaseController
 {
     private const STUDENT_RELATIONS = ['students.grade', 'students.school', 'students.examCategory'];
 
+    /**
+     * Create an account and its first child.
+     *
+     * Registration always creates exactly one student. The token that comes back
+     * is already bound to that child.
+     *
+     * @unauthenticated
+     */
     public function register(RegisterRequest $request, RegisterStudent $register): JsonResponse
     {
         ['user' => $user, 'student' => $student, 'token' => $token] = $register(
@@ -41,6 +55,11 @@ final class AuthController extends BaseController
         ], 'Registration successful.');
     }
 
+    /**
+     * Sign in with an email address or a phone number.
+     *
+     * @unauthenticated
+     */
     public function login(LoginRequest $request, IssueStudentToken $issueToken): JsonResponse
     {
         $user = User::findByLogin($request->string('login')->value());
@@ -67,6 +86,45 @@ final class AuthController extends BaseController
             'user' => new UserResource($user),
             'student' => $student === null ? null : new StudentResource($student),
         ], 'Login successful.');
+    }
+
+    /**
+     * Start a password reset.
+     *
+     * Always the same reply, whether or not the account exists - otherwise this
+     * endpoint becomes a way to test which phone numbers and email addresses are
+     * registered.
+     *
+     * @unauthenticated
+     */
+    public function forgotPassword(ForgotPasswordRequest $request, SendPasswordResetCode $send): JsonResponse
+    {
+        $send($request->string('login')->value());
+
+        return $this->ok(null, 'If that account exists, a reset code is on its way.');
+    }
+
+    /**
+     * Finish a password reset, and hand back a token so the app can carry on.
+     *
+     * @unauthenticated
+     */
+    public function resetPassword(ResetPasswordRequest $request, ResetPassword $reset): JsonResponse
+    {
+        ['user' => $user, 'token' => $token] = $reset(
+            $request->string('email')->value(),
+            $request->string('code')->value(),
+            $request->string('password')->value(),
+        );
+
+        $user->load(self::STUDENT_RELATIONS);
+        $student = $user->defaultStudent();
+
+        return $this->ok([
+            'token' => $token,
+            'user' => new UserResource($user),
+            'student' => $student === null ? null : new StudentResource($student),
+        ], 'Password changed. Every other device has been signed out.');
     }
 
     public function logout(Request $request): JsonResponse

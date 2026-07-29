@@ -19,6 +19,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * The profile screen: level, XP, points, streak and per-subject mastery.
+ *
+ * @group Progress and rewards
  */
 final class ProgressController extends BaseController
 {
