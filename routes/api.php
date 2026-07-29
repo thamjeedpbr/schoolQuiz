@@ -34,6 +34,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
     Route::prefix('catalog')->name('catalog.')->group(function (): void {
         Route::get('grades', [CatalogController::class, 'grades'])->name('grades');
+        Route::get('mediums', [CatalogController::class, 'mediums'])->name('mediums');
         Route::get('exam-categories', [CatalogController::class, 'examCategories'])->name('exam-categories');
         Route::get('subjects', [CatalogController::class, 'subjects'])->name('subjects');
         Route::get('states', [CatalogController::class, 'states'])->name('states');

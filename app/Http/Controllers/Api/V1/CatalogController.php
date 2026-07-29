@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Medium;
 use App\Http\Resources\ExamCategoryResource;
 use App\Http\Resources\GeoResource;
 use App\Http\Resources\GradeResource;
@@ -31,6 +32,26 @@ final class CatalogController extends BaseController
         return $this->ok(GradeResource::collection(
             Grade::query()->active()->orderBy('number')->get(),
         ));
+    }
+
+    /**
+     * The medium options for the registration form - Malayalam or English.
+     *
+     * Each label is written in its own language, so a student reading the dropdown
+     * recognises their medium without already knowing the other one.
+     */
+    public function mediums(): JsonResponse
+    {
+        return $this->ok(
+            array_map(
+                static fn (Medium $medium): array => [
+                    'value' => $medium->value,
+                    'label' => $medium->label(),
+                    'native_label' => $medium->nativeLabel(),
+                ],
+                Medium::cases(),
+            ),
+        );
     }
 
     /** The exam boards - LSS, USS, NMMS, and anything an admin has added. */

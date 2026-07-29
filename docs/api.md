@@ -12,13 +12,14 @@ applies, falling back to `ml`.
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/auth/register` | name, password, grade_id, optional email/phone, optional `school_id` **or** `school_name_other` |
+| POST | `/auth/register` | name, password, grade_id, optional email/phone, optional `school_id` **or** `school_name_other`, optional `medium_preference` (`ml` / `en`, defaults `ml`) |
 | POST | `/auth/login` | email or phone + password → token |
 | POST | `/auth/logout` | revokes the current token |
 | GET | `/auth/me` | current user + profile |
 | POST | `/auth/forgot-password`, `/auth/reset-password` | |
 | GET | `/catalog/grades` | |
 | GET | `/catalog/exam-categories` | LSS / USS / NMMS with the classes that define each |
+| GET | `/catalog/mediums` | Malayalam / English, each labelled in its own language |
 | GET | `/catalog/states` | |
 | GET | `/catalog/districts?state_id=` | |
 | GET | `/catalog/sub-districts?district_id=` | |
