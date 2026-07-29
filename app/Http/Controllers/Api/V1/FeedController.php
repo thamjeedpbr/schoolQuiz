@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Actions\RecordAnswer;
+use App\Actions\ServeQuestions;
+use App\Http\Requests\AnswerRequest;
+use App\Http\Resources\AnsweredQuestionResource;
+use App\Http\Resources\FeedQuestionResource;
+use App\Models\Question;
+use App\Models\UserQuestionState;
+use App\Models\UserSubjectProgress;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class FeedController extends BaseController
+{
+    /**
+     * The next one to three questions. Never contains answers or explanations -
+     * FeedQuestionResource has no such fields.
+     */
+    public function next(Request $request, ServeQuestions $serve): JsonResponse
+    {
+        $questions = $serve(
+            $request->user(),
+            $request->integer('subject_id') ?: null,
+            $request->integer('limit') ?: null,
+        );
+
+        return $this->ok(FeedQuestionResource::collection($questions));
+    }
+
+    /**
+     * Records one answer permanently and returns the verdict, the correct answer
+     * and the explanation - the only response that carries them.
+     */
+    public function answer(AnswerRequest $request, RecordAnswer $record): JsonResponse
+    {
+        $user = $request->user();
+        $question = Question::query()->findOrFail($request->integer('question_id'));
+
+        ['response' => $response, 'correct_answer' => $correctAnswer] = $record(
+            $user,
+            $question,
+            $request->array('answer'),
+            $request->integer('time_taken_ms'),
+        );
+
+        $streak = UserSubjectProgress::query()
+            ->where('user_id', $user->id)
+            ->where('subject_id', $question->subject_id)
+            ->value('streak_correct') ?? 0;
+
+        $nextReviewAt = UserQuestionState::query()
+            ->where('user_id', $user->id)
+            ->where('question_id', $question->id)
+            ->value('next_review_at');
+
+        return $this->ok(
+            new AnsweredQuestionResource(
+                $response,
+                $correctAnswer,
+                $question->explanation,
+                $nextReviewAt?->toIso8601String(),
+                (int) $streak,
+            ),
+            $response->is_correct ? 'Correct!' : 'Not quite - try again later.',
+        );
+    }
+
+    /** How many previously wrong questions are waiting to come back. */
+    public function review(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $due = UserQuestionState::query()
+            ->where('user_id', $user->id)
+            ->where('status', \App\Enums\QuestionStateStatus::Wrong)
+            ->whereNotNull('next_review_at');
+
+        return $this->ok([
+            'due_now' => (clone $due)->where('next_review_at', '<=', now())->count(),
+            'pending' => (clone $due)->where('next_review_at', '>', now())->count(),
+            'next_review_at' => (clone $due)->orderBy('next_review_at')
+                ->value('next_review_at')?->toIso8601String(),
+        ]);
+    }
+}

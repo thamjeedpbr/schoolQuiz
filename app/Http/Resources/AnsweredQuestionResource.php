@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+
+/**
+ * The answer response - the only place a student ever sees the correct answer and
+ * the explanation, and only after they have committed their own answer.
+ *
+ * `scored` tells the app whether this answer counted towards the leaderboards; a
+ * retried question or one past the daily cap still teaches, but earns no points.
+ */
+final class AnsweredQuestionResource extends BaseApiResource
+{
+    /**
+     * @param  array<string, mixed>  $correctAnswer
+     */
+    public function __construct(
+        mixed $resource,
+        private readonly array $correctAnswer,
+        private readonly ?string $explanation,
+        private readonly ?string $nextReviewAt,
+        private readonly int $streak,
+    ) {
+        parent::__construct($resource);
+    }
+
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'question_id' => $this->resource->question_id,
+            'is_correct' => $this->resource->is_correct,
+            'your_answer' => $this->resource->answer,
+            'correct_answer' => $this->correctAnswer,
+            'explanation' => $this->explanation,
+
+            'points_awarded' => $this->resource->points_awarded,
+            'xp_awarded' => $this->resource->xp_awarded,
+            // False when this was a retry, or the daily scoring cap was reached.
+            'scored' => $this->resource->is_scored,
+            'time_taken_ms' => $this->resource->time_taken_ms,
+
+            'streak_correct' => $this->streak,
+            // Set when the question will come back for another try.
+            'next_review_at' => $this->nextReviewAt,
+        ];
+    }
+}

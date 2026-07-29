@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use App\Enums\QuestionType;
+use Illuminate\Http\Request;
+
+/**
+ * A question as the student sees it BEFORE answering.
+ *
+ * There is no is_correct field and no explanation field anywhere in this class.
+ * That is the safeguard: the answer cannot leak through this resource by mistake,
+ * because there is nothing here to leak. Answers arrive only in
+ * AnsweredQuestionResource, after the student has committed.
+ */
+final class FeedQuestionResource extends BaseApiResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->resource->id,
+            'type' => $this->resource->type->value,
+            'difficulty' => $this->resource->difficulty->value,
+            'medium' => $this->resource->medium->value,
+            'body' => $this->resource->body,
+            'image' => $this->media('question'),
+            'grade_id' => $this->resource->grade_id,
+            'subject_id' => $this->resource->subject_id,
+            'points' => $this->resource->pointsValue(),
+
+            'options' => $this->resource->type->usesOptions()
+                ? $this->resource->options->map(fn ($option): array => [
+                    'id' => $option->id,
+                    'body' => $option->body,
+                ])->values()
+                : [],
+
+            // Only the parts of the payload a student needs to answer - never the
+            // accepted answers for a fill-in-the-blank.
+            'payload' => $this->studentPayload(),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function studentPayload(): ?array
+    {
+        $payload = $this->resource->payload;
+
+        if (! is_array($payload)) {
+            return null;
+        }
+
+        return match ($this->resource->type) {
+            // Both columns, but the right side shuffled - the student builds the mapping.
+            QuestionType::Match => [
+                'left' => array_map(static fn (array $p): string => $p['left'], $payload['pairs'] ?? []),
+                'right' => $this->shuffledRight($payload['pairs'] ?? []),
+            ],
+            // Positions only. The accepted answers stay on the server.
+            QuestionType::FillBlank => [
+                'blanks' => array_map(
+                    static fn (array $b): array => ['position' => $b['position'] ?? 0],
+                    $payload['blanks'] ?? [],
+                ),
+            ],
+            QuestionType::ImageIdentify => ['hint' => $payload['hint'] ?? null],
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<int, array<string, string>>  $pairs
+     * @return list<array{index: int, body: string}>
+     */
+    private function shuffledRight(array $pairs): array
+    {
+        $right = [];
+
+        foreach ($pairs as $index => $pair) {
+            $right[] = ['index' => (int) $index, 'body' => $pair['right']];
+        }
+
+        shuffle($right);
+
+        return $right;
+    }
+}

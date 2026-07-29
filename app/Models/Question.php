@@ -76,6 +76,23 @@ final class Question extends BaseModel
         return $this->options()->where('is_correct', true);
     }
 
+    /**
+     * Every student's state for this question - the relation the feed anti-joins
+     * against to exclude retired and reserved questions.
+     *
+     * @return HasMany<UserQuestionState, $this>
+     */
+    public function userStates(): HasMany
+    {
+        return $this->hasMany(UserQuestionState::class);
+    }
+
+    /** @return HasMany<QuestionResponse, $this> */
+    public function responses(): HasMany
+    {
+        return $this->hasMany(QuestionResponse::class);
+    }
+
     /** @return BelongsTo<Grade, $this> */
     public function grade(): BelongsTo
     {

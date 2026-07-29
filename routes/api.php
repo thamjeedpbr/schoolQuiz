@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\Admin\QuestionController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\PingController;
 use Illuminate\Support\Facades\Route;
 
@@ -61,7 +62,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     |----------------------------------------------------------------------
     */
     Route::middleware(['auth:sanctum', 'role:student'])->group(function (): void {
-        // M3: feed + answers    M4: progress + rewards    M5: leaderboards
+        Route::get('feed/next', [FeedController::class, 'next'])->name('feed.next');
+        Route::post('answers', [FeedController::class, 'answer'])->name('answers.store');
+        Route::get('me/review', [FeedController::class, 'review'])->name('me.review');
+
+        // M4: progress + rewards    M5: leaderboards
     });
 
     /*

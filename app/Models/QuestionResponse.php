@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\Difficulty;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * The permanent record of one answer: which question, exactly what the student
+ * submitted, whether it was right, how long it took and what it scored.
+ *
+ * Append-only. Nothing edits or deletes these rows - every leaderboard, report and
+ * mastery figure in the system is ultimately derived from them, so they are the
+ * audit trail as well as the data source.
+ *
+ * @property array<string, mixed> $answer
+ * @property Difficulty $difficulty
+ */
+final class QuestionResponse extends BaseModel
+{
+    protected $fillable = [
+        'user_id', 'question_id', 'grade_id', 'subject_id', 'topic_id', 'difficulty',
+        'answer', 'is_correct', 'points_awarded', 'xp_awarded', 'time_taken_ms',
+        'is_first_attempt', 'is_scored',
+        'user_grade_id', 'exam_category_id', 'school_id',
+        'sub_district_id', 'district_id', 'state_id',
+        'answered_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'difficulty' => Difficulty::class,
+            'answer' => 'array',
+            'is_correct' => 'boolean',
+            'is_first_attempt' => 'boolean',
+            'is_scored' => 'boolean',
+            'points_awarded' => 'integer',
+            'xp_awarded' => 'integer',
+            'time_taken_ms' => 'integer',
+            'answered_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<Question, $this> */
+    public function question(): BelongsTo
+    {
+        return $this->belongsTo(Question::class);
+    }
+}

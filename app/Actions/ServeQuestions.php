@@ -1,0 +1,223 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions;
+
+use App\Enums\Difficulty;
+use App\Enums\QuestionStateStatus;
+use App\Exceptions\NoQuestionsAvailableException;
+use App\Models\Grade;
+use App\Models\Question;
+use App\Models\User;
+use App\Models\UserQuestionState;
+use App\Models\UserSubjectProgress;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Picks the next one to three questions for a student.
+ *
+ * The rules, in order of priority:
+ *   - only active questions, only the student's medium, only classes <= theirs
+ *   - never a question they have already answered correctly
+ *   - questions they got wrong come back once their review time has passed
+ *   - the rest come from their current difficulty band, easy -> hard
+ */
+final class ServeQuestions
+{
+    /** @return Collection<int, Question> */
+    public function __invoke(User $user, ?int $subjectId = null, ?int $limit = null): Collection
+    {
+        $limit = min($limit ?? (int) config('quiz.feed.default_limit'), (int) config('quiz.feed.max_limit'));
+
+        $reviews = $this->dueReviews($user, $subjectId, $this->reviewSlots($limit));
+        $fresh = $this->fresh($user, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all());
+
+        $questions = $reviews->merge($fresh);
+
+        if ($questions->isEmpty()) {
+            throw new NoQuestionsAvailableException($this->nextReviewAt($user, $subjectId));
+        }
+
+        $this->reserve($user, $questions);
+
+        // Easy first, whatever mix of review and fresh questions came back.
+        return $questions
+            ->sortBy(static fn (Question $q): int => $q->difficulty->level())
+            ->values();
+    }
+
+    /** How many of this batch may be questions the student previously got wrong. */
+    private function reviewSlots(int $limit): int
+    {
+        return max(1, (int) floor($limit * (float) config('quiz.feed.review_ratio')));
+    }
+
+    /**
+     * Questions answered wrongly whose review time has arrived, oldest due first.
+     *
+     * @return Collection<int, Question>
+     */
+    private function dueReviews(User $user, ?int $subjectId, int $limit): Collection
+    {
+        if ($limit < 1) {
+            return new Collection;
+        }
+
+        $dueIds = UserQuestionState::query()
+            ->where('user_id', $user->id)
+            ->where('status', QuestionStateStatus::Wrong)
+            ->whereNotNull('next_review_at')
+            ->where('next_review_at', '<=', now())
+            ->orderBy('next_review_at')
+            ->limit($limit * 3)          // over-fetch: some may fail the pool filters
+            ->pluck('question_id');
+
+        if ($dueIds->isEmpty()) {
+            return new Collection;
+        }
+
+        return $this->pool($user, $subjectId)
+            ->whereIn('questions.id', $dueIds)
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Unseen questions from the student's current band, walking up the ladder when
+     * a band is exhausted so the feed does not dead-end while content remains.
+     *
+     * @param  list<int>  $exclude
+     * @return Collection<int, Question>
+     */
+    private function fresh(User $user, ?int $subjectId, int $limit, array $exclude): Collection
+    {
+        if ($limit < 1) {
+            return new Collection;
+        }
+
+        $bands = $this->bandLadder($user, $subjectId);
+        $picked = new Collection;
+
+        foreach ($bands as $band) {
+            $remaining = $limit - $picked->count();
+
+            if ($remaining < 1) {
+                break;
+            }
+
+            $picked = $picked->merge(
+                $this->pool($user, $subjectId)
+                    ->whereDoesntHave('userStates', fn (Builder $q) => $q->where('user_id', $user->id))
+                    ->whereNotIn('questions.id', [...$exclude, ...$picked->pluck('id')->all()])
+                    ->where('difficulty', $band)
+                    ->inRandomOrder()
+                    ->limit($remaining)
+                    ->get()
+            );
+        }
+
+        return $picked;
+    }
+
+    /**
+     * The student's band first, then harder ones, then easier - so a student who
+     * has cleared everything at their level keeps going rather than being told the
+     * subject is finished.
+     *
+     * @return list<Difficulty>
+     */
+    private function bandLadder(User $user, ?int $subjectId): array
+    {
+        $current = $subjectId === null
+            ? Difficulty::Easy
+            : UserSubjectProgress::query()
+                ->where('user_id', $user->id)
+                ->where('subject_id', $subjectId)
+                ->value('current_difficulty') ?? Difficulty::Easy;
+
+        $current = $current instanceof Difficulty ? $current : Difficulty::from((string) $current);
+
+        $ladder = [$current];
+
+        for ($band = $current->next(); $band !== null; $band = $band->next()) {
+            $ladder[] = $band;
+        }
+
+        for ($band = $current->previous(); $band !== null; $band = $band->previous()) {
+            $ladder[] = $band;
+        }
+
+        return $ladder;
+    }
+
+    /**
+     * Everything a student of this class and medium is eligible for, before the
+     * seen/unseen filtering.
+     *
+     * @return Builder<Question>
+     */
+    private function pool(User $user, ?int $subjectId): Builder
+    {
+        $gradeIds = Grade::query()
+            ->active()
+            ->where('number', '<=', $user->grade_id === null ? 0 : $user->grade->number)
+            ->pluck('id');
+
+        return Question::query()
+            ->with('options')
+            ->servable()
+            ->where('medium', $user->medium_preference)
+            ->whereIn('grade_id', $gradeIds)
+            ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
+            // Never re-serve anything already retired for this student, including
+            // the other-medium twin of a question they answered.
+            ->whereDoesntHave('userStates', fn (Builder $q) => $q
+                ->where('user_id', $user->id)
+                ->where('status', QuestionStateStatus::Correct))
+            // Nor anything currently reserved and still inside its grace window.
+            ->whereDoesntHave('userStates', fn (Builder $q) => $q
+                ->where('user_id', $user->id)
+                ->where('status', QuestionStateStatus::Served)
+                ->where('served_at', '>', now()->subMinutes((int) config('quiz.feed.serve_grace_minutes'))));
+    }
+
+    /**
+     * Marks each question as handed out, so two concurrent requests cannot be given
+     * the same question. ReleaseStaleServes returns abandoned ones to the pool.
+     *
+     * @param  Collection<int, Question>  $questions
+     */
+    private function reserve(User $user, Collection $questions): void
+    {
+        $now = now();
+
+        DB::transaction(function () use ($user, $questions, $now): void {
+            foreach ($questions as $question) {
+                UserQuestionState::query()->updateOrCreate(
+                    ['user_id' => $user->id, 'question_id' => $question->id],
+                    ['status' => QuestionStateStatus::Served, 'served_at' => $now],
+                );
+            }
+
+            Question::query()->whereIn('id', $questions->pluck('id'))->increment('served_count');
+        });
+    }
+
+    /** When the student's next review falls due, for the empty-pool message. */
+    private function nextReviewAt(User $user, ?int $subjectId): ?string
+    {
+        return UserQuestionState::query()
+            ->where('user_id', $user->id)
+            ->where('status', QuestionStateStatus::Wrong)
+            ->whereNotNull('next_review_at')
+            ->when($subjectId !== null, fn (Builder $q) => $q->whereHas(
+                'question',
+                fn (Builder $inner) => $inner->where('subject_id', $subjectId),
+            ))
+            ->orderBy('next_review_at')
+            ->value('next_review_at')?->toIso8601String();
+    }
+}
