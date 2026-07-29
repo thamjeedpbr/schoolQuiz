@@ -119,7 +119,11 @@ POST /api/v1/answers   { question_id, answer, time_taken_ms }
 
 `ValidAnswerFormat` validates the shape per type before the grader ever runs.
 
-## Difficulty progression — `Actions\AdvanceDifficulty`
+## Difficulty progression — `Actions\UpdateProgress`
+
+Promotion is not a separate step: it happens inside the same action that records
+progress for an answer, because a band change is a consequence of the answer and must
+land in the same transaction.
 
 Tracked per (student, subject) in `student_subject_progress` using a rolling window
 (`band_answered`, `band_correct`):

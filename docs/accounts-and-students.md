@@ -28,7 +28,11 @@ because there is nothing to tamper with.
 | Token | Can do |
 |---|---|
 | student-scoped | everything: feed, answers, progress, rewards, leaderboards |
-| account-level | list students, add one, switch to one. Anything else returns `NO_STUDENT_SELECTED` |
+| account-level | list students, add one, switch to one; register a device and read the inbox. Anything that acts *for a child* returns `NO_STUDENT_SELECTED` |
+
+Devices and the inbox sit on the account side deliberately: a device is shared by the
+whole family, and a notification is delivered to the person holding the phone. Which
+child a notification concerns is in its payload.
 
 Login returns a token **already bound to the default student**, so the common case —
 one login, one child — needs no extra round trip.

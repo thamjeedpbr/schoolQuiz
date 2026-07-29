@@ -34,7 +34,7 @@ endpoints:
         name: scope
         description: ''
         required: false
-        example: overall
+        example: sub_district
         type: string
         enumValues:
           - overall
@@ -107,7 +107,7 @@ endpoints:
         nullable: true
         deprecated: false
     cleanBodyParameters:
-      scope: overall
+      scope: sub_district
       period: all_time
       scope_id: 16
       subject_id: 16
@@ -169,7 +169,7 @@ endpoints:
         name: period
         description: ''
         required: false
-        example: monthly
+        example: weekly
         type: string
         enumValues:
           - daily
@@ -226,7 +226,7 @@ endpoints:
         deprecated: false
     cleanBodyParameters:
       scope: overall
-      period: monthly
+      period: weekly
       period_key: bngz
       scope_id: 16
       subject_id: 16
@@ -272,7 +272,7 @@ endpoints:
         name: period
         description: ''
         required: false
-        example: daily
+        example: all_time
         type: string
         enumValues:
           - daily
@@ -306,7 +306,7 @@ endpoints:
         nullable: true
         deprecated: false
     cleanBodyParameters:
-      period: daily
+      period: all_time
       subject_id: 16
       exam_category_id: 16
     fileParameters: []

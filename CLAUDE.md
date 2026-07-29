@@ -76,7 +76,8 @@ questions from classes 1–6.
    score or elapsed time as truth.
 4. **A correct answer scores on any attempt, but the value decays**
    (`config('quiz.scoring.attempt_decay')`, recorded as
-   `question_responses.attempt_number`). Every multiplier must stay **below 1.0** — that
+   `question_responses.attempt_number`). The first attempt is worth 1.0; **every
+   multiplier after it must stay strictly below the one before, and below 1.0** — that
    is what makes deliberately answering wrong a losing move, and it is the only thing
    keeping the leaderboards honest now that retries score. `min_points` guarantees a
    correct answer is never worth nothing.

@@ -42,7 +42,8 @@ Three shapes, and only three — the app developers write one parser:
 | `AuthorizationException` | 403 | `FORBIDDEN` |
 | `ModelNotFoundException`, `NotFoundHttpException` | 404 | `NOT_FOUND` |
 | `MethodNotAllowedHttpException` | 405 | `METHOD_NOT_ALLOWED` |
-| `ThrottleRequestsException` | 429 | `TOO_MANY_REQUESTS` |
+| `InvalidQuery` (spatie/laravel-query-builder) | 400 | `INVALID_QUERY` |
+| `TooManyRequestsHttpException` (and its `ThrottleRequestsException` subclass) | 429 | `TOO_MANY_REQUESTS` |
 | anything else | 500 | `SERVER_ERROR` (logged; internals hidden in production) |
 
 Business failures extend `App\Exceptions\DomainException` and carry their own code and
@@ -60,7 +61,7 @@ Every resource extends it. Shared helpers, written once:
 | `tr($field)` | translatable JSON → single string for the request locale |
 | `whenAdmin($field)` | raw `{"ml":…,"en":…}` on admin routes, resolved string elsewhere |
 | `date($field)` | one ISO-8601 UTC format across the whole API |
-| `media($collection)` | MediaLibrary URL, null-safe. **Not wired to `Question` yet** (M6) |
+| `media($collection)` | MediaLibrary URL, null-safe — one picture per question, collection `Question::IMAGE` |
 
 **The safety-critical trio.** Answer leakage is prevented structurally — the feed resource
 simply has no answer fields, so it cannot leak them by accident:

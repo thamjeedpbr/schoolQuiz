@@ -32,7 +32,9 @@ it took. `attempt_number` on `question_responses` records which try it was.
 **The decay is what keeps the leaderboards honest.** Because a retry is always worth less
 than getting it right first time, a student who deliberately answers wrong can only lose
 points — there is no farming strategy to close off. That is why the rule can be generous
-without being exploitable, and why the multipliers must stay below 1.0.
+without being exploitable, and why **every multiplier after the first must stay strictly
+below the one before it**. The first attempt is 1.0 by definition; if any later value
+reached 1.0 the safeguard would be gone.
 
 Alongside it:
 
@@ -87,7 +89,7 @@ remembers the high-water mark.
 
 `badge_student` carries `progress` as well as `earned_at`, so `GET /me/badges` returns the
 whole set with "72 / 100" progress on the ones still to come, not just what has been
-earned. Unique `(user_id, badge_id)` makes awarding idempotent, and a badge is announced
+earned. Unique `(student_id, badge_id)` makes awarding idempotent, and a badge is announced
 in `badges_earned` on exactly one answer — the one that earned it.
 
 Adding an achievement is a row, not a deploy.
@@ -133,7 +135,7 @@ just moved. A new reward mechanic belongs here — never as a branch inside a co
 'scoring' => [
     'points' => ['easy' => 5, 'medium' => 10, 'hard' => 15],
     'wrong_points' => 0,
-    'attempt_decay' => [1.0, 0.6, 0.4, 0.25],  // keep every value below 1.0
+    'attempt_decay' => [1.0, 0.6, 0.4, 0.25],  // first is 1.0; keep the rest descending
     'min_points' => 1,                          // a correct answer is never worth nothing
     'speed_bonus' => ['enabled' => true, 'within_ms' => 8000, 'bonus' => 2],
     'daily_cap' => 300,                         // scored answers per student per day

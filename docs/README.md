@@ -25,8 +25,9 @@ this repo** at `/admin` — server-rendered, session auth, no SPA.
 ## The core idea in one paragraph
 
 There are **no quizzes**. Admins fill a question bank tagged by class, subject, difficulty
-and type. A student in grade *N* is served questions drawn from **all grades ≤ N**, one to
-three at a time, randomised within their current difficulty band and ordered easy → hard.
+and type. A student in class *N* is served questions drawn from **all classes ≤ N**, **one at a
+time** — answer it, see the result, ask for the next — drawn from their current
+difficulty band, randomised within it and ordered easy → hard.
 Each answer gets immediate correct/wrong feedback. Correct questions are **retired** for
 that student forever; wrong ones **come back** on a spaced ladder until answered
 correctly. Every answer feeds points, XP, badges and rankings across seven scopes
@@ -55,4 +56,6 @@ Override with `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` in `.env`, and
 
 Served by Herd at `http://schoolquiz.test`; `php artisan serve` works too.
 
-The endpoint reference is [api.md](api.md) - generated API docs are an M6 task.
+The hand-written endpoint overview is [api.md](api.md). The exhaustive reference is
+generated from the routes themselves into `public/docs` (browsable page, OpenAPI 3
+spec, Postman collection) and committed - `php artisan scribe:generate` rebuilds it.

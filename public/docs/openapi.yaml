@@ -351,7 +351,7 @@ paths:
                 gender:
                   type: string
                   description: ''
-                  example: other
+                  example: male
                   enum:
                     - male
                     - female
@@ -491,8 +491,8 @@ paths:
         - Catalogue
   /api/v1/feed/next:
     get:
-      summary: "The next one to three questions. Never contains answers or explanations -\nFeedQuestionResource has no such fields."
-      operationId: theNextOneToThreeQuestionsNeverContainsAnswersOrExplanationsFeedQuestionResourceHasNoSuchFields
+      summary: "The next question. One at a time - the student answers, sees the result, then\ncalls this again. Never contains answers or explanations -\nFeedQuestionResource has no such fields."
+      operationId: theNextQuestionOneAtATimeTheStudentAnswersSeesTheResultThenCallsThisAgainNeverContainsAnswersOrExplanationsFeedQuestionResourceHasNoSuchFields
       description: ''
       parameters: []
       responses: {}
@@ -568,7 +568,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: all_time
+                  example: monthly
                   enum:
                     - daily
                     - weekly
@@ -622,7 +622,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: overall
+                  example: sub_district
                   enum:
                     - overall
                     - grade
@@ -693,7 +693,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: monthly
+                  example: weekly
                   enum:
                     - daily
                     - weekly
@@ -740,7 +740,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: daily
+                  example: all_time
                   enum:
                     - daily
                     - weekly
@@ -781,7 +781,7 @@ paths:
                 platform:
                   type: string
                   description: ''
-                  example: android
+                  example: web
                   enum:
                     - android
                     - ios
@@ -834,7 +834,7 @@ paths:
                 unread:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
                   nullable: true
   /api/v1/notifications/unread-count:
     get:

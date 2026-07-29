@@ -32,7 +32,8 @@ use Illuminate\Http\Request;
 final class FeedController extends BaseController
 {
     /**
-     * The next one to three questions. Never contains answers or explanations -
+     * The next question. One at a time - the student answers, sees the result, then
+     * calls this again. Never contains answers or explanations -
      * FeedQuestionResource has no such fields.
      */
     public function next(Request $request, ServeQuestions $serve): JsonResponse

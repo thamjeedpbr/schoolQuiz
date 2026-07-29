@@ -327,7 +327,7 @@ endpoints:
         name: gender
         description: ''
         required: false
-        example: other
+        example: male
         type: string
         enumValues:
           - male
@@ -344,7 +344,7 @@ endpoints:
       exam_category_id: 16
       medium_preference: en
       dob: '2022-08-22'
-      gender: other
+      gender: male
     fileParameters: []
     responses: []
     responseFields: []

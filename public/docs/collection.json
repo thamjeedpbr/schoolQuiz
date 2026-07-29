@@ -10,7 +10,7 @@
     ],
     "info": {
         "name": "School Quiz API Documentation",
-        "_postman_id": "06bbaf8a-fb93-462f-909a-6ce167300bce",
+        "_postman_id": "8533acf0-91a1-494a-9862-8de335b6217a",
         "description": "The student API for the School Quiz app - one question bank, a continuous feed, and rankings across seven scopes.",
         "schema": "https:\/\/schema.getpostman.com\/json\/collection\/v2.1.0\/collection.json"
     },
@@ -315,7 +315,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"en\",\"dob\":\"2022-08-22\",\"gender\":\"other\"}"
+                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"en\",\"dob\":\"2022-08-22\",\"gender\":\"male\"}"
                         },
                         "description": ""
                     },
@@ -654,7 +654,7 @@
             "description": "",
             "item": [
                 {
-                    "name": "The next one to three questions. Never contains answers or explanations -\nFeedQuestionResource has no such fields.",
+                    "name": "The next question. One at a time - the student answers, sees the result, then\ncalls this again. Never contains answers or explanations -\nFeedQuestionResource has no such fields.",
                     "request": {
                         "url": {
                             "host": "{{baseUrl}}",
@@ -784,7 +784,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"all_time\"}"
+                            "raw": "{\"period\":\"monthly\"}"
                         },
                         "description": ""
                     },
@@ -893,7 +893,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"overall\",\"period\":\"all_time\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
+                            "raw": "{\"scope\":\"sub_district\",\"period\":\"all_time\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
                         },
                         "description": "The scope id defaults to the caller's own school, district and so on, so the\napp can ask for \"my school this month\" without knowing any ids."
                     },
@@ -921,7 +921,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"overall\",\"period\":\"monthly\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"scope\":\"overall\",\"period\":\"weekly\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },
@@ -949,7 +949,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"daily\",\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"period\":\"all_time\",\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },
@@ -983,7 +983,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"token\":\"b\",\"platform\":\"android\"}"
+                            "raw": "{\"token\":\"b\",\"platform\":\"web\"}"
                         },
                         "description": "Idempotent by token. The app calls this on every launch, and a phone that\nchanges hands has to move to whoever is signed in now rather than keep\npushing a stranger's child's results to them."
                     },
@@ -1039,7 +1039,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"student_id\":16,\"unread\":false}"
+                            "raw": "{\"student_id\":16,\"unread\":true}"
                         },
                         "description": ""
                     },

@@ -26,17 +26,20 @@ belongs in an Action.
 
 ```
 app/
-  Actions/            ServeQuestions, RecordAnswer, AwardPoints, AwardXp, UpdateStreak,
-                      UpdateSubjectProgress, AdvanceDifficulty, ScheduleReview,
-                      EvaluateBadges, ClaimDailyReward, RollupDailyStats
+  Actions/            ServeQuestions, RecordAnswer, UpdateProgress, UpdateStreak,
+                      ScheduleReview, RecalculateLevel, EvaluateBadges,
+                      ClaimDailyReward, RollupDailyStats, SaveQuestion,
+                      RegisterStudent, IssueStudentToken,
+                      SendPasswordResetCode, ResetPassword
   Services/
     Feed/             selection strategy + fallback ladder
     Grading/          Grader contract + one grader per question type
-    Ranking/          LeaderboardBuilder, TopperArchiver
+    Ranking/          LeaderboardBuilder
     Scoring/          PointsCalculator
     Reports/          report query objects
+    Import/           SchoolImporter, QuestionImporter
   Enums/              QuestionType, Difficulty, ContentStatus, QuestionStateStatus,
-                      RankScope, RankPeriod, RewardType, SchoolCategory, SchoolManagement
+                      RankScope, RankPeriod, RewardType, Medium, UserStatus
   Models/             + Models/Concerns/ (shared traits)
   Http/
     Controllers/Api/V1/         public + student endpoints

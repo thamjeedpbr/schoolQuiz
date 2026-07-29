@@ -59,7 +59,7 @@ district, in one pass rather than one query per school:
 ```sql
 INSERT INTO leaderboard_entries (…)
 SELECT :scope, :scope_id, :subject_id, :grade_id, :period, :period_key,
-       user_id, SUM(points), SUM(answered), SUM(correct),
+       student_id, SUM(points), SUM(answered), SUM(correct),
        ROUND(SUM(correct) / NULLIF(SUM(answered),0) * 100, 2) AS accuracy,
        RANK() OVER (ORDER BY SUM(points) DESC, accuracy DESC, MIN(stat_date) ASC),
        NOW()
@@ -67,7 +67,7 @@ FROM daily_student_stats
 WHERE stat_date BETWEEN :from AND :to
   AND subject_id = :subject_id
   AND (:scope_column = :scope_id OR :scope = 'overall')
-GROUP BY user_id
+GROUP BY student_id
 ON DUPLICATE KEY UPDATE …
 ```
 

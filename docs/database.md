@@ -64,9 +64,11 @@ Index `(district_id, is_active)`
 Indexes: unique `code` · `(district_id)` · `(sub_district_id)` ·
 FULLTEXT `(name_en, name_ml)` for the dropdown search · `(is_active, district_id)`
 
-The master list is thousands of rows and arrives as a spreadsheet. A `schools:import`
-command is planned for M6 and **does not exist yet** — until then schools are added
-through the admin panel.
+The master list is thousands of rows and arrives as a spreadsheet:
+`php artisan schools:import file.xlsx`. Header names are matched loosely, districts
+resolve by name or code, and a bad row is reported by line number and skipped rather
+than aborting the file. Re-importing a corrected sheet updates rather than duplicates.
+Individual schools can also be added through the admin panel.
 
 ---
 
@@ -85,6 +87,7 @@ about learning belongs to the student. See
 | `password` | varchar(255) | |
 | `status` | enum | `active, suspended, deleted` |
 | `last_active_at` | timestamp | nullable |
+| `email_verified_at`, `remember_token` | | Laravel's own, unused so far |
 
 Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
 `super_admin`. Administrators are accounts with no students.
@@ -260,7 +263,7 @@ options with exactly one correct.
 ### `student_question_states` — the repeat rule
 | Column | Type | Notes |
 |---|---|---|
-| `user_id` | FK | cascade |
+| `student_id` | FK | cascade |
 | `question_id` | FK | cascade |
 | `status` | enum | `served, correct, wrong` |
 | `attempts`, `wrong_attempts` | unsigned smallint | |
@@ -283,8 +286,9 @@ Indexes: **unique `(student_id, question_id)`** (the exclusion anti-join) ·
 | `points_awarded`, `xp_awarded` | unsigned smallint | |
 | `time_taken_ms` | unsigned int | server-clamped |
 | `is_first_attempt` | boolean | |
-| `is_scored` | boolean | **only first attempts score** |
-| `school_id`, `sub_district_id`, `district_id`, `state_id`, `student_grade_id` | FK nullable | **snapshot at answer time** |
+| `attempt_number` | unsigned smallint | 1 for the first try, 2 for the second… — what the decay multiplier is applied to |
+| `is_scored` | boolean | the answer counted toward the **daily cap**. A correct answer scores on any attempt; see below |
+| `school_id`, `sub_district_id`, `district_id`, `state_id`, `student_grade_id`, `exam_category_id` | FK nullable | **snapshot at answer time** |
 | `answered_at` | timestamp | |
 
 Indexes `(student_id, answered_at)` · `(answered_at)` · `(question_id)` ·
@@ -293,6 +297,13 @@ Indexes `(student_id, answered_at)` · `(answered_at)` · `(question_id)` ·
 The geo/grade snapshot is why historical rankings stay correct when a student changes
 school or moves up a class.
 
+`is_scored` is **not** "first attempt only" — that rule is gone. A correct answer earns
+points on any attempt, worth less each time
+(`config('quiz.scoring.attempt_decay')`, indexed by `attempt_number`). Every multiplier
+after the first stays below it, which is what removes any incentive to miss on purpose. `is_scored`
+is false only once the student has hit the daily scored-answer cap: the answer still
+records and still moves progress, it simply stops paying.
+
 ### `student_subject_progress`
 `student_id` FK · `subject_id` FK · `current_difficulty` enum · `answered`, `correct`,
 `wrong` · `accuracy` decimal(5,2) · `mastery` decimal(5,2) · `streak_correct` ·
@@ -300,7 +311,8 @@ school or moves up a class.
 **Unique `(student_id, subject_id)`**
 
 ### `student_topic_progress`
-Same shape keyed `(user_id, topic_id)` — powers weak/strong topic analysis.
+Same shape as `student_subject_progress` — `answered`, `correct`, `wrong`, `accuracy`,
+`last_activity_at` — keyed on the topic. Powers weak/strong topic analysis.
 Unique `(student_id, topic_id)`.
 
 ---
@@ -317,7 +329,8 @@ Unique `(student_id, topic_id)`.
 
 ### `badges`
 `code` varchar(50) unique · `name` **json¹** · `description` **json¹** · `icon` ·
-`criteria` json (e.g. `{"type":"correct_streak","value":25}`) · `is_active`
+`criteria` json (e.g. `{"type":"correct_streak","value":25}`) · `order` smallint ·
+`is_active`
 
 ### `badge_student`
 `student_id` FK · `badge_id` FK · `progress` unsigned int · `earned_at` nullable.
@@ -325,8 +338,9 @@ Unique `(student_id, badge_id)` — makes awarding idempotent. `progress` is sto
 the badge is earned, so the app can show "72 / 100".
 
 ### `rewards`
-`type` enum(`daily_login`,`weekly`,`milestone`) · `day_index` tinyint nullable ·
-`payload` json (`{"xp":50,"coins":10,"badge_code":null}`) · `is_active`
+`name` **json¹** · `type` enum(`daily_login`,`weekly`,`milestone`) · `day_index`
+tinyint nullable · `payload` json (`{"xp":50,"coins":10,"badge_code":null}`) ·
+`is_active`
 
 ### `reward_claims`
 `student_id` FK · `reward_id` FK · `claimed_for_date` date · `payload` json.

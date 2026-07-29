@@ -3,8 +3,9 @@
 Base path `/api/v1`. All responses use the envelope described in
 [conventions.md](conventions.md).
 
-> **This page is the endpoint reference.** Generated OpenAPI docs are an M6 task and
-> are not wired up yet — see *Not built yet* at the foot of this page.
+> **This page is the overview.** The exhaustive reference — including every request
+> field — is generated from the routes into `public/docs`; see *Generated reference*
+> near the foot of this page.
 
 Auth is **Sanctum bearer tokens**: `Authorization: Bearer <token>`.
 

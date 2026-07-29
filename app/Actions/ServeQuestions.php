@@ -17,7 +17,10 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Picks the next one to three questions for a student.
+ * Picks the next question for a student.
+ *
+ * One at a time by default (config('quiz.feed.default_limit')); the batching is still
+ * here because the limit is configuration, not a rewrite.
  *
  * The rules, in order of priority:
  *   - only active questions, only the student's medium, only classes <= theirs

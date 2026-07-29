@@ -158,7 +158,8 @@ thousands of rows.</a>
                 </li>
                                     <ul id="tocify-subheader-the-feed" class="tocify-subheader">
                                                     <li class="tocify-item level-2" data-unique="the-feed-GETapi-v1-feed-next">
-                                <a href="#the-feed-GETapi-v1-feed-next">The next one to three questions. Never contains answers or explanations -
+                                <a href="#the-feed-GETapi-v1-feed-next">The next question. One at a time - the student answers, sees the result, then
+calls this again. Never contains answers or explanations -
 FeedQuestionResource has no such fields.</a>
                             </li>
                                                                                 <li class="tocify-item level-2" data-unique="the-feed-POSTapi-v1-answers">
@@ -1829,7 +1830,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"exam_category_id\": 16,
     \"medium_preference\": \"en\",
     \"dob\": \"2022-08-22\",
-    \"gender\": \"other\"
+    \"gender\": \"male\"
 }"
 </code></pre></div>
 
@@ -1853,7 +1854,7 @@ let body = {
     "exam_category_id": 16,
     "medium_preference": "en",
     "dob": "2022-08-22",
-    "gender": "other"
+    "gender": "male"
 };
 
 fetch(url, {
@@ -2056,10 +2057,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="PATCHapi-v1-students--id-"
-               value="other"
+               value="male"
                data-component="body">
     <br>
-<p>Example: <code>other</code></p>
+<p>Example: <code>male</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -3402,7 +3403,8 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
     
 
-                                <h2 id="the-feed-GETapi-v1-feed-next">The next one to three questions. Never contains answers or explanations -
+                                <h2 id="the-feed-GETapi-v1-feed-next">The next question. One at a time - the student answers, sees the result, then
+calls this again. Never contains answers or explanations -
 FeedQuestionResource has no such fields.</h2>
 
 <p>
@@ -3981,7 +3983,7 @@ rollup table, this switches to that without changing the response shape.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"all_time\"
+    \"period\": \"monthly\"
 }"
 </code></pre></div>
 
@@ -3998,7 +4000,7 @@ const headers = {
 };
 
 let body = {
-    "period": "all_time"
+    "period": "monthly"
 };
 
 fetch(url, {
@@ -4102,10 +4104,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-stats"
-               value="all_time"
+               value="monthly"
                data-component="body">
     <br>
-<p>Example: <code>all_time</code></p>
+<p>Example: <code>monthly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4515,7 +4517,7 @@ app can ask for "my school this month" without knowing any ids.</p>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"overall\",
+    \"scope\": \"sub_district\",
     \"period\": \"all_time\",
     \"scope_id\": 16,
     \"subject_id\": 16,
@@ -4537,7 +4539,7 @@ const headers = {
 };
 
 let body = {
-    "scope": "overall",
+    "scope": "sub_district",
     "period": "all_time",
     "scope_id": 16,
     "subject_id": 16,
@@ -4646,10 +4648,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-leaderboards"
-               value="overall"
+               value="sub_district"
                data-component="body">
     <br>
-<p>Example: <code>overall</code></p>
+<p>Example: <code>sub_district</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4737,7 +4739,7 @@ Must be one of:
     --header "Accept: application/json" \
     --data "{
     \"scope\": \"overall\",
-    \"period\": \"monthly\",
+    \"period\": \"weekly\",
     \"period_key\": \"bngz\",
     \"scope_id\": 16,
     \"subject_id\": 16,
@@ -4759,7 +4761,7 @@ const headers = {
 
 let body = {
     "scope": "overall",
-    "period": "monthly",
+    "period": "weekly",
     "period_key": "bngz",
     "scope_id": 16,
     "subject_id": 16,
@@ -4881,10 +4883,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-toppers"
-               value="monthly"
+               value="weekly"
                data-component="body">
     <br>
-<p>Example: <code>monthly</code></p>
+<p>Example: <code>weekly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4958,7 +4960,7 @@ profile screen is one request rather than six.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"daily\",
+    \"period\": \"all_time\",
     \"subject_id\": 16,
     \"exam_category_id\": 16
 }"
@@ -4977,7 +4979,7 @@ const headers = {
 };
 
 let body = {
-    "period": "daily",
+    "period": "all_time",
     "subject_id": 16,
     "exam_category_id": 16
 };
@@ -5083,10 +5085,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-rank"
-               value="daily"
+               value="all_time"
                data-component="body">
     <br>
-<p>Example: <code>daily</code></p>
+<p>Example: <code>all_time</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -5142,7 +5144,7 @@ pushing a stranger's child's results to them.</p>
     --header "Accept: application/json" \
     --data "{
     \"token\": \"b\",
-    \"platform\": \"android\"
+    \"platform\": \"web\"
 }"
 </code></pre></div>
 
@@ -5160,7 +5162,7 @@ const headers = {
 
 let body = {
     "token": "b",
-    "platform": "android"
+    "platform": "web"
 };
 
 fetch(url, {
@@ -5276,10 +5278,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="platform"                data-endpoint="POSTapi-v1-devices"
-               value="android"
+               value="web"
                data-component="body">
     <br>
-<p>Example: <code>android</code></p>
+<p>Example: <code>web</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>android</code></li> <li><code>ios</code></li> <li><code>web</code></li></ul>
         </div>
@@ -5453,7 +5455,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     --header "Accept: application/json" \
     --data "{
     \"student_id\": 16,
-    \"unread\": false
+    \"unread\": true
 }"
 </code></pre></div>
 
@@ -5471,7 +5473,7 @@ const headers = {
 
 let body = {
     "student_id": 16,
-    "unread": false
+    "unread": true
 };
 
 fetch(url, {
@@ -5600,7 +5602,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
             <code>false</code>
         </label>
     <br>
-<p>Example: <code>false</code></p>
+<p>Example: <code>true</code></p>
         </div>
         </form>
 
