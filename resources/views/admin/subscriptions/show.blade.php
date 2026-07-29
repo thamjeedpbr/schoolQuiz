@@ -1,0 +1,162 @@
+@extends('admin.layout')
+
+@section('title', $account->name)
+@section('heading', $account->name)
+@section('subheading', $account->email ?? $account->phone)
+
+@section('actions')
+    <a href="{{ route('admin.subscriptions.index') }}" class="text-sm text-slate-600 hover:underline">
+        &larr; All subscriptions
+    </a>
+@endsection
+
+@section('content')
+    <div class="grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2 space-y-6">
+            {{-- Granting by hand. Support needs this before any gateway exists. --}}
+            <div class="rounded-lg border border-slate-200 bg-white p-5">
+                <h2 class="mb-1 text-base font-semibold text-slate-900">Grant or change access</h2>
+                <p class="mb-4 text-sm text-slate-500">
+                    Every change is recorded below with your name and your reason.
+                </p>
+
+                <form method="POST" action="{{ route('admin.subscriptions.update', $account) }}" class="space-y-4">
+                    @csrf
+                    @method('PATCH')
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="mb-1 block text-sm font-medium text-slate-700">Plan</span>
+                            <select name="plan_id" class="w-full rounded border-slate-300 text-sm shadow-sm">
+                                <option value="">No plan</option>
+                                @foreach ($plans as $plan)
+                                    <option value="{{ $plan->id }}"
+                                        @selected(old('plan_id', $subscription?->plan_id) == $plan->id)>
+                                        {{ $plan->translate('name') }} ({{ $plan->included_students }} children)
+                                    </option>
+                                @endforeach
+                            </select>
+                        </label>
+
+                        <label class="block">
+                            <span class="mb-1 block text-sm font-medium text-slate-700">Status</span>
+                            <select name="status" class="w-full rounded border-slate-300 text-sm shadow-sm">
+                                @foreach ($statuses as $value => $label)
+                                    <option value="{{ $value }}"
+                                        @selected(old('status', $subscription?->status->value ?? 'active') === $value)>
+                                        {{ $label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </label>
+
+                        <label class="block">
+                            <span class="mb-1 block text-sm font-medium text-slate-700">Extra child slots</span>
+                            <input type="number" name="extra_students" min="0" max="20"
+                                   value="{{ old('extra_students', $subscription?->extra_students ?? 0) }}"
+                                   class="w-full rounded border-slate-300 text-sm shadow-sm">
+                            <span class="mt-1 block text-xs text-slate-500">
+                                On top of the plan's included children.
+                            </span>
+                        </label>
+
+                        <label class="block">
+                            <span class="mb-1 block text-sm font-medium text-slate-700">Access until</span>
+                            <input type="date" name="ends_at"
+                                   value="{{ old('ends_at', $subscription?->ends_at?->toDateString()) }}"
+                                   class="w-full rounded border-slate-300 text-sm shadow-sm">
+                        </label>
+                    </div>
+
+                    <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Reason</span>
+                        <input type="text" name="reason" value="{{ old('reason') }}" required
+                               placeholder="Paid by bank transfer, ref 4471"
+                               class="w-full rounded border-slate-300 text-sm shadow-sm">
+                        <span class="mt-1 block text-xs text-slate-500">
+                            Required. A record of what changed but not why is half an answer.
+                        </span>
+                    </label>
+
+                    @error('reason')
+                        <p class="text-sm text-rose-600">{{ $message }}</p>
+                    @enderror
+
+                    <button class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                        Save
+                    </button>
+                </form>
+            </div>
+
+            <div class="rounded-lg border border-slate-200 bg-white p-5">
+                <h2 class="mb-4 text-base font-semibold text-slate-900">History</h2>
+
+                @forelse ($subscription?->events ?? [] as $event)
+                    <div class="flex gap-3 border-b border-slate-100 py-3 last:border-0">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium text-slate-900">{{ $event->type->label() }}</p>
+                            <p class="text-sm text-slate-600">{{ $event->summary }}</p>
+                            @if ($event->reason)
+                                <p class="mt-0.5 text-sm text-slate-500 italic">“{{ $event->reason }}”</p>
+                            @endif
+                        </div>
+                        <div class="shrink-0 text-right text-xs text-slate-500">
+                            <div>{{ $event->created_at->toFormattedDateString() }}</div>
+                            <div>{{ $event->actorName() }}</div>
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-sm text-slate-500">Nothing recorded yet.</p>
+                @endforelse
+            </div>
+        </div>
+
+        <div class="space-y-6">
+            <div class="rounded-lg border border-slate-200 bg-white p-5">
+                <h2 class="mb-3 text-base font-semibold text-slate-900">Right now</h2>
+
+                @if ($subscription)
+                    <dl class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <dt class="text-slate-500">Status</dt>
+                            <dd class="font-medium">{{ $subscription->status->label() }}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-slate-500">Entitled</dt>
+                            <dd class="font-medium">{{ $subscription->isEntitled() ? 'Yes' : 'No' }}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-slate-500">Child slots</dt>
+                            <dd class="font-medium">
+                                {{ $account->students->count() }} / {{ $subscription->studentSlots() }}
+                            </dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-slate-500">Days left</dt>
+                            <dd class="font-medium">{{ $subscription->daysRemaining() }}</dd>
+                        </div>
+                    </dl>
+                @else
+                    <p class="text-sm text-slate-500">
+                        This account has no subscription, which counts as lapsed.
+                    </p>
+                @endif
+            </div>
+
+            <div class="rounded-lg border border-slate-200 bg-white p-5">
+                <h2 class="mb-3 text-base font-semibold text-slate-900">Children</h2>
+
+                <ul class="space-y-2 text-sm">
+                    @forelse ($account->students as $student)
+                        <li class="flex justify-between">
+                            <span class="font-medium text-slate-800">{{ $student->name }}</span>
+                            <span class="text-slate-500">Class {{ $student->grade?->number ?? '—' }}</span>
+                        </li>
+                    @empty
+                        <li class="text-slate-500">No children.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </div>
+    </div>
+@endsection

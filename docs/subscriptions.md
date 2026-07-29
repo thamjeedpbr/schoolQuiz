@@ -1,6 +1,6 @@
 # Subscriptions — design
 
-**Status: S1 built. S2 and S3 not started.** Written before any code so the schema and
+**Status: S1 built, plus the admin screens and the family's own plan page. Taking money online (S2) is not built.** Written before any code so the schema and
 the rules could be argued with cheaply; the decisions taken are recorded at the foot.
 
 ## What we are selling
@@ -229,33 +229,59 @@ the database:
 
 ---
 
-## Admin
+## Admin — built
 
-Plans, prices and subscriptions join the existing Blade CRUD — `plans` and
-`plan_prices` are ordinary screens the shared `CrudController` already covers.
+Three screens under **Selling** in the sidebar.
 
-Two screens that are not plain CRUD:
+- **Plans** — ordinary CRUD. `included_students` is the number of children a plan
+  covers. Ticking "new accounts start here" unticks every other plan, because two
+  defaults makes "which plan does a new account get?" ambiguous.
+- **Prices** — one row per plan per cycle. Amounts are typed in **rupees** and stored
+  in **paise**: an admin entering 199 should not have to know the database keeps 19900.
+- **Subscriptions** — not CRUD. A subscription belongs to an account that already has
+  one, so the operations are *grant*, *extend* and *re-slot*. Search by name, email or
+  phone, filter by status, then set plan, status, extra child slots and an end date.
 
-- **Subscriptions** — search by account, see status and expiry, **grant or extend**
-  manually. Support will need this on day one: a family who paid by bank transfer, a
-  refund, a goodwill extension.
-- **Payments** — a read-only ledger with the gateway ids, for reconciliation.
+**A reason is required on every grant.** A record of what changed but not why is half
+an answer when somebody asks in six months.
 
-Only `admin` and `super_admin`; a `content_editor` has no business seeing what families
-pay.
+### `subscription_events` — the history
+
+Append-only, one row per change, shown newest-first on the account page.
+
+| Column | Notes |
+|---|---|
+| `type` | trial_started, granted, extended, plan_changed, slots_changed, cancelled, expired, renewed |
+| `summary` | a sentence, written when the change happened |
+| `performed_by` | FK, null when the system did it |
+| `performed_by_name` | **copied**, so the trail survives that administrator being deleted |
+| `reason` | the administrator's own words |
+| `changes` | before/after, so a row explains itself without the code that wrote it |
+
+The name is stored as well as the id deliberately: `performed_by` nulls out if the
+administrator is removed, and an audit trail that forgets who acted is not one.
+
+A **payments** ledger screen belongs here too, and arrives with S2 — there is nothing
+to list until money moves.
 
 ---
 
 ## App
 
-- **Landing page** — a real pricing section. It is SEO-valuable and it is the question
-  every parent asks first.
-- **Trial banner** in the app shell: "5 days left" with a link, shown only while
-  `trialing`.
-- `/app/subscription` — current plan, renewal date, slots used, change plan, cancel.
-- **Adding a third child** hits `STUDENT_LIMIT_REACHED` and the form turns into the
-  offer, with the price already filled in — not a dead end with an error.
-- Checkout is the gateway's own sheet; we never touch card details.
+**Built:**
+
+- `/app/subscription` — status, days left, children used against slots, and what the
+  plans cost. Reached from Profile. A lapsed family is told plainly that they can still
+  answer N a day and that nothing they earned is gone.
+- **Adding a child past the limit** shows the refusal as a prompt with a link to the
+  plan page, not a red error. `STUDENT_LIMIT_REACHED` carries the numbers so the
+  message is specific.
+- The plan cards mark the **cheapest per month**, not the biggest number — working out
+  that a year is better value is the shop's job, not a parent's.
+
+**Not built:** the landing-page pricing section, the trial-countdown banner in the app
+shell, and any Subscribe button. The page says paying online is not switched on rather
+than showing a button that does nothing.
 
 ---
 

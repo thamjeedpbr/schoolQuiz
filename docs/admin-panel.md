@@ -32,6 +32,7 @@ it cannot be used to discover which accounts exist.
 | **Schools** | Schools, States, Districts, Sub districts |
 | **Students** | Students (read-mostly) — children on parent accounts |
 | **Reports** | Leaderboards, Subjects, Schools & districts, Question quality |
+| **Selling** | Subscriptions, Plans, Prices |
 | **Gamification** | Levels, Badges, Rewards |
 
 The dashboard shows question-bank and activity counts, the questions students get wrong
@@ -73,6 +74,19 @@ audit trail in `question_responses`.
 
 A student here is a *child on an account*, so the list shows the parent's email and
 phone for support, and searching matches either.
+
+## Subscriptions
+
+Plans and prices are ordinary CRUD. Prices are typed in **rupees** and stored in
+**paise**, so nobody has to think in hundredths.
+
+The subscriptions screen is not CRUD: an account already has a subscription, so the
+operations are grant, extend and change the child-slot count. **A reason is required**,
+and every change is recorded — with the administrator's name copied, not just their id,
+so the history survives that administrator being deleted.
+
+Support needs this before any payment gateway exists: a family who paid by bank
+transfer, a refund, a goodwill extension, a school given a term.
 
 ## Reports
 

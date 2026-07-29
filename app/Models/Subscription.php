@@ -62,6 +62,13 @@ final class Subscription extends BaseModel
         return $this->belongsTo(PlanPrice::class, 'plan_price_id');
     }
 
+    /** Newest first - a history is read from the top. */
+    /** @return HasMany<SubscriptionEvent, $this> */
+    public function events(): HasMany
+    {
+        return $this->hasMany(SubscriptionEvent::class)->latest('id');
+    }
+
     /** @return HasMany<Payment, $this> */
     public function payments(): HasMany
     {

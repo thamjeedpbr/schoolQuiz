@@ -112,8 +112,11 @@ Three enforcement points and no others - `POST /students` (a free slot?),
 be served?). Read them through `Support\CurrentSubscription`, which mirrors
 `CurrentStudent`. An account with **no** subscription row is lapsed, never unlimited.
 
+Administrators create plans and prices under **Selling**, and grant or extend access
+by hand from the subscriptions screen — every change writes a `subscription_events` row
+naming who did it and why. Taking money online is not built.
+
 Design and the decisions behind it: [`docs/subscriptions.md`](docs/subscriptions.md).
-Taking money is not built.
 
 ## Layout
 

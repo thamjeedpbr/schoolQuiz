@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Admin\Concerns\CrudController;
+use App\Models\Plan;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * What can be sold. Prices are a separate screen, because one plan has three.
+ *
+ * `included_students` is the number of children a plan covers - the default is
+ * two, and a family with more buys extra slots.
+ */
+final class PlanController extends AdminController
+{
+    use CrudController;
+
+    protected function model(): string
+    {
+        return Plan::class;
+    }
+
+    protected function routeName(): string
+    {
+        return 'admin.plans';
+    }
+
+    protected function viewPath(): string
+    {
+        return 'plans';
+    }
+
+    protected function label(): string
+    {
+        return 'Plan';
+    }
+
+    /** @return list<string> */
+    protected function listWith(): array
+    {
+        return ['prices'];
+    }
+
+    /** @return array<string, mixed> */
+    protected function rules(Request $request, ?Model $record = null): array
+    {
+        return [
+            'code' => ['required', 'string', 'max:30', Rule::unique('plans', 'code')->ignore($record)],
+            'name' => ['required', 'array'],
+            'name.ml' => ['required', 'string', 'max:100'],
+            'name.en' => ['nullable', 'string', 'max:100'],
+            'description' => ['nullable', 'array'],
+            'description.ml' => ['nullable', 'string', 'max:255'],
+            'description.en' => ['nullable', 'string', 'max:255'],
+            'included_students' => ['required', 'integer', 'min:1', 'max:20'],
+            'trial_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'includes_premium' => ['boolean'],
+            'is_default' => ['boolean'],
+            'order' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['boolean'],
+        ];
+    }
+
+    /**
+     * Exactly one plan can be the one new accounts land on.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    protected function attributes(array $validated, Request $request): array
+    {
+        if (! empty($validated['is_default'])) {
+            Plan::query()->update(['is_default' => false]);
+        }
+
+        return $validated;
+    }
+}

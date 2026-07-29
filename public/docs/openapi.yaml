@@ -101,7 +101,7 @@ paths:
                 gender:
                   type: string
                   description: ''
-                  example: female
+                  example: other
                   enum:
                     - male
                     - female
@@ -269,7 +269,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: ml
+                  example: en
                   enum:
                     - ml
                     - en
@@ -341,7 +341,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: en
+                  example: ml
                   enum:
                     - ml
                     - en
@@ -353,7 +353,7 @@ paths:
                 gender:
                   type: string
                   description: ''
-                  example: other
+                  example: male
                   enum:
                     - male
                     - female
@@ -570,7 +570,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: daily
+                  example: all_time
                   enum:
                     - daily
                     - weekly
@@ -624,7 +624,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: state
+                  example: district
                   enum:
                     - overall
                     - grade
@@ -636,7 +636,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: monthly
+                  example: yearly
                   enum:
                     - daily
                     - weekly
@@ -683,7 +683,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: district
+                  example: state
                   enum:
                     - overall
                     - grade
@@ -742,7 +742,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: daily
+                  example: monthly
                   enum:
                     - daily
                     - weekly
@@ -836,7 +836,7 @@ paths:
                 unread:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
                   nullable: true
   /api/v1/notifications/unread-count:
     get:

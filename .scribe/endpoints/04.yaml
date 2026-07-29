@@ -155,7 +155,7 @@ endpoints:
         name: unread
         description: ''
         required: false
-        example: false
+        example: true
         type: boolean
         enumValues: []
         exampleWasSpecified: false
@@ -163,7 +163,7 @@ endpoints:
         deprecated: false
     cleanBodyParameters:
       student_id: 16
-      unread: false
+      unread: true
     fileParameters: []
     responses: []
     responseFields: []

@@ -41,6 +41,11 @@ final class AdminNavServiceProvider extends ServiceProvider
                     ['label' => 'Schools & districts', 'route' => 'admin.reports.schools', 'active' => 'admin.reports.schools'],
                     ['label' => 'Question quality', 'route' => 'admin.reports.question-quality', 'active' => 'admin.reports.question-quality'],
                 ],
+                'Selling' => [
+                    ['label' => 'Subscriptions', 'route' => 'admin.subscriptions.index', 'active' => 'admin.subscriptions.*'],
+                    ['label' => 'Plans', 'route' => 'admin.plans.index', 'active' => 'admin.plans.*'],
+                    ['label' => 'Prices', 'route' => 'admin.plan-prices.index', 'active' => 'admin.plan-prices.*'],
+                ],
                 'Gamification' => [
                     ['label' => 'Levels', 'route' => 'admin.levels.index', 'active' => 'admin.levels.*'],
                     ['label' => 'Badges', 'route' => 'admin.badges.index', 'active' => 'admin.badges.*'],

@@ -9,6 +9,9 @@ use App\Http\Controllers\Admin\DistrictController;
 use App\Http\Controllers\Admin\ExamCategoryController;
 use App\Http\Controllers\Admin\GradeController;
 use App\Http\Controllers\Admin\LevelController;
+use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\PlanPriceController;
+use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RewardController;
@@ -74,6 +77,21 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::resource('states', StateController::class)->except('show');
         Route::resource('districts', DistrictController::class)->except('show');
         Route::resource('sub-districts', SubDistrictController::class)->except('show');
+        /*
+         * Selling. Plans and prices are ordinary CRUD; subscriptions are not -
+         * they belong to an account that already has one, so the operations are
+         * grant, extend and re-slot rather than create and delete.
+         */
+        Route::resource('plans', PlanController::class)->except('show');
+        Route::resource('plan-prices', PlanPriceController::class)->except('show');
+
+        Route::get('subscriptions', [AdminSubscriptionController::class, 'index'])
+            ->name('subscriptions.index');
+        Route::get('subscriptions/{user}', [AdminSubscriptionController::class, 'show'])
+            ->name('subscriptions.show');
+        Route::patch('subscriptions/{user}', [AdminSubscriptionController::class, 'update'])
+            ->name('subscriptions.update');
+
         Route::resource('levels', LevelController::class)->except('show');
         Route::resource('badges', BadgeController::class)->except('show');
         Route::resource('rewards', RewardController::class)->except('show');

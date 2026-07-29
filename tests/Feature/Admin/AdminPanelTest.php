@@ -318,3 +318,113 @@ it('no longer exposes admin endpoints on the student API', function () {
         ->getJson('/api/v1/admin/questions')
         ->assertNotFound();
 });
+
+describe('subscriptions in the panel', function () {
+    beforeEach(function () {
+        $this->seed(Database\Seeders\PlanSeeder::class);
+
+        $this->family = makeStudent(4)->account;
+        $this->family->forceFill(['name' => 'Reshma Nair', 'email' => 'reshma@example.com'])->save();
+    });
+
+    it('lists accounts with their plan and child count', function () {
+        $response = $this->actingAs($this->admin)->get(route('admin.subscriptions.index'));
+
+        $response->assertOk()->assertSee('Reshma Nair')->assertSee('Free trial');
+    });
+
+    it('searches by email', function () {
+        makeStudent(4)->account->forceFill(['name' => 'Someone Else', 'email' => 'other@example.com'])->save();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.subscriptions.index', ['search' => 'reshma@example.com']))
+            ->assertOk()
+            ->assertSee('Reshma Nair')
+            ->assertDontSee('Someone Else');
+    });
+
+    it('grants a paid plan with extra slots, and records who did it and why', function () {
+        $family = App\Models\Plan::query()->where('code', 'FAMILY')->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.subscriptions.update', $this->family), [
+                'plan_id' => $family->id,
+                'status' => 'active',
+                'extra_students' => 2,
+                'ends_at' => now()->addYear()->toDateString(),
+                'reason' => 'Paid by bank transfer, ref 4471',
+            ])
+            ->assertRedirect();
+
+        $subscription = $this->family->fresh()->subscription;
+
+        expect($subscription->status->value)->toBe('active')
+            ->and($subscription->studentSlots())->toBe(4)
+            ->and($subscription->isEntitled())->toBeTrue();
+
+        $event = $subscription->events()->first();
+
+        // A record of what changed but not who or why is half an answer.
+        expect($event->reason)->toBe('Paid by bank transfer, ref 4471')
+            ->and($event->performed_by)->toBe($this->admin->id)
+            ->and($event->actorName())->toBe($this->admin->name);
+    });
+
+    it('refuses a grant with no reason', function () {
+        $this->actingAs($this->admin)
+            ->patch(route('admin.subscriptions.update', $this->family), [
+                'status' => 'active',
+                'extra_students' => 0,
+                'ends_at' => now()->addYear()->toDateString(),
+            ])
+            ->assertSessionHasErrors('reason');
+    });
+
+    it('shows the history, starting with the trial', function () {
+        $this->actingAs($this->admin)
+            ->get(route('admin.subscriptions.show', $this->family))
+            ->assertOk()
+            ->assertSee('Trial started')
+            ->assertSee('System');
+    });
+
+    it('lets an admin add a plan and a price', function () {
+        $this->actingAs($this->admin)->post(route('admin.plans.store'), [
+            'code' => 'SCHOOL',
+            'name' => ['ml' => 'സ്കൂൾ', 'en' => 'School'],
+            'included_students' => 5,
+            'trial_days' => 0,
+            'order' => 3,
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        $plan = App\Models\Plan::query()->where('code', 'SCHOOL')->firstOrFail();
+
+        // Rupees in the form, paise in the database.
+        $this->actingAs($this->admin)->post(route('admin.plan-prices.store'), [
+            'plan_id' => $plan->id,
+            'period' => 'monthly',
+            'amount_rupees' => '499.50',
+            'extra_student_rupees' => '99',
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        expect($plan->prices()->first()->amount)->toBe(49950)
+            ->and($plan->prices()->first()->extra_student_amount)->toBe(9900);
+    });
+
+    it('keeps exactly one default plan', function () {
+        $this->actingAs($this->admin)->post(route('admin.plans.store'), [
+            'code' => 'NEWDEFAULT',
+            'name' => ['ml' => 'പുതിയ', 'en' => 'New'],
+            'included_students' => 2,
+            'is_default' => 1,
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        // A second default would make "which plan does a new account get?"
+        // ambiguous, and StartTrial would pick arbitrarily.
+        expect(App\Models\Plan::query()->where('is_default', true)->count())->toBe(1)
+            ->and(App\Models\Plan::default()->code)->toBe('NEWDEFAULT');
+    });
+});

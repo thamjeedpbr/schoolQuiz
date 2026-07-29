@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\SubscriptionEventType;
 use App\Enums\SubscriptionStatus;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\SubscriptionEvent;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -39,7 +41,7 @@ final class StartTrial
         $slots = $plan?->included_students ?: (int) config('quiz.subscription.included_students');
         $endsAt = $now->addDays($days);
 
-        return Subscription::query()->create([
+        $subscription = Subscription::query()->create([
             'user_id' => $account->id,
             'plan_id' => $plan?->id,
             'plan_price_id' => null,
@@ -52,5 +54,17 @@ final class StartTrial
             // Nothing to renew - there is no price and no payment method.
             'auto_renew' => false,
         ]);
+
+        SubscriptionEvent::query()->create([
+            'subscription_id' => $subscription->id,
+            'user_id' => $account->id,
+            'type' => SubscriptionEventType::TrialStarted,
+            'summary' => "Free trial started, {$days} days, {$slots} students.",
+            // Null performer: the system did this, not a person.
+            'performed_by' => null,
+            'performed_by_name' => null,
+        ]);
+
+        return $subscription;
     }
 }

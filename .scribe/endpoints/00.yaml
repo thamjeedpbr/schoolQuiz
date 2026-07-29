@@ -143,7 +143,7 @@ endpoints:
         name: gender
         description: ''
         required: false
-        example: female
+        example: other
         type: string
         enumValues:
           - male
@@ -174,7 +174,7 @@ endpoints:
       school_name_other: 'n'
       medium_preference: ml
       dob: '2022-08-22'
-      gender: female
+      gender: other
       device_name: 'n'
     fileParameters: []
     responses: []

@@ -344,7 +344,7 @@ is already bound to that child.</p>
     \"school_name_other\": \"n\",
     \"medium_preference\": \"ml\",
     \"dob\": \"2022-08-22\",
-    \"gender\": \"female\",
+    \"gender\": \"other\",
     \"device_name\": \"n\"
 }"
 </code></pre></div>
@@ -371,7 +371,7 @@ let body = {
     "school_name_other": "n",
     "medium_preference": "ml",
     "dob": "2022-08-22",
-    "gender": "female",
+    "gender": "other",
     "device_name": "n"
 };
 
@@ -586,10 +586,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="POSTapi-v1-auth-register"
-               value="female"
+               value="other"
                data-component="body">
     <br>
-<p>Example: <code>female</code></p>
+<p>Example: <code>other</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -1466,7 +1466,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"grade_id\": 16,
     \"school_id\": 16,
     \"school_name_other\": \"n\",
-    \"medium_preference\": \"ml\",
+    \"medium_preference\": \"en\",
     \"dob\": \"2022-08-22\",
     \"gender\": \"other\"
 }"
@@ -1489,7 +1489,7 @@ let body = {
     "grade_id": 16,
     "school_id": 16,
     "school_name_other": "n",
-    "medium_preference": "ml",
+    "medium_preference": "en",
     "dob": "2022-08-22",
     "gender": "other"
 };
@@ -1643,10 +1643,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="medium_preference"                data-endpoint="POSTapi-v1-students"
-               value="ml"
+               value="en"
                data-component="body">
     <br>
-<p>Example: <code>ml</code></p>
+<p>Example: <code>en</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>ml</code></li> <li><code>en</code></li></ul>
         </div>
@@ -1841,9 +1841,9 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"school_id\": 16,
     \"school_name_other\": \"n\",
     \"exam_category_id\": 16,
-    \"medium_preference\": \"en\",
+    \"medium_preference\": \"ml\",
     \"dob\": \"2022-08-22\",
-    \"gender\": \"other\"
+    \"gender\": \"male\"
 }"
 </code></pre></div>
 
@@ -1865,9 +1865,9 @@ let body = {
     "school_id": 16,
     "school_name_other": "n",
     "exam_category_id": 16,
-    "medium_preference": "en",
+    "medium_preference": "ml",
     "dob": "2022-08-22",
-    "gender": "other"
+    "gender": "male"
 };
 
 fetch(url, {
@@ -2044,10 +2044,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="medium_preference"                data-endpoint="PATCHapi-v1-students--id-"
-               value="en"
+               value="ml"
                data-component="body">
     <br>
-<p>Example: <code>en</code></p>
+<p>Example: <code>ml</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>ml</code></li> <li><code>en</code></li></ul>
         </div>
@@ -2070,10 +2070,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="PATCHapi-v1-students--id-"
-               value="other"
+               value="male"
                data-component="body">
     <br>
-<p>Example: <code>other</code></p>
+<p>Example: <code>male</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -3996,7 +3996,7 @@ rollup table, this switches to that without changing the response shape.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"daily\"
+    \"period\": \"all_time\"
 }"
 </code></pre></div>
 
@@ -4013,7 +4013,7 @@ const headers = {
 };
 
 let body = {
-    "period": "daily"
+    "period": "all_time"
 };
 
 fetch(url, {
@@ -4117,10 +4117,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-stats"
-               value="daily"
+               value="all_time"
                data-component="body">
     <br>
-<p>Example: <code>daily</code></p>
+<p>Example: <code>all_time</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4530,8 +4530,8 @@ app can ask for "my school this month" without knowing any ids.</p>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"state\",
-    \"period\": \"monthly\",
+    \"scope\": \"district\",
+    \"period\": \"yearly\",
     \"scope_id\": 16,
     \"subject_id\": 16,
     \"exam_category_id\": 16,
@@ -4552,8 +4552,8 @@ const headers = {
 };
 
 let body = {
-    "scope": "state",
-    "period": "monthly",
+    "scope": "district",
+    "period": "yearly",
     "scope_id": 16,
     "subject_id": 16,
     "exam_category_id": 16,
@@ -4661,10 +4661,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-leaderboards"
-               value="state"
+               value="district"
                data-component="body">
     <br>
-<p>Example: <code>state</code></p>
+<p>Example: <code>district</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4675,10 +4675,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-leaderboards"
-               value="monthly"
+               value="yearly"
                data-component="body">
     <br>
-<p>Example: <code>monthly</code></p>
+<p>Example: <code>yearly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4751,7 +4751,7 @@ Must be one of:
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"district\",
+    \"scope\": \"state\",
     \"period\": \"weekly\",
     \"period_key\": \"bngz\",
     \"scope_id\": 16,
@@ -4773,7 +4773,7 @@ const headers = {
 };
 
 let body = {
-    "scope": "district",
+    "scope": "state",
     "period": "weekly",
     "period_key": "bngz",
     "scope_id": 16,
@@ -4882,10 +4882,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-toppers"
-               value="district"
+               value="state"
                data-component="body">
     <br>
-<p>Example: <code>district</code></p>
+<p>Example: <code>state</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4973,7 +4973,7 @@ profile screen is one request rather than six.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"daily\",
+    \"period\": \"monthly\",
     \"subject_id\": 16,
     \"exam_category_id\": 16
 }"
@@ -4992,7 +4992,7 @@ const headers = {
 };
 
 let body = {
-    "period": "daily",
+    "period": "monthly",
     "subject_id": 16,
     "exam_category_id": 16
 };
@@ -5098,10 +5098,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-rank"
-               value="daily"
+               value="monthly"
                data-component="body">
     <br>
-<p>Example: <code>daily</code></p>
+<p>Example: <code>monthly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -5468,7 +5468,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     --header "Accept: application/json" \
     --data "{
     \"student_id\": 16,
-    \"unread\": false
+    \"unread\": true
 }"
 </code></pre></div>
 
@@ -5486,7 +5486,7 @@ const headers = {
 
 let body = {
     "student_id": 16,
-    "unread": false
+    "unread": true
 };
 
 fetch(url, {
@@ -5615,7 +5615,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
             <code>false</code>
         </label>
     <br>
-<p>Example: <code>false</code></p>
+<p>Example: <code>true</code></p>
         </div>
         </form>
 
