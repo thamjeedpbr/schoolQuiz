@@ -53,4 +53,6 @@ admin@schoolquiz.test / admin1234
 Override with `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` in `.env`, and
 **change the password before this is reachable from anywhere real.**
 
-Served by Herd at `http://schoolquiz.test`. API docs (Scribe) at `/docs`.
+Served by Herd at `http://schoolquiz.test`; `php artisan serve` works too.
+
+The endpoint reference is [api.md](api.md) - generated API docs are an M6 task.

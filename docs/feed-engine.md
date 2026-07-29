@@ -99,8 +99,8 @@ POST /api/v1/answers   { question_id, answer, time_taken_ms }
    - correct → `status = 'correct'`, `retired_at = now()`, `next_review_at = null`
    - wrong → `status = 'wrong'`, `wrong_attempts++`,
      `next_review_at = now() + ladder[wrong_attempts]`
-5. Fire `QuestionAnswered` → points, XP, streak, subject/topic progress, difficulty
-   check, daily-stats rollup, badge evaluation.
+5. Update everything that depends on it, in the same transaction: points, XP, streak,
+   subject/topic progress, difficulty band, daily-stats rollup and badges.
 6. Respond with `AnsweredQuestionResource`: correct/wrong, the correct answer, the
    explanation, points, XP, level-up and any badges earned.
 

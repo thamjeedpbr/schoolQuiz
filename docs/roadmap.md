@@ -5,10 +5,10 @@
 | # | Milestone | Contents |
 |---|---|---|
 | **M0** | Skeleton + shared foundation | Laravel install, packages, MySQL, Pest, Larastan. Then `ApiResponse`, `BaseController`, `BaseApiResource`, `BaseFormRequest` + `Sanitizer`, `BaseModel` + concerns, `Translatable`/`Locale`/`PeriodKey`, `DomainException` hierarchy, exception envelope mapping, route groups, `config/quiz.php` |
-| **M1** | Geography, schools, taxonomy, users, auth | states → districts → sub-districts → schools + `schools:import` + searchable dropdown; grades, subjects, `grade_subject`, topics, exam types; Sanctum auth with optional school; `UserObserver` geo denormalisation; roles seeder |
+| **M1** | Geography, schools, taxonomy, users, auth | states → districts → sub-districts → schools + searchable dropdown; grades, subjects, `grade_subject`, topics, exam categories; Sanctum auth with optional school; observer geo denormalisation; roles seeder |
 | **M2** | Question bank + admin CRUD | `questions`, `question_options`, MediaLibrary, per-type payload validation, draft → active workflow, admin CRUD, bulk status, Excel import, bilingual LSS/USS seeder |
 | **M3** | Feed + answering engine | `student_question_states`, `question_responses`, subject/topic progress; `ServeQuestions`, `RecordAnswer`, five graders, `AdvanceDifficulty`, `ScheduleReview`, `ReleaseStaleServes` |
-| **M4** | Scoring, XP, gamification | `PointsCalculator`, first-attempt-only scoring, daily cap, `QuestionAnswered` listeners, levels/badges/rewards |
+| **M4** | Scoring, XP, gamification | `PointsCalculator`, first-attempt-only scoring, daily cap, answer-path updates, levels/badges/rewards |
 | **M5** | Ranking & reporting | `daily_student_stats` upsert + repair, `LeaderboardBuilder` across all scope × period combinations, `ArchiveToppers`, leaderboard/topper/rank endpoints, admin reports |
 | **Accounts & students** | One login, many children | `students` table; every learning table re-keyed to `student_id`; token-bound student; `/students` endpoints |
 | **M6** | Hardening & docs | rate limits, policies, envelope-consistency sweep, Scribe docs, Postman export, demo seed, README |
@@ -36,5 +36,5 @@ The schema is already shaped for these, so none of them requires a destructive m
 - **Payment gateway** (Razorpay assumed) is not chosen until Phase 6.
 - **OTP phone login** slots into the existing auth controllers without a schema change —
   `users.phone` already exists.
-- **The school master list** arrives as a spreadsheet and is loaded with
-  `php artisan schools:import`.
+- **The school master list** arrives as a spreadsheet. The `schools:import` command to
+  load it is an M6 task and is not written yet.

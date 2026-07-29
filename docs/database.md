@@ -63,8 +63,9 @@ Index `(district_id, is_active)`
 Indexes: unique `code` · `(district_id)` · `(sub_district_id)` ·
 FULLTEXT `(name_en, name_ml)` for the dropdown search · `(is_active, district_id)`
 
-Loaded by `php artisan schools:import <file.xlsx>` — the master list is thousands of rows
-and arrives as a spreadsheet.
+The master list is thousands of rows and arrives as a spreadsheet. A `schools:import`
+command is planned for M6 and **does not exist yet** — until then schools are added
+through the admin panel.
 
 ---
 
@@ -161,7 +162,7 @@ index `(grade_id)`.
 here, not a condition in code. An admin can add a fourth category, move a class from one
 category to another, or rename them — all without a deploy. A student's category is
 derived from their class by `ExamCategory::forGrade()`, cached onto
-`users.exam_category_id`, and re-derived by `UserObserver` whenever their class changes.
+`users.exam_category_id`, and re-derived by `StudentObserver` whenever their class changes.
 
 A student who deliberately prepares for a different exam sets `exam_category_id` **and**
 `exam_category_locked` together; while `exam_category_locked` is false the category always

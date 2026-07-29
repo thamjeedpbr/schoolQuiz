@@ -56,7 +56,7 @@ LSS, USS and NMMS are rows in `exam_categories`, each defined by the classes tic
 against it in `exam_category_grade`. There is **no `if ($class <= 4) return 'LSS'`
 anywhere** — an admin adds a category, moves a class between categories, or renames one
 without a deploy. A student's category is derived by `ExamCategory::forGrade()` and cached
-on `users.exam_category_id` by `UserObserver`; overlapping categories are resolved by
+on `users.exam_category_id` by `StudentObserver`; overlapping categories are resolved by
 `order` (lowest wins). While `exam_category_locked` is false the category always tracks
 the class — a deliberate override sets the id and the lock together, never inferred.
 
@@ -108,7 +108,7 @@ app/
   resources/views/components/admin/  shared table, field, form-shell components
   Http/Requests/ all extend BaseFormRequest (sanitisation happens there)
   Http/Resources/ all extend BaseApiResource
-  Models/Concerns/  HasTranslations, HasStatus, HasOrdering, Filterable
+  Models/Concerns/  HasTranslations, HasContentStatus, HasActiveFlag, HasOrdering
   Support/       ApiResponse, Sanitizer, Translatable, Locale, PeriodKey
 config/quiz.php  every tunable knob
 docs/            design documentation (read before changing schema or feed logic)
@@ -152,3 +152,17 @@ it. The tests that must never be deleted or weakened:
 - the incremental daily rollup equals a full recomputation from `question_responses`
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")
+
+## Not built yet
+
+Do not assume these exist because `docs/` mentions them:
+
+- `php artisan schools:import` - the school spreadsheet importer
+- password reset, device tokens and notification endpoints
+- generated API docs (Scribe is not installed)
+- `spatie/laravel-query-builder` wiring - list filters are hand-written per controller
+- MediaLibrary on `Question` - image questions carry a hint but no image
+- rate limits beyond the auth routes, and model policies
+
+All of it is M6. Run `php artisan route:list` or `php artisan list` before building
+against anything.

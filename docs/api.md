@@ -1,8 +1,10 @@
 # API reference
 
 Base path `/api/v1`. All responses use the envelope described in
-[conventions.md](conventions.md). Auto-generated OpenAPI + HTML docs (Scribe) live at
-`/docs` once the app is running.
+[conventions.md](conventions.md).
+
+> **This page is the endpoint reference.** Generated OpenAPI docs are an M6 task and
+> are not wired up yet — see *Not built yet* at the foot of this page.
 
 Auth is **Sanctum bearer tokens**: `Authorization: Bearer <token>`.
 
@@ -22,7 +24,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | POST | `/auth/login` | email or phone + password → token |
 | POST | `/auth/logout` | revokes the current token |
 | GET | `/auth/me` | the account with all its students |
-| POST | `/auth/forgot-password`, `/auth/reset-password` | |
+| GET | `/ping` | health check; returns the app name, version and resolved locale |
 | GET | `/catalog/grades` | |
 | GET | `/catalog/exam-categories` | LSS / USS / NMMS with the classes that define each |
 | GET | `/catalog/mediums` | Malayalam / English, each labelled in its own language |
@@ -61,8 +63,6 @@ School is **optional** at registration — a student may send neither `school_id
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
 | POST | `/rewards/daily/claim` | grants today's XP and coins; idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
-| POST | `/devices` | register an FCM token |
-| GET | `/notifications` · POST `/notifications/{id}/read` | |
 
 ### `POST /answers`
 
@@ -99,15 +99,16 @@ panel at `/admin` with session login — see [admin-panel.md](admin-panel.md).
 
 ## Listing conventions
 
-Every list endpoint is paginated and driven by `spatie/laravel-query-builder`:
+Every list endpoint is paginated and takes plain query parameters:
 
 ```
-?page=2&per_page=25&sort=-created_at&filter[subject_id]=3&filter[status]=active
-&include=subject,topic
+?page=2&per_page=25&subject_id=3&status=active
 ```
 
-Allowed filters, sorts and includes are declared per model, so unlisted parameters are
-rejected rather than silently ignored.
+`per_page` is capped per endpoint. Unknown parameters are ignored.
+
+`spatie/laravel-query-builder` is installed but **not yet wired in** — filters are
+hand-written per controller today. Standardising on it is an M6 task.
 
 ## Error codes
 
@@ -127,3 +128,17 @@ rejected rather than silently ignored.
 | `NO_STUDENT_SELECTED` | 409 | an account-level token hit an endpoint that acts for a child — call `POST /students/{id}/token` |
 | `LAST_STUDENT` | 422 | cannot remove an account's only student |
 | `SERVER_ERROR` | 500 | |
+
+## Not built yet
+
+Documented elsewhere in this repo as planned, but **absent from the routes above**:
+
+| Missing | Where it lands |
+|---|---|
+| `POST /auth/forgot-password`, `/auth/reset-password` | M6 |
+| `POST /devices` — FCM token registration | M6 |
+| `GET /notifications`, `POST /notifications/{id}/read` | M6 |
+| Generated OpenAPI docs at `/docs` (Scribe not installed) | M6 |
+
+Anything not in the tables above does not exist. Check `php artisan route:list` before
+building a client against it.

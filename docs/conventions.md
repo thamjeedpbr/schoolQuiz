@@ -49,7 +49,7 @@ Business failures extend `App\Exceptions\DomainException` and carry their own co
 status, so the app can branch on a string instead of parsing prose:
 
 `NO_QUESTIONS_AVAILABLE` · `QUESTION_ALREADY_ANSWERED` · `SERVE_EXPIRED` ·
-`DAILY_LIMIT_REACHED` · `REWARD_ALREADY_CLAIMED` · `SCHOOL_NOT_FOUND`
+`DAILY_LIMIT_REACHED` · `REWARD_ALREADY_CLAIMED` · `NO_STUDENT_SELECTED`
 
 ## 2. Serializers — `BaseApiResource`
 
@@ -60,7 +60,7 @@ Every resource extends it. Shared helpers, written once:
 | `tr($field)` | translatable JSON → single string for the request locale |
 | `whenAdmin($field)` | raw `{"ml":…,"en":…}` on admin routes, resolved string elsewhere |
 | `date($field)` | one ISO-8601 UTC format across the whole API |
-| `media($collection)` | MediaLibrary URL + alt text, null-safe |
+| `media($collection)` | MediaLibrary URL, null-safe. **Not wired to `Question` yet** (M6) |
 
 **The safety-critical trio.** Answer leakage is prevented structurally — the feed resource
 simply has no answer fields, so it cannot leak them by accident:
@@ -69,10 +69,15 @@ simply has no answer fields, so it cannot leak them by accident:
 |---|---|---|
 | `FeedQuestionResource` | `GET /feed/next` | body, options (no flags), media, difficulty |
 | `AnsweredQuestionResource` | `POST /answers` | + correct option(s), explanation, points |
-| `AdminQuestionResource` | admin CRUD | everything, raw translations, usage stats |
+
+The admin panel is Blade and reads models directly, so there is no third resource.
+Answer leakage is prevented structurally: `FeedQuestionResource` has no answer
+fields, so it cannot leak them by accident.
 
 Shared across many endpoints: `GradeResource`, `SubjectResource`, `TopicResource`,
-`SchoolResource`, `StudentSummaryResource` (leaderboards + reports), `RankResource`.
+`SchoolResource`, `ExamCategoryResource`, `StudentResource` (own account) and
+`StudentSummaryResource` (how a student appears to others on a leaderboard - name and
+avatar only, never contact details).
 
 ## 3. Sanitisers — `BaseFormRequest`
 
@@ -84,7 +89,8 @@ Every write request extends it, so sanitisation is central rather than copy-past
 - **strips HTML/scripts from free text** via `Support\Sanitizer` — this matters because
   admins paste question text out of Word and PDFs
 - normalises Malayalam to Unicode **NFC**, so `ml` strings search and compare reliably
-- `failedValidation()` throws into the same error envelope as everything else
+- `failedValidation()` returns the JSON error envelope when the caller expects JSON,
+  and an ordinary redirect-back-with-errors for the Blade admin panel
 
 ```php
 Sanitizer::text($v);    // strip tags, collapse whitespace, NFC-normalise
@@ -98,21 +104,17 @@ Sanitizer::digits($v);
 
 | Rule | Used by |
 |---|---|
-| `TranslatableField` | every translatable input — requires the default locale, rejects unknown keys |
-| `ValidQuestionPayload` | question store, update **and** bulk import — per-type payload shape |
+| `ValidQuestionPayload` | question store **and** update — per-type payload shape |
 | `ValidAnswerFormat` | `POST /answers` — per-type answer shape |
-| `ExistsAndActive` | any FK that must also be active |
-
-Trait `HasPaginationRules` supplies `per_page` / `page` / `sort` validation.
 
 ## 4. Model concerns — `app/Models/Concerns/`
 
 | Trait | Gives |
 |---|---|
 | `HasTranslations` | the `Translatable` cast + `whereTranslation()` / `orderByTranslation()` scopes |
-| `HasStatus` | `scopeActive()`, `activate()`, `deactivate()` |
+| `HasContentStatus` | `scopeServable()`, `activate()`, `deactivate()`, `archive()` |
+| `HasActiveFlag` | `scopeActive()` for lookup tables |
 | `HasOrdering` | `scopeOrdered()` and a reorder helper |
-| `Filterable` | wires `spatie/laravel-query-builder` from a `$filterable` property on the model |
 | `BaseModel` | `Model::shouldBeStrict()`, UTC dates, consistent casts |
 
 ## 5. Actions & Services
@@ -121,30 +123,32 @@ Business logic lives in single-purpose invokable Actions so the same code serves
 student API, admin tools, seeders, console commands and later phases.
 
 - `ServeQuestions` — the feed selector ([feed-engine.md](feed-engine.md))
-- `RecordAnswer` — grades, scores, updates state, fires `QuestionAnswered`
-- `Grading\GraderFactory` → `McqGrader`, `TrueFalseGrader`, `ImageIdentifyGrader`,
-  `MatchGrader`, `FillBlankGrader`, each implementing the `Grader` contract.
+- `RecordAnswer` — grades, scores, updates state, updates every dependent record
+- `Grading\GraderFactory` → `OptionGrader` (MCQ, true/false and image-identify, which
+  differ only in how the app renders them), `MatchGrader`, `FillBlankGrader`, each
+  implementing the `Grader` contract.
   **A sixth question type = one new class + one enum case. Nothing else changes.**
-- `QuestionAnswered` event → `AwardPoints`, `AwardXp`, `UpdateStreak`,
-  `UpdateSubjectProgress`, `AdvanceDifficulty`, `ScheduleReview`, `RollupDailyStats`,
-  `EvaluateBadges` — one path for every answer in the system
-- `Ranking\LeaderboardBuilder` — one builder parameterised by scope × period × subject,
-  instead of ~35 near-identical queries
+- `RecordAnswer` runs everything an answer causes in **one transaction**: the response
+  row, question states, XP ledger, student counters, subject/topic progress, streak,
+  level and badges. There is no event bus - this Action *is* the single path.
+- `Ranking\LeaderboardBuilder` — one method for every board, parameterised by
+  scope × period × subject × exam category
 - `Scoring\PointsCalculator` — the single source of truth for points
 
 ## 6. Shared helpers, enums and routes
 
-`app/Support/`: `Locale` (supported locales + fallback chain), `Sanitizer`, `Translatable`
-cast, and `PeriodKey` — which produces `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`
+`app/Support/`: `Locale` (resolution order), `Sanitizer`, `CurrentStudent` (resolves
+which child a token acts as), the `Translatable` cast, and `PeriodKey` — which produces `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`
 and is used by rollups, leaderboards, streaks and reward claims alike, so no two features
 disagree about what "this week" means.
 
-Backed enums in `app/Enums/` carry `label()` and `values()` and are the single source of
-truth for every `type` / `status` / `difficulty` column, for `Rule::enum()` validation,
-and for the admin dropdown endpoint `GET /api/v1/admin/enums`.
+Backed enums in `app/Enums/` carry `label()`, `values()` and `options()`, and are the
+single source of truth for every `type` / `status` / `difficulty` column, for
+`Rule::enum()` validation, and for the admin panel's dropdowns.
 
-`routes/api.php` is declarative: route groups per middleware stack (`auth.public`,
-`auth.student`, `auth.admin`) and a shared `apiResource` macro.
+`routes/api.php` is grouped by middleware stack: public, authenticated (account-level:
+listing and switching students) and student-scoped. Administration lives in
+`routes/web.php` under `/admin` and shares none of it.
 
 ## 7. Configuration
 
