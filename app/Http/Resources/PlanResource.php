@@ -37,8 +37,24 @@ final class PlanResource extends BaseApiResource
                     'months' => $price->period->months(),
                     'amount' => $price->amount,
                     'amount_display' => self::rupees($price->amount),
+
+                    // The struck-through figure. Null when nothing is on offer -
+                    // and the percent is computed here so no client invents one.
+                    'base_amount' => $price->base_amount,
+                    'base_amount_display' => $price->base_amount === null
+                        ? null
+                        : self::rupees($price->base_amount),
+                    'has_discount' => $price->hasDiscount(),
+                    'discount_percent' => $price->discountPercent(),
+                    'savings_display' => $price->hasDiscount() ? self::rupees($price->savings()) : null,
+
                     'extra_student_amount' => $price->extra_student_amount,
                     'extra_student_display' => self::rupees($price->extra_student_amount),
+                    'base_extra_student_amount' => $price->base_extra_student_amount,
+                    'base_extra_student_display' => $price->base_extra_student_amount === null
+                        ? null
+                        : self::rupees($price->base_extra_student_amount),
+
                     'currency' => $price->currency,
                 ])->values()
                 : [],

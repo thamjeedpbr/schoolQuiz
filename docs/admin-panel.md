@@ -80,6 +80,11 @@ phone for support, and searching matches either.
 Plans and prices are ordinary CRUD. Prices are typed in **rupees** and stored in
 **paise**, so nobody has to think in hundredths.
 
+Each price has an optional **"Was"** figure — the base price, shown struck through on
+the pricing page with the percent off worked out. It must be **higher** than the price
+or the form rejects it; a discount that is not one is a lie told in the shop window.
+Leave it blank when nothing is on offer.
+
 The subscriptions screen is not CRUD: an account already has a subscription, so the
 operations are grant, extend and change the child-slot count. **A reason is required**,
 and every change is recorded — with the administrator's name copied, not just their id,

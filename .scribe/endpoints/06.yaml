@@ -67,7 +67,7 @@ endpoints:
         name: period
         description: ''
         required: false
-        example: all_time
+        example: weekly
         type: string
         enumValues:
           - daily
@@ -79,7 +79,7 @@ endpoints:
         nullable: true
         deprecated: false
     cleanBodyParameters:
-      period: all_time
+      period: weekly
     fileParameters: []
     responses: []
     responseFields: []

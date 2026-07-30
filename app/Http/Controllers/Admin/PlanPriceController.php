@@ -70,7 +70,11 @@ final class PlanPriceController extends AdminController
                     ->ignore($record),
             ],
             'amount_rupees' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            // A base at or below what is charged is not a discount, and showing
+            // one would be a lie told in the shop window.
+            'base_amount_rupees' => ['nullable', 'numeric', 'min:0', 'max:1000000', 'gt:amount_rupees'],
             'extra_student_rupees' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'base_extra_student_rupees' => ['nullable', 'numeric', 'min:0', 'max:1000000', 'gt:extra_student_rupees'],
             'is_active' => ['boolean'],
         ];
     }
@@ -81,15 +85,26 @@ final class PlanPriceController extends AdminController
      */
     protected function attributes(array $validated, Request $request): array
     {
-        $amount = (int) round(((float) $validated['amount_rupees']) * 100);
-        $extra = (int) round(((float) $validated['extra_student_rupees']) * 100);
+        $paise = static fn (mixed $rupees): ?int => $rupees === null || $rupees === ''
+            ? null
+            : (int) round(((float) $rupees) * 100);
 
-        unset($validated['amount_rupees'], $validated['extra_student_rupees']);
+        $amount = $paise($validated['amount_rupees']);
+        $base = $paise($validated['base_amount_rupees'] ?? null);
+        $extra = $paise($validated['extra_student_rupees']);
+        $baseExtra = $paise($validated['base_extra_student_rupees'] ?? null);
+
+        unset(
+            $validated['amount_rupees'], $validated['base_amount_rupees'],
+            $validated['extra_student_rupees'], $validated['base_extra_student_rupees'],
+        );
 
         return [
             ...$validated,
             'amount' => $amount,
+            'base_amount' => $base,
             'extra_student_amount' => $extra,
+            'base_extra_student_amount' => $baseExtra,
             'currency' => config('quiz.subscription.currency'),
         ];
     }

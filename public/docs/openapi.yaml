@@ -96,7 +96,7 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-22'
+                  example: '2022-08-23'
                   nullable: true
                 gender:
                   type: string
@@ -277,7 +277,7 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-22'
+                  example: '2022-08-23'
                   nullable: true
                 gender:
                   type: string
@@ -348,12 +348,12 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-22'
+                  example: '2022-08-23'
                   nullable: true
                 gender:
                   type: string
                   description: ''
-                  example: male
+                  example: other
                   enum:
                     - male
                     - female
@@ -372,7 +372,7 @@ paths:
         in: path
         name: id
         description: 'The ID of the student.'
-        example: 1
+        example: 16
         required: true
         schema:
           type: integer
@@ -390,7 +390,7 @@ paths:
         in: path
         name: student_id
         description: 'The ID of the student.'
-        example: 1
+        example: 16
         required: true
         schema:
           type: integer
@@ -408,7 +408,7 @@ paths:
         in: path
         name: student_id
         description: 'The ID of the student.'
-        example: 1
+        example: 16
         required: true
         schema:
           type: integer
@@ -570,7 +570,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: all_time
+                  example: weekly
                   enum:
                     - daily
                     - weekly
@@ -624,7 +624,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: district
+                  example: overall
                   enum:
                     - overall
                     - grade
@@ -636,7 +636,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: yearly
+                  example: weekly
                   enum:
                     - daily
                     - weekly
@@ -683,7 +683,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: state
+                  example: grade
                   enum:
                     - overall
                     - grade
@@ -695,7 +695,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: weekly
+                  example: daily
                   enum:
                     - daily
                     - weekly
@@ -742,7 +742,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: monthly
+                  example: all_time
                   enum:
                     - daily
                     - weekly

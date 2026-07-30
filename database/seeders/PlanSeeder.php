@@ -53,16 +53,21 @@ final class PlanSeeder extends Seeder
 
         // A longer cycle is a cheaper cycle, and that discount is a decision -
         // which is why each is its own row rather than the monthly one times N.
+        // [cycle, charged, was, extra child, extra child was]. The "was" figure is
+        // optional and null on the monthly cycle, so both states are visible in a
+        // fresh install rather than only the discounted one.
         $prices = [
-            [BillingPeriod::Monthly, 19900, 9900],
-            [BillingPeriod::HalfYearly, 99900, 49900],
-            [BillingPeriod::Yearly, 169900, 84900],
+            [BillingPeriod::Monthly, 19900, null, 9900, null],
+            [BillingPeriod::HalfYearly, 99900, 119400, 49900, 59400],
+            [BillingPeriod::Yearly, 169900, 238800, 84900, 118800],
         ];
 
-        foreach ($prices as [$period, $amount, $extra]) {
+        foreach ($prices as [$period, $amount, $base, $extra, $baseExtra]) {
             $family->prices()->updateOrCreate(['period' => $period], [
                 'amount' => $amount,
+                'base_amount' => $base,
                 'extra_student_amount' => $extra,
+                'base_extra_student_amount' => $baseExtra,
                 'currency' => config('quiz.subscription.currency'),
                 'is_active' => true,
             ]);

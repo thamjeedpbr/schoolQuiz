@@ -290,6 +290,40 @@ describe('the endpoints', function () {
             ->toEqualCanonicalizing(['monthly', 'half_yearly', 'yearly']);
     });
 
+    it('carries a base price to strike through, and the percent off', function () {
+        $family = collect($this->getJson('/api/v1/plans')->json('data'))->firstWhere('code', 'FAMILY');
+        $yearly = collect($family['prices'])->firstWhere('period', 'yearly');
+
+        expect($yearly['has_discount'])->toBeTrue()
+            ->and($yearly['base_amount'])->toBe(238800)
+            ->and($yearly['base_amount_display'])->toBe('₹2,388')
+            // Computed on the server so two surfaces cannot round it differently.
+            ->and($yearly['discount_percent'])->toBe(28)
+            ->and($yearly['savings_display'])->toBe('₹689');
+    });
+
+    it('reports no discount when there is no base price', function () {
+        $family = collect($this->getJson('/api/v1/plans')->json('data'))->firstWhere('code', 'FAMILY');
+        $monthly = collect($family['prices'])->firstWhere('period', 'monthly');
+
+        expect($monthly['base_amount'])->toBeNull()
+            ->and($monthly['has_discount'])->toBeFalse()
+            ->and($monthly['discount_percent'])->toBe(0)
+            ->and($monthly['savings_display'])->toBeNull();
+    });
+
+    it('refuses to call a base price a discount when it is not higher', function () {
+        $price = App\Models\PlanPrice::query()->firstOrFail();
+
+        // A base at or below the charged amount is a lie told in the shop window.
+        $price->forceFill(['amount' => 19900, 'base_amount' => 19900])->save();
+        expect($price->hasDiscount())->toBeFalse();
+
+        $price->forceFill(['base_amount' => 9900])->save();
+        expect($price->hasDiscount())->toBeFalse()
+            ->and($price->discountPercent())->toBe(0);
+    });
+
     it('formats money the Indian way', function () {
         $family = collect($this->getJson('/api/v1/plans')->json('data'))->firstWhere('code', 'FAMILY');
         $yearly = collect($family['prices'])->firstWhere('period', 'yearly');

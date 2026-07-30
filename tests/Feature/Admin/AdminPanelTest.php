@@ -428,3 +428,63 @@ describe('subscriptions in the panel', function () {
             ->and(App\Models\Plan::default()->code)->toBe('NEWDEFAULT');
     });
 });
+
+describe('offer pricing in the panel', function () {
+    beforeEach(function () {
+        $this->seed(Database\Seeders\PlanSeeder::class);
+
+        // A plan of its own: FAMILY already has a price for every cycle, and one
+        // price per plan per cycle is enforced - so creating another would be
+        // rejected and the assertion would read the seeded row instead.
+        $this->plan = App\Models\Plan::query()->create([
+            'code' => 'TESTPLAN',
+            'name' => ['ml' => 'ടെസ്റ്റ്', 'en' => 'Test'],
+            'included_students' => 2,
+            'is_active' => true,
+        ]);
+    });
+
+    it('stores a base price typed in rupees as paise', function () {
+        $this->actingAs($this->admin)->post(route('admin.plan-prices.store'), [
+            'plan_id' => $this->plan->id,
+            'period' => 'monthly',
+            'amount_rupees' => '149',
+            'base_amount_rupees' => '299',
+            'extra_student_rupees' => '79',
+            'base_extra_student_rupees' => '149',
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        $price = $this->plan->prices()->where('period', 'monthly')->firstOrFail();
+
+        expect($price->amount)->toBe(14900)
+            ->and($price->base_amount)->toBe(29900)
+            ->and($price->base_extra_student_amount)->toBe(14900)
+            ->and($price->discountPercent())->toBe(50);
+    });
+
+    it('refuses a base price that is not higher than the price', function () {
+        // A "discount" from 199 to 199 is not a discount.
+        $this->actingAs($this->admin)->post(route('admin.plan-prices.store'), [
+            'plan_id' => $this->plan->id,
+            'period' => 'monthly',
+            'amount_rupees' => '199',
+            'base_amount_rupees' => '199',
+            'extra_student_rupees' => '99',
+            'is_active' => 1,
+        ])->assertSessionHasErrors('base_amount_rupees');
+    });
+
+    it('leaves the base price null when the field is blank', function () {
+        $this->actingAs($this->admin)->post(route('admin.plan-prices.store'), [
+            'plan_id' => $this->plan->id,
+            'period' => 'monthly',
+            'amount_rupees' => '199',
+            'base_amount_rupees' => '',
+            'extra_student_rupees' => '99',
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        expect($this->plan->prices()->where('period', 'monthly')->value('base_amount'))->toBeNull();
+    });
+});

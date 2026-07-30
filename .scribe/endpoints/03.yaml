@@ -122,7 +122,7 @@ endpoints:
         name: dob
         description: 'Must be a valid date. Must be a date before <code>today</code>.'
         required: false
-        example: '2022-08-22'
+        example: '2022-08-23'
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -148,7 +148,7 @@ endpoints:
       school_id: 16
       school_name_other: 'n'
       medium_preference: en
-      dob: '2022-08-22'
+      dob: '2022-08-23'
       gender: other
     fileParameters: []
     responses: []
@@ -185,14 +185,14 @@ endpoints:
         name: id
         description: 'The ID of the student.'
         required: true
-        example: 1
+        example: 16
         type: integer
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      id: 1
+      id: 16
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []
@@ -232,14 +232,14 @@ endpoints:
         name: id
         description: 'The ID of the student.'
         required: true
-        example: 1
+        example: 16
         type: integer
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      id: 1
+      id: 16
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters:
@@ -316,7 +316,7 @@ endpoints:
         name: dob
         description: 'Must be a valid date. Must be a date before <code>today</code>.'
         required: false
-        example: '2022-08-22'
+        example: '2022-08-23'
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -327,7 +327,7 @@ endpoints:
         name: gender
         description: ''
         required: false
-        example: male
+        example: other
         type: string
         enumValues:
           - male
@@ -343,8 +343,8 @@ endpoints:
       school_name_other: 'n'
       exam_category_id: 16
       medium_preference: ml
-      dob: '2022-08-22'
-      gender: male
+      dob: '2022-08-23'
+      gender: other
     fileParameters: []
     responses: []
     responseFields: []
@@ -382,14 +382,14 @@ endpoints:
         name: id
         description: 'The ID of the student.'
         required: true
-        example: 1
+        example: 16
         type: integer
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      id: 1
+      id: 16
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []
@@ -431,14 +431,14 @@ endpoints:
         name: student_id
         description: 'The ID of the student.'
         required: true
-        example: 1
+        example: 16
         type: integer
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      student_id: 1
+      student_id: 16
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []
@@ -478,14 +478,14 @@ endpoints:
         name: student_id
         description: 'The ID of the student.'
         required: true
-        example: 1
+        example: 16
         type: integer
         enumValues: []
         exampleWasSpecified: false
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      student_id: 1
+      student_id: 16
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []

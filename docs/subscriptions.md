@@ -49,8 +49,10 @@ deploy.
 |---|---|---|
 | `plan_id` | FK → plans | cascade |
 | `period` | enum | `monthly, half_yearly, yearly` |
-| `amount` | unsigned int | **in paise**, never a float — see *Money* below |
+| `amount` | unsigned int | **in paise**, never a float — what is actually charged |
+| `base_amount` | unsigned int | **nullable** — the struck-through "was" price |
 | `extra_student_amount` | unsigned int | paise, per extra child, same cycle |
+| `base_extra_student_amount` | unsigned int | nullable, the "was" for an extra child |
 | `currency` | char(3) | `INR` |
 | `is_active` | boolean | |
 
@@ -59,6 +61,16 @@ Unique `(plan_id, period)`. The trial plan has no prices.
 A yearly price is a **separate row**, not a monthly price × 12. Discounting the longer
 cycle is the whole reason to offer it, and that discount is a number somebody decides,
 not a formula.
+
+**`amount` stays what is charged.** Every payment, renewal and total already reads it,
+so it keeps its meaning; `base_amount` is only the figure shown crossed out beside it.
+Null means no offer — a different thing from a base equal to the price, and it reads
+differently in every query.
+
+A base at or **below** the charged amount is rejected by the admin form. A discount
+that is not one is a lie told in the shop window, and `hasDiscount()` refuses to call
+it one even if a row somehow gets written that way. The percent is computed on the
+server and sent to the client, so two surfaces cannot round it differently.
 
 ### `subscriptions` — one per account
 
@@ -279,8 +291,12 @@ to list until money moves.
 - The plan cards mark the **cheapest per month**, not the biggest number — working out
   that a year is better value is the shop's job, not a parent's.
 
-**Not built:** the landing-page pricing section, the trial-countdown banner in the app
-shell, and any Subscribe button. The page says paying online is not switched on rather
+- **The landing page has a pricing section**, server-rendered so the prices are in the
+  crawlable HTML — "how much is it" is the first question a parent asks. Cycle tabs
+  switch all the cards at once, and an offer shows as `₹1,699` beside a struck-through
+  `₹2,388` with "Save 28%" and "You save ₹689".
+
+**Not built:** the trial-countdown banner in the app shell, and any Subscribe button. The page says paying online is not switched on rather
 than showing a button that does nothing.
 
 ---

@@ -132,7 +132,7 @@ endpoints:
         name: dob
         description: 'Must be a valid date. Must be a date before <code>today</code>.'
         required: false
-        example: '2022-08-22'
+        example: '2022-08-23'
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -173,7 +173,7 @@ endpoints:
       school_id: 16
       school_name_other: 'n'
       medium_preference: ml
-      dob: '2022-08-22'
+      dob: '2022-08-23'
       gender: other
       device_name: 'n'
     fileParameters: []

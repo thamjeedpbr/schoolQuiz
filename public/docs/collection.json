@@ -10,7 +10,7 @@
     ],
     "info": {
         "name": "School Quiz API Documentation",
-        "_postman_id": "be0137c6-d5bc-4777-a8d4-4451a6d77204",
+        "_postman_id": "ab7f9630-ba85-474f-bfe2-48c56451515f",
         "description": "The student API for the School Quiz app - one question bank, a continuous feed, and rankings across seven scopes.",
         "schema": "https:\/\/schema.getpostman.com\/json\/collection\/v2.1.0\/collection.json"
     },
@@ -41,7 +41,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"student_name\":\"n\",\"email\":\"ashly64@example.com\",\"phone\":\"1374491716806\",\"password\":\"architecto\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"ml\",\"dob\":\"2022-08-22\",\"gender\":\"other\",\"device_name\":\"n\"}"
+                            "raw": "{\"name\":\"b\",\"student_name\":\"n\",\"email\":\"ashly64@example.com\",\"phone\":\"1374491716806\",\"password\":\"architecto\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"ml\",\"dob\":\"2022-08-23\",\"gender\":\"other\",\"device_name\":\"n\"}"
                         },
                         "description": "Registration always creates exactly one student. The token that comes back\nis already bound to that child.",
                         "auth": {
@@ -246,7 +246,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"en\",\"dob\":\"2022-08-22\",\"gender\":\"other\"}"
+                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"en\",\"dob\":\"2022-08-23\",\"gender\":\"other\"}"
                         },
                         "description": ""
                     },
@@ -264,7 +264,7 @@
                                 {
                                     "id": "id",
                                     "key": "id",
-                                    "value": 1,
+                                    "value": 16,
                                     "description": "The ID of the student."
                                 }
                             ]
@@ -297,7 +297,7 @@
                                 {
                                     "id": "id",
                                     "key": "id",
-                                    "value": 1,
+                                    "value": 16,
                                     "description": "The ID of the student."
                                 }
                             ]
@@ -315,7 +315,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"ml\",\"dob\":\"2022-08-22\",\"gender\":\"male\"}"
+                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"ml\",\"dob\":\"2022-08-23\",\"gender\":\"other\"}"
                         },
                         "description": ""
                     },
@@ -333,7 +333,7 @@
                                 {
                                     "id": "id",
                                     "key": "id",
-                                    "value": 1,
+                                    "value": 16,
                                     "description": "The ID of the student."
                                 }
                             ]
@@ -366,7 +366,7 @@
                                 {
                                     "id": "student_id",
                                     "key": "student_id",
-                                    "value": 1,
+                                    "value": 16,
                                     "description": "The ID of the student."
                                 }
                             ]
@@ -399,7 +399,7 @@
                                 {
                                     "id": "student_id",
                                     "key": "student_id",
-                                    "value": 1,
+                                    "value": 16,
                                     "description": "The ID of the student."
                                 }
                             ]
@@ -784,7 +784,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"all_time\"}"
+                            "raw": "{\"period\":\"weekly\"}"
                         },
                         "description": ""
                     },
@@ -893,7 +893,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"district\",\"period\":\"yearly\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
+                            "raw": "{\"scope\":\"overall\",\"period\":\"weekly\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
                         },
                         "description": "The scope id defaults to the caller's own school, district and so on, so the\napp can ask for \"my school this month\" without knowing any ids."
                     },
@@ -921,7 +921,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"state\",\"period\":\"weekly\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"scope\":\"grade\",\"period\":\"daily\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },
@@ -949,7 +949,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"monthly\",\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"period\":\"all_time\",\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },

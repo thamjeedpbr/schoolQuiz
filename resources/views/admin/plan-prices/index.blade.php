@@ -19,6 +19,9 @@
             'Plan' => fn ($r) => $r->plan?->translate('name') ?? '—',
             'Cycle' => fn ($r) => $r->period->label(),
             'Price' => fn ($r) => App\Http\Resources\PlanResource::rupees($r->amount),
+            'Was' => fn ($r) => $r->hasDiscount()
+                ? App\Http\Resources\PlanResource::rupees($r->base_amount).' ('.$r->discountPercent().'% off)'
+                : '—',
             'Extra child' => fn ($r) => App\Http\Resources\PlanResource::rupees($r->extra_student_amount),
             'Active' => fn ($r) => $r->is_active ? 'Yes' : 'No',
         ]" />

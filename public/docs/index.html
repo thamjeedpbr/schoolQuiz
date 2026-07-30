@@ -260,7 +260,7 @@ profile screen is one request rather than six.</a>
     </ul>
 
     <ul class="toc-footer" id="last-updated">
-        <li>Last updated: July 29, 2026</li>
+        <li>Last updated: July 30, 2026</li>
     </ul>
 </div>
 
@@ -343,7 +343,7 @@ is already bound to that child.</p>
     \"school_id\": 16,
     \"school_name_other\": \"n\",
     \"medium_preference\": \"ml\",
-    \"dob\": \"2022-08-22\",
+    \"dob\": \"2022-08-23\",
     \"gender\": \"other\",
     \"device_name\": \"n\"
 }"
@@ -370,7 +370,7 @@ let body = {
     "school_id": 16,
     "school_name_other": "n",
     "medium_preference": "ml",
-    "dob": "2022-08-22",
+    "dob": "2022-08-23",
     "gender": "other",
     "device_name": "n"
 };
@@ -574,10 +574,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="dob"                data-endpoint="POSTapi-v1-auth-register"
-               value="2022-08-22"
+               value="2022-08-23"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-22</code></p>
+<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-23</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>gender</code></b>&nbsp;&nbsp;
@@ -1467,7 +1467,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"school_id\": 16,
     \"school_name_other\": \"n\",
     \"medium_preference\": \"en\",
-    \"dob\": \"2022-08-22\",
+    \"dob\": \"2022-08-23\",
     \"gender\": \"other\"
 }"
 </code></pre></div>
@@ -1490,7 +1490,7 @@ let body = {
     "school_id": 16,
     "school_name_other": "n",
     "medium_preference": "en",
-    "dob": "2022-08-22",
+    "dob": "2022-08-23",
     "gender": "other"
 };
 
@@ -1657,10 +1657,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="dob"                data-endpoint="POSTapi-v1-students"
-               value="2022-08-22"
+               value="2022-08-23"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-22</code></p>
+<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-23</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>gender</code></b>&nbsp;&nbsp;
@@ -1692,7 +1692,7 @@ Must be one of:
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://schoolquiz.test/api/v1/students/1" \
+    --get "http://schoolquiz.test/api/v1/students/16" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -1700,7 +1700,7 @@ Must be one of:
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://schoolquiz.test/api/v1/students/1"
+    "http://schoolquiz.test/api/v1/students/16"
 );
 
 const headers = {
@@ -1810,10 +1810,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="number" style="display: none"
                step="any"               name="id"                data-endpoint="GETapi-v1-students--id-"
-               value="1"
+               value="16"
                data-component="url">
     <br>
-<p>The ID of the student. Example: <code>1</code></p>
+<p>The ID of the student. Example: <code>16</code></p>
             </div>
                     </form>
 
@@ -1831,7 +1831,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://schoolquiz.test/api/v1/students/1" \
+    "http://schoolquiz.test/api/v1/students/16" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -1842,15 +1842,15 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"school_name_other\": \"n\",
     \"exam_category_id\": 16,
     \"medium_preference\": \"ml\",
-    \"dob\": \"2022-08-22\",
-    \"gender\": \"male\"
+    \"dob\": \"2022-08-23\",
+    \"gender\": \"other\"
 }"
 </code></pre></div>
 
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://schoolquiz.test/api/v1/students/1"
+    "http://schoolquiz.test/api/v1/students/16"
 );
 
 const headers = {
@@ -1866,8 +1866,8 @@ let body = {
     "school_name_other": "n",
     "exam_category_id": 16,
     "medium_preference": "ml",
-    "dob": "2022-08-22",
-    "gender": "male"
+    "dob": "2022-08-23",
+    "gender": "other"
 };
 
 fetch(url, {
@@ -1971,10 +1971,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="number" style="display: none"
                step="any"               name="id"                data-endpoint="PATCHapi-v1-students--id-"
-               value="1"
+               value="16"
                data-component="url">
     <br>
-<p>The ID of the student. Example: <code>1</code></p>
+<p>The ID of the student. Example: <code>16</code></p>
             </div>
                             <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
         <div style=" padding-left: 28px;  clear: unset;">
@@ -2058,10 +2058,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="dob"                data-endpoint="PATCHapi-v1-students--id-"
-               value="2022-08-22"
+               value="2022-08-23"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-22</code></p>
+<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-23</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>gender</code></b>&nbsp;&nbsp;
@@ -2070,10 +2070,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="PATCHapi-v1-students--id-"
-               value="male"
+               value="other"
                data-component="body">
     <br>
-<p>Example: <code>male</code></p>
+<p>Example: <code>other</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -2094,7 +2094,7 @@ leave a student on the leaderboards that nobody can open.</p>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request DELETE \
-    "http://schoolquiz.test/api/v1/students/1" \
+    "http://schoolquiz.test/api/v1/students/16" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -2102,7 +2102,7 @@ leave a student on the leaderboards that nobody can open.</p>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://schoolquiz.test/api/v1/students/1"
+    "http://schoolquiz.test/api/v1/students/16"
 );
 
 const headers = {
@@ -2212,10 +2212,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="number" style="display: none"
                step="any"               name="id"                data-endpoint="DELETEapi-v1-students--id-"
-               value="1"
+               value="16"
                data-component="url">
     <br>
-<p>The ID of the student. Example: <code>1</code></p>
+<p>The ID of the student. Example: <code>16</code></p>
             </div>
                     </form>
 
@@ -2234,7 +2234,7 @@ child rather than fighting over one "currently selected" flag.</p>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://schoolquiz.test/api/v1/students/1/token" \
+    "http://schoolquiz.test/api/v1/students/16/token" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -2242,7 +2242,7 @@ child rather than fighting over one "currently selected" flag.</p>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://schoolquiz.test/api/v1/students/1/token"
+    "http://schoolquiz.test/api/v1/students/16/token"
 );
 
 const headers = {
@@ -2352,10 +2352,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="number" style="display: none"
                step="any"               name="student_id"                data-endpoint="POSTapi-v1-students--student_id--token"
-               value="1"
+               value="16"
                data-component="url">
     <br>
-<p>The ID of the student. Example: <code>1</code></p>
+<p>The ID of the student. Example: <code>16</code></p>
             </div>
                     </form>
 
@@ -2373,7 +2373,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://schoolquiz.test/api/v1/students/1/default" \
+    "http://schoolquiz.test/api/v1/students/16/default" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -2381,7 +2381,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://schoolquiz.test/api/v1/students/1/default"
+    "http://schoolquiz.test/api/v1/students/16/default"
 );
 
 const headers = {
@@ -2491,10 +2491,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="number" style="display: none"
                step="any"               name="student_id"                data-endpoint="POSTapi-v1-students--student_id--default"
-               value="1"
+               value="16"
                data-component="url">
     <br>
-<p>The ID of the student. Example: <code>1</code></p>
+<p>The ID of the student. Example: <code>16</code></p>
             </div>
                     </form>
 
@@ -3996,7 +3996,7 @@ rollup table, this switches to that without changing the response shape.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"all_time\"
+    \"period\": \"weekly\"
 }"
 </code></pre></div>
 
@@ -4013,7 +4013,7 @@ const headers = {
 };
 
 let body = {
-    "period": "all_time"
+    "period": "weekly"
 };
 
 fetch(url, {
@@ -4117,10 +4117,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-stats"
-               value="all_time"
+               value="weekly"
                data-component="body">
     <br>
-<p>Example: <code>all_time</code></p>
+<p>Example: <code>weekly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4530,8 +4530,8 @@ app can ask for "my school this month" without knowing any ids.</p>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"district\",
-    \"period\": \"yearly\",
+    \"scope\": \"overall\",
+    \"period\": \"weekly\",
     \"scope_id\": 16,
     \"subject_id\": 16,
     \"exam_category_id\": 16,
@@ -4552,8 +4552,8 @@ const headers = {
 };
 
 let body = {
-    "scope": "district",
-    "period": "yearly",
+    "scope": "overall",
+    "period": "weekly",
     "scope_id": 16,
     "subject_id": 16,
     "exam_category_id": 16,
@@ -4661,10 +4661,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-leaderboards"
-               value="district"
+               value="overall"
                data-component="body">
     <br>
-<p>Example: <code>district</code></p>
+<p>Example: <code>overall</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4675,10 +4675,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-leaderboards"
-               value="yearly"
+               value="weekly"
                data-component="body">
     <br>
-<p>Example: <code>yearly</code></p>
+<p>Example: <code>weekly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4751,8 +4751,8 @@ Must be one of:
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"state\",
-    \"period\": \"weekly\",
+    \"scope\": \"grade\",
+    \"period\": \"daily\",
     \"period_key\": \"bngz\",
     \"scope_id\": 16,
     \"subject_id\": 16,
@@ -4773,8 +4773,8 @@ const headers = {
 };
 
 let body = {
-    "scope": "state",
-    "period": "weekly",
+    "scope": "grade",
+    "period": "daily",
     "period_key": "bngz",
     "scope_id": 16,
     "subject_id": 16,
@@ -4882,10 +4882,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-toppers"
-               value="state"
+               value="grade"
                data-component="body">
     <br>
-<p>Example: <code>state</code></p>
+<p>Example: <code>grade</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4896,10 +4896,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-toppers"
-               value="weekly"
+               value="daily"
                data-component="body">
     <br>
-<p>Example: <code>weekly</code></p>
+<p>Example: <code>daily</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4973,7 +4973,7 @@ profile screen is one request rather than six.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"monthly\",
+    \"period\": \"all_time\",
     \"subject_id\": 16,
     \"exam_category_id\": 16
 }"
@@ -4992,7 +4992,7 @@ const headers = {
 };
 
 let body = {
-    "period": "monthly",
+    "period": "all_time",
     "subject_id": 16,
     "exam_category_id": 16
 };
@@ -5098,10 +5098,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-rank"
-               value="monthly"
+               value="all_time"
                data-component="body">
     <br>
-<p>Example: <code>monthly</code></p>
+<p>Example: <code>all_time</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
