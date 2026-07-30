@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Actions\RecordAnswer;
+use App\Actions\GrantSubscription;
 use App\Actions\ServeQuestions;
 use App\Actions\StartTrial;
 use App\Enums\BillingPeriod;
@@ -320,26 +321,34 @@ final class DemoSeeder extends Seeder
             ->where('period', BillingPeriod::Yearly)
             ->first();
 
+        // Through GrantSubscription, not by writing the row - so the demo shows
+        // the history an administrator would actually leave behind, rather than
+        // a paid account whose story starts and ends at "trial started".
+        $grant = app(GrantSubscription::class);
+        $admin = User::query()->where('email', config('quiz.admin.email'))->first();
+
         $subscriber = User::query()->where('email', 'uss@demo.test')->first();
 
         if ($subscriber !== null && $paidPrice !== null) {
-            $subscriber->subscription?->forceFill([
+            $grant($subscriber, [
                 'plan_id' => $paidPrice->plan_id,
                 'plan_price_id' => $paidPrice->id,
-                'status' => SubscriptionStatus::Active,
+                'status' => SubscriptionStatus::Active->value,
                 'extra_students' => 1,
-                'ends_at' => CarbonImmutable::now()->addMonths(11),
-                'trial_ends_at' => null,
-                'auto_renew' => true,
-            ])->save();
+                'ends_at' => CarbonImmutable::now()->addMonths(11)->toDateString(),
+                'reason' => 'Paid by UPI, ref DEMO-4471. Third child added.',
+            ], $admin);
         }
 
         $lapsed = User::query()->where('email', 'noschool@demo.test')->first();
 
-        $lapsed?->subscription?->forceFill([
-            'status' => SubscriptionStatus::Expired,
-            'ends_at' => CarbonImmutable::now()->subDays(3),
-        ])->save();
+        if ($lapsed !== null) {
+            $grant($lapsed, [
+                'status' => SubscriptionStatus::Expired->value,
+                'ends_at' => CarbonImmutable::now()->subDays(3)->toDateString(),
+                'reason' => 'Trial ended and was not renewed.',
+            ], $admin);
+        }
     }
 
     /** @param \Illuminate\Support\Collection<int, Student> $students */
