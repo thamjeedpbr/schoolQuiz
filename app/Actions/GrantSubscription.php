@@ -6,7 +6,9 @@ namespace App\Actions;
 
 use App\Enums\SubscriptionEventType;
 use App\Enums\SubscriptionStatus;
+use App\Http\Resources\PlanResource;
 use App\Models\Plan;
+use App\Models\PlanPrice;
 use App\Models\Subscription;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
@@ -27,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 final class GrantSubscription
 {
     /**
-     * @param  array{plan_id?: int|null, extra_students?: int, ends_at?: string|CarbonImmutable, status?: string, reason?: string|null}  $data
+     * @param  array{plan_id?: int|null, plan_price_id?: int|null, extra_students?: int, ends_at?: string|CarbonImmutable, status?: string, reason?: string|null}  $data
      */
     public function __invoke(User $account, array $data, ?User $performedBy = null): Subscription
     {
@@ -39,6 +41,19 @@ final class GrantSubscription
 
             $plan = isset($data['plan_id']) ? Plan::query()->find($data['plan_id']) : $subscription->plan;
 
+            // What they are paying, and on what cycle. Without it a granted
+            // subscription says nothing about the money behind it, and a renewal
+            // later has nothing to rebuild the amount from.
+            $price = array_key_exists('plan_price_id', $data)
+                ? PlanPrice::query()->find($data['plan_price_id'])
+                : $subscription->price;
+
+            // A price belonging to another plan would record a lie. Dropped
+            // rather than refused, because the plan is what was actually chosen.
+            if ($price !== null && $plan !== null && $price->plan_id !== $plan->id) {
+                $price = null;
+            }
+
             $endsAt = isset($data['ends_at'])
                 ? CarbonImmutable::parse($data['ends_at'])->endOfDay()
                 : ($subscription->ends_at ?? CarbonImmutable::now());
@@ -46,6 +61,7 @@ final class GrantSubscription
             $subscription->fill([
                 'user_id' => $account->id,
                 'plan_id' => $plan?->id,
+                'plan_price_id' => $price?->id,
                 'status' => $data['status'] ?? SubscriptionStatus::Active->value,
                 // Taken from the plan on a change, because slots are what the
                 // plan means - but the value is stored, never read through.
@@ -85,7 +101,8 @@ final class GrantSubscription
             $before === [] => SubscriptionEventType::Granted,
             $changed === ['extra_students'] => SubscriptionEventType::SlotsChanged,
             $changed === ['ends_at'] => SubscriptionEventType::Extended,
-            $changed === ['plan_id'] => SubscriptionEventType::PlanChanged,
+            $changed === ['plan_id'], $changed === ['plan_price_id'],
+            $changed === ['plan_id', 'plan_price_id'] => SubscriptionEventType::PlanChanged,
             default => SubscriptionEventType::Granted,
         };
 
@@ -105,14 +122,27 @@ final class GrantSubscription
     {
         $plan = $subscription->plan?->translate('name') ?? 'no plan';
         $slots = $subscription->studentSlots();
+        $price = $this->priceLabel($subscription);
 
         return match ($type) {
             SubscriptionEventType::SlotsChanged => "Student slots set to {$slots}.",
             SubscriptionEventType::Extended => 'Extended to '.$subscription->ends_at->toFormattedDateString().'.',
-            SubscriptionEventType::PlanChanged => "Moved to {$plan}.",
-            default => "Set to {$plan}, {$slots} students, until "
+            SubscriptionEventType::PlanChanged => "Moved to {$plan}{$price}.",
+            default => "Set to {$plan}{$price}, {$slots} students, until "
                 .$subscription->ends_at->toFormattedDateString().'.',
         };
+    }
+
+    /** " at ₹1,699 yearly", or nothing when no price was recorded. */
+    private function priceLabel(Subscription $subscription): string
+    {
+        $price = $subscription->price;
+
+        if ($price === null) {
+            return '';
+        }
+
+        return ' at '.PlanResource::rupees($price->amount).' '.strtolower($price->period->label());
     }
 
     /** @return array<string, mixed> */
@@ -124,6 +154,7 @@ final class GrantSubscription
 
         return [
             'plan_id' => $subscription->plan_id,
+            'plan_price_id' => $subscription->plan_price_id,
             'status' => $subscription->status->value,
             'included_students' => $subscription->included_students,
             'extra_students' => $subscription->extra_students,

@@ -39,6 +39,17 @@ final class SubscriptionResource extends BaseApiResource
                 ]
                 : null,
 
+            // What they are paying and how often, or null for a trial or a
+            // goodwill grant that had no price behind it.
+            'price' => $subscription->relationLoaded('price') && $subscription->price !== null
+                ? [
+                    'period' => $subscription->price->period->value,
+                    'period_label' => $subscription->price->period->label(),
+                    'amount' => $subscription->price->amount,
+                    'amount_display' => PlanResource::rupees($subscription->price->amount),
+                ]
+                : null,
+
             'slots_total' => $subscription->studentSlots(),
             'slots_used' => $this->slotsUsed,
             'slots_free' => max(0, $subscription->studentSlots() - $this->slotsUsed),

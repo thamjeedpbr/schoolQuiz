@@ -15,7 +15,9 @@
         <div class="lg:col-span-2 space-y-6">
             {{-- Granting by hand. Support needs this before any gateway exists. --}}
             <div class="rounded-lg border border-slate-200 bg-white p-5">
-                <h2 class="mb-1 text-base font-semibold text-slate-900">Grant or change access</h2>
+                <h2 class="mb-1 text-base font-semibold text-slate-900">
+                    {{ $subscription ? 'Grant or change access' : 'Add a subscription' }}
+                </h2>
                 <p class="mb-4 text-sm text-slate-500">
                     Every change is recorded below with your name and your reason.
                 </p>
@@ -36,6 +38,29 @@
                                     </option>
                                 @endforeach
                             </select>
+                        </label>
+
+                        {{-- What they pay, and on what cycle. Optional: a goodwill
+                             grant or a school given a term has no price behind it. --}}
+                        <label class="block">
+                            <span class="mb-1 block text-sm font-medium text-slate-700">Price</span>
+                            <select name="plan_price_id" class="w-full rounded border-slate-300 text-sm shadow-sm">
+                                <option value="">No price (free or manual)</option>
+                                @foreach ($prices as $price)
+                                    <option value="{{ $price->id }}"
+                                        @selected(old('plan_price_id', $subscription?->plan_price_id) == $price->id)>
+                                        {{ $price->plan?->translate('name') }} —
+                                        {{ $price->period->label() }},
+                                        {{ App\Http\Resources\PlanResource::rupees($price->amount) }}
+                                        @if ($price->hasDiscount())
+                                            (was {{ App\Http\Resources\PlanResource::rupees($price->base_amount) }})
+                                        @endif
+                                    </option>
+                                @endforeach
+                            </select>
+                            <span class="mt-1 block text-xs text-slate-500">
+                                Must belong to the plan above, or it is dropped.
+                            </span>
                         </label>
 
                         <label class="block">
@@ -126,6 +151,19 @@
                             <dd class="font-medium">{{ $subscription->isEntitled() ? 'Yes' : 'No' }}</dd>
                         </div>
                         <div class="flex justify-between">
+                            <dt class="text-slate-500">Paying</dt>
+                            <dd class="font-medium text-right">
+                                @if ($subscription->price)
+                                    {{ App\Http\Resources\PlanResource::rupees($subscription->price->amount) }}
+                                    <span class="block text-xs font-normal text-slate-500">
+                                        {{ $subscription->price->period->label() }}
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
+                            </dd>
+                        </div>
+                        <div class="flex justify-between">
                             <dt class="text-slate-500">Child slots</dt>
                             <dd class="font-medium">
                                 {{ $account->students->count() }} / {{ $subscription->studentSlots() }}
@@ -138,7 +176,9 @@
                     </dl>
                 @else
                     <p class="text-sm text-slate-500">
-                        This account has no subscription, which counts as lapsed.
+                        This account has no subscription, which counts as lapsed — they are
+                        capped at {{ config('quiz.subscription.lapsed_daily_limit') }} answers a
+                        day. Use the form to give them one.
                     </p>
                 @endif
             </div>

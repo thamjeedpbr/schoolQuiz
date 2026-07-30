@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\GrantSubscription;
 use App\Enums\SubscriptionStatus;
 use App\Models\Plan;
+use App\Models\PlanPrice;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,8 +28,11 @@ final class SubscriptionController extends AdminController
     public function index(Request $request): View
     {
         $accounts = User::query()
-            ->whereHas('students')
-            ->with(['subscription.plan'])
+            // Every family account, including one that has not added a child
+            // yet - an account with no subscription is exactly the one somebody
+            // needs to find in order to give it one.
+            ->role('student')
+            ->with(['subscription.plan', 'subscription.price'])
             ->withCount('students')
             ->when($request->filled('search'), function (Builder $q) use ($request): void {
                 $term = $request->string('search')->value();
@@ -38,17 +42,21 @@ final class SubscriptionController extends AdminController
                     ->orWhere('email', 'like', "%{$term}%")
                     ->orWhere('phone', 'like', "%{$term}%"));
             })
-            ->when($request->filled('status'), fn (Builder $q) => $q->whereHas(
-                'subscription',
-                fn (Builder $s) => $s->where('status', $request->string('status')),
-            ))
+            ->when($request->filled('status'), function (Builder $q) use ($request): void {
+                $status = $request->string('status')->value();
+
+                // "None" is a real answer worth filtering for, not a missing one.
+                $status === 'none'
+                    ? $q->whereDoesntHave('subscription')
+                    : $q->whereHas('subscription', fn (Builder $s) => $s->where('status', $status));
+            })
             ->orderBy('name')
             ->paginate(25)
             ->withQueryString();
 
         return $this->view('subscriptions.index', [
             'accounts' => $accounts,
-            'statuses' => $this->statusOptions(),
+            'statuses' => ['none' => 'No subscription'] + $this->statusOptions(),
         ]);
     }
 
@@ -58,13 +66,16 @@ final class SubscriptionController extends AdminController
         $user->load([
             'students.grade',
             'subscription.plan',
-            'subscription.events.performer',
+            'subscription.price',
+            'subscription.events',
         ]);
 
         return $this->view('subscriptions.show', [
             'account' => $user,
             'subscription' => $user->subscription,
             'plans' => Plan::query()->ordered()->get(),
+            'prices' => PlanPrice::query()->with('plan')->where('is_active', true)
+                ->orderBy('plan_id')->orderBy('amount')->get(),
             'statuses' => $this->statusOptions(),
         ]);
     }
@@ -79,6 +90,9 @@ final class SubscriptionController extends AdminController
     {
         $validated = $request->validate([
             'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
+            // What they pay and on what cycle. Optional: a goodwill grant or a
+            // school given a term has no price behind it.
+            'plan_price_id' => ['nullable', 'integer', 'exists:plan_prices,id'],
             'status' => ['required', Rule::enum(SubscriptionStatus::class)],
             'extra_students' => ['required', 'integer', 'min:0', 'max:20'],
             'ends_at' => ['required', 'date'],

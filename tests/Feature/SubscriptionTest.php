@@ -387,3 +387,74 @@ describe('accounts that predate subscriptions', function () {
         expect($account->fresh()->subscription->status)->toBe(SubscriptionStatus::Trialing);
     });
 });
+
+describe('a granted subscription records what is paid', function () {
+    beforeEach(function () {
+        [, $this->account] = registerAccount();
+        $this->admin = User::factory()->admin()->create();
+        $this->family = Plan::query()->where('code', 'FAMILY')->firstOrFail();
+        $this->yearly = $this->family->prices()->where('period', 'yearly')->firstOrFail();
+    });
+
+    it('stores the price and says so in the history', function () {
+        app(App\Actions\GrantSubscription::class)($this->account, [
+            'plan_id' => $this->family->id,
+            'plan_price_id' => $this->yearly->id,
+            'status' => 'active',
+            'extra_students' => 0,
+            'ends_at' => now()->addYear()->toDateString(),
+            'reason' => 'Paid by UPI',
+        ], $this->admin);
+
+        $subscription = $this->account->fresh()->subscription;
+
+        expect($subscription->plan_price_id)->toBe($this->yearly->id)
+            // The history says the amount, so the ledger reads without a join.
+            ->and($subscription->events()->first()->summary)->toContain('₹1,699')
+            ->and($subscription->events()->first()->summary)->toContain('yearly');
+    });
+
+    it('drops a price belonging to a different plan', function () {
+        $other = Plan::query()->create([
+            'code' => 'OTHER',
+            'name' => ['ml' => 'മറ്റ്', 'en' => 'Other'],
+            'included_students' => 2,
+            'is_active' => true,
+        ]);
+
+        app(App\Actions\GrantSubscription::class)($this->account, [
+            'plan_id' => $other->id,
+            // Belongs to FAMILY, not to the plan being granted. Recording it
+            // would say this account pays for something it is not on.
+            'plan_price_id' => $this->yearly->id,
+            'status' => 'active',
+            'extra_students' => 0,
+            'ends_at' => now()->addYear()->toDateString(),
+            'reason' => 'Mismatch',
+        ], $this->admin);
+
+        expect($this->account->fresh()->subscription->plan_price_id)->toBeNull();
+    });
+
+    it('tells the family what they pay', function () {
+        app(App\Actions\GrantSubscription::class)($this->account, [
+            'plan_id' => $this->family->id,
+            'plan_price_id' => $this->yearly->id,
+            'status' => 'active',
+            'extra_students' => 0,
+            'ends_at' => now()->addYear()->toDateString(),
+            'reason' => 'Paid by UPI',
+        ], $this->admin);
+
+        $response = actingAsAccount($this->account->fresh())->getJson('/api/v1/subscription');
+
+        expect($response->json('data.price.amount_display'))->toBe('₹1,699')
+            ->and($response->json('data.price.period_label'))->toBe('Yearly');
+    });
+
+    it('leaves the price null on a trial - nothing was bought', function () {
+        $response = actingAsAccount($this->account)->getJson('/api/v1/subscription');
+
+        expect($response->json('data.price'))->toBeNull();
+    });
+});

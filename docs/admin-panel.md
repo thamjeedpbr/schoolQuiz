@@ -85,6 +85,25 @@ the pricing page with the percent off worked out. It must be **higher** than the
 or the form rejects it; a discount that is not one is a lie told in the shop window.
 Leave it blank when nothing is on offer.
 
+### Adding a subscription to an account
+
+The subscriptions list shows **every family account**, including ones with no
+subscription at all — those are the ones somebody needs to find in order to give them
+one. Filter by **No subscription** to see just them.
+
+1. **Selling → Subscriptions**
+2. Search by name, email or phone
+3. **Add subscription** (or **Manage** if they already have one)
+4. Set the **plan**, the **price** (which cycle they are paying on), the **status**,
+   any **extra child slots**, and the date access runs to
+5. Type a **reason** and save
+
+The price is optional — a goodwill grant or a school given a term has no price behind
+it — but recording it is what makes the account say *what* they pay and on what cycle,
+and it is what a renewal would rebuild the amount from. A price belonging to a
+different plan is dropped rather than recorded, because storing it would say this
+family pays for something they are not on.
+
 The subscriptions screen is not CRUD: an account already has a subscription, so the
 operations are grant, extend and change the child-slot count. **A reason is required**,
 and every change is recorded — with the administrator's name copied, not just their id,

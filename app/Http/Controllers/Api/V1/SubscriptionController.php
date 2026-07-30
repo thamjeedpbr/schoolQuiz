@@ -55,7 +55,7 @@ final class SubscriptionController extends BaseController
         }
 
         return $this->ok(new SubscriptionResource(
-            $subscription->load('plan'),
+            $subscription->load(['plan', 'price']),
             $account->students()->count(),
         ));
     }

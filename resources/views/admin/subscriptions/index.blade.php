@@ -42,7 +42,15 @@
                             <div class="font-medium text-slate-900">{{ $account->name }}</div>
                             <div class="text-xs text-slate-500">{{ $account->email ?? $account->phone }}</div>
                         </td>
-                        <td class="px-4 py-3">{{ $subscription?->plan?->translate('name') ?? '—' }}</td>
+                        <td class="px-4 py-3">
+                            {{ $subscription?->plan?->translate('name') ?? '—' }}
+                            @if ($subscription?->price)
+                                <span class="block text-xs text-slate-500">
+                                    {{ App\Http\Resources\PlanResource::rupees($subscription->price->amount) }}
+                                    · {{ $subscription->price->period->label() }}
+                                </span>
+                            @endif
+                        </td>
                         <td class="px-4 py-3">
                             @if ($subscription)
                                 <span @class([
@@ -51,7 +59,9 @@
                                     'bg-rose-100 text-rose-800' => ! $subscription->isEntitled(),
                                 ])>{{ $subscription->status->label() }}</span>
                             @else
-                                <span class="text-xs text-slate-400">None</span>
+                                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                                    No subscription
+                                </span>
                             @endif
                         </td>
                         <td class="px-4 py-3">
@@ -65,7 +75,9 @@
                         </td>
                         <td class="px-4 py-3 text-right">
                             <a href="{{ route('admin.subscriptions.show', $account) }}"
-                               class="font-medium text-indigo-600 hover:underline">Manage</a>
+                               class="font-medium text-indigo-600 hover:underline">
+                                {{ $subscription ? 'Manage' : 'Add subscription' }}
+                            </a>
                         </td>
                     </tr>
                 @empty
