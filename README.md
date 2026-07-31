@@ -221,6 +221,28 @@ Start with [`docs/architecture.md`](docs/architecture.md). Then, by subject:
 | [`docs/admin-panel.md`](docs/admin-panel.md) | the Blade panel |
 | [`docs/conventions.md`](docs/conventions.md) | how to add things without drift |
 
+## Before production
+
+Local defaults are deliberately permissive. Deploying without changing these is the
+main way this app becomes insecure or slow:
+
+| Setting | Local | Production |
+|---|---|---|
+| `APP_DEBUG` | `true` | **`false`** — with debug on, an unhandled error prints internals |
+| `APP_ENV` | `local` | `production` — also turns on strict-mode-off and caching behaviour |
+| `CORS_ALLOWED_ORIGINS` | `*` | the real frontend origin, e.g. `https://schoolquiz.in` |
+| `ADMIN_PASSWORD` | `admin1234` | a real one, before `/admin` is reachable |
+| `SESSION_SECURE_COOKIE` | unset | `true` — admin cookies over HTTPS only |
+| `CACHE_STORE` / `QUEUE_CONNECTION` | `database` | `redis` — the **rate limiter runs on the cache store**, so on the database driver every request costs extra MySQL queries |
+| `SANCTUM_TOKEN_EXPIRATION_MINUTES` | 129600 (90 days) | keep or tighten |
+
+And run once per deploy: `php artisan config:cache && php artisan route:cache`.
+
+The one scale point to know: the feed picks randomly **within a difficulty band**
+using `ORDER BY RAND()`. Fine to roughly 100k questions; past that, swap the strategy
+in `ServeQuestions` for a random-offset pick — the query shape is isolated there on
+purpose.
+
 ## Not built yet
 
 Do not assume these exist because `docs/` mentions them:

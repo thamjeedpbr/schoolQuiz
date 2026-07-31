@@ -50,7 +50,10 @@ return [
     |
     */
 
-    'expiration' => null,
+    // 90 days, then the app signs in again. A bearer token that never expires
+    // means a leaked one works forever; these are long-lived because children
+    // stay signed in, but not immortal.
+    'expiration' => (int) env('SANCTUM_TOKEN_EXPIRATION_MINUTES', 129600),
 
     /*
     |--------------------------------------------------------------------------

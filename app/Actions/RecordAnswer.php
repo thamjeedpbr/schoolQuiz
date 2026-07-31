@@ -56,38 +56,40 @@ final class RecordAnswer
      */
     public function __invoke(Student $student, Question $question, array $answer, int $timeTakenMs = 0): array
     {
-        $state = UserQuestionState::query()
-            ->where('student_id', $student->id)
-            ->where('question_id', $question->id)
-            ->first();
-
-        $this->assertAnswerable($state);
-        $this->assertWithinAllowance($student);
-
         $question->loadMissing('options');
         $grader = $this->graders->for($question->type);
-        $result = $grader->grade($question, $answer);
 
-        // 1 for the first try, 2 for the second, and so on. A correct answer scores
-        // on any attempt, but worth less each time.
-        $attempt = $state->attempts + 1;
-        $isScored = $result->isCorrect && $this->points->isScorable($student);
+        // ONE transaction around the read, the assertions and every write, with
+        // the state row locked. Without the lock, two simultaneous submissions of
+        // the same question both read `served`, both pass the checks, and both
+        // score - a double-tap on a slow connection doubles the points. With it,
+        // the second request waits, re-reads `correct`, and is refused.
+        $outcome = DB::transaction(function () use ($student, $question, $grader, $answer, $timeTakenMs): array {
+            $state = UserQuestionState::query()
+                ->where('student_id', $student->id)
+                ->where('question_id', $question->id)
+                ->lockForUpdate()
+                ->first();
 
-        // Two different numbers, deliberately. The server-measured window is the
-        // only one scoring may look at; the client's figure is kept for analytics
-        // because it alone knows how long the student spent looking at the question.
-        $serverElapsedMs = $this->serverElapsed($state->served_at);
-        $timeTakenMs = $this->clampTime($timeTakenMs, $serverElapsedMs);
+            $this->assertAnswerable($state);
+            $this->assertWithinAllowance($student);
 
-        $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, $serverElapsedMs);
-        $xp = $this->points->xp($result->isCorrect);
+            $result = $grader->grade($question, $answer);
 
-        // One transaction, one path. Every consequence of an answer happens here,
-        // so a student can never end up with points but no progress, or a badge
-        // awarded against a response that was rolled back.
-        $outcome = DB::transaction(function () use (
-            $student, $question, $state, $result, $attempt, $isScored, $points, $xp, $timeTakenMs
-        ): array {
+            // 1 for the first try, 2 for the second, and so on. A correct answer
+            // scores on any attempt, but worth less each time.
+            $attempt = $state->attempts + 1;
+            $isScored = $result->isCorrect && $this->points->isScorable($student);
+
+            // Two different numbers, deliberately. The server-measured window is
+            // the only one scoring may look at; the client's figure is kept for
+            // analytics because it alone knows how long the student spent looking.
+            $serverElapsedMs = $this->serverElapsed($state->served_at);
+            $timeTakenMs = $this->clampTime($timeTakenMs, $serverElapsedMs);
+
+            $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, $serverElapsedMs);
+            $xp = $this->points->xp($result->isCorrect);
+
             $response = $this->writeResponse(
                 $student, $question, $result->normalisedAnswer, $result->isCorrect,
                 $attempt, $isScored, $points, $xp, $timeTakenMs,

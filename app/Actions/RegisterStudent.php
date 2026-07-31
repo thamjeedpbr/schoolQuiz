@@ -7,7 +7,6 @@ namespace App\Actions;
 use App\Exceptions\StudentLimitReachedException;
 use App\Models\Student;
 use App\Models\User;
-use App\Support\CurrentSubscription;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -72,8 +71,16 @@ final class RegisterStudent
      */
     public function addStudent(User $user, array $data, bool $isDefault = false): Student
     {
-        $this->assertSlotAvailable($user, $isDefault);
+        return DB::transaction(function () use ($user, $data, $isDefault): Student {
+            $this->assertSlotAvailable($user, $isDefault);
 
+            return $this->createStudent($user, $data, $isDefault);
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    private function createStudent(User $user, array $data, bool $isDefault): Student
+    {
         $student = $user->students()->create([
             'name' => $data['name'],
             'grade_id' => $data['grade_id'] ?? null,
@@ -104,7 +111,12 @@ final class RegisterStudent
             return;
         }
 
-        $slots = CurrentSubscription::slotsFor($user);
+        // The subscription row is locked so two simultaneous adds serialise
+        // here - without it both count the same children and both get in.
+        $subscription = $user->subscription()->lockForUpdate()->first();
+
+        $slots = $subscription?->studentSlots()
+            ?? (int) config('quiz.subscription.included_students');
         $used = $user->students()->count();
 
         if ($used >= $slots) {
