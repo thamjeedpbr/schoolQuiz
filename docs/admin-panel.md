@@ -58,6 +58,29 @@ The one screen with a workflow beyond plain CRUD.
   admin-only. Delete
   archives rather than removes, so past answers and question-quality stats survive.
 
+## Bulk import
+
+Questions have a screen: **Questions → Import from Excel**. It carries a downloadable
+template with one filled-in example row per question type, the column reference on
+the page itself, and an upload form. A bad row is skipped and reported by line
+number; re-uploading a corrected sheet updates rather than duplicates.
+
+Content editors may use it — importing is writing questions, and **everything lands
+as a draft whatever the sheet says**. That is enforced in the importer, not the
+screen: an editor cannot publish through the form, so a `status` column in a
+spreadsheet must not be the back door.
+
+One trap the importer absorbs so nobody meets it: Excel stores the literal words
+TRUE/FALSE as boolean cells, which would otherwise delete the second option of every
+true/false question. The reader puts the words back.
+
+Both importers also exist as console commands, for whoever has shell access:
+
+```bash
+php artisan schools:import storage/app/schools.xlsx
+php artisan questions:import storage/app/lss-2024.xlsx
+```
+
 ## Exam categories
 
 Tick the classes that belong to LSS, USS, NMMS or anything you add. **That is the whole

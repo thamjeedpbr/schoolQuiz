@@ -5,6 +5,10 @@
 @section('subheading', 'A question is written in one medium. Malayalam and English versions are separate records.')
 
 @section('actions')
+    <a href="{{ route('admin.questions.import.form') }}"
+       class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        Import from Excel
+    </a>
     <a href="{{ route('admin.questions.create') }}"
        class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
         Add question

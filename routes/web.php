@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PlanPriceController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\QuestionImportController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RewardController;
 use App\Http\Controllers\Admin\SchoolController;
@@ -53,6 +54,15 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         /*
         | Questions - the only screen with a workflow beyond plain CRUD.
         */
+        // Before the resource, so `questions/import` never collides with the
+        // `questions/{question}` parameter routes.
+        Route::get('questions/import', [QuestionImportController::class, 'form'])
+            ->name('questions.import.form');
+        Route::post('questions/import', [QuestionImportController::class, 'store'])
+            ->name('questions.import.store');
+        Route::get('questions/import/template', [QuestionImportController::class, 'template'])
+            ->name('questions.import.template');
+
         Route::resource('questions', QuestionController::class)->except('show');
         Route::post('questions/{question}/activate', [QuestionController::class, 'activate'])
             ->name('questions.activate');

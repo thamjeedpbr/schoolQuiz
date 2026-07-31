@@ -46,6 +46,15 @@ final class SpreadsheetReader
                 }
 
                 $value = $row[$position] ?? null;
+
+                // PhpSpreadsheet reads the literal words TRUE/FALSE as boolean
+                // cells, and (string) false is "" - which silently deletes the
+                // second option of every true/false question, the one type
+                // guaranteed to contain those words. Put the words back.
+                if (is_bool($value)) {
+                    $value = $value ? 'True' : 'False';
+                }
+
                 $value = is_string($value) ? trim($value) : $value;
 
                 $data[$header] = ($value === '' || $value === null) ? null : (string) $value;

@@ -37,10 +37,11 @@ use Illuminate\Support\Facades\Validator;
  *   blanks         accepted answers for a fill-in-the-blank, comma separated
  *   pair_1 … pair_5         "left | right"
  *   exam           LSS | USS | …               optional tag
- *   year, source, status                       optional
+ *   year, source                               optional
  *
- * Everything imported lands as a DRAFT unless the sheet says otherwise, so a bad
- * batch can never reach students before somebody has looked at it.
+ * Everything imported lands as a DRAFT, whatever the sheet says. A bad batch must
+ * never reach students before somebody has looked at it - and an editor, who
+ * cannot publish through the form, must not be able to publish by spreadsheet.
  */
 final class QuestionImporter
 {
@@ -95,8 +96,10 @@ final class QuestionImporter
             'explanation' => Sanitizer::text($data['explanation'] ?? null),
             'year' => isset($data['year']) ? (int) $data['year'] : null,
             'source' => Sanitizer::text($data['source'] ?? null),
-            // Imported questions are drafts until a human publishes them.
-            'status' => (ContentStatus::tryFrom((string) ($data['status'] ?? '')) ?? ContentStatus::Draft)->value,
+            // ALWAYS a draft, whatever the sheet says. Editors can upload
+            // sheets, editors cannot publish - a status column that was honoured
+            // would be publishing by spreadsheet.
+            'status' => ContentStatus::Draft->value,
         ];
 
         if ($type->usesOptions()) {

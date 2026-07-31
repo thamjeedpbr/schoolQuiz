@@ -488,3 +488,89 @@ describe('offer pricing in the panel', function () {
         expect($this->plan->prices()->where('period', 'monthly')->value('base_amount'))->toBeNull();
     });
 });
+
+describe('importing questions from a spreadsheet', function () {
+    beforeEach(function () {
+        $this->editor = App\Models\User::factory()->create();
+        $this->editor->assignRole('content_editor');
+    });
+
+    /** A CSV built in the test - the reader picks its parser from the extension. */
+    function importCsv(string $rows): Illuminate\Testing\TestResponse
+    {
+        $header = 'medium,class,subject,type,difficulty,question,explanation,'
+            .'option_1,option_2,option_3,option_4,correct,blanks,exam,year,status';
+
+        return test()->post(route('admin.questions.import.store'), [
+            'file' => Illuminate\Http\UploadedFile::fake()->createWithContent(
+                'questions.csv',
+                $header."\n".$rows,
+            ),
+        ]);
+    }
+
+    it('serves the template as a spreadsheet', function () {
+        $this->actingAs($this->admin)
+            ->get(route('admin.questions.import.template'))
+            ->assertOk()
+            ->assertDownload('question-import-template.xlsx');
+    });
+
+    it('imports a valid sheet as draft questions with their options', function () {
+        $this->actingAs($this->admin);
+
+        importCsv('ml,4,MATHS,mcq,easy,"12 + 8 = ?","ഇരുപത്",20,18,22,16,1,,LSS,2023,')
+            ->assertRedirect(route('admin.questions.import.form'))
+            ->assertSessionHas('import_summary', '1 created, 0 updated, 0 skipped.');
+
+        $question = App\Models\Question::query()->where('body', '12 + 8 = ?')->firstOrFail();
+
+        expect($question->status->value)->toBe('draft')
+            ->and($question->options)->toHaveCount(4)
+            ->and($question->options->firstWhere('is_correct', true)->body)->toBe('20');
+    });
+
+    it('reports a bad row by line number and keeps the good ones', function () {
+        $this->actingAs($this->admin);
+
+        importCsv(
+            'ml,4,MATHS,mcq,easy,"Good question?",,A,B,C,D,1,,,,'."\n"
+            .'ml,4,NOSUCHSUBJECT,mcq,easy,"Bad question?",,A,B,C,D,1,,,,'
+        )->assertSessionHas('import_summary', '1 created, 0 updated, 1 skipped.');
+
+        // Row 3: header is row 1, the bad row is the second data row.
+        expect(session('import_errors'))->toHaveKey(3)
+            ->and(App\Models\Question::query()->where('body', 'Good question?')->exists())->toBeTrue()
+            ->and(App\Models\Question::query()->where('body', 'Bad question?')->exists())->toBeFalse();
+    });
+
+    it('never lets a sheet publish - a status column is ignored', function () {
+        // An editor cannot publish through the form; a spreadsheet must not be
+        // the back door. Even an admin's sheet lands as drafts.
+        $this->actingAs($this->admin);
+
+        importCsv('ml,4,MATHS,mcq,easy,"Sneaky question?",,A,B,C,D,1,,,,active');
+
+        expect(App\Models\Question::query()->where('body', 'Sneaky question?')->firstOrFail()->status->value)
+            ->toBe('draft');
+    });
+
+    it('lets a content editor import', function () {
+        $this->actingAs($this->editor)
+            ->get(route('admin.questions.import.form'))
+            ->assertOk()
+            ->assertSee('Download template');
+
+        $this->actingAs($this->editor);
+        importCsv('en,5,EVS,true_false,easy,"The Sun rises in the east.",,True,False,,,1,,,,')
+            ->assertSessionHas('import_summary', '1 created, 0 updated, 0 skipped.');
+    });
+
+    it('rejects a file that is not a spreadsheet', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.questions.import.store'), [
+                'file' => Illuminate\Http\UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors('file');
+    });
+});
