@@ -185,7 +185,16 @@ php artisan quiz:rebuild-leaderboards --period=daily
 php artisan quiz:repair-daily-stats
 php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
+php artisan backup:run                    # nightly at 03:15; backup:clean and backup:monitor bracket it
 ```
+
+Backups (spatie/laravel-backup) hold the **database dump and the uploaded files** —
+the code lives in git. They are written to every disk in `BACKUP_DESTINATION_DISKS`;
+production names two independent S3-compatible buckets so one provider's bad day
+does not touch both copies. `backup:monitor` runs each morning and mails
+`BACKUP_NOTIFICATION_EMAIL` if a fresh backup is missing from either bucket — a
+backup job that fails silently is indistinguishable from one that works, right up
+until the day it matters.
 
 ---
 
@@ -235,6 +244,7 @@ main way this app becomes insecure or slow:
 | `SESSION_SECURE_COOKIE` | unset | `true` — admin cookies over HTTPS only |
 | `CACHE_STORE` / `QUEUE_CONNECTION` | `database` | `redis` — the **rate limiter runs on the cache store**, so on the database driver every request costs extra MySQL queries |
 | `SANCTUM_TOKEN_EXPIRATION_MINUTES` | 129600 (90 days) | keep or tighten |
+| `BACKUP_DESTINATION_DISKS` | `local` | `backup_primary,backup_secondary` — plus the two buckets' credentials, see `.env.example` |
 
 And run once per deploy: `php artisan config:cache && php artisan route:cache`.
 

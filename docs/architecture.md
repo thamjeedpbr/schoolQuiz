@@ -104,6 +104,7 @@ are searched (FULLTEXT) and sorted directly by the registration dropdown.
 | `spatie/laravel-medialibrary` | one picture per question, uploaded from the admin form |
 | `spatie/laravel-query-builder` | list filtering, sorting and includes, driven by each model's `$filterable` declaration via `Support\Http\BuildsListQueries` |
 | `maatwebsite/excel` | `schools:import` and `questions:import`, both with row-level error reporting |
+| `spatie/laravel-backup` | nightly DB + uploads to two independent buckets; `backup:monitor` mails when a copy is missing |
 | `knuckleswtf/scribe` | generates `public/docs` — browsable docs, OpenAPI 3 spec and a Postman collection — from the routes themselves |
 | `pestphp/pest`, `larastan` | tests and static analysis |
 

@@ -47,6 +47,36 @@ return [
             'report' => false,
         ],
 
+        /*
+         * The two backup destinations. Deliberately independent env blocks: the
+         * point of a second bucket is surviving the first provider's bad day, so
+         * nothing should force them onto the same account, region or vendor.
+         * Any S3-compatible store works - AWS, DigitalOcean Spaces, Backblaze B2.
+         */
+        'backup_primary' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_PRIMARY_ACCESS_KEY_ID'),
+            'secret' => env('BACKUP_PRIMARY_SECRET_ACCESS_KEY'),
+            'region' => env('BACKUP_PRIMARY_REGION'),
+            'bucket' => env('BACKUP_PRIMARY_BUCKET'),
+            'endpoint' => env('BACKUP_PRIMARY_ENDPOINT'),
+            'use_path_style_endpoint' => env('BACKUP_PRIMARY_PATH_STYLE', false),
+            'throw' => true,
+            'report' => false,
+        ],
+
+        'backup_secondary' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_SECONDARY_ACCESS_KEY_ID'),
+            'secret' => env('BACKUP_SECONDARY_SECRET_ACCESS_KEY'),
+            'region' => env('BACKUP_SECONDARY_REGION'),
+            'bucket' => env('BACKUP_SECONDARY_BUCKET'),
+            'endpoint' => env('BACKUP_SECONDARY_ENDPOINT'),
+            'use_path_style_endpoint' => env('BACKUP_SECONDARY_PATH_STYLE', false),
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

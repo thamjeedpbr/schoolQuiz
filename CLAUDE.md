@@ -149,6 +149,7 @@ php artisan quiz:rebuild-leaderboards --period=daily
 php artisan quiz:repair-daily-stats      # reconcile the rollup against the answers
 php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
+php artisan backup:run                    # DB + uploads to every BACKUP_DESTINATION_DISKS
 php artisan schools:import file.xlsx      # school master list
 php artisan questions:import file.xlsx    # a batch of past papers
 php artisan db:seed --class=DemoSeeder    # families, history, boards, mixed subscription states

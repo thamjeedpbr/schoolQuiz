@@ -37,3 +37,13 @@ Schedule::command('quiz:archive-toppers --period=yearly')->yearlyOn(1, 1, '02:30
 
 // Give back questions handed out but never answered.
 Schedule::command('quiz:release-stale-serves')->everyFifteenMinutes();
+
+/*
+ * Backups: prune yesterday's according to the retention rules, take tonight's,
+ * and later in the morning check that a fresh backup actually exists on every
+ * destination - a backup job that fails silently is indistinguishable from one
+ * that works, right up until the day it matters.
+ */
+Schedule::command('backup:clean')->dailyAt('03:00');
+Schedule::command('backup:run')->dailyAt('03:15');
+Schedule::command('backup:monitor')->dailyAt('08:00');
