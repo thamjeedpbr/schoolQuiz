@@ -3,6 +3,9 @@
 .env
 .env.backup
 .env.production
+# Root-level only. public/.htaccess is Laravel's and stays committed; a root one
+# is a server-local patch for a misconfigured document root.
+/.htaccess
 .phpactor.json
 .phpunit.result.cache
 /.codex
