@@ -64,6 +64,40 @@ quota, or no route to that model — so the shared driver checks for that as wel
 as the status code. Otherwise the failure would surface much later as
 "the model returned no questions".
 
+## Without an API key: the prompt builder
+
+*Content → Questions → Import from Excel → **Build a prompt***.
+
+Free tiers run out, and an editor should not be blocked when they do. This
+screen takes the same filters as the generator and produces a prompt to paste
+into ChatGPT, Gemini or anything else; the reply pastes straight into a sheet
+and uploads through the ordinary importer. No key, no queue, no new code path
+into the bank.
+
+`Services\Import\ImportPromptBuilder` shares its framing with the API generator
+(`Support\QuestionPromptContext`), so both doors describe a good LSS/USS
+question identically. Two decisions carry it:
+
+- **Tab-separated, not CSV.** A pasted TSV block lands in separate columns in
+  Excel and Sheets with no import dialog; pasted CSV lands in one column. It
+  also survives the commas *inside* our cells — `blanks` is a comma-separated
+  list of accepted answers, which would tear a CSV row apart.
+- **Only the columns that type needs.** The reader matches headers by name and
+  ignores position and absences, so a match question's prompt never mentions
+  `option_1`. Fewer columns is far fewer chances for a model to lose count of
+  its tabs — the one failure that produces a *wrong* sheet rather than a
+  rejected one.
+
+The prompt spells out fixed values literally (`subject: always MATHS`) rather
+than describing them, and ends with a **worked example row** — two rows when
+both languages are asked for, sharing a `group` code that becomes a real
+`translation_group_id` on import.
+
+That example is also the test: `ImportPromptTest` builds a prompt, saves the
+example it shows the model as a spreadsheet, and imports it. Nothing else would
+notice the prompt and the importer drifting apart — the prompt would keep
+looking sensible while every sheet built from it was silently rejected.
+
 ## Who may do what
 
 Mirrors the Excel import exactly:

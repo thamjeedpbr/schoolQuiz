@@ -178,6 +178,9 @@ php artisan questions:import storage/app/lss-2024.xlsx
 Header names are matched loosely, and a bad row is reported by line number and
 skipped rather than aborting the file. Imported questions always land as **drafts**.
 
+No API key? **Import from Excel → Build a prompt** writes a prompt for ChatGPT or
+Gemini whose answer pastes straight into the import sheet.
+
 AI generation (**Content → Questions → Generate with AI**) runs on the queue, so a
 worker must be running wherever batches are generated:
 

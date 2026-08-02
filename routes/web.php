@@ -64,6 +64,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('questions.import.store');
         Route::get('questions/import/template', [QuestionImportController::class, 'template'])
             ->name('questions.import.template');
+        Route::get('questions/import/prompt', [QuestionImportController::class, 'prompt'])
+            ->name('questions.import.prompt');
 
         Route::resource('questions', QuestionController::class)->except('show');
         Route::post('questions/{question}/activate', [QuestionController::class, 'activate'])
