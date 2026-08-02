@@ -33,11 +33,34 @@ final class QuestionSeeder extends Seeder
             $malayalam = $save->create([...$shared, ...$pair['ml'], 'medium' => Medium::Malayalam->value]);
             $english = $save->create([...$shared, ...$pair['en'], 'medium' => Medium::English->value]);
 
+            // Both halves of a pair get their own copy: the collection is
+            // single-file per question, and a student is only ever served one
+            // medium, so sharing a file between them would buy nothing.
+            if (isset($pair['image'])) {
+                $this->attachImage($malayalam, $pair['image']);
+                $this->attachImage($english, $pair['image']);
+            }
+
             $malayalam->linkTranslation($english);
         }
     }
 
-    /** @return list<array{shared: array<string, mixed>, ml: array<string, mixed>, en: array<string, mixed>}> */
+    /**
+     * An image_identify question without a picture cannot be answered, so this
+     * fails loudly rather than seeding a broken question.
+     */
+    private function attachImage(Question $question, string $file): void
+    {
+        $path = database_path("seeders/assets/{$file}");
+
+        if (! is_file($path)) {
+            throw new \RuntimeException("Seed image missing: {$path}");
+        }
+
+        $question->addMedia($path)->preservingOriginal()->toMediaCollection(Question::IMAGE);
+    }
+
+    /** @return list<array{shared: array<string, mixed>, ml: array<string, mixed>, en: array<string, mixed>, image?: string}> */
     private function questions(): array
     {
         $grade = fn (int $n): int => Grade::query()->where('number', $n)->value('id');
@@ -157,33 +180,43 @@ final class QuestionSeeder extends Seeder
                 ],
             ],
 
-            // Image identification - same option shape as MCQ.
+            /*
+             * Image identification - same option shape as MCQ, but it is the only
+             * type that is nonsense without a file attached, so this pair ships
+             * with one (see run(): the image is added after create()).
+             *
+             * A shape rather than the national bird: the seeder can only attach
+             * artwork it actually has, and a question asking which bird is in the
+             * picture, with no picture, is unanswerable. Better a plain question
+             * that works than a charming one that does not.
+             */
             [
                 'shared' => [
                     'grade_id' => $grade(2),
-                    'subject_id' => $subject('GK'),
+                    'subject_id' => $subject('MATHS'),
                     'type' => QuestionType::ImageIdentify->value,
                     'difficulty' => Difficulty::Easy->value,
                     'status' => ContentStatus::Active->value,
                 ],
+                'image' => 'shape-triangle.png',
                 'ml' => [
-                    'body' => 'ചിത്രത്തിലുള്ള ദേശീയ പക്ഷി ഏതാണ്?',
-                    'payload' => ['hint' => 'ഇന്ത്യയുടെ ദേശീയ പക്ഷി'],
+                    'body' => 'ചിത്രത്തിലുള്ള ആകൃതി ഏതാണ്?',
+                    'payload' => ['hint' => 'വശങ്ങൾ എണ്ണിനോക്കൂ'],
                     'options' => [
-                        ['body' => 'മയിൽ', 'is_correct' => true],
-                        ['body' => 'കാക്ക', 'is_correct' => false],
-                        ['body' => 'തത്ത', 'is_correct' => false],
-                        ['body' => 'കുയിൽ', 'is_correct' => false],
+                        ['body' => 'ത്രികോണം', 'is_correct' => true],
+                        ['body' => 'ചതുരം', 'is_correct' => false],
+                        ['body' => 'വൃത്തം', 'is_correct' => false],
+                        ['body' => 'ദീർഘചതുരം', 'is_correct' => false],
                     ],
                 ],
                 'en' => [
-                    'body' => 'Which national bird is shown in the picture?',
-                    'payload' => ['hint' => 'The national bird of India'],
+                    'body' => 'Which shape is shown in the picture?',
+                    'payload' => ['hint' => 'Count the sides'],
                     'options' => [
-                        ['body' => 'Peacock', 'is_correct' => true],
-                        ['body' => 'Crow', 'is_correct' => false],
-                        ['body' => 'Parrot', 'is_correct' => false],
-                        ['body' => 'Cuckoo', 'is_correct' => false],
+                        ['body' => 'Triangle', 'is_correct' => true],
+                        ['body' => 'Square', 'is_correct' => false],
+                        ['body' => 'Circle', 'is_correct' => false],
+                        ['body' => 'Rectangle', 'is_correct' => false],
                     ],
                 ],
             ],

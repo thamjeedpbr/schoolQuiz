@@ -20,6 +20,8 @@ tags:
     description: ''
   - name: 'Devices and notifications'
     description: ''
+  - name: Banners
+    description: ''
   - name: Subscription
     description: ''
 components:
@@ -96,12 +98,12 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-26'
+                  example: '2022-08-27'
                   nullable: true
                 gender:
                   type: string
                   description: ''
-                  example: other
+                  example: male
                   enum:
                     - male
                     - female
@@ -269,7 +271,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: en
+                  example: ml
                   enum:
                     - ml
                     - en
@@ -277,12 +279,12 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-26'
+                  example: '2022-08-27'
                   nullable: true
                 gender:
                   type: string
                   description: ''
-                  example: female
+                  example: other
                   enum:
                     - male
                     - female
@@ -348,12 +350,12 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-26'
+                  example: '2022-08-27'
                   nullable: true
                 gender:
                   type: string
                   description: ''
-                  example: other
+                  example: female
                   enum:
                     - male
                     - female
@@ -570,7 +572,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: weekly
+                  example: yearly
                   enum:
                     - daily
                     - weekly
@@ -624,7 +626,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: school
+                  example: district
                   enum:
                     - overall
                     - grade
@@ -636,7 +638,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: weekly
+                  example: yearly
                   enum:
                     - daily
                     - weekly
@@ -695,7 +697,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: all_time
+                  example: daily
                   enum:
                     - daily
                     - weekly
@@ -742,7 +744,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: all_time
+                  example: yearly
                   enum:
                     - daily
                     - weekly
@@ -874,6 +876,16 @@ paths:
         required: true
         schema:
           type: string
+  /api/v1/banners:
+    get:
+      summary: 'Home banners.'
+      operationId: homeBanners
+      description: "Active banners inside their scheduled window, in display order. Public:\nnothing here depends on who is asking, and the app should be able to draw\nthe home screen's furniture before the student's own data arrives.\n\nAn empty list is the normal answer, not an error - most days there is\nnothing to promote, and the home screen simply has no banner on it."
+      parameters: []
+      responses: {}
+      tags:
+        - Banners
+      security: []
   /api/v1/plans:
     get:
       summary: 'The price list.'

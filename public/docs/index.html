@@ -238,6 +238,16 @@ profile screen is one request rather than six.</a>
                             </li>
                                                                         </ul>
                             </ul>
+                    <ul id="tocify-header-banners" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="banners">
+                    <a href="#banners">Banners</a>
+                </li>
+                                    <ul id="tocify-subheader-banners" class="tocify-subheader">
+                                                    <li class="tocify-item level-2" data-unique="banners-GETapi-v1-banners">
+                                <a href="#banners-GETapi-v1-banners">Home banners.</a>
+                            </li>
+                                                                        </ul>
+                            </ul>
                     <ul id="tocify-header-subscription" class="tocify-header">
                 <li class="tocify-item level-1" data-unique="subscription">
                     <a href="#subscription">Subscription</a>
@@ -343,8 +353,8 @@ is already bound to that child.</p>
     \"school_id\": 16,
     \"school_name_other\": \"n\",
     \"medium_preference\": \"en\",
-    \"dob\": \"2022-08-26\",
-    \"gender\": \"other\",
+    \"dob\": \"2022-08-27\",
+    \"gender\": \"male\",
     \"device_name\": \"n\"
 }"
 </code></pre></div>
@@ -370,8 +380,8 @@ let body = {
     "school_id": 16,
     "school_name_other": "n",
     "medium_preference": "en",
-    "dob": "2022-08-26",
-    "gender": "other",
+    "dob": "2022-08-27",
+    "gender": "male",
     "device_name": "n"
 };
 
@@ -574,10 +584,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="dob"                data-endpoint="POSTapi-v1-auth-register"
-               value="2022-08-26"
+               value="2022-08-27"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-26</code></p>
+<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-27</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>gender</code></b>&nbsp;&nbsp;
@@ -586,10 +596,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="POSTapi-v1-auth-register"
-               value="other"
+               value="male"
                data-component="body">
     <br>
-<p>Example: <code>other</code></p>
+<p>Example: <code>male</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -1466,9 +1476,9 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"grade_id\": 16,
     \"school_id\": 16,
     \"school_name_other\": \"n\",
-    \"medium_preference\": \"en\",
-    \"dob\": \"2022-08-26\",
-    \"gender\": \"female\"
+    \"medium_preference\": \"ml\",
+    \"dob\": \"2022-08-27\",
+    \"gender\": \"other\"
 }"
 </code></pre></div>
 
@@ -1489,9 +1499,9 @@ let body = {
     "grade_id": 16,
     "school_id": 16,
     "school_name_other": "n",
-    "medium_preference": "en",
-    "dob": "2022-08-26",
-    "gender": "female"
+    "medium_preference": "ml",
+    "dob": "2022-08-27",
+    "gender": "other"
 };
 
 fetch(url, {
@@ -1643,10 +1653,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="medium_preference"                data-endpoint="POSTapi-v1-students"
-               value="en"
+               value="ml"
                data-component="body">
     <br>
-<p>Example: <code>en</code></p>
+<p>Example: <code>ml</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>ml</code></li> <li><code>en</code></li></ul>
         </div>
@@ -1657,10 +1667,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="dob"                data-endpoint="POSTapi-v1-students"
-               value="2022-08-26"
+               value="2022-08-27"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-26</code></p>
+<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-27</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>gender</code></b>&nbsp;&nbsp;
@@ -1669,10 +1679,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="POSTapi-v1-students"
-               value="female"
+               value="other"
                data-component="body">
     <br>
-<p>Example: <code>female</code></p>
+<p>Example: <code>other</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -1842,8 +1852,8 @@ You can check the Dev Tools console for debugging information.</code></pre>
     \"school_name_other\": \"n\",
     \"exam_category_id\": 16,
     \"medium_preference\": \"en\",
-    \"dob\": \"2022-08-26\",
-    \"gender\": \"other\"
+    \"dob\": \"2022-08-27\",
+    \"gender\": \"female\"
 }"
 </code></pre></div>
 
@@ -1866,8 +1876,8 @@ let body = {
     "school_name_other": "n",
     "exam_category_id": 16,
     "medium_preference": "en",
-    "dob": "2022-08-26",
-    "gender": "other"
+    "dob": "2022-08-27",
+    "gender": "female"
 };
 
 fetch(url, {
@@ -2058,10 +2068,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="dob"                data-endpoint="PATCHapi-v1-students--id-"
-               value="2022-08-26"
+               value="2022-08-27"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-26</code></p>
+<p>Must be a valid date. Must be a date before <code>today</code>. Example: <code>2022-08-27</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>gender</code></b>&nbsp;&nbsp;
@@ -2070,10 +2080,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="gender"                data-endpoint="PATCHapi-v1-students--id-"
-               value="other"
+               value="female"
                data-component="body">
     <br>
-<p>Example: <code>other</code></p>
+<p>Example: <code>female</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>male</code></li> <li><code>female</code></li> <li><code>other</code></li></ul>
         </div>
@@ -3996,7 +4006,7 @@ rollup table, this switches to that without changing the response shape.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"weekly\"
+    \"period\": \"yearly\"
 }"
 </code></pre></div>
 
@@ -4013,7 +4023,7 @@ const headers = {
 };
 
 let body = {
-    "period": "weekly"
+    "period": "yearly"
 };
 
 fetch(url, {
@@ -4117,10 +4127,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-stats"
-               value="weekly"
+               value="yearly"
                data-component="body">
     <br>
-<p>Example: <code>weekly</code></p>
+<p>Example: <code>yearly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4530,8 +4540,8 @@ app can ask for "my school this month" without knowing any ids.</p>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"scope\": \"school\",
-    \"period\": \"weekly\",
+    \"scope\": \"district\",
+    \"period\": \"yearly\",
     \"scope_id\": 16,
     \"subject_id\": 16,
     \"exam_category_id\": 16,
@@ -4552,8 +4562,8 @@ const headers = {
 };
 
 let body = {
-    "scope": "school",
-    "period": "weekly",
+    "scope": "district",
+    "period": "yearly",
     "scope_id": 16,
     "subject_id": 16,
     "exam_category_id": 16,
@@ -4661,10 +4671,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scope"                data-endpoint="GETapi-v1-leaderboards"
-               value="school"
+               value="district"
                data-component="body">
     <br>
-<p>Example: <code>school</code></p>
+<p>Example: <code>district</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>overall</code></li> <li><code>grade</code></li> <li><code>school</code></li> <li><code>sub_district</code></li> <li><code>district</code></li> <li><code>state</code></li></ul>
         </div>
@@ -4675,10 +4685,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-leaderboards"
-               value="weekly"
+               value="yearly"
                data-component="body">
     <br>
-<p>Example: <code>weekly</code></p>
+<p>Example: <code>yearly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4752,7 +4762,7 @@ Must be one of:
     --header "Accept: application/json" \
     --data "{
     \"scope\": \"sub_district\",
-    \"period\": \"all_time\",
+    \"period\": \"daily\",
     \"period_key\": \"bngz\",
     \"scope_id\": 16,
     \"subject_id\": 16,
@@ -4774,7 +4784,7 @@ const headers = {
 
 let body = {
     "scope": "sub_district",
-    "period": "all_time",
+    "period": "daily",
     "period_key": "bngz",
     "scope_id": 16,
     "subject_id": 16,
@@ -4896,10 +4906,10 @@ Must be one of:
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-toppers"
-               value="all_time"
+               value="daily"
                data-component="body">
     <br>
-<p>Example: <code>all_time</code></p>
+<p>Example: <code>daily</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -4973,7 +4983,7 @@ profile screen is one request rather than six.</h2>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"period\": \"all_time\",
+    \"period\": \"yearly\",
     \"subject_id\": 16,
     \"exam_category_id\": 16
 }"
@@ -4992,7 +5002,7 @@ const headers = {
 };
 
 let body = {
-    "period": "all_time",
+    "period": "yearly",
     "subject_id": 16,
     "exam_category_id": 16
 };
@@ -5098,10 +5108,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="period"                data-endpoint="GETapi-v1-me-rank"
-               value="all_time"
+               value="yearly"
                data-component="body">
     <br>
-<p>Example: <code>all_time</code></p>
+<p>Example: <code>yearly</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>daily</code></li> <li><code>weekly</code></li> <li><code>monthly</code></li> <li><code>yearly</code></li> <li><code>all_time</code></li></ul>
         </div>
@@ -6009,6 +6019,125 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <p>The notification. Example: <code>architecto</code></p>
             </div>
                     </form>
+
+                <h1 id="banners">Banners</h1>
+
+    
+
+                                <h2 id="banners-GETapi-v1-banners">Home banners.</h2>
+
+<p>
+</p>
+
+<p>Active banners inside their scheduled window, in display order. Public:
+nothing here depends on who is asking, and the app should be able to draw
+the home screen's furniture before the student's own data arrives.</p>
+<p>An empty list is the normal answer, not an error - most days there is
+nothing to promote, and the home screen simply has no banner on it.</p>
+
+<span id="example-requests-GETapi-v1-banners">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "http://schoolquiz.test/api/v1/banners" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://schoolquiz.test/api/v1/banners"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-v1-banners">
+    </span>
+<span id="execution-results-GETapi-v1-banners" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-v1-banners"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-v1-banners"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-v1-banners" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-v1-banners">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-v1-banners" data-method="GET"
+      data-path="api/v1/banners"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-v1-banners', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-v1-banners"
+                    onclick="tryItOut('GETapi-v1-banners');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-v1-banners"
+                    onclick="cancelTryOut('GETapi-v1-banners');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-v1-banners"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/v1/banners</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-v1-banners"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-v1-banners"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        </form>
 
                 <h1 id="subscription">Subscription</h1>
 

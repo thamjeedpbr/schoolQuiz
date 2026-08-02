@@ -28,7 +28,7 @@ it cannot be used to discover which accounts exist.
 
 | Section | Screens |
 |---|---|
-| **Content** | Questions, Classes, Subjects, Topics, Exam categories |
+| **Content** | Questions, Classes, Subjects, Topics, Exam categories, Home banners |
 | **Schools** | Schools, States, Districts, Sub districts |
 | **Students** | Students (read-mostly) — children on parent accounts |
 | **Reports** | Leaderboards, Subjects, Schools & districts, Question quality |
@@ -99,6 +99,34 @@ Both importers also exist as console commands, for whoever has shell access:
 php artisan schools:import storage/app/schools.xlsx
 php artisan questions:import storage/app/lss-2024.xlsx
 ```
+
+## Home banners
+
+The promotional cards at the top of the student home screen, and the only thing an
+administrator can put in front of a child that is not a question.
+
+A banner is **words, a link, and an optional cut-out illustration** — never a finished
+poster. The card itself is drawn by the app in the house palette. That is a deliberate
+constraint rather than a missing feature:
+
+- the words stay **translatable** and stay real text, so they wrap on a small phone and
+  can be read aloud;
+- nothing in the payload can set a colour, so a banner cannot make the home screen look
+  like somebody else's product. The API sends no styling at all, and a test asserts the
+  payload's keys to keep it that way.
+
+`link_url` is either an in-app path (`/app/play`) or a full `https://` address; anything
+else is rejected at validation. A banner with no link is a notice, and the app then
+draws no button — a button that does nothing is worse than no button.
+
+**Runs** are optional on both ends: blank start means "on as soon as it is active",
+blank end means "until switched off". The listing's *On air* column answers the only
+question that matters — is a child seeing this right now — because "active" and
+"visible" stop being the same thing the moment dates are involved.
+
+Several live banners share one slot and become a swipeable strip, in `order`. They do
+not rotate on a timer: a card that moves on its own is a card a child taps just as it
+changes.
 
 ## Exam categories
 

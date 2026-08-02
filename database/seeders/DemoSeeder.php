@@ -12,7 +12,9 @@ use App\Enums\BillingPeriod;
 use App\Enums\SubscriptionStatus;
 use App\Enums\Difficulty;
 use App\Enums\Medium;
+use App\Enums\QuestionType;
 use App\Exceptions\NoQuestionsAvailableException;
+use App\Models\Banner;
 use App\Models\District;
 use App\Models\PlanPrice;
 use App\Models\Question;
@@ -69,6 +71,7 @@ final class DemoSeeder extends Seeder
         $this->simulate($students, $serve, $record);
 
         $this->varySubscriptions();
+        $this->banners();
 
         $this->command->info('Rebuilding leaderboards...');
         Artisan::call('quiz:rebuild-leaderboards', ['--subjects' => true, '--categories' => true]);
@@ -135,15 +138,52 @@ final class DemoSeeder extends Seeder
                         continue;
                     }
 
-                    Question::factory()
-                        ->count(12 - $existing)
-                        ->inGrade($classNumber)
-                        ->medium($medium)
-                        ->difficulty($difficulty)
-                        ->withOptions()
-                        ->create(['subject_id' => fake()->randomElement($subjects)]);
+                    $this->fillBand($classNumber, $medium, $difficulty, 12 - $existing, $subjects);
                 }
             }
+        }
+    }
+
+    /**
+     * One class/medium/difficulty band, with a mix of question types.
+     *
+     * The bank used to be **entirely** MCQ, which made the four other types
+     * effectively undemonstrable: the home screen offers a tile per type, and
+     * every one but "multiple choice" led to a single hand-written question that
+     * retired the moment it was answered correctly.
+     *
+     * `image_identify` is deliberately absent. It needs a real picture, the
+     * seeder has exactly one, and a generated image question with no image is the
+     * bug this seeding pass was written to fix - so the hand-written pair in
+     * QuestionSeeder stays the only one.
+     *
+     * @param  list<int>  $subjects
+     */
+    private function fillBand(int $classNumber, Medium $medium, Difficulty $difficulty, int $count, array $subjects): void
+    {
+        // Roughly half multiple choice, the rest spread over the other three -
+        // the same shape as a real bank, where MCQ dominates but is not alone.
+        $types = [
+            QuestionType::Mcq, QuestionType::Mcq, QuestionType::Mcq,
+            QuestionType::TrueFalse, QuestionType::TrueFalse,
+            QuestionType::FillBlank,
+            QuestionType::Match,
+        ];
+
+        for ($i = 0; $i < $count; $i++) {
+            $factory = Question::factory()
+                ->inGrade($classNumber)
+                ->medium($medium)
+                ->difficulty($difficulty);
+
+            $factory = match ($types[$i % count($types)]) {
+                QuestionType::TrueFalse => $factory->trueFalse(),
+                QuestionType::FillBlank => $factory->fillBlank(),
+                QuestionType::Match => $factory->matchPairs(),
+                default => $factory->withOptions(),
+            };
+
+            $factory->create(['subject_id' => fake()->randomElement($subjects)]);
         }
     }
 
@@ -290,21 +330,74 @@ final class DemoSeeder extends Seeder
     {
         $question->loadMissing('options');
 
-        $correct = $question->options->firstWhere('is_correct', true);
-        $wrong = $question->options->firstWhere('is_correct', false);
+        $wantCorrect = fake()->numberBetween(1, 100) <= 75;
+        $answer = $this->answerFor($question, $wantCorrect);
 
-        $chosen = (fake()->numberBetween(1, 100) <= 75 ? $correct : $wrong) ?? $correct;
-
-        if ($chosen === null) {
+        // Nothing sensible to submit - a malformed question rather than a type
+        // this seeder cannot handle. Skipping keeps the demo running; the serve
+        // is released by quiz:release-stale-serves like any abandoned question.
+        if ($answer === null) {
             return;
         }
 
-        $record(
-            $student,
-            $question,
-            ['option_ids' => [$chosen->id]],
-            fake()->numberBetween(4_000, 25_000),
-        );
+        $record($student, $question, $answer, fake()->numberBetween(4_000, 25_000));
+    }
+
+    /**
+     * Build a submission of the right shape for the question's type.
+     *
+     * This used to read `options` only, so a match or fill-in-the-blank question
+     * was served and then silently never answered. That is why the demo bank was
+     * all multiple choice: adding another type would have quietly burned serves.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function answerFor(Question $question, bool $wantCorrect): ?array
+    {
+        if ($question->type->usesOptions()) {
+            $correct = $question->options->firstWhere('is_correct', true);
+            $wrong = $question->options->firstWhere('is_correct', false);
+            $chosen = ($wantCorrect ? $correct : $wrong) ?? $correct;
+
+            return $chosen === null ? null : ['option_ids' => [$chosen->id]];
+        }
+
+        if ($question->type === QuestionType::FillBlank) {
+            $blanks = [];
+
+            foreach ($question->payload['blanks'] ?? [] as $blank) {
+                $position = (int) ($blank['position'] ?? 0);
+                $accepted = (string) ($blank['accepted'][0] ?? '');
+
+                $blanks[$position] = $wantCorrect ? $accepted : $accepted.'x';
+            }
+
+            return $blanks === [] ? null : ['blanks' => $blanks];
+        }
+
+        if ($question->type === QuestionType::Match) {
+            $pairs = $question->payload['pairs'] ?? [];
+            $count = count($pairs);
+
+            if ($count === 0) {
+                return null;
+            }
+
+            // MatchGrader expects "left i goes with right i"; a wrong answer just
+            // swaps the first two, which needs at least two pairs to be wrong at all.
+            $mapping = [];
+            foreach (array_keys($pairs) as $index) {
+                $mapping[(int) $index] = (int) $index;
+            }
+
+            if (! $wantCorrect && $count >= 2) {
+                [$mapping[0], $mapping[1]] = [$mapping[1], $mapping[0]];
+            }
+
+            return ['pairs' => $mapping];
+        }
+
+        return null;
     }
 
     /**
@@ -349,6 +442,38 @@ final class DemoSeeder extends Seeder
                 'reason' => 'Trial ended and was not renewed.',
             ], $admin);
         }
+    }
+
+    /**
+     * Two home-screen banners: one plain, one scheduled to expire, so the panel's
+     * "on air" column has something to say and the app has a strip to swipe.
+     *
+     * No illustration - the demo has no artwork to upload, and the card is meant
+     * to look right without one.
+     */
+    private function banners(): void
+    {
+        Banner::query()->create([
+            'tag' => ['en' => 'Daily challenge', 'ml' => 'ദിവസേനയുള്ള വെല്ലുവിളി'],
+            'title' => ['en' => 'Challenge your brain!', 'ml' => 'ബുദ്ധി പരീക്ഷിക്കൂ!'],
+            'subtitle' => [
+                'en' => 'Answer today and keep your streak alive',
+                'ml' => 'ഇന്ന് ഉത്തരം നൽകി സ്ട്രീക്ക് നിലനിർത്തൂ',
+            ],
+            'cta_label' => ['en' => 'Start now', 'ml' => 'തുടങ്ങൂ'],
+            'link_url' => '/app/play',
+            'order' => 0,
+        ]);
+
+        Banner::query()->create([
+            'tag' => ['en' => 'This week', 'ml' => 'ഈ ആഴ്ച'],
+            'title' => ['en' => 'Climb the class leaderboard', 'ml' => 'ക്ലാസ് ലീഡർബോർഡിൽ കയറൂ'],
+            'subtitle' => ['en' => 'See where you stand', 'ml' => 'നിങ്ങളുടെ സ്ഥാനം കാണൂ'],
+            'cta_label' => ['en' => 'View ranks', 'ml' => 'റാങ്ക് കാണൂ'],
+            'link_url' => '/app/leaderboards',
+            'order' => 1,
+            'ends_at' => CarbonImmutable::now()->addWeek(),
+        ]);
     }
 
     /** @param \Illuminate\Support\Collection<int, Student> $students */

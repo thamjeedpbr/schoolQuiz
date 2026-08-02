@@ -10,7 +10,7 @@
     ],
     "info": {
         "name": "Hywill API Documentation",
-        "_postman_id": "c596ca22-43c6-4683-a17e-8c40caee5cc8",
+        "_postman_id": "54ff24e8-5eb2-4998-8f08-97ae002399e4",
         "description": "The student API for the Hywill app - one question bank, a continuous feed, and rankings across seven scopes.",
         "schema": "https:\/\/schema.getpostman.com\/json\/collection\/v2.1.0\/collection.json"
     },
@@ -41,7 +41,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"student_name\":\"n\",\"email\":\"ashly64@example.com\",\"phone\":\"1374491716806\",\"password\":\"architecto\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"en\",\"dob\":\"2022-08-26\",\"gender\":\"other\",\"device_name\":\"n\"}"
+                            "raw": "{\"name\":\"b\",\"student_name\":\"n\",\"email\":\"ashly64@example.com\",\"phone\":\"1374491716806\",\"password\":\"architecto\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"en\",\"dob\":\"2022-08-27\",\"gender\":\"male\",\"device_name\":\"n\"}"
                         },
                         "description": "Registration always creates exactly one student. The token that comes back\nis already bound to that child.",
                         "auth": {
@@ -246,7 +246,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"en\",\"dob\":\"2022-08-26\",\"gender\":\"female\"}"
+                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"medium_preference\":\"ml\",\"dob\":\"2022-08-27\",\"gender\":\"other\"}"
                         },
                         "description": ""
                     },
@@ -315,7 +315,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"en\",\"dob\":\"2022-08-26\",\"gender\":\"other\"}"
+                            "raw": "{\"name\":\"b\",\"grade_id\":16,\"school_id\":16,\"school_name_other\":\"n\",\"exam_category_id\":16,\"medium_preference\":\"en\",\"dob\":\"2022-08-27\",\"gender\":\"female\"}"
                         },
                         "description": ""
                     },
@@ -784,7 +784,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"weekly\"}"
+                            "raw": "{\"period\":\"yearly\"}"
                         },
                         "description": ""
                     },
@@ -893,7 +893,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"school\",\"period\":\"weekly\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
+                            "raw": "{\"scope\":\"district\",\"period\":\"yearly\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16,\"grade_id\":16}"
                         },
                         "description": "The scope id defaults to the caller's own school, district and so on, so the\napp can ask for \"my school this month\" without knowing any ids."
                     },
@@ -921,7 +921,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"scope\":\"sub_district\",\"period\":\"all_time\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"scope\":\"sub_district\",\"period\":\"daily\",\"period_key\":\"bngz\",\"scope_id\":16,\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },
@@ -949,7 +949,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"period\":\"all_time\",\"subject_id\":16,\"exam_category_id\":16}"
+                            "raw": "{\"period\":\"yearly\",\"subject_id\":16,\"exam_category_id\":16}"
                         },
                         "description": ""
                     },
@@ -1125,6 +1125,40 @@
                         ],
                         "body": null,
                         "description": ""
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Banners",
+            "description": "",
+            "item": [
+                {
+                    "name": "Home banners.",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/banners",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/banners"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Active banners inside their scheduled window, in display order. Public:\nnothing here depends on who is asking, and the app should be able to draw\nthe home screen's furniture before the student's own data arrives.\n\nAn empty list is the normal answer, not an error - most days there is\nnothing to promote, and the home screen simply has no banner on it.",
+                        "auth": {
+                            "type": "noauth"
+                        }
                     },
                     "response": []
                 }

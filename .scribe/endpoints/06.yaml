@@ -1,144 +1,21 @@
-name: 'Progress and rewards'
+name: 'The feed'
 description: ''
 endpoints:
   -
     custom: []
     httpMethods:
       - GET
-    uri: api/v1/me/progress
+    uri: api/v1/feed/next
     metadata:
       custom: []
-      groupName: 'Progress and rewards'
-      groupDescription: ''
-      subgroup: ''
-      subgroupDescription: ''
-      title: ''
-      description: ''
-      authenticated: true
-      deprecated: false
-    headers:
-      Authorization: 'Bearer {YOUR_AUTH_KEY}'
-      Content-Type: application/json
-      Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters: []
-    cleanBodyParameters: []
-    fileParameters: []
-    responses: []
-    responseFields: []
-    auth:
-      - headers
-      - Authorization
-      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
-    controller: null
-    method: null
-    route: null
-  -
-    custom: []
-    httpMethods:
-      - GET
-    uri: api/v1/me/stats
-    metadata:
-      custom: []
-      groupName: 'Progress and rewards'
+      groupName: 'The feed'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
       title: |-
-        Activity over a period. Reads question_responses directly - once M5 lands its
-        rollup table, this switches to that without changing the response shape.
-      description: ''
-      authenticated: true
-      deprecated: false
-    headers:
-      Authorization: 'Bearer {YOUR_AUTH_KEY}'
-      Content-Type: application/json
-      Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters:
-      period:
-        custom: []
-        name: period
-        description: ''
-        required: false
-        example: weekly
-        type: string
-        enumValues:
-          - daily
-          - weekly
-          - monthly
-          - yearly
-          - all_time
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-    cleanBodyParameters:
-      period: weekly
-    fileParameters: []
-    responses: []
-    responseFields: []
-    auth:
-      - headers
-      - Authorization
-      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
-    controller: null
-    method: null
-    route: null
-  -
-    custom: []
-    httpMethods:
-      - GET
-    uri: api/v1/me/badges
-    metadata:
-      custom: []
-      groupName: 'Progress and rewards'
-      groupDescription: ''
-      subgroup: ''
-      subgroupDescription: ''
-      title: |-
-        Every badge, earned or not, with progress towards the ones still to come -
-        so the app can show the whole set rather than only what has been achieved.
-      description: ''
-      authenticated: true
-      deprecated: false
-    headers:
-      Authorization: 'Bearer {YOUR_AUTH_KEY}'
-      Content-Type: application/json
-      Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters: []
-    cleanBodyParameters: []
-    fileParameters: []
-    responses: []
-    responseFields: []
-    auth:
-      - headers
-      - Authorization
-      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
-    controller: null
-    method: null
-    route: null
-  -
-    custom: []
-    httpMethods:
-      - GET
-    uri: api/v1/rewards
-    metadata:
-      custom: []
-      groupName: 'Progress and rewards'
-      groupDescription: ''
-      subgroup: ''
-      subgroupDescription: ''
-      title: "The daily-login cycle, with today's position and whether it is still unclaimed."
+        The next question. One at a time - the student answers, sees the result, then
+        calls this again. Never contains answers or explanations -
+        FeedQuestionResource has no such fields.
       description: ''
       authenticated: true
       deprecated: false
@@ -166,14 +43,87 @@ endpoints:
     custom: []
     httpMethods:
       - POST
-    uri: api/v1/rewards/daily/claim
+    uri: api/v1/answers
     metadata:
       custom: []
-      groupName: 'Progress and rewards'
+      groupName: 'The feed'
       groupDescription: ''
       subgroup: ''
       subgroupDescription: ''
-      title: ''
+      title: |-
+        Records one answer permanently and returns the verdict, the correct answer
+        and the explanation - the only response that carries them.
+      description: ''
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      question_id:
+        custom: []
+        name: question_id
+        description: 'Must match an existing stored value.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      answer:
+        custom: []
+        name: answer
+        description: ''
+        required: true
+        example: []
+        type: object
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      time_taken_ms:
+        custom: []
+        name: time_taken_ms
+        description: 'Must be at least 0. Must not be greater than 3600000.'
+        required: false
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+    cleanBodyParameters:
+      question_id: 16
+      answer: []
+      time_taken_ms: 1
+    fileParameters: []
+    responses: []
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/me/review
+    metadata:
+      custom: []
+      groupName: 'The feed'
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'How many previously wrong questions are waiting to come back.'
       description: ''
       authenticated: true
       deprecated: false

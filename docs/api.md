@@ -29,6 +29,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | GET | `/auth/me` | the account with all its students |
 | GET | `/ping` | health check; returns the app name, version and resolved locale |
 | GET | `/plans` | the price list — public, because the pricing page must be crawlable |
+| GET | `/banners` | home-screen promotional cards, live ones in display order. An empty list is the normal answer |
 | GET | `/catalog/grades` | |
 | GET | `/catalog/exam-categories` | LSS / USS / NMMS with the classes that define each |
 | GET | `/catalog/mediums` | Malayalam / English, each labelled in its own language |
@@ -45,6 +46,13 @@ rather than confirming the number is registered.
 
 School is **optional** at registration — a student may send neither `school_id` nor
 `school_name_other`.
+
+`/banners` is public on purpose: nothing in it depends on who is asking, so the app can
+draw the home screen's furniture before the child's own data lands. Note what the
+payload does **not** contain — no colour, no size, no layout. The card is drawn by the
+client in the house palette; a banner that could carry its own styling is a banner that
+can make the home screen look like a different product. `link_url` is either an in-app
+path (`/app/play`) or a full external URL, and the client decides how to open each.
 
 ## Student — `auth:sanctum` + role `student`
 

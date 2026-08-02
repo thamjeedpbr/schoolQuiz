@@ -76,6 +76,77 @@ final class QuestionFactory extends Factory
         return $this->state(fn (): array => ['status' => ContentStatus::Draft]);
     }
 
+    public function type(QuestionType $type): static
+    {
+        return $this->state(fn (): array => ['type' => $type]);
+    }
+
+    /**
+     * True/false, with the two options the grader expects.
+     *
+     * The body is left as the factory's sentence; a generated statement cannot be
+     * meaningfully true or false, and the demo only needs the *shape* to be right
+     * so the play screen and the graders have something of every type to chew on.
+     */
+    public function trueFalse(): static
+    {
+        return $this->state(fn (): array => ['type' => QuestionType::TrueFalse])
+            ->afterCreating(function (Question $question): void {
+                $labels = $question->medium === Medium::Malayalam ? ['ശരി', 'തെറ്റ്'] : ['True', 'False'];
+
+                foreach ($labels as $i => $label) {
+                    $question->options()->create([
+                        'body' => $label,
+                        'is_correct' => $i === 0,
+                        'order' => $i,
+                    ]);
+                }
+            });
+    }
+
+    /**
+     * Match the following. The pairs are stored in order, and `MatchGrader` reads
+     * "left i goes with right i" - so the payload IS the answer key.
+     */
+    public function matchPairs(int $count = 3): static
+    {
+        return $this->state(fn (): array => [
+            'type' => QuestionType::Match,
+            // Suffixed rather than fake()->unique(): the word list is small and
+            // unique() is global to the run, so it runs dry a few hundred
+            // questions in and takes the whole seed down with it.
+            'payload' => ['pairs' => array_map(
+                static fn (int $i): array => [
+                    'left' => fake()->word()." {$i}",
+                    'right' => fake()->word()." {$i}",
+                ],
+                range(1, $count),
+            )],
+        ]);
+    }
+
+    /** Fill in the blank, with one accepted answer per blank. */
+    public function fillBlank(int $blanks = 1): static
+    {
+        return $this->state(function () use ($blanks): array {
+            $payload = [];
+
+            for ($position = 1; $position <= $blanks; $position++) {
+                $payload[] = [
+                    'position' => $position,
+                    'accepted' => [fake()->word()."{$position}"],
+                    'case_sensitive' => false,
+                ];
+            }
+
+            return [
+                'type' => QuestionType::FillBlank,
+                'body' => fake()->sentence().' ______.',
+                'payload' => ['blanks' => $payload],
+            ];
+        });
+    }
+
     /** Four options with exactly one correct - the normal MCQ shape. */
     public function withOptions(int $count = 4, int $correctIndex = 0): static
     {
