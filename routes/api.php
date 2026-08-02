@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\BannerController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\FeedController;
@@ -51,6 +52,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     // and the pricing page has to be crawlable.
     Route::get('plans', [SubscriptionController::class, 'plans'])
         ->middleware('throttle:public')->name('plans.index');
+
+    // Home-screen banners. Public because none of it is student-specific - the
+    // app can draw the home screen's furniture before the child's own data lands.
+    Route::get('banners', [BannerController::class, 'index'])
+        ->middleware('throttle:public')->name('banners.index');
 
     Route::middleware('throttle:public')->prefix('catalog')->name('catalog.')->group(function (): void {
         Route::get('grades', [CatalogController::class, 'grades'])->name('grades');

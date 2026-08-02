@@ -19,6 +19,14 @@ They share models, Actions and validation, and nothing else.
 
 Full design: [`docs/`](docs/) — start with [`docs/architecture.md`](docs/architecture.md).
 
+The student-facing frontend is a separate Nuxt repository at `../schoolQuiz-Frontend`.
+Anything this app sends to a screen a child sees — banner wording, notification copy,
+labels — follows the brand guide there:
+[`../schoolQuiz-Frontend/docs/design-system.md`](../schoolQuiz-Frontend/docs/design-system.md).
+**Colour and layout never travel in an API payload.** The app draws its own cards in
+the house palette; a payload that could set a colour is a payload that can make the
+home screen look like somebody else's product.
+
 ## An account is not a student
 
 One login (`users`) holds one or more `students`. **Everything about learning belongs

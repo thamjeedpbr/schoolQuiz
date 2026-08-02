@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AiGenerationController;
 use App\Http\Controllers\Admin\AiModelController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BadgeController;
+use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DistrictController;
 use App\Http\Controllers\Admin\ExamCategoryController;
@@ -125,6 +126,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('subscriptions.show');
         Route::patch('subscriptions/{user}', [AdminSubscriptionController::class, 'update'])
             ->name('subscriptions.update');
+
+        /*
+        | Home-screen banners. The illustration is media-library-backed, hence the
+        | extra route to drop it without editing anything else.
+        */
+        Route::resource('banners', BannerController::class)->except('show');
+        Route::delete('banners/{banner}/image', [BannerController::class, 'deleteImage'])
+            ->name('banners.image.destroy');
 
         Route::resource('levels', LevelController::class)->except('show');
         Route::resource('badges', BadgeController::class)->except('show');

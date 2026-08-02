@@ -140,6 +140,7 @@ describe('every screen loads', function () {
         School::factory()->create();
         Question::factory()->create();
         \App\Models\AiModel::factory()->create();
+        \App\Models\Banner::factory()->create();
         Topic::query()->create([
             'subject_id' => Subject::query()->value('id'),
             'grade_id' => Grade::query()->value('id'),

@@ -6,12 +6,15 @@
     'record',
     'routeName',
     'label',
+    // Set on any form carrying a file input - without it the upload never arrives.
+    'files' => false,
 ])
 
 @php $isEdit = $record->exists; @endphp
 
 <form method="POST"
       action="{{ $isEdit ? route("{$routeName}.update", $record) : route("{$routeName}.store") }}"
+      @if ($files) enctype="multipart/form-data" @endif
       class="max-w-3xl space-y-5">
     @csrf
     @if ($isEdit)

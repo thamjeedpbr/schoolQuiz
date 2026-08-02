@@ -33,6 +33,8 @@ final class AdminNavServiceProvider extends ServiceProvider
                     ['label' => 'Subjects', 'route' => 'admin.subjects.index', 'active' => 'admin.subjects.*'],
                     ['label' => 'Topics', 'route' => 'admin.topics.index', 'active' => 'admin.topics.*'],
                     ['label' => 'Exam categories', 'route' => 'admin.exam-categories.index', 'active' => 'admin.exam-categories.*'],
+                    // The only thing here a student sees that is not a question.
+                    ['label' => 'Home banners', 'route' => 'admin.banners.index', 'active' => 'admin.banners.*'],
                 ],
                 'Schools' => [
                     ['label' => 'Schools', 'route' => 'admin.schools.index', 'active' => 'admin.schools.*'],
