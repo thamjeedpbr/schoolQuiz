@@ -182,21 +182,56 @@ No API key? **Import from Excel → Build a prompt** writes a prompt for ChatGPT
 Gemini whose answer pastes straight into the import sheet.
 
 AI generation (**Content → Questions → Generate with AI**) runs on the queue, so a
-worker must be running wherever batches are generated:
+worker must be processing jobs wherever batches are generated. Database driver, no
+Horizon, no Redis.
 
-```bash
-php artisan queue:work
+### Running the worker
+
+**In production (shared hosting) the worker is scheduled**, in `routes/console.php`,
+and needs nothing beyond the single cron entry the scheduler already requires:
+
+```php
+Schedule::command('queue:work --stop-when-empty --max-time=55')
+    ->everyMinute()
+    ->withoutOverlapping(20);
 ```
 
-Plain `queue:work` is all it needs — database driver, no Horizon, no Redis. Run it under
-supervisor/systemd so it comes back after a deploy or a crash.
+`--stop-when-empty` is what makes it safe to schedule: the worker drains what is
+waiting and exits, rather than running forever. Scheduling a bare `queue:work` would
+start a fresh immortal worker every minute until the server fell over.
 
-**If you run more than one worker**, keep `DB_QUEUE_RETRY_AFTER` above the longest job
-timeout (`GenerateAiQuestions` asks for 900s, so the default is 960). `retry_after` is
-when the queue stops waiting and offers a reserved job to somebody else: set below the
-job's timeout, a batch still calling an AI provider at 91 seconds is handed to a second
-worker, which marks it failed while the first is still working. A single worker hides
-this, because a busy worker never polls — which is why it survives development.
+**On a VPS, delete that entry** and run a supervised daemon instead — running both
+means two workers competing for the same jobs:
+
+```ini
+[program:schoolquiz-worker]
+command=php /var/www/schoolQuiz/artisan queue:work --sleep=3 --tries=1 --max-time=3600
+autostart=true
+autorestart=true
+stopwaitsecs=960     ; above the job timeout, so a deploy cannot kill a batch mid-run
+user=www-data
+numprocs=1
+```
+
+Locally, `php artisan queue:work` in a second terminal is enough.
+
+### Two settings that must not drift
+
+- **`DB_QUEUE_RETRY_AFTER` (960) must stay above the longest job timeout** (900s for
+  `GenerateAiQuestions`). `retry_after` is when the queue stops waiting and offers a
+  reserved job to somebody else: set below the job's timeout, a batch still calling an
+  AI provider at 91 seconds is handed to a second worker, which marks it failed while
+  the first is still working. A single worker hides this, because a busy worker never
+  polls — which is why it survives development. A test asserts the relationship.
+- **`withoutOverlapping(20)`, not the default.** The default lock lasts 24 hours; an
+  ungraceful kill while a generation batch holds it would silently stop the queue
+  until tomorrow.
+
+**Shared-hosting caveat:** many hosts reap long-running CLI processes. A 50-question
+batch can run for minutes, and if the host kills it the batch lands in `failed` with
+whatever was generated up to that point discarded. If that happens, lower
+`AI_MAX_COUNT` so a batch finishes well inside the host's limit — several small
+batches are equivalent, and each one a human reviews separately anyway.
 
 Models and their API keys are registered from the generate screen's **AI models** card (admin only,
 keys encrypted at rest). Details: [`docs/ai-generation.md`](docs/ai-generation.md).

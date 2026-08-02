@@ -129,14 +129,23 @@ split into chunks (`quiz.ai.chunk_size`, default 10 per API call) because one
 giant call for 50 questions times out and truncates. **One try only**: a retry
 would spend the same tokens twice; the honest recovery is a new batch.
 
-Plain `php artisan queue:work` is enough — database driver, no Horizon, no Redis.
-One thing must hold, though, and a test asserts it: **`retry_after` on the queue
-connection has to exceed the job's `$timeout`** (960 > 900). `retry_after` is when
-the queue stops waiting and offers a reserved job to another worker; set below the
-timeout, a batch still calling the provider at 91 seconds is handed to a second
-worker, which — with `tries = 1` — instantly marks it failed while the first worker
-is still running and about to write perfectly good drafts. A single worker hides
-the bug entirely, because a busy worker never polls.
+Database driver, no Horizon, no Redis. In production the worker is **scheduled**
+rather than supervised (`queue:work --stop-when-empty` every minute), because the
+app is deployed to shared hosting where cron is all there is; the README covers
+the VPS alternative.
+
+One thing must hold, and a test asserts it: **`retry_after` on the queue connection
+has to exceed the job's `$timeout`** (960 > 900). `retry_after` is when the queue
+stops waiting and offers a reserved job to another worker; set below the timeout, a
+batch still calling the provider at 91 seconds is handed to a second worker, which
+— with `tries = 1` — instantly marks it failed while the first worker is still
+running and about to write perfectly good drafts. A single worker hides the bug
+entirely, because a busy worker never polls.
+
+On shared hosting, also watch the host's limit on long CLI processes: a large batch
+runs for minutes, and a reaped process lands the batch in `failed`. Lower
+`AI_MAX_COUNT` until a batch finishes comfortably inside that limit — several small
+batches are equivalent, and a human reviews each separately regardless.
 
 ## What the model is asked
 

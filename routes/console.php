@@ -54,15 +54,36 @@ Schedule::command('quiz:archive-toppers --period=yearly')->yearlyOn(1, 1, '02:30
 Schedule::command('quiz:release-stale-serves')->everyFifteenMinutes();
 
 /*
- * Housekeeping for the queue itself.
+ * The queue worker.
  *
- * `queue:work` is NOT scheduled here and must not be - it is a daemon that runs
- * forever, so cron would start a fresh one every minute until the box falls
- * over. It belongs under supervisor/systemd; see the README.
+ * This app is deployed to shared hosting, where cron is all there is - so the
+ * worker is scheduled rather than supervised. On a VPS this entry should be
+ * DELETED and replaced with a supervised daemon (README has the config); running
+ * both means two workers competing for the same jobs.
  *
- * What does belong here is clearing up after it: failed_jobs is append-only and
- * nothing else ever empties it. A month is long enough to investigate a failed
- * generation batch and short enough that the table stays small.
+ * `--stop-when-empty` is what makes this safe to schedule at all: the worker
+ * drains whatever is waiting and exits, instead of running forever the way a
+ * bare `queue:work` does. Scheduling a bare `queue:work` would start a fresh
+ * immortal worker every minute until the box fell over.
+ *
+ * `--max-time=55` is checked BETWEEN jobs, so a long AI generation batch still
+ * runs to completion; the worker simply stops accepting new work afterwards.
+ *
+ * The 20 minutes on withoutOverlapping is deliberate, and not the default. The
+ * default lock lasts 24 HOURS, which is harmless for a command that exits in
+ * seconds but not for one that may hold the lock for a quarter of an hour while
+ * generating questions: an ungraceful kill (out of memory, the host reaping a
+ * long process) would leave the lock behind and silently stop the queue until
+ * tomorrow. 20 minutes clears the longest realistic run and self-heals.
+ */
+Schedule::command('queue:work --stop-when-empty --max-time=55')
+    ->everyMinute()
+    ->withoutOverlapping(20);
+
+/*
+ * Clearing up after it: failed_jobs is append-only and nothing else ever empties
+ * it. A month is long enough to investigate a failed generation batch and short
+ * enough that the table stays small.
  */
 Schedule::command('queue:prune-failed --hours=720')->weekly();
 
