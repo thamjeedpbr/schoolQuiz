@@ -188,6 +188,16 @@ worker must be running wherever batches are generated:
 php artisan queue:work
 ```
 
+Plain `queue:work` is all it needs — database driver, no Horizon, no Redis. Run it under
+supervisor/systemd so it comes back after a deploy or a crash.
+
+**If you run more than one worker**, keep `DB_QUEUE_RETRY_AFTER` above the longest job
+timeout (`GenerateAiQuestions` asks for 900s, so the default is 960). `retry_after` is
+when the queue stops waiting and offers a reserved job to somebody else: set below the
+job's timeout, a batch still calling an AI provider at 91 seconds is handed to a second
+worker, which marks it failed while the first is still working. A single worker hides
+this, because a busy worker never polls — which is why it survives development.
+
 Models and their API keys are registered from the generate screen's **AI models** card (admin only,
 keys encrypted at rest). Details: [`docs/ai-generation.md`](docs/ai-generation.md).
 

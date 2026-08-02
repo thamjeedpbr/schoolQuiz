@@ -54,6 +54,19 @@ Schedule::command('quiz:archive-toppers --period=yearly')->yearlyOn(1, 1, '02:30
 Schedule::command('quiz:release-stale-serves')->everyFifteenMinutes();
 
 /*
+ * Housekeeping for the queue itself.
+ *
+ * `queue:work` is NOT scheduled here and must not be - it is a daemon that runs
+ * forever, so cron would start a fresh one every minute until the box falls
+ * over. It belongs under supervisor/systemd; see the README.
+ *
+ * What does belong here is clearing up after it: failed_jobs is append-only and
+ * nothing else ever empties it. A month is long enough to investigate a failed
+ * generation batch and short enough that the table stays small.
+ */
+Schedule::command('queue:prune-failed --hours=720')->weekly();
+
+/*
  * Backups: prune yesterday's according to the retention rules, take tonight's,
  * and later in the morning check that a fresh backup actually exists on every
  * destination - a backup job that fails silently is indistinguishable from one

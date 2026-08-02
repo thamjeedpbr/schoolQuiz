@@ -40,7 +40,23 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            /*
+             * MUST stay greater than the longest $timeout any job declares -
+             * GenerateAiQuestions asks for 900s, hence 960 rather than Laravel's
+             * stock 90.
+             *
+             * retry_after is when the queue gives up waiting and offers a
+             * reserved job to somebody else. Set below a job's timeout, a batch
+             * still happily calling an AI provider at 91 seconds is handed to a
+             * second worker: with `tries = 1` that second pickup immediately
+             * marks it failed - so the batch page shows "failed" while the first
+             * worker is still working and about to write perfectly good drafts.
+             * With more than one try it is worse, and the tokens get spent twice.
+             *
+             * One worker hides this (a busy worker does not poll), which is
+             * exactly why it survives development and appears in production.
+             */
+            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 960),
             'after_commit' => false,
         ],
 

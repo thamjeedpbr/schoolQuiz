@@ -251,6 +251,39 @@ describe('requesting a batch', function () {
 });
 
 describe('the generation job', function () {
+    it('gives the queue longer to wait than the job may take', function () {
+        // retry_after is when the queue stops waiting and offers a reserved job
+        // to another worker. Below the job's own timeout, a batch still calling
+        // an AI provider gets handed to a second worker, which - with tries = 1 -
+        // instantly marks it failed while the first worker is still working and
+        // about to write perfectly good drafts.
+        //
+        // A single worker hides this, because a busy worker never polls. That is
+        // precisely why it survives development and shows up in production, and
+        // why it is asserted here rather than left to a comment.
+        $timeout = (new GenerateAiQuestions(1))->timeout;
+
+        expect(config('queue.connections.database.retry_after'))->toBeGreaterThan($timeout);
+    });
+
+    it('leaves nothing half-done when the whole batch fails', function () {
+        Http::fake(['api.anthropic.com/*' => Http::response(['error' => ['message' => 'no quota']], 429)]);
+
+        $batch = aiBatch();
+        (new GenerateAiQuestions($batch->id))->handle(app(App\Services\Ai\QuestionGenerator::class));
+
+        // The page polls until the status settles - so a failure MUST land in a
+        // terminal state, with the provider's own words kept.
+        expect($batch->fresh())
+            ->status->toBe(AiBatchStatus::Failed)
+            ->drafts->toBe([])
+            ->and($batch->fresh()->error)->toContain('no quota')
+            ->and($batch->fresh()->status->isRunning())->toBeFalse();
+
+        // And the model carries the reason, so the registry shows which key broke.
+        expect($this->model->fresh()->last_error)->toContain('no quota');
+    });
+
     it('turns the reply into paired drafts with token counts', function () {
         Http::fake(['api.anthropic.com/*' => Http::response(anthropicReply([bilingualMcq()]))]);
 

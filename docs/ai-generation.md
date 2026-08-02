@@ -129,6 +129,15 @@ split into chunks (`quiz.ai.chunk_size`, default 10 per API call) because one
 giant call for 50 questions times out and truncates. **One try only**: a retry
 would spend the same tokens twice; the honest recovery is a new batch.
 
+Plain `php artisan queue:work` is enough — database driver, no Horizon, no Redis.
+One thing must hold, though, and a test asserts it: **`retry_after` on the queue
+connection has to exceed the job's `$timeout`** (960 > 900). `retry_after` is when
+the queue stops waiting and offers a reserved job to another worker; set below the
+timeout, a batch still calling the provider at 91 seconds is handed to a second
+worker, which — with `tries = 1` — instantly marks it failed while the first worker
+is still running and about to write perfectly good drafts. A single worker hides
+the bug entirely, because a busy worker never polls.
+
 ## What the model is asked
 
 `Services\Ai\QuestionGenerator` builds the prompt from data, not hard-coding:
