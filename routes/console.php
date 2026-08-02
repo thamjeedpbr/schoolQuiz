@@ -14,8 +14,23 @@ use Illuminate\Support\Facades\Schedule;
 */
 
 // The live day, often enough to feel current without rebuilding constantly.
+// Main boards only - six of them, cheap enough to run this often.
 Schedule::command('quiz:rebuild-leaderboards --period=daily')
     ->everyTenMinutes()
+    ->withoutOverlapping();
+
+// Today's per-subject and per-category boards.
+//
+// These need their own entry: the ten-minute job above builds only the main
+// boards, and the overnight job below covers every period EXCEPT daily - so
+// without this, "today's Maths board" and "today's LSS board" were built by
+// nothing at all and sat frozen at whenever they were last built by hand.
+//
+// Half-hourly rather than every ten minutes because this is ~12x the work of
+// the main boards, and a subject board moves slowly enough that half an hour
+// is not noticeable.
+Schedule::command('quiz:rebuild-leaderboards --period=daily --subjects --categories')
+    ->everyThirtyMinutes()
     ->withoutOverlapping();
 
 // The longer boards, including the per-subject and per-category ones, overnight

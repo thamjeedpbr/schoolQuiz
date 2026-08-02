@@ -92,11 +92,24 @@ Schedule:
 
 | Job | Cadence |
 |---|---|
-| `quiz:rebuild-leaderboards --period=daily` | every 10 minutes (the live day) |
-| `quiz:rebuild-leaderboards --period=weekly,monthly,yearly,all_time` | nightly |
+| `quiz:rebuild-leaderboards --period=daily` | every 10 minutes (the live day, main boards) |
+| `quiz:rebuild-leaderboards --period=daily --subjects --categories` | every 30 minutes |
+| `quiz:rebuild-leaderboards --period=weekly,monthly,yearly,all_time --subjects --categories` | nightly, 01:15 |
 | `quiz:archive-toppers` | when a period closes |
-| `quiz:repair-daily-stats` | nightly |
+| `quiz:repair-daily-stats` | nightly, 01:00 |
 | `quiz:release-stale-serves` | every 15 minutes |
+
+**Today's per-subject and per-category boards need their own entry**, and it is easy
+to leave out: the ten-minute job builds only the main boards, and the overnight job
+covers every period *except* daily. Without the middle row above, "today's Maths
+board" and "today's LSS board" are built by nothing at all and sit frozen at whenever
+they were last built by hand — which looks identical to a quiet day on the board.
+It runs half-hourly rather than every ten minutes because it is roughly twelve times
+the work, and a subject board moves slowly enough that nobody notices.
+
+Because the read path never computes, **a board that is not built does not exist**.
+That is the trade the whole design makes: sub-millisecond reads, in exchange for
+every board a screen offers needing a scheduled job behind it.
 
 ## Layer 3 — `topper_awards`
 
