@@ -109,7 +109,7 @@ endpoints:
         name: medium_preference
         description: ''
         required: false
-        example: ml
+        example: en
         type: string
         enumValues:
           - ml
@@ -133,7 +133,7 @@ endpoints:
         name: gender
         description: ''
         required: false
-        example: other
+        example: female
         type: string
         enumValues:
           - male
@@ -147,9 +147,9 @@ endpoints:
       grade_id: 16
       school_id: 16
       school_name_other: 'n'
-      medium_preference: ml
+      medium_preference: en
       dob: '2022-08-26'
-      gender: other
+      gender: female
     fileParameters: []
     responses: []
     responseFields: []
@@ -303,7 +303,7 @@ endpoints:
         name: medium_preference
         description: ''
         required: false
-        example: ml
+        example: en
         type: string
         enumValues:
           - ml
@@ -327,7 +327,7 @@ endpoints:
         name: gender
         description: ''
         required: false
-        example: female
+        example: other
         type: string
         enumValues:
           - male
@@ -342,9 +342,9 @@ endpoints:
       school_id: 16
       school_name_other: 'n'
       exam_category_id: 16
-      medium_preference: ml
+      medium_preference: en
       dob: '2022-08-26'
-      gender: female
+      gender: other
     fileParameters: []
     responses: []
     responseFields: []

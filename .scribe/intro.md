@@ -1,6 +1,6 @@
 # Introduction
 
-The student API for the School Quiz app - one question bank, a continuous feed, and rankings across seven scopes.
+The student API for the Hywill app - one question bank, a continuous feed, and rankings across seven scopes.
 
 <aside>
     <strong>Base URL</strong>: <code>http://schoolquiz.test</code>

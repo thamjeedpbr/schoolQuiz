@@ -20,7 +20,11 @@
         <x-admin.field name="search" label="Search text" :value="request('search')" />
         <x-admin.field name="medium" label="Medium" type="select" :options="$mediums" :value="request('medium')" placeholder="Any medium" />
         <x-admin.field name="status" label="Status" type="select" :options="$statuses" :value="request('status')" placeholder="Any status" />
-        <x-admin.field name="grade_id" label="Class" type="select" :options="$grades" :value="request('grade_id')" placeholder="Any class" />
+        {{-- "none" finds the class-less ones, which is otherwise impossible: an
+             empty filter means "do not filter", not "has no class". --}}
+        <x-admin.field name="grade_id" label="Class" type="select"
+                       :options="['none' => 'No class (everyone)'] + $grades"
+                       :value="request('grade_id')" placeholder="Any class" />
         <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjects" :value="request('subject_id')" placeholder="Any subject" />
         <x-admin.field name="type" label="Type" type="select" :options="$types" :value="request('type')" placeholder="Any type" />
         <x-admin.field name="difficulty" label="Difficulty" type="select" :options="$difficulties" :value="request('difficulty')" placeholder="Any difficulty" />
@@ -58,7 +62,15 @@
                             @endif
                         </td>
                         <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
-                            Class {{ $question->grade?->number }}<br>
+                            {{-- A question with no class is served to every student,
+                                 so the list says that rather than "Class " with a
+                                 blank where a number should be. --}}
+                            @if ($question->grade)
+                                Class {{ $question->grade->number }}
+                            @else
+                                <span class="font-medium text-indigo-700">Any class</span>
+                            @endif
+                            <br>
                             <span class="text-xs">{{ $question->subject?->translate('name') }}</span>
                         </td>
                         <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">

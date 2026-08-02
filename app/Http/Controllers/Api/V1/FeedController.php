@@ -61,7 +61,7 @@ final class FeedController extends BaseController
             'correct_answer' => $correctAnswer,
             'level_up' => $levelUp,
             'badges_earned' => $badgesEarned,
-        ] = $record(
+        ] = $outcome = $record(
             $student,
             $question,
             $request->array('answer'),
@@ -87,6 +87,7 @@ final class FeedController extends BaseController
                 (int) $streak,
                 $levelUp,
                 $badgesEarned,
+                $outcome['is_revision'],
             ),
             $response->is_correct ? 'Correct!' : 'Not quite - try again later.',
         );

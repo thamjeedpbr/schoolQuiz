@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: 'School Quiz API Documentation'
-  description: 'The student API for the School Quiz app - one question bank, a continuous feed, and rankings across seven scopes.'
+  title: 'Hywill API Documentation'
+  description: 'The student API for the Hywill app - one question bank, a continuous feed, and rankings across seven scopes.'
   version: 1.0.0
 servers:
   - url: 'http://schoolquiz.test'
@@ -88,7 +88,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: ml
+                  example: en
                   enum:
                     - ml
                     - en
@@ -269,7 +269,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: ml
+                  example: en
                   enum:
                     - ml
                     - en
@@ -282,7 +282,7 @@ paths:
                 gender:
                   type: string
                   description: ''
-                  example: other
+                  example: female
                   enum:
                     - male
                     - female
@@ -341,7 +341,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: ml
+                  example: en
                   enum:
                     - ml
                     - en
@@ -353,7 +353,7 @@ paths:
                 gender:
                   type: string
                   description: ''
-                  example: female
+                  example: other
                   enum:
                     - male
                     - female
@@ -570,7 +570,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: daily
+                  example: weekly
                   enum:
                     - daily
                     - weekly
@@ -624,7 +624,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: overall
+                  example: school
                   enum:
                     - overall
                     - grade
@@ -636,7 +636,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: yearly
+                  example: weekly
                   enum:
                     - daily
                     - weekly
@@ -683,7 +683,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: school
+                  example: sub_district
                   enum:
                     - overall
                     - grade
@@ -742,7 +742,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: daily
+                  example: all_time
                   enum:
                     - daily
                     - weekly
@@ -783,7 +783,7 @@ paths:
                 platform:
                   type: string
                   description: ''
-                  example: android
+                  example: web
                   enum:
                     - android
                     - ios
@@ -836,7 +836,7 @@ paths:
                 unread:
                   type: boolean
                   description: ''
-                  example: false
+                  example: true
                   nullable: true
   /api/v1/notifications/unread-count:
     get:

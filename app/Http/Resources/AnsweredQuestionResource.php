@@ -30,6 +30,7 @@ final class AnsweredQuestionResource extends BaseApiResource
         private readonly int $streak,
         private readonly bool $levelUp = false,
         private readonly ?\Illuminate\Support\Collection $badgesEarned = null,
+        private readonly bool $isRevision = false,
     ) {
         parent::__construct($resource);
     }
@@ -49,8 +50,14 @@ final class AnsweredQuestionResource extends BaseApiResource
             // Which try this was. A correct answer scores on any attempt, but the
             // value decays - the app can show "2nd try - 60% points".
             'attempt' => $this->resource->attempt_number,
-            // False only when the daily scoring cap has been reached.
+            // False when the daily scoring cap has been reached, and always for
+            // revision.
             'scored' => $this->resource->is_scored,
+
+            // Practice on a question already retired, handed back because the
+            // bank ran dry. Nothing was recorded and nothing was earned; the app
+            // should say so rather than show a silent zero.
+            'is_revision' => $this->isRevision,
             'time_taken_ms' => $this->resource->time_taken_ms,
 
             'streak_correct' => $this->streak,

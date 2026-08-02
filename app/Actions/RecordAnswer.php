@@ -52,6 +52,7 @@ final class RecordAnswer
      *     question: Question,
      *     level_up: bool,
      *     badges_earned: \Illuminate\Support\Collection<int, \App\Models\Badge>,
+     *     is_revision: bool,
      * }
      */
     public function __invoke(Student $student, Question $question, array $answer, int $timeTakenMs = 0): array
@@ -70,6 +71,13 @@ final class RecordAnswer
                 ->where('question_id', $question->id)
                 ->lockForUpdate()
                 ->first();
+
+            // Already retired: the bank ran dry and this came back as revision.
+            // Graded and explained, but nothing is written and nothing is
+            // scored - see reviseAnswer().
+            if ($state?->status === QuestionStateStatus::Correct) {
+                return $this->reviseAnswer($student, $question, $grader, $answer, $state);
+            }
 
             $this->assertAnswerable($state);
             $this->assertWithinAllowance($student);
@@ -113,6 +121,7 @@ final class RecordAnswer
                 'response' => $response,
                 'level_up' => ($this->recalculateLevel)($student),
                 'badges_earned' => ($this->evaluateBadges)($student),
+                'is_revision' => false,
             ];
         });
 
@@ -152,6 +161,59 @@ final class RecordAnswer
         foreach ($badges as $badge) {
             $account->notify(new BadgeEarned($student, $badge));
         }
+    }
+
+    /**
+     * Answering a question that is already retired.
+     *
+     * Reached only when the student has finished the bank and ServeQuestions
+     * handed one back for practice. It grades and explains, and does nothing
+     * else: no response row, no points, no XP, no counters, no streak, no
+     * badges, no rollup.
+     *
+     * That restraint is the whole design. A student with two hundred retired
+     * questions could otherwise loop them forever, and every leaderboard in the
+     * app would be a measure of patience rather than learning. The returned
+     * response is built but never saved, so AnsweredQuestionResource can render
+     * the verdict without anything being recorded.
+     *
+     * @param  array<string, mixed>  $answer
+     * @return array{response: QuestionResponse, level_up: bool, badges_earned: Collection<int, \App\Models\Badge>, is_revision: bool}
+     */
+    private function reviseAnswer(
+        Student $student,
+        Question $question,
+        \App\Services\Grading\Grader $grader,
+        array $answer,
+        UserQuestionState $state,
+    ): array {
+        $result = $grader->grade($question, $answer);
+
+        $response = new QuestionResponse([
+            'student_id' => $student->id,
+            'question_id' => $question->id,
+            'grade_id' => $question->grade_id,
+            'subject_id' => $question->subject_id,
+            'topic_id' => $question->topic_id,
+            'difficulty' => $question->difficulty,
+            'answer' => $result->normalisedAnswer,
+            'is_correct' => $result->isCorrect,
+            'points_awarded' => 0,
+            'xp_awarded' => 0,
+            'time_taken_ms' => 0,
+            'is_first_attempt' => false,
+            'attempt_number' => $state->attempts,
+            'is_scored' => false,
+            'answered_at' => CarbonImmutable::now(),
+        ]);
+
+        // Deliberately not saved.
+        return [
+            'response' => $response,
+            'level_up' => false,
+            'badges_earned' => new Collection,
+            'is_revision' => true,
+        ];
     }
 
     /**

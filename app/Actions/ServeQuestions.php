@@ -47,6 +47,19 @@ final class ServeQuestions
             $questions = $this->dueReviews($student, $subjectId, $limit);
         }
 
+        // Everything answered. Rather than a dead end, hand back questions they
+        // have already retired, at random - practice a child can keep doing.
+        if ($questions->isEmpty() && config('quiz.feed.revise_when_exhausted')) {
+            $revision = $this->revision($student, $subjectId, $limit);
+
+            if ($revision->isNotEmpty()) {
+                // NOT reserved: a revision serve must not touch the state row, or
+                // the question would stop being retired and re-enter the ordinary
+                // feed as though it had never been answered.
+                return $revision;
+            }
+        }
+
         if ($questions->isEmpty()) {
             throw new NoQuestionsAvailableException($this->nextReviewAt($student, $subjectId));
         }
@@ -217,6 +230,34 @@ final class ServeQuestions
                 ->where('student_id', $student->id)
                 ->where('status', QuestionStateStatus::Served)
                 ->where('served_at', '>', now()->subMinutes((int) config('quiz.feed.serve_grace_minutes'))));
+    }
+
+    /**
+     * Questions this student has already answered correctly, at random.
+     *
+     * Marked so the rest of the system can tell: FeedQuestionResource passes the
+     * flag to the app, and RecordAnswer grades a revision answer without scoring
+     * it or disturbing the retirement. A bank of two hundred questions must not
+     * become a two-hundred-point-per-loop farm.
+     *
+     * @return Collection<int, Question>
+     */
+    private function revision(Student $student, ?int $subjectId, int $limit): Collection
+    {
+        $questions = Question::query()
+            ->with('options')
+            ->servable()
+            ->where('medium', $student->medium_preference)
+            ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
+            ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
+            ->whereHas('studentStates', fn (Builder $q) => $q
+                ->where('student_id', $student->id)
+                ->where('status', QuestionStateStatus::Correct))
+            ->inRandomOrder()
+            ->limit($limit)
+            ->get();
+
+        return $questions->each(fn (Question $question) => $question->setAttribute('is_revision', true));
     }
 
     /** Whether this student's account may be served `is_premium` questions. */

@@ -177,7 +177,7 @@ throttle the third child for the first two's activity. Exceeding one returns
 | `FORBIDDEN` | 403 | wrong role |
 | `NOT_FOUND` | 404 | |
 | `TOO_MANY_REQUESTS` | 429 | rate limited |
-| `NO_QUESTIONS_AVAILABLE` | 404 | the student has exhausted the pool for that subject |
+| `NO_QUESTIONS_AVAILABLE` | 404 | nothing left, and revision is switched off. With revision on (the default) the feed returns a retired question flagged `is_revision` instead |
 | `QUESTION_ALREADY_ANSWERED` | 409 | already answered correctly and retired |
 | `SERVE_EXPIRED` | 409 | the serve grace window elapsed — re-fetch the feed |
 | `DAILY_LIMIT_REACHED` | 429 | daily scored-answer cap hit; answers still record, points do not |

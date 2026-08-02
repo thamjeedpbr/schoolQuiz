@@ -231,19 +231,31 @@ it('stops awarding points once the daily cap is reached', function () {
     expect($user->fresh()->total_correct)->toBe(3);
 });
 
-it('refuses a second answer to a question already answered correctly', function () {
+it('scores a retired question nothing when it comes back as revision', function () {
     $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
     serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
+
+    $points = $user->fresh()->points_total;
 
     $again = actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $question->id,
         'answer' => ['option_id' => $question->options[0]->id],
     ]);
 
-    expect($again)->toBeErrorEnvelope('QUESTION_ALREADY_ANSWERED');
-    expect(QuestionResponse::query()->where('student_id', $user->id)->count())->toBe(1);
+    // It is graded and explained - a child revising should still be told whether
+    // they were right - but nothing is recorded and nothing is earned. A bank of
+    // two hundred retired questions must not become a points farm.
+    $again->assertOk();
+
+    expect($again->json('data.is_revision'))->toBeTrue()
+        ->and($again->json('data.scored'))->toBeFalse()
+        ->and($again->json('data.points_awarded'))->toBe(0)
+        ->and($again->json('data.explanation'))->not->toBeNull();
+
+    expect(QuestionResponse::query()->where('student_id', $user->id)->count())->toBe(1)
+        ->and($user->fresh()->points_total)->toBe($points);
 });
 
 it('refuses an answer to a question that was never served', function () {

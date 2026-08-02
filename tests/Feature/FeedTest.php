@@ -86,21 +86,62 @@ it('serves only questions in the student medium', function () {
     expect(collect($response->json('data'))->pluck('medium')->unique()->all())->toBe(['ml']);
 });
 
-it('never serves a correctly answered question again', function () {
+it('never serves a correctly answered question while unanswered ones remain', function () {
+    $user = makeStudent(4);
+    Question::factory()->count(2)->inGrade(4)->subject('MATHS')->withOptions()->create();
+
+    // Take whichever comes first and answer it, rather than serving until a
+    // chosen one appears - that would reserve the other, emptying the pool for
+    // reasons that have nothing to do with what this test is about.
+    $first = actingAsStudent($user)->getJson('/api/v1/feed/next')->json('data.0.id');
+    answerWith($user, Question::query()->findOrFail($first), correct: true)->assertOk();
+
+    // The core rule, unchanged: a retired question does not compete with one the
+    // student has never seen.
+    $response = actingAsStudent($user)->getJson('/api/v1/feed/next');
+
+    expect($response->json('data.0.id'))->not->toBe($first)
+        ->and($response->json('data.0.is_revision'))->toBeFalse();
+
+    expect(UserQuestionState::query()->where('question_id', $first)->first())
+        ->status->toBe(QuestionStateStatus::Correct)
+        ->retired_at->not->toBeNull();
+});
+
+it('hands retired questions back as revision once nothing is left', function () {
     $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
     actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $question, correct: true)->assertOk();
 
-    // The pool is now empty for this student, so the feed says so rather than
-    // repeating a question they have already mastered.
+    // Everything is done. A dead end teaches nothing, so the question comes back
+    // marked as revision rather than the feed simply stopping.
     $response = actingAsStudent($user)->getJson('/api/v1/feed/next');
 
-    expect($response)->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
+    $response->assertOk();
+
+    expect($response->json('data.0.id'))->toBe($question->id)
+        ->and($response->json('data.0.is_revision'))->toBeTrue();
+
+    // And it stays retired - a revision serve must not quietly un-answer it.
     expect(UserQuestionState::query()->where('question_id', $question->id)->first())
         ->status->toBe(QuestionStateStatus::Correct)
-        ->retired_at->not->toBeNull();
+        ->retired_at->not->toBeNull()
+        ->served_at->toBeNull();
+});
+
+it('shows the finish line when revision is switched off', function () {
+    config(['quiz.feed.revise_when_exhausted' => false]);
+
+    $user = makeStudent(4);
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+
+    actingAsStudent($user)->getJson('/api/v1/feed/next');
+    answerWith($user, $question, correct: true)->assertOk();
+
+    expect(actingAsStudent($user)->getJson('/api/v1/feed/next'))
+        ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
 });
 
 it('brings a wrong question back once its review time has passed', function () {
@@ -157,7 +198,10 @@ it('retires the other-medium twin too, so switching medium cannot repeat a quest
     actingAsStudent($user)->getJson('/api/v1/feed/next');
     answerWith($user, $malayalam->load('options'), correct: true)->assertOk();
 
-    // The student switches to English - the twin must not come back.
+    // The student switches to English - the twin must not come back as a fresh
+    // question. Revision is off here so the assertion is about the retirement
+    // itself, not about what the exhausted feed chooses to do next.
+    config(['quiz.feed.revise_when_exhausted' => false]);
     $user->update(['medium_preference' => 'en']);
 
     expect(actingAsStudent($user->fresh())->getJson('/api/v1/feed/next'))

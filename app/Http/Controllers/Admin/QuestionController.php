@@ -36,7 +36,19 @@ final class QuestionController extends AdminController
         // Which filters exist is declared on the Question model, so the panel and
         // any future list endpoint cannot drift apart. The form fields keep their
         // plain names - ?status=draft - and still reach it.
-        $questions = $this->filtered(Question::query()->with(self::RELATIONS), $request)
+        $questions = $this->filtered(
+            Question::query()
+                ->with(self::RELATIONS)
+                // Handled here rather than as a declared filter: "no class" is a
+                // value the query builder cannot express as an exact match.
+                ->when(
+                    $request->string('grade_id')->value() === 'none',
+                    fn ($q) => $q->whereNull('grade_id'),
+                ),
+            $request->string('grade_id')->value() === 'none'
+                ? $request->duplicate(array_diff_key($request->query(), ['grade_id' => '']))
+                : $request,
+        )
             ->paginate(25)
             ->withQueryString();
 

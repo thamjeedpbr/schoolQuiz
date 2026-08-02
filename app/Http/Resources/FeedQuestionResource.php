@@ -31,6 +31,15 @@ final class FeedQuestionResource extends BaseApiResource
             'subject_id' => $this->resource->subject_id,
             'points' => $this->resource->pointsValue(),
 
+            // True when the bank is exhausted and this is one the student has
+            // already retired, handed back as practice. Graded and explained,
+            // but it scores nothing - the app should say so rather than promise
+            // points it will not get.
+            // Read from the raw attributes: strict mode throws on getAttribute()
+            // for something the query never selected, and an ordinary question
+            // legitimately has no such column.
+            'is_revision' => (bool) ($this->resource->getAttributes()['is_revision'] ?? false),
+
             'options' => $this->resource->type->usesOptions()
                 ? $this->resource->options->map(fn ($option): array => [
                     'id' => $option->id,

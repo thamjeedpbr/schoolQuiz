@@ -58,6 +58,13 @@ One row per (student, question), unique on `(student_id, question_id)`.
    The `unique (student_id, question_id)` index makes this anti-join cheap; the
    `(status, medium, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
 
+When every eligible question has been answered, the feed does **not** stop. It
+hands back already-retired questions at random, flagged `is_revision`. Those answers
+are graded and explained and then discarded: no response row, no points, no XP, no
+streak, no badges, no rollup, and the question stays retired. A dead end teaches
+nothing, but a bank of two hundred questions looped forever would make every
+leaderboard a measure of patience rather than learning.
+
 A question with **no class** (`grade_id` null) is always eligible, whatever the
 student's own class. General knowledge, current affairs and reasoning are not pitched
 at a year group, and forcing them into one would either hide them from younger

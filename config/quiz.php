@@ -40,6 +40,12 @@ return [
         'review_ratio' => 0.34,
 
         'serve_grace_minutes' => 30,
+
+        // When a student has answered everything available, hand back questions
+        // they have already retired, at random, as revision. Set false to show
+        // the finish line instead. Revision answers are graded and explained but
+        // score nothing - otherwise a small bank becomes a points farm.
+        'revise_when_exhausted' => true,
     ],
 
     /*

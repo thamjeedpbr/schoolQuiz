@@ -46,7 +46,11 @@ single question bank and a continuous feed:
 - The feed hands out **one question at a time**; the student answers, sees the result,
   then asks for the next. Questions come from the student's current difficulty band,
   easy → hard.
-- Answered **correctly → retired, never served to that student again**.
+- Answered **correctly → retired**, and never served again *while unanswered
+  questions remain*. Once the bank is exhausted, retired questions come back at
+  random as **revision** (`is_revision`), graded and explained but scoring nothing
+  and recording nothing — otherwise a small bank becomes a points farm.
+  `config('quiz.feed.revise_when_exhausted')` turns it off.
 - Answered **wrongly → returns later** on a spaced ladder until answered correctly.
 - Every answer feeds points, XP, badges and rankings across seven scopes and five periods.
 
