@@ -3,17 +3,28 @@
 declare(strict_types=1);
 
 use App\Enums\ContentStatus;
+use App\Enums\Medium;
+use App\Models\Badge;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\Level;
+use App\Models\Plan;
 use App\Models\Question;
 use App\Models\School;
+use App\Models\SubDistrict;
 use App\Models\Subject;
+use App\Models\Topic;
 use App\Models\User;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GamificationSeeder;
 use Database\Seeders\GeographySeeder;
+use Database\Seeders\PlanSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -115,6 +126,87 @@ describe('every screen loads', function () {
         'admin.badges.create',
         'admin.rewards.create',
     ]);
+
+    /**
+     * Every edit screen, discovered from the router rather than listed by hand -
+     * a new admin resource is covered the day it is registered.
+     *
+     * The shared CrudController cannot use implicit route-model binding (its model
+     * is only known at runtime), so nothing but an actual request proves the record
+     * is resolved. This sweep is what catches a screen that 500s on edit.
+     */
+    it('renders each edit form', function () {
+        $this->seed(PlanSeeder::class);
+        School::factory()->create();
+        Question::factory()->create();
+        Topic::query()->create([
+            'subject_id' => Subject::query()->value('id'),
+            'grade_id' => Grade::query()->value('id'),
+            'name' => ['ml' => 'ഭിന്നസംഖ്യകൾ', 'en' => 'Fractions'],
+        ]);
+
+        $editRoutes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with((string) $route->getName(), 'admin.')
+                && str_ends_with((string) $route->getName(), '.edit'));
+
+        expect($editRoutes)->not->toBeEmpty();
+
+        foreach ($editRoutes as $route) {
+            $controller = app($route->getController()::class);
+
+            // CrudController screens declare their model; the bespoke ones type-hint it.
+            /** @var class-string<Model> $model */
+            $model = method_exists($controller, 'model')
+                ? Closure::bind(fn () => $this->model(), $controller, $controller::class)()
+                : (new ReflectionMethod($controller, 'edit'))->getParameters()[0]->getType()?->getName();
+
+            $record = $model::query()->first();
+
+            expect($record)->not->toBeNull("no {$model} row to open {$route->getName()} with");
+
+            $this->actingAs($this->admin)
+                ->get(route($route->getName(), $record))
+                ->assertOk();
+        }
+    });
+
+    /** Edit resolves the record; update and delete must resolve the same one. */
+    it('updates and deletes through the shared CRUD screens', function () {
+        $level = Level::query()->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.levels.update', $level), [
+                'level_number' => $level->level_number,
+                'xp_required' => 4321,
+                'title' => ['ml' => 'പുതിയ പേര്', 'en' => 'Renamed'],
+            ])
+            ->assertRedirect(route('admin.levels.index'));
+
+        expect($level->refresh()->xp_required)->toBe(4321);
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.levels.destroy', $level))
+            ->assertRedirect(route('admin.levels.index'));
+
+        expect(Level::query()->find($level->id))->toBeNull();
+    });
+
+    /** ExamCategoryController overrides update; the pivot must still save. */
+    it('updates an exam category and its classes', function () {
+        $category = ExamCategory::query()->firstOrFail();
+        $grade = Grade::query()->where('number', 4)->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.exam-categories.update', $category), [
+                'code' => $category->code,
+                'name' => ['ml' => 'എൽ.എസ്.എസ്', 'en' => 'LSS'],
+                'order' => $category->order,
+                'grades' => [$grade->id],
+            ])
+            ->assertRedirect(route('admin.exam-categories.index'));
+
+        expect($category->refresh()->grades->pluck('id')->all())->toBe([$grade->id]);
+    });
 });
 
 describe('question management', function () {
@@ -208,9 +300,9 @@ describe('question management', function () {
     });
 
     it('links two questions across mediums and refuses a same-medium link', function () {
-        $ml = Question::factory()->medium(App\Enums\Medium::Malayalam)->withOptions()->create();
-        $en = Question::factory()->medium(App\Enums\Medium::English)->withOptions()->create();
-        $otherMl = Question::factory()->medium(App\Enums\Medium::Malayalam)->withOptions()->create();
+        $ml = Question::factory()->medium(Medium::Malayalam)->withOptions()->create();
+        $en = Question::factory()->medium(Medium::English)->withOptions()->create();
+        $otherMl = Question::factory()->medium(Medium::Malayalam)->withOptions()->create();
 
         $this->actingAs($this->admin)
             ->post(route('admin.questions.link-translation', $ml), ['question_id' => $en->id]);
@@ -250,7 +342,7 @@ describe('exam categories', function () {
 
 describe('schools', function () {
     it('fills district and state in from the chosen sub district', function () {
-        $subDistrict = App\Models\SubDistrict::query()->with('district')->firstOrFail();
+        $subDistrict = SubDistrict::query()->with('district')->firstOrFail();
 
         $this->actingAs($this->admin)->post(route('admin.schools.store'), [
             'code' => '99001',
@@ -287,7 +379,7 @@ describe('badges', function () {
             'is_active' => '1',
         ])->assertRedirect();
 
-        expect(App\Models\Badge::query()->where('code', 'FIFTY_RIGHT')->first()->criteria)
+        expect(Badge::query()->where('code', 'FIFTY_RIGHT')->first()->criteria)
             ->toBe(['type' => 'total_correct', 'value' => 50]);
     });
 });
@@ -321,7 +413,7 @@ it('no longer exposes admin endpoints on the student API', function () {
 
 describe('subscriptions in the panel', function () {
     beforeEach(function () {
-        $this->seed(Database\Seeders\PlanSeeder::class);
+        $this->seed(PlanSeeder::class);
 
         $this->family = makeStudent(4)->account;
         $this->family->forceFill(['name' => 'Reshma Nair', 'email' => 'reshma@example.com'])->save();
@@ -344,7 +436,7 @@ describe('subscriptions in the panel', function () {
     });
 
     it('grants a paid plan with extra slots, and records who did it and why', function () {
-        $family = App\Models\Plan::query()->where('code', 'FAMILY')->firstOrFail();
+        $family = Plan::query()->where('code', 'FAMILY')->firstOrFail();
 
         $this->actingAs($this->admin)
             ->patch(route('admin.subscriptions.update', $this->family), [
@@ -398,7 +490,7 @@ describe('subscriptions in the panel', function () {
             'is_active' => 1,
         ])->assertRedirect();
 
-        $plan = App\Models\Plan::query()->where('code', 'SCHOOL')->firstOrFail();
+        $plan = Plan::query()->where('code', 'SCHOOL')->firstOrFail();
 
         // Rupees in the form, paise in the database.
         $this->actingAs($this->admin)->post(route('admin.plan-prices.store'), [
@@ -424,19 +516,19 @@ describe('subscriptions in the panel', function () {
 
         // A second default would make "which plan does a new account get?"
         // ambiguous, and StartTrial would pick arbitrarily.
-        expect(App\Models\Plan::query()->where('is_default', true)->count())->toBe(1)
-            ->and(App\Models\Plan::default()->code)->toBe('NEWDEFAULT');
+        expect(Plan::query()->where('is_default', true)->count())->toBe(1)
+            ->and(Plan::default()->code)->toBe('NEWDEFAULT');
     });
 });
 
 describe('offer pricing in the panel', function () {
     beforeEach(function () {
-        $this->seed(Database\Seeders\PlanSeeder::class);
+        $this->seed(PlanSeeder::class);
 
         // A plan of its own: FAMILY already has a price for every cycle, and one
         // price per plan per cycle is enforced - so creating another would be
         // rejected and the assertion would read the seeded row instead.
-        $this->plan = App\Models\Plan::query()->create([
+        $this->plan = Plan::query()->create([
             'code' => 'TESTPLAN',
             'name' => ['ml' => 'ടെസ്റ്റ്', 'en' => 'Test'],
             'included_students' => 2,
@@ -491,18 +583,18 @@ describe('offer pricing in the panel', function () {
 
 describe('importing questions from a spreadsheet', function () {
     beforeEach(function () {
-        $this->editor = App\Models\User::factory()->create();
+        $this->editor = User::factory()->create();
         $this->editor->assignRole('content_editor');
     });
 
     /** A CSV built in the test - the reader picks its parser from the extension. */
-    function importCsv(string $rows): Illuminate\Testing\TestResponse
+    function importCsv(string $rows): TestResponse
     {
         $header = 'medium,class,subject,type,difficulty,question,explanation,'
             .'option_1,option_2,option_3,option_4,correct,blanks,exam,year,status';
 
         return test()->post(route('admin.questions.import.store'), [
-            'file' => Illuminate\Http\UploadedFile::fake()->createWithContent(
+            'file' => UploadedFile::fake()->createWithContent(
                 'questions.csv',
                 $header."\n".$rows,
             ),
@@ -523,7 +615,7 @@ describe('importing questions from a spreadsheet', function () {
             ->assertRedirect(route('admin.questions.import.form'))
             ->assertSessionHas('import_summary', '1 created, 0 updated, 0 skipped.');
 
-        $question = App\Models\Question::query()->where('body', '12 + 8 = ?')->firstOrFail();
+        $question = Question::query()->where('body', '12 + 8 = ?')->firstOrFail();
 
         expect($question->status->value)->toBe('draft')
             ->and($question->options)->toHaveCount(4)
@@ -540,8 +632,8 @@ describe('importing questions from a spreadsheet', function () {
 
         // Row 3: header is row 1, the bad row is the second data row.
         expect(session('import_errors'))->toHaveKey(3)
-            ->and(App\Models\Question::query()->where('body', 'Good question?')->exists())->toBeTrue()
-            ->and(App\Models\Question::query()->where('body', 'Bad question?')->exists())->toBeFalse();
+            ->and(Question::query()->where('body', 'Good question?')->exists())->toBeTrue()
+            ->and(Question::query()->where('body', 'Bad question?')->exists())->toBeFalse();
     });
 
     it('never lets a sheet publish - a status column is ignored', function () {
@@ -551,7 +643,7 @@ describe('importing questions from a spreadsheet', function () {
 
         importCsv('ml,4,MATHS,mcq,easy,"Sneaky question?",,A,B,C,D,1,,,,active');
 
-        expect(App\Models\Question::query()->where('body', 'Sneaky question?')->firstOrFail()->status->value)
+        expect(Question::query()->where('body', 'Sneaky question?')->firstOrFail()->status->value)
             ->toBe('draft');
     });
 
@@ -569,7 +661,7 @@ describe('importing questions from a spreadsheet', function () {
     it('rejects a file that is not a spreadsheet', function () {
         $this->actingAs($this->admin)
             ->post(route('admin.questions.import.store'), [
-                'file' => Illuminate\Http\UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf'),
+                'file' => UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf'),
             ])
             ->assertSessionHasErrors('file');
     });

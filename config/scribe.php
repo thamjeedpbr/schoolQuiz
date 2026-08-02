@@ -14,7 +14,7 @@ return [
     'title' => config('app.name').' API Documentation',
 
     // A short description of your API. Will be included in the docs webpage, Postman collection and OpenAPI spec.
-    'description' => 'The student API for the School Quiz app - one question bank, a continuous feed, and rankings across seven scopes.',
+    'description' => 'The student API for the Hywill app - one question bank, a continuous feed, and rankings across seven scopes.',
 
     // Text to place in the "Introduction" section, right after the `description`. Markdown and HTML are supported.
     'intro_text' => <<<'INTRO'

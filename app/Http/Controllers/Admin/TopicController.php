@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
-use App\Models\Topic;
 use App\Models\Grade;
 use App\Models\Subject;
+use App\Models\Topic;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /**
  * Topic administration. The listing, form and delete behaviour all come from

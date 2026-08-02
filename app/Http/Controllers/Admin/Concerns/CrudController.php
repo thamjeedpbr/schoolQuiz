@@ -117,18 +117,35 @@ trait CrudController
             ->with('status', "{$this->label()} created.");
     }
 
-    public function edit(Model $record): View
+    /**
+     * The record the current route acts on.
+     *
+     * Implicit route-model binding cannot be used here: the concrete class is only
+     * known at runtime through model(), and type-hinting the abstract Model makes
+     * the container try to instantiate Model itself. So the route key is resolved
+     * against the declared model by hand.
+     */
+    protected function record(Request $request): Model
+    {
+        $key = collect($request->route()?->parameters() ?? [])->first();
+
+        return $this->model()::query()->findOrFail($key);
+    }
+
+    public function edit(Request $request): View
     {
         return view("admin.{$this->viewPath()}.form", [
-            'record' => $record,
+            'record' => $this->record($request),
             'label' => $this->label(),
             'routeName' => $this->routeName(),
             ...$this->formData(),
         ]);
     }
 
-    public function update(Request $request, Model $record): RedirectResponse
+    public function update(Request $request): RedirectResponse
     {
+        $record = $this->record($request);
+
         $validated = $request->validate($this->rules($request, $record));
 
         $record->update($this->attributes($validated, $request));
@@ -138,9 +155,9 @@ trait CrudController
             ->with('status', "{$this->label()} updated.");
     }
 
-    public function destroy(Model $record): RedirectResponse
+    public function destroy(Request $request): RedirectResponse
     {
-        $record->delete();
+        $this->record($request)->delete();
 
         return redirect()
             ->route("{$this->routeName()}.index")

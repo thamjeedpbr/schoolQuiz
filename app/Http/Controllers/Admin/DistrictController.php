@@ -9,7 +9,6 @@ use App\Models\District;
 use App\Models\State;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /**
  * District administration. The listing, form and delete behaviour all come from

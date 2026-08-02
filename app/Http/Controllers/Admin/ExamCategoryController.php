@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\ExamCategory;
 use App\Models\Grade;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -63,7 +64,7 @@ final class ExamCategoryController extends AdminController
      * this pivot and nothing else. Saving them is why this screen overrides store
      * and update rather than using the trait's versions unchanged.
      */
-    public function store(Request $request): \Illuminate\Http\RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate($this->rules($request));
 
@@ -73,9 +74,11 @@ final class ExamCategoryController extends AdminController
         return $this->done('admin.exam-categories.index', 'Exam category created.');
     }
 
-    public function update(Request $request, Model $record): \Illuminate\Http\RedirectResponse
+    public function update(Request $request): RedirectResponse
     {
         /** @var ExamCategory $record */
+        $record = $this->record($request);
+
         $validated = $request->validate($this->rules($request, $record));
 
         $record->update($this->attributes($validated, $request));

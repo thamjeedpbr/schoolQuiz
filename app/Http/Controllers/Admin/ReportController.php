@@ -11,11 +11,11 @@ use App\Models\District;
 use App\Models\ExamCategory;
 use App\Models\LeaderboardEntry;
 use App\Models\Question;
+use App\Models\School;
 use App\Models\Subject;
 use App\Support\PeriodKey;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Reporting.
@@ -111,7 +111,7 @@ final class ReportController extends AdminController
 
         return $this->view('reports.schools', [
             'schools' => $schools,
-            'schoolNames' => \App\Models\School::query()
+            'schoolNames' => School::query()
                 ->whereIn('id', $schools->pluck('school_id'))->pluck('name_en', 'id'),
             'districts' => $districts,
             'districtNames' => District::query()->pluck('name_en', 'id'),
