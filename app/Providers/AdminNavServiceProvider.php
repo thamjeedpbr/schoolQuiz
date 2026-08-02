@@ -20,7 +20,15 @@ final class AdminNavServiceProvider extends ServiceProvider
         View::composer('admin.layout', function ($view): void {
             $view->with('adminNav', [
                 'Content' => [
-                    ['label' => 'Questions', 'route' => 'admin.questions.index', 'active' => 'admin.questions.*'],
+                    // Generating with AI and importing from Excel are two ways of
+                    // filling the same bank, so both hang off the question bank
+                    // screen rather than standing beside it in the sidebar. AI
+                    // models, in turn, is a setting of the generator and lives on
+                    // that screen - a sidebar entry per door made the panel look
+                    // like it had three question banks.
+                    // An array of patterns, so the item stays lit on the screens
+                    // that now hang off it (Str::is accepts a list).
+                    ['label' => 'Questions', 'route' => 'admin.questions.index', 'active' => ['admin.questions.*', 'admin.ai.*', 'admin.ai-models.*']],
                     ['label' => 'Classes', 'route' => 'admin.grades.index', 'active' => 'admin.grades.*'],
                     ['label' => 'Subjects', 'route' => 'admin.subjects.index', 'active' => 'admin.subjects.*'],
                     ['label' => 'Topics', 'route' => 'admin.topics.index', 'active' => 'admin.topics.*'],

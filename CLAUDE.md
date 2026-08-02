@@ -153,7 +153,7 @@ php artisan test                    # Pest — the primary gate
 php artisan migrate:fresh --seed    # rebuilds, and creates admin@schoolquiz.test / admin1234
 npm run build                       # admin panel styles (Tailwind via Vite)
 php artisan migrate:fresh --seed    # rebuild local DB with demo data
-vendor/bin/phpstan analyse          # Larastan level 6, must stay clean
+vendor/bin/phpstan analyse --memory-limit=1G   # Larastan level 6, must stay clean
 php artisan quiz:rebuild-leaderboards --period=daily
 php artisan quiz:repair-daily-stats      # reconcile the rollup against the answers
 php artisan quiz:archive-toppers --period=monthly
@@ -163,7 +163,13 @@ php artisan schools:import file.xlsx      # school master list
 php artisan questions:import file.xlsx    # a batch of past papers
 php artisan db:seed --class=DemoSeeder    # families, history, boards, mixed subscription states
 php artisan scribe:generate               # regenerate public/docs
+php artisan queue:work                    # required for AI question generation (database driver)
 ```
+
+AI question generation (panel: Content → Questions → **Generate with AI**) is documented
+in [`docs/ai-generation.md`](docs/ai-generation.md): models + API keys are `ai_models`
+rows (keys encrypted, admin-only), generation is a queued job writing drafts a human
+confirms, and every draft passes the same validation as the Excel import.
 
 Served locally by Herd at `http://schoolquiz.test`. Database: MySQL `school_quiz`,
 `utf8mb4_unicode_ci` (required for Malayalam). Redis is **not** installed — queue and

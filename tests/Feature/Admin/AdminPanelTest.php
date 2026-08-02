@@ -139,6 +139,7 @@ describe('every screen loads', function () {
         $this->seed(PlanSeeder::class);
         School::factory()->create();
         Question::factory()->create();
+        \App\Models\AiModel::factory()->create();
         Topic::query()->create([
             'subject_id' => Subject::query()->value('id'),
             'grade_id' => Grade::query()->value('id'),

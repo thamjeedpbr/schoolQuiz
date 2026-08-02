@@ -5,6 +5,13 @@
 @section('subheading', 'A question is written in one medium. Malayalam and English versions are separate records.')
 
 @section('actions')
+    {{-- The three ways into the bank sit together: by hand, by spreadsheet, by
+         AI. They used to be split between this bar and the sidebar, which read
+         as though the panel had more than one question bank. --}}
+    <a href="{{ route('admin.ai.generate') }}"
+       class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        Generate with AI
+    </a>
     <a href="{{ route('admin.questions.import.form') }}"
        class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
         Import from Excel

@@ -178,6 +178,16 @@ php artisan questions:import storage/app/lss-2024.xlsx
 Header names are matched loosely, and a bad row is reported by line number and
 skipped rather than aborting the file. Imported questions always land as **drafts**.
 
+AI generation (**Content → Questions → Generate with AI**) runs on the queue, so a
+worker must be running wherever batches are generated:
+
+```bash
+php artisan queue:work
+```
+
+Models and their API keys are registered from the generate screen's **AI models** card (admin only,
+keys encrypted at rest). Details: [`docs/ai-generation.md`](docs/ai-generation.md).
+
 Scheduled work:
 
 ```bash
@@ -228,6 +238,7 @@ Start with [`docs/architecture.md`](docs/architecture.md). Then, by subject:
 | [`docs/database.md`](docs/database.md) | every table |
 | [`docs/api.md`](docs/api.md) | the endpoint surface |
 | [`docs/admin-panel.md`](docs/admin-panel.md) | the Blade panel |
+| [`docs/ai-generation.md`](docs/ai-generation.md) | generating questions with AI |
 | [`docs/conventions.md`](docs/conventions.md) | how to add things without drift |
 
 ## Before production

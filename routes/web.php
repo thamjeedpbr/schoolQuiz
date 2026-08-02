@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\AiGenerationController;
+use App\Http\Controllers\Admin\AiModelController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BadgeController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -74,6 +76,26 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('questions.unlink-translation');
         Route::delete('questions/{question}/image', [QuestionController::class, 'deleteImage'])
             ->name('questions.image.destroy');
+
+        /*
+        | AI generation. Generating drafts is open to anyone who may create
+        | questions (checked in the controller); the model registry - and the
+        | API keys in it - is admin only.
+        */
+        Route::prefix('ai')->name('ai.')->group(function (): void {
+            Route::get('generate', [AiGenerationController::class, 'form'])->name('generate');
+            Route::post('generate', [AiGenerationController::class, 'store'])->name('generate.store');
+            Route::get('batches', [AiGenerationController::class, 'index'])->name('batches.index');
+            Route::get('batches/{batch}', [AiGenerationController::class, 'show'])->name('batches.show');
+            Route::get('batches/{batch}/status', [AiGenerationController::class, 'status'])->name('batches.status');
+            Route::post('batches/{batch}/confirm', [AiGenerationController::class, 'confirm'])->name('batches.confirm');
+            Route::delete('batches/{batch}', [AiGenerationController::class, 'destroy'])->name('batches.destroy');
+        });
+
+        Route::middleware('can:viewAny,'.App\Models\AiModel::class)->group(function (): void {
+            Route::resource('ai-models', AiModelController::class)->except('show');
+            Route::post('ai-models/{ai_model}/test', [AiModelController::class, 'test'])->name('ai-models.test');
+        });
 
         /*
         | Everything below is the same screen with different columns, which is why

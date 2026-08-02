@@ -182,4 +182,28 @@ return [
         'topper_count' => 10,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | AI question generation
+    |--------------------------------------------------------------------------
+    | Which models exist, and on whose keys, is data (ai_models rows in the
+    | panel). These are the knobs of the machinery around them.
+    */
+
+    'ai' => [
+        // Questions asked for per API call. One giant call for 50 questions
+        // times out and truncates; several small ones do not.
+        'chunk_size' => (int) env('AI_CHUNK_SIZE', 10),
+
+        // The most an editor may request in one batch.
+        'max_count' => (int) env('AI_MAX_COUNT', 50),
+
+        'timeout_seconds' => (int) env('AI_TIMEOUT_SECONDS', 180),
+        'max_output_tokens' => (int) env('AI_MAX_OUTPUT_TOKENS', 8000),
+        'temperature' => (float) env('AI_TEMPERATURE', 0.7),
+
+        // Real bank questions shown to the model as style examples.
+        'sample_questions' => 3,
+    ],
+
 ];

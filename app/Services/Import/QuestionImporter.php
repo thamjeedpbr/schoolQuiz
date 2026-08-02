@@ -16,6 +16,7 @@ use App\Models\Subject;
 use App\Rules\ValidQuestionPayload;
 use App\Support\Import\ImportResult;
 use App\Support\Import\SpreadsheetReader;
+use App\Support\QuestionRowAssembler;
 use App\Support\Sanitizer;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -210,37 +211,16 @@ final class QuestionImporter
         $correct = collect(explode(',', (string) ($data['correct'] ?? '')))
             ->map(static fn (string $v): int => (int) trim($v))
             ->filter()
+            ->values()
             ->all();
 
-        if ($correct === []) {
-            throw new \RuntimeException('No correct option marked - put the option number in "correct".');
-        }
-
-        $options = [];
+        $bodies = [];
 
         for ($i = 1; $i <= 6; $i++) {
-            $body = Sanitizer::text($data["option_{$i}"] ?? null);
-
-            if ($body === null) {
-                continue;
-            }
-
-            $options[] = [
-                'body' => $body,
-                'is_correct' => in_array($i, $correct, true),
-                'order' => count($options),
-            ];
+            $bodies[] = $data["option_{$i}"] ?? null;
         }
 
-        if (count($options) < 2) {
-            throw new \RuntimeException('A question needs at least two options.');
-        }
-
-        if (! collect($options)->contains('is_correct', true)) {
-            throw new \RuntimeException('The "correct" column does not match any filled-in option.');
-        }
-
-        return $options;
+        return QuestionRowAssembler::options($bodies, $correct);
     }
 
     /**
@@ -250,17 +230,9 @@ final class QuestionImporter
     private function payload(QuestionType $type, array $data): array
     {
         if ($type === QuestionType::FillBlank) {
-            $accepted = collect(explode(',', (string) ($data['blanks'] ?? $data['answers'] ?? '')))
-                ->map(static fn (string $v): string => trim($v))
-                ->filter()
-                ->values()
-                ->all();
-
-            if ($accepted === []) {
-                throw new \RuntimeException('Fill-in-the-blank needs accepted answers in the "blanks" column.');
-            }
-
-            return ['blanks' => [['position' => 1, 'accepted' => $accepted, 'case_sensitive' => false]]];
+            return QuestionRowAssembler::blanks(
+                explode(',', (string) ($data['blanks'] ?? $data['answers'] ?? '')),
+            );
         }
 
         $pairs = [];
@@ -272,18 +244,11 @@ final class QuestionImporter
                 continue;
             }
 
-            [$left, $right] = array_map(trim(...), explode('|', $raw, 2));
-
-            if ($left !== '' && $right !== '') {
-                $pairs[] = ['left' => $left, 'right' => $right];
-            }
+            [$left, $right] = explode('|', $raw, 2);
+            $pairs[] = ['left' => $left, 'right' => $right];
         }
 
-        if (count($pairs) < 2) {
-            throw new \RuntimeException('A match question needs at least two "left | right" pairs.');
-        }
-
-        return ['pairs' => $pairs];
+        return QuestionRowAssembler::pairs($pairs);
     }
 
     /** @param array<string, mixed> $attributes */
