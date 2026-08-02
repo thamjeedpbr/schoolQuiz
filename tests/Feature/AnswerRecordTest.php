@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\Difficulty;
+use App\Enums\QuestionStateStatus;
 use App\Enums\QuestionType;
 use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\School;
+use App\Models\UserQuestionState;
 use App\Models\User;
 use App\Models\XpTransaction;
 use Database\Seeders\ExamCategorySeeder;
@@ -231,31 +233,99 @@ it('stops awarding points once the daily cap is reached', function () {
     expect($user->fresh()->total_correct)->toBe(3);
 });
 
-it('scores a retired question nothing when it comes back as revision', function () {
+it('scores a revision answer, but by less than the first time', function () {
+    config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 15]);
+    config()->set('quiz.scoring.attempt_decay', [1.0, 0.6, 0.4, 0.25]);
+    config()->set('quiz.scoring.speed_bonus.enabled', false);
+
     $user = makeStudent(4);
-    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Medium)
+        ->withOptions(4, correctIndex: 0)->create();
 
     serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
 
-    $points = $user->fresh()->points_total;
+    $first = $user->fresh()->points_total;
+    expect($first)->toBe(10);
 
+    // The bank is empty, so it comes back for practice. Answering it right adds
+    // to the total - at the second-attempt rate, not the full value.
     $again = actingAsStudent($user)->postJson('/api/v1/answers', [
         'question_id' => $question->id,
         'answer' => ['option_id' => $question->options[0]->id],
     ]);
 
-    // It is graded and explained - a child revising should still be told whether
-    // they were right - but nothing is recorded and nothing is earned. A bank of
-    // two hundred retired questions must not become a points farm.
     $again->assertOk();
 
     expect($again->json('data.is_revision'))->toBeTrue()
-        ->and($again->json('data.scored'))->toBeFalse()
-        ->and($again->json('data.points_awarded'))->toBe(0)
+        ->and($again->json('data.scored'))->toBeTrue()
+        ->and($again->json('data.points_awarded'))->toBe(6)
         ->and($again->json('data.explanation'))->not->toBeNull();
 
-    expect(QuestionResponse::query()->where('student_id', $user->id)->count())->toBe(1)
-        ->and($user->fresh()->points_total)->toBe($points);
+    expect($user->fresh()->points_total)->toBe($first + 6)
+        ->and(QuestionResponse::query()->where('student_id', $user->id)->count())->toBe(2);
+});
+
+it('pays less for every further pass over the same revision question', function () {
+    config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 15]);
+    config()->set('quiz.scoring.attempt_decay', [1.0, 0.6, 0.4, 0.25]);
+    config()->set('quiz.scoring.speed_bonus.enabled', false);
+
+    $user = makeStudent(4);
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Medium)
+        ->withOptions(4, correctIndex: 0)->create();
+
+    serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
+
+    $awarded = [];
+
+    for ($i = 0; $i < 4; $i++) {
+        $awarded[] = actingAsStudent($user)->postJson('/api/v1/answers', [
+            'question_id' => $question->id,
+            'answer' => ['option_id' => $question->options[0]->id],
+        ])->json('data.points_awarded');
+    }
+
+    // 60%, 40%, then the last rung repeats. This is what stops a retired bank
+    // becoming a points farm: looping one question converges on a pittance
+    // rather than paying full price for ever.
+    expect($awarded)->toBe([6, 4, 3, 3]);
+});
+
+it('leaves a revision question retired however it is answered', function () {
+    $user = makeStudent(4);
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+    serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
+
+    // Answering it WRONG during revision must not resurrect it onto the review
+    // ladder - the revision pool and the ladder would then fight over the row.
+    actingAsStudent($user)->postJson('/api/v1/answers', [
+        'question_id' => $question->id,
+        'answer' => ['option_id' => $question->options[1]->id],
+    ])->assertOk();
+
+    expect(UserQuestionState::query()->where('question_id', $question->id)->first())
+        ->status->toBe(QuestionStateStatus::Correct)
+        ->retired_at->not->toBeNull()
+        ->next_review_at->toBeNull();
+});
+
+it('never lets revision beat getting it right the first time', function () {
+    config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 15]);
+    config()->set('quiz.scoring.attempt_decay', [1.0, 0.6, 0.4, 0.25]);
+    config()->set('quiz.scoring.speed_bonus.enabled', false);
+
+    // The invariant the whole ladder exists for: no route through a question
+    // ever pays more per attempt than answering it correctly first time, so
+    // there is never anything to gain by answering badly on purpose.
+    $decay = config('quiz.scoring.attempt_decay');
+
+    expect($decay[0])->toBe(1.0);
+
+    foreach (array_slice($decay, 1) as $i => $multiplier) {
+        expect($multiplier)->toBeLessThan($decay[$i])
+            ->and($multiplier)->toBeLessThan(1.0);
+    }
 });
 
 it('refuses an answer to a question that was never served', function () {

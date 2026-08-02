@@ -48,8 +48,10 @@ single question bank and a continuous feed:
   easy → hard.
 - Answered **correctly → retired**, and never served again *while unanswered
   questions remain*. Once the bank is exhausted, retired questions come back at
-  random as **revision** (`is_revision`), graded and explained but scoring nothing
-  and recording nothing — otherwise a small bank becomes a points farm.
+  random as **revision** (`is_revision`), recorded and scored like any other
+  repeat attempt — the attempt count carries on, so each pass is worth less than
+  the last and a small bank cannot become a points farm. The question stays
+  retired however it is answered.
   `config('quiz.feed.revise_when_exhausted')` turns it off.
 - Answered **wrongly → returns later** on a spaced ladder until answered correctly.
 - Every answer feeds points, XP, badges and rankings across seven scopes and five periods.

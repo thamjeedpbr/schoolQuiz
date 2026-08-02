@@ -44,6 +44,38 @@ Alongside it:
 - the speed bonus is **first-attempt only**: it rewards knowing the answer, not having
   seen the question before
 
+### Revision, once the bank is empty
+
+A question answered correctly is retired and never served again *while unanswered
+questions remain*. Once a student has finished everything, `ServeQuestions` hands
+retired questions back at random, flagged `is_revision` — a dead end teaches nothing.
+
+**Those answers score.** They are recorded like any other and the student's total goes
+up. What makes that safe is that revision **continues the attempt count rather than
+restarting it**: a question answered right first time is on attempt 2 the first time it
+is revised, so the same table above applies and every pass is worth less than the last.
+
+| Pass over one easy question (5 points) | Attempt | Points |
+|---|---|---|
+| first time, answered correctly | 1 | 5 |
+| revised once | 2 | 3 |
+| revised twice | 3 | 2 |
+| every revision after that | 4+ | 1 |
+
+Looping a single question therefore converges on `min_points` rather than paying full
+price for ever, and the daily cap bounds the day's total. Two things deliberately do
+**not** happen on a revision answer:
+
+- **The question stays retired**, however it is answered. Revision is practice, not a
+  second chance to get it wrong — un-retiring on a slip would set the revision pool and
+  the review ladder fighting over the same rows.
+- **`questions.correct_count` / `wrong_count` / `avg_time_ms` are not touched.** The
+  admin's question-quality report asks "do students get this right first time", and
+  practice repeats would flatter every question in the bank.
+
+`config('quiz.feed.revise_when_exhausted')` switches revision off entirely, in which case
+the feed returns `NO_QUESTIONS_AVAILABLE` instead.
+
 ## XP — the progression currency
 
 XP is separate from points: points decide rankings, XP decides levels. XP is awarded for

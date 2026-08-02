@@ -59,11 +59,23 @@ One row per (student, question), unique on `(student_id, question_id)`.
    `(status, medium, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
 
 When every eligible question has been answered, the feed does **not** stop. It
-hands back already-retired questions at random, flagged `is_revision`. Those answers
-are graded and explained and then discarded: no response row, no points, no XP, no
-streak, no badges, no rollup, and the question stays retired. A dead end teaches
-nothing, but a bank of two hundred questions looped forever would make every
-leaderboard a measure of patience rather than learning.
+hands back already-retired questions at random, flagged `is_revision`. A dead end
+teaches nothing.
+
+Those answers are **recorded and scored like any other repeat attempt** — the
+student's total goes up, so practice is worth doing — but the attempt count
+carries on rather than restarting, so every pass over the same question is worth
+less than the last: 60%, 40%, then 25% of its value for ever after, never below
+`min_points`. That decay is what stops a bank of two hundred retired questions
+becoming a points farm; the daily scoring cap bounds the rest. Revision answers
+keep the streak alive and feed the rollup like any other.
+
+Two things deliberately do not happen. The question **stays retired** whatever is
+answered this time — revision is practice, not a second chance to get it wrong,
+and un-retiring on a slip would set the revision pool and the review ladder
+fighting over the same rows. And the question's own **cached stats are not
+touched**: the admin's question-quality report asks "do students get this right
+first time", which practice repeats would flatter.
 
 A question with **no class** (`grade_id` null) is always eligible, whatever the
 student's own class. General knowledge, current affairs and reasoning are not pitched

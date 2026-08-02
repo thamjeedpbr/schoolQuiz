@@ -73,8 +73,8 @@ final class RecordAnswer
                 ->first();
 
             // Already retired: the bank ran dry and this came back as revision.
-            // Graded and explained, but nothing is written and nothing is
-            // scored - see reviseAnswer().
+            // Scored like any other repeat attempt, but the question stays
+            // retired - see reviseAnswer().
             if ($state?->status === QuestionStateStatus::Correct) {
                 return $this->reviseAnswer($student, $question, $grader, $answer, $state);
             }
@@ -167,15 +167,22 @@ final class RecordAnswer
      * Answering a question that is already retired.
      *
      * Reached only when the student has finished the bank and ServeQuestions
-     * handed one back for practice. It grades and explains, and does nothing
-     * else: no response row, no points, no XP, no counters, no streak, no
-     * badges, no rollup.
+     * handed one back for practice. It is recorded and scored like any other
+     * repeat attempt: the student's total goes up, just by less.
      *
-     * That restraint is the whole design. A student with two hundred retired
-     * questions could otherwise loop them forever, and every leaderboard in the
-     * app would be a measure of patience rather than learning. The returned
-     * response is built but never saved, so AnsweredQuestionResource can render
-     * the verdict without anything being recorded.
+     * **The decay ladder is what makes this safe.** Revision continues the
+     * attempt count rather than restarting it, so each pass over the same
+     * question is worth less than the last - 60%, then 40%, then 25% of its
+     * value for ever after, never below `min_points`. A student who has retired
+     * two hundred questions can practise them as long as they like without any
+     * single one becoming worth what a fresh question is worth. The daily
+     * scoring cap bounds the rest.
+     *
+     * The one thing that does NOT happen is un-retiring: the question stays
+     * `correct` whatever is answered this time. Revision is practice, not a
+     * second chance to get it wrong - letting a slip here push the question
+     * back onto the review ladder would have the revision pool and the review
+     * ladder fighting over the same rows.
      *
      * @param  array<string, mixed>  $answer
      * @return array{response: QuestionResponse, level_up: bool, badges_earned: Collection<int, \App\Models\Badge>, is_revision: bool}
@@ -187,31 +194,51 @@ final class RecordAnswer
         array $answer,
         UserQuestionState $state,
     ): array {
+        // Revision writes a response row now, so it has to count against a
+        // lapsed family's daily allowance like every other answer.
+        $this->assertWithinAllowance($student);
+
         $result = $grader->grade($question, $answer);
 
-        $response = new QuestionResponse([
-            'student_id' => $student->id,
-            'question_id' => $question->id,
-            'grade_id' => $question->grade_id,
-            'subject_id' => $question->subject_id,
-            'topic_id' => $question->topic_id,
-            'difficulty' => $question->difficulty,
-            'answer' => $result->normalisedAnswer,
-            'is_correct' => $result->isCorrect,
-            'points_awarded' => 0,
-            'xp_awarded' => 0,
-            'time_taken_ms' => 0,
-            'is_first_attempt' => false,
-            'attempt_number' => $state->attempts,
-            'is_scored' => false,
-            'answered_at' => CarbonImmutable::now(),
-        ]);
+        // Continues the ladder rather than restarting it: a question answered
+        // right first time is on attempt 2 the first time it is revised.
+        $attempt = $state->attempts + 1;
+        $isScored = $result->isCorrect && $this->points->isScorable($student);
 
-        // Deliberately not saved.
+        // A revision question is never reserved, so there is no served_at and no
+        // server-measured window - which also means no speed bonus, though the
+        // bonus is first-attempt-only in any case.
+        $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, 0);
+        $xp = $this->points->xp($result->isCorrect);
+
+        $response = $this->writeResponse(
+            $student, $question, $result->normalisedAnswer, $result->isCorrect,
+            $attempt, $isScored, $points, $xp, 0,
+        );
+
+        // Only the attempt counter moves. Status, retired_at and the translation
+        // group are all left exactly as they were.
+        $state->forceFill([
+            'attempts' => $attempt,
+            'last_answered_at' => CarbonImmutable::now(),
+        ])->save();
+
+        $this->awardXp($student, $response, $xp);
+        $this->updateCounters($student, $result->isCorrect, $points, $xp, 0);
+
+        // Question stats are deliberately NOT touched. The admin's
+        // question-quality report asks "do students get this right first time" -
+        // folding practice repeats into it would flatter every question in the
+        // bank, and the hardest ones most of all.
+
+        ($this->updateProgress)($student, $question, $result->isCorrect);
+        ($this->updateStreak)($student);
+        ($this->rollupDailyStats)($response);
+
         return [
             'response' => $response,
-            'level_up' => false,
-            'badges_earned' => new Collection,
+            'level_up' => ($this->recalculateLevel)($student),
+            'badges_earned' => ($this->evaluateBadges)($student),
             'is_revision' => true,
         ];
     }
