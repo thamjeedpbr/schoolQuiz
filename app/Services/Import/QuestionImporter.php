@@ -247,13 +247,25 @@ final class QuestionImporter
             ?? throw new \RuntimeException("Unknown medium: {$value}. Use ml or en.");
     }
 
-    /** @param array<string, string|null> $data */
-    private function grade(array $data): int
+    /**
+     * The class a question is pitched at, or null for "any class".
+     *
+     * A blank column is a deliberate answer here, not a missing one: general
+     * knowledge and reasoning rows suit every child, and a spreadsheet of them
+     * should not need a class typed into every line.
+     *
+     * @param  array<string, string|null>  $data
+     */
+    private function grade(array $data): ?int
     {
-        $value = (int) ($data['class'] ?? $data['grade'] ?? 0);
+        $raw = trim((string) ($data['class'] ?? $data['grade'] ?? ''));
 
-        return $this->grades[$value]
-            ?? throw new \RuntimeException("Unknown class: {$value}.");
+        if ($raw === '' || strcasecmp($raw, 'any') === 0 || strcasecmp($raw, 'all') === 0) {
+            return null;
+        }
+
+        return $this->grades[(int) $raw]
+            ?? throw new \RuntimeException("Unknown class: {$raw}. Leave it blank for any class.");
     }
 
     /** @param array<string, string|null> $data */

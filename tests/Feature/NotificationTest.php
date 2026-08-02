@@ -120,19 +120,21 @@ describe('the inbox', function () {
             ->and($first['title'])->toBeString();
     });
 
-    it('renders in the student own medium', function () {
-        $malayalam = makeStudent(4, ['medium_preference' => 'ml']);
-        $malayalam->account->notify(new BadgeEarned($malayalam, $this->badge));
+    it('stores both languages and renders the one asked for', function () {
+        $student = makeStudent(4, ['medium_preference' => 'ml']);
+        $student->account->notify(new BadgeEarned($student, $this->badge));
 
-        $english = makeStudent(4, ['medium_preference' => 'en']);
-        $english->account->notify(new BadgeEarned($english, $this->badge));
+        $default = actingAsStudent($student)->getJson('/api/v1/notifications')->json('data.0.title');
 
-        $ml = actingAsStudent($malayalam)->getJson('/api/v1/notifications')->json('data.0.title');
-        $en = actingAsStudent($english)->getJson('/api/v1/notifications')->json('data.0.title');
+        $inMalayalam = actingAsStudent($student)
+            ->getJson('/api/v1/notifications', ['Accept-Language' => 'ml'])
+            ->json('data.0.title');
 
-        // The same row, read by two people who do not share a language.
-        expect($ml)->not->toBe($en)
-            ->and($en)->toBe('New badge!');
+        // Written once in both languages, resolved on read - so the same row
+        // serves a child and a parent who do not share a device language. The
+        // child's MEDIUM plays no part; that decides their questions.
+        expect($default)->toBe('New badge!')
+            ->and($inMalayalam)->not->toBe($default);
     });
 
     it('never shows another account inbox', function () {

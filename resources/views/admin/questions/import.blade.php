@@ -94,8 +94,13 @@
                         <dd class="text-slate-600"><code>ml</code> or <code>en</code>. One language per row — the Malayalam and English versions of a question are two rows.</dd>
                     </div>
                     <div>
-                        <dt class="font-mono font-medium text-slate-900">class <span class="text-rose-600">*</span></dt>
-                        <dd class="text-slate-600">1–10.</dd>
+                        <dt class="font-mono font-medium text-slate-900">class</dt>
+                        <dd class="text-slate-600">
+                            1–10, or <strong>leave it blank</strong> for a question that suits
+                            any child — general knowledge, current affairs, reasoning. A blank
+                            class is served to every student whatever their own class, so it
+                            does not need copying once per class.
+                        </dd>
                     </div>
                     <div>
                         <dt class="font-mono font-medium text-slate-900">subject <span class="text-rose-600">*</span></dt>

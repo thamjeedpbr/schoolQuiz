@@ -106,17 +106,16 @@ it('lists categories with the classes that define them', function () {
     expect(collect($english->json('data'))->firstWhere('code', 'LSS')['name'])->toBe('LSS');
 });
 
-it("honours the student's saved language over the device's Accept-Language", function () {
-    // Phones commonly send en-US regardless of what the student chose in the app.
+it('labels the interface by the device language, not the child medium', function () {
     $user = makeStudent(4, ['medium_preference' => 'ml']);
 
-    // A student-aware endpoint: the public catalog cannot know who is asking, so
-    // the header wins there and the student's own setting wins here.
+    // The medium picks the question bank; the device picks the chrome. Keeping
+    // them separate is what stops switching child re-labelling the whole app.
     $response = actingAsStudent($user)
         ->getJson('/api/v1/catalog/subjects', ['Accept-Language' => 'en-US,en;q=0.9']);
 
     expect(collect($response->json('data'))->firstWhere('code', 'MATHS')['name'])
-        ->toBe('ഗണിതം');
+        ->toBe('Mathematics');
 });
 
 it('creates a category from data alone, with no code change', function () {

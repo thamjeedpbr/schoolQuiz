@@ -71,14 +71,18 @@ it('gives each child their own class, medium and exam board', function () {
 
     $this->younger->update(['medium_preference' => 'en']);
 
-    // Same login, different content language per child.
+    // Each child keeps their own medium - which decides their QUESTIONS - while
+    // the interface stays put. A parent switching child should not watch every
+    // label in the app change language around them.
+    expect($this->elder->medium_preference->value)->toBe('ml')
+        ->and($this->younger->fresh()->medium_preference->value)->toBe('en');
+
     $elderSubjects = actingAsStudent($this->elder)->getJson('/api/v1/catalog/subjects');
     $youngerSubjects = actingAsStudent($this->younger->fresh())->getJson('/api/v1/catalog/subjects');
 
     $nameOf = fn ($r, string $code) => collect($r->json('data'))->firstWhere('code', $code)['name'];
 
-    expect($nameOf($elderSubjects, 'MATHS'))->toBe('ഗണിതം')
-        ->and($nameOf($youngerSubjects, 'MATHS'))->toBe('Mathematics');
+    expect($nameOf($elderSubjects, 'MATHS'))->toBe($nameOf($youngerSubjects, 'MATHS'));
 
     // And a different subject list: Basic Science starts at class 5.
     expect(collect($elderSubjects->json('data'))->pluck('code'))->toContain('BASIC_SCIENCE');

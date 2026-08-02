@@ -197,7 +197,12 @@ final class ServeQuestions
             ->with('options')
             ->servable()
             ->where('medium', $student->medium_preference)
-            ->whereIn('grade_id', $gradeIds)
+            // Classes up to the student's own, PLUS questions pitched at no
+            // class in particular - general knowledge and reasoning suit any
+            // child, and null here means "any class", not missing data.
+            ->where(fn (Builder $q) => $q
+                ->whereIn('grade_id', $gradeIds)
+                ->orWhereNull('grade_id'))
             // Premium questions are simply absent from the pool for a family
             // whose plan does not include them - never served and then blocked.
             ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))

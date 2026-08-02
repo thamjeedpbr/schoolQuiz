@@ -23,9 +23,10 @@
                                :options="$mediums" :value="$question->medium?->value"
                                help="A student is only ever served questions in their own medium." />
 
-                <x-admin.field name="grade_id" label="Class" type="select" required
-                               :options="$grades" :value="$question->grade_id"
-                               help="Served to this class and every class above it." />
+                <x-admin.field name="grade_id" label="Class" type="select"
+                               :options="['' => 'Any class — served to everyone'] + $grades"
+                               :value="$question->grade_id"
+                               help="Served to this class and every class above it. Leave as “Any class” for general knowledge or reasoning, which suits every child." />
 
                 <x-admin.field name="subject_id" label="Subject" type="select" required
                                :options="$subjects" :value="$question->subject_id" />

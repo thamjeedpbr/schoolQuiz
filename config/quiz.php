@@ -13,7 +13,12 @@ return [
     */
 
     'locales' => ['ml', 'en'],
-    'fallback_locale' => 'ml',
+
+    // Interface labels only. Questions are separate single-medium rows and never
+    // pass through this. English because the app's own copy is English - a
+    // request with no Accept-Language should not get Malayalam labels on an
+    // otherwise English screen.
+    'fallback_locale' => 'en',
 
     /*
     |--------------------------------------------------------------------------

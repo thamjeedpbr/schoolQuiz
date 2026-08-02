@@ -51,7 +51,7 @@ endpoints:
         name: period
         description: ''
         required: false
-        example: weekly
+        example: yearly
         type: string
         enumValues:
           - daily
@@ -108,7 +108,7 @@ endpoints:
         deprecated: false
     cleanBodyParameters:
       scope: overall
-      period: weekly
+      period: yearly
       scope_id: 16
       subject_id: 16
       exam_category_id: 16
@@ -152,7 +152,7 @@ endpoints:
         name: scope
         description: ''
         required: false
-        example: grade
+        example: school
         type: string
         enumValues:
           - overall
@@ -169,7 +169,7 @@ endpoints:
         name: period
         description: ''
         required: false
-        example: daily
+        example: all_time
         type: string
         enumValues:
           - daily
@@ -225,8 +225,8 @@ endpoints:
         nullable: true
         deprecated: false
     cleanBodyParameters:
-      scope: grade
-      period: daily
+      scope: school
+      period: all_time
       period_key: bngz
       scope_id: 16
       subject_id: 16
@@ -272,7 +272,7 @@ endpoints:
         name: period
         description: ''
         required: false
-        example: all_time
+        example: daily
         type: string
         enumValues:
           - daily
@@ -306,7 +306,7 @@ endpoints:
         nullable: true
         deprecated: false
     cleanBodyParameters:
-      period: all_time
+      period: daily
       subject_id: 16
       exam_category_id: 16
     fileParameters: []

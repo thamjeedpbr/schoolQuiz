@@ -67,6 +67,18 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null, null, null, null, null,
                 'LSS', null, null,
             ],
+            // No class: general knowledge that suits any child. A blank class
+            // column is a deliberate answer, and the row every importer will
+            // copy when they mean "show this to everybody".
+            [
+                'en', null, 'GK', 'mcq', 'easy',
+                'How many days are there in a leap year?', 'Every fourth year gains a day.',
+                '366', '365', '364', '367', null, null,
+                '1',
+                null,
+                null, null, null, null, null,
+                null, null, null,
+            ],
             // Match the following: each pair is "left | right" in one cell.
             [
                 'ml', 6, 'GK', 'match', 'medium',

@@ -126,7 +126,8 @@ class StoreQuestionRequest extends BaseFormRequest
             'translation_group_id' => ['nullable', 'uuid'],
             'translation_of_id' => ['nullable', 'integer', 'exists:questions,id'],
 
-            'grade_id' => ['required', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
+            // Optional: a question with no class is served to every student.
+            'grade_id' => ['nullable', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
             'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('is_active', true)],
             'topic_id' => ['nullable', 'integer', 'exists:topics,id'],
             'exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],

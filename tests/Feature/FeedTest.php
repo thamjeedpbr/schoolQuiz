@@ -228,3 +228,66 @@ it('reports how many wrong questions are waiting', function () {
         ->and($response->json('data.due_now'))->toBe(0)
         ->and($response->json('data.next_review_at'))->not->toBeNull();
 });
+
+describe('questions with no class', function () {
+    it('serves them to a student in any class', function () {
+        $young = makeStudent(2);
+        $old = makeStudent(9);
+
+        // No class at all: general knowledge, which suits every child.
+        Question::factory()->count(3)->subject('GK')->withOptions()
+            ->create(['grade_id' => null, 'medium' => 'ml']);
+
+        foreach ([$young, $old] as $student) {
+            $response = actingAsStudent($student)->getJson('/api/v1/feed/next');
+
+            $response->assertOk();
+            expect($response->json('data.0.grade_id'))->toBeNull();
+        }
+    });
+
+    it('still keeps a class-9 question away from a class-2 student', function () {
+        $young = makeStudent(2);
+
+        // The cumulative rule is untouched: a question PITCHED at a class still
+        // only reaches that class and above.
+        Question::factory()->count(3)->inGrade(9)->subject('MATHS')->withOptions()
+            ->create(['medium' => 'ml']);
+
+        expect(actingAsStudent($young)->getJson('/api/v1/feed/next'))
+            ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
+    });
+
+    it('mixes them in with class-appropriate ones', function () {
+        $student = makeStudent(4);
+
+        Question::factory()->count(2)->inGrade(4)->subject('MATHS')->withOptions()
+            ->create(['medium' => 'ml']);
+        Question::factory()->count(2)->subject('GK')->withOptions()
+            ->create(['grade_id' => null, 'medium' => 'ml']);
+
+        $seen = [];
+
+        for ($i = 0; $i < 4; $i++) {
+            $response = actingAsStudent($student)->getJson('/api/v1/feed/next');
+
+            if ($response->status() !== 200) {
+                break;
+            }
+
+            $question = $response->json('data.0');
+            $seen[] = $question['grade_id'];
+
+            actingAsStudent($student)->postJson('/api/v1/answers', [
+                'question_id' => $question['id'],
+                'answer' => ['option_ids' => [$question['options'][0]['id']]],
+            ]);
+        }
+
+        // Both kinds are in the same pool - a class-less question is not a
+        // separate feed, it is simply always eligible.
+        expect($seen)->toHaveCount(4)
+            ->and(collect($seen)->filter(fn ($g) => $g === null))->not->toBeEmpty()
+            ->and(collect($seen)->filter(fn ($g) => $g !== null))->not->toBeEmpty();
+    });
+});

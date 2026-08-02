@@ -58,6 +58,11 @@ One row per (student, question), unique on `(student_id, question_id)`.
    The `unique (student_id, question_id)` index makes this anti-join cheap; the
    `(status, medium, subject_id, grade_id, difficulty)` index on `questions` covers the rest.
 
+A question with **no class** (`grade_id` null) is always eligible, whatever the
+student's own class. General knowledge, current affairs and reasoning are not pitched
+at a year group, and forcing them into one would either hide them from younger
+students or mean storing the same row ten times.
+
 2. **Mix in due reviews** — roughly one question in three is a previously wrong one coming
    back (`config('quiz.feed.review_ratio')`), oldest due first. Serving one at a time, the
    turn rotates off the student's answered count, so a student with a backlog still keeps

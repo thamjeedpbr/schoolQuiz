@@ -209,7 +209,7 @@ bilingual JSON: those are interface labels, not content.
 |---|---|---|
 | `medium` | enum | `ml, en` — **a student is only served questions in their own medium** |
 | `translation_group_id` | uuid | nullable — shared by the ml and en versions of one question |
-| `grade_id` | FK | **the class the question belongs to** |
+| `grade_id` | FK **nullable** | the class this question is pitched at. **Null means *any class*** — always eligible, whatever the student's own class. General knowledge and reasoning are not pitched at a year group. |
 | `subject_id` | FK | |
 | `topic_id` | FK | nullable |
 | `exam_category_id` | FK | nullable — optional tag, e.g. "LSS 2024 past paper" |

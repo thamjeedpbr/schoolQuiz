@@ -162,3 +162,42 @@ describe('question import', function () {
             ->and($questions->first()->explanation)->toBe('corrected note');
     });
 });
+
+describe('questions with no class', function () {
+    beforeEach(function () {
+        $this->csv = function (string $contents): string {
+            $path = storage_path('app/'.uniqid('import_').'.csv');
+            file_put_contents($path, $contents);
+
+            return $path;
+        };
+    });
+
+    it('imports a blank class as "any class"', function () {
+        $path = ($this->csv)(<<<'CSV'
+medium,class,subject,type,difficulty,question,option_1,option_2,correct
+en,,GK,mcq,easy,How many days in a leap year?,366,365,1
+en,any,GK,mcq,easy,Which planet is closest to the Sun?,Mercury,Venus,1
+CSV);
+
+        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+
+        // A blank class is a deliberate answer - the row suits every child - not
+        // a line somebody forgot to fill in.
+        expect($result->errors)->toBeEmpty()
+            ->and($result->created)->toBe(2)
+            ->and(Question::query()->whereNull('grade_id')->count())->toBe(2);
+    });
+
+    it('still reports a class that does not exist, and says how to mean "any"', function () {
+        $path = ($this->csv)(<<<'CSV'
+medium,class,subject,type,question,option_1,option_2,correct
+en,99,GK,mcq,A question,Yes,No,1
+CSV);
+
+        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+
+        expect($result->created)->toBe(0)
+            ->and(implode(' ', $result->errors))->toContain('blank for any class');
+    });
+});

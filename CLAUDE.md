@@ -39,7 +39,9 @@ account-level token hit an endpoint that acts for a child.
 single question bank and a continuous feed:
 
 - Questions are tagged `grade + subject + difficulty + type + status`.
-- A student in grade *N* is served questions from **all grades ≤ N**.
+- A student in grade *N* is served questions from **all grades ≤ N**, plus every
+  question with **no class at all** — general knowledge and reasoning suit any child,
+  so `questions.grade_id` is nullable and null means "any class", not missing data.
 - A question retired for one child is still served to a sibling who has not seen it.
 - The feed hands out **one question at a time**; the student answers, sees the result,
   then asks for the next. Questions come from the student's current difficulty band,
@@ -86,9 +88,12 @@ questions from classes 1–6.
 6. **Two different bilingual strategies — do not mix them up.**
    - *Interface labels* (class, subject, topic, exam category names) are a JSON column
      `{"ml": "...", "en": "..."}` via the `Translatable` cast, resolved to a string only
-     in API Resources.
+     in API Resources. The language comes from **Accept-Language, then English** —
+     `Support\Locale` deliberately ignores `medium_preference`, because switching child
+     should not re-label the whole app around a parent.
    - *Questions are not translatable rows.* A question is written in **one** medium
-     (`questions.medium`) as plain text. The Malayalam and English versions of a question
+     (`questions.medium`) as plain text. `medium_preference` decides which question
+     rows a child is served — that, and nothing else, is its job. The Malayalam and English versions of a question
      are **separate rows** linked by `translation_group_id`. A student is served only
      their own medium, and answering one retires the whole group.
 7. **Sentinel `0`, never `NULL`**, in ranking tables for "all subjects" / "all grades" /

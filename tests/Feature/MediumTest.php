@@ -70,32 +70,59 @@ it('rejects a medium that is not offered', function () {
     expect($response)->toBeErrorEnvelope('VALIDATION_ERROR');
 });
 
-it('renders content in the medium the student registered with', function () {
+it('does not re-label the interface for the child medium', function () {
     $malayalam = makeStudent(4, ['medium_preference' => 'ml']);
     $english = makeStudent(4, ['medium_preference' => 'en']);
-
-    // Sent with the device claiming English, to prove the student's own setting wins.
-    $header = ['Accept-Language' => 'en-US,en;q=0.9'];
-
-    $inMalayalam = actingAsStudent($malayalam)->getJson('/api/v1/catalog/subjects', $header);
-    $inEnglish = actingAsStudent($english)->getJson('/api/v1/catalog/subjects', $header);
 
     $nameFor = fn ($response, string $code) => collect($response->json('data'))
         ->firstWhere('code', $code)['name'];
 
-    expect($nameFor($inMalayalam, 'MATHS'))->toBe('ഗണിതം')
-        ->and($nameFor($inEnglish, 'MATHS'))->toBe('Mathematics');
+    $inMalayalam = actingAsStudent($malayalam)->getJson('/api/v1/catalog/subjects');
+    $inEnglish = actingAsStudent($english)->getJson('/api/v1/catalog/subjects');
+
+    // The medium chooses which QUESTIONS a child gets, and nothing else. Letting
+    // it drive labels too meant switching child re-labelled the whole app around
+    // them - subjects, level titles, badge names. The chrome sits still.
+    expect($nameFor($inMalayalam, 'MATHS'))->toBe($nameFor($inEnglish, 'MATHS'));
 });
 
-it('switches the content language when the student changes medium', function () {
-    $user = makeStudent(4, ['medium_preference' => 'ml']);
+it('lets the device ask for the interface language', function () {
+    $student = makeStudent(4, ['medium_preference' => 'en']);
 
-    actingAsStudent($user)
-        ->patchJson("/api/v1/students/{$user->id}", ['medium_preference' => 'en'])
-        ->assertOk();
+    $inMalayalam = actingAsStudent($student)
+        ->getJson('/api/v1/catalog/subjects', ['Accept-Language' => 'ml-IN,ml;q=0.9']);
 
-    $response = actingAsStudent($user->fresh())->getJson('/api/v1/catalog/subjects');
+    // Accept-Language still works: it is a device-wide choice, and unlike the
+    // medium it does not swing when a parent switches to another child.
+    expect(collect($inMalayalam->json('data'))->firstWhere('code', 'MATHS')['name'])
+        ->toBe('ഗണിതം');
+});
+
+it('defaults the interface to English when nothing is asked for', function () {
+    $student = makeStudent(4, ['medium_preference' => 'ml']);
+
+    $response = actingAsStudent($student)->getJson('/api/v1/catalog/subjects');
 
     expect(collect($response->json('data'))->firstWhere('code', 'MATHS')['name'])
         ->toBe('Mathematics');
+});
+
+it('still serves questions in the child own medium', function () {
+    // The half that must keep working: the medium is about the question bank.
+    $malayalam = makeStudent(4, ['medium_preference' => 'ml']);
+
+    App\Models\Question::factory()->count(3)->inGrade(4)->subject('MATHS')
+        ->medium(App\Enums\Medium::Malayalam)->withOptions()->create();
+    App\Models\Question::factory()->count(3)->inGrade(4)->subject('MATHS')
+        ->medium(App\Enums\Medium::English)->withOptions()->create();
+
+    for ($i = 0; $i < 4; $i++) {
+        $response = actingAsStudent($malayalam)->getJson('/api/v1/feed/next');
+
+        if ($response->status() !== 200) {
+            break;
+        }
+
+        expect($response->json('data.0.medium'))->toBe('ml');
+    }
 });

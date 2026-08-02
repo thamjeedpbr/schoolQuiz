@@ -6,14 +6,20 @@ namespace App\Support;
 
 
 /**
- * Resolves which language translatable content should be rendered in.
+ * Resolves which language INTERFACE LABELS are rendered in - subject names, level
+ * titles, exam category names, badge names.
  *
- * Order: the current student's medium_preference -> Accept-Language -> fallback.
+ * Order: Accept-Language -> fallback. Nothing else.
  *
- * The profile setting deliberately outranks the header: medium_preference is an
- * explicit in-app choice, while Accept-Language is usually just the device default
- * (HTTP clients send "en-US" whether or not anyone chose English). A Malayalam
- * student on an English-locale phone must still get Malayalam.
+ * `medium_preference` is deliberately NOT consulted. The medium chooses which
+ * QUESTIONS a child is served - a Malayalam-medium child gets Malayalam question
+ * rows, an English-medium child gets English ones - and that is the whole of its
+ * job. Letting it drive the interface too meant switching child re-labelled the
+ * entire app around them: the subject list, the level title, the badge names.
+ * The chrome should sit still while the content changes.
+ *
+ * Questions are unaffected by this class. They are single-medium rows selected by
+ * `ServeQuestions` on `medium_preference`, never translated through here.
  *
  * This is the only place that order is defined.
  */
@@ -40,15 +46,6 @@ final class Locale
      */
     public static function current(): string
     {
-        // The medium belongs to the STUDENT, not the account: two children on one
-        // login can study in different languages, so the answer comes from whichever
-        // child the token is acting as.
-        $preference = CurrentStudent::tryFrom(request())?->medium_preference?->value;
-
-        if (self::isSupported($preference)) {
-            return $preference;
-        }
-
         $header = request()->header('Accept-Language');
 
         if ($header !== null) {

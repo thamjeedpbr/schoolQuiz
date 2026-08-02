@@ -96,7 +96,7 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-23'
+                  example: '2022-08-26'
                   nullable: true
                 gender:
                   type: string
@@ -269,7 +269,7 @@ paths:
                 medium_preference:
                   type: string
                   description: ''
-                  example: en
+                  example: ml
                   enum:
                     - ml
                     - en
@@ -277,7 +277,7 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-23'
+                  example: '2022-08-26'
                   nullable: true
                 gender:
                   type: string
@@ -348,12 +348,12 @@ paths:
                 dob:
                   type: string
                   description: 'Must be a valid date. Must be a date before <code>today</code>.'
-                  example: '2022-08-23'
+                  example: '2022-08-26'
                   nullable: true
                 gender:
                   type: string
                   description: ''
-                  example: other
+                  example: female
                   enum:
                     - male
                     - female
@@ -372,7 +372,7 @@ paths:
         in: path
         name: id
         description: 'The ID of the student.'
-        example: 16
+        example: 1
         required: true
         schema:
           type: integer
@@ -390,7 +390,7 @@ paths:
         in: path
         name: student_id
         description: 'The ID of the student.'
-        example: 16
+        example: 1
         required: true
         schema:
           type: integer
@@ -408,7 +408,7 @@ paths:
         in: path
         name: student_id
         description: 'The ID of the student.'
-        example: 16
+        example: 1
         required: true
         schema:
           type: integer
@@ -570,7 +570,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: weekly
+                  example: daily
                   enum:
                     - daily
                     - weekly
@@ -636,7 +636,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: weekly
+                  example: yearly
                   enum:
                     - daily
                     - weekly
@@ -683,7 +683,7 @@ paths:
                 scope:
                   type: string
                   description: ''
-                  example: grade
+                  example: school
                   enum:
                     - overall
                     - grade
@@ -695,7 +695,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: daily
+                  example: all_time
                   enum:
                     - daily
                     - weekly
@@ -742,7 +742,7 @@ paths:
                 period:
                   type: string
                   description: ''
-                  example: all_time
+                  example: daily
                   enum:
                     - daily
                     - weekly
@@ -783,7 +783,7 @@ paths:
                 platform:
                   type: string
                   description: ''
-                  example: ios
+                  example: android
                   enum:
                     - android
                     - ios
@@ -836,7 +836,7 @@ paths:
                 unread:
                   type: boolean
                   description: ''
-                  example: true
+                  example: false
                   nullable: true
   /api/v1/notifications/unread-count:
     get:

@@ -44,7 +44,7 @@ endpoints:
         name: platform
         description: ''
         required: true
-        example: ios
+        example: android
         type: string
         enumValues:
           - android
@@ -55,7 +55,7 @@ endpoints:
         deprecated: false
     cleanBodyParameters:
       token: b
-      platform: ios
+      platform: android
     fileParameters: []
     responses: []
     responseFields: []
@@ -155,7 +155,7 @@ endpoints:
         name: unread
         description: ''
         required: false
-        example: true
+        example: false
         type: boolean
         enumValues: []
         exampleWasSpecified: false
@@ -163,7 +163,7 @@ endpoints:
         deprecated: false
     cleanBodyParameters:
       student_id: 16
-      unread: true
+      unread: false
     fileParameters: []
     responses: []
     responseFields: []
