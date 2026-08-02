@@ -70,6 +70,25 @@ as a draft whatever the sheet says**. That is enforced in the importer, not the
 screen: an editor cannot publish through the form, so a `status` column in a
 spreadsheet must not be the back door.
 
+### Linking the two language versions
+
+A question written in Malayalam and in English is **two rows**, tied together by the
+`group` column: put the same word on both — `KERALA-CAPITAL`, or anything at all. The
+value is thrown away after the import; it exists only to say "these two rows are one
+question". The template carries a worked pair to copy.
+
+A child is served whichever row matches their medium, and answering it retires the
+twin, so switching medium never hands them the same question twice. Leave `group`
+blank for a question that exists in one language only.
+
+The two rows need not be next to each other — linking happens after the whole sheet is
+read, because a sheet sorted by subject splits every pair. Two rows in the **same**
+language sharing a group are refused by line number: they cannot be translations of
+each other, and linking them would retire a question the student never saw.
+
+Questions already in the bank can also be linked by hand from the question's edit
+screen.
+
 One trap the importer absorbs so nobody meets it: Excel stores the literal words
 TRUE/FALSE as boolean cells, which would otherwise delete the second option of every
 true/false question. The reader puts the words back.

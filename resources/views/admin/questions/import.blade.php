@@ -131,6 +131,20 @@
                         <dd class="text-slate-600">Match only: one pair per cell as <code>left | right</code>. At least two pairs.</dd>
                     </div>
                     <div>
+                        <dt class="font-mono font-medium text-slate-900">group</dt>
+                        <dd class="text-slate-600">
+                            Ties the <strong>two language versions of one question</strong>
+                            together. Put the same word — <code>KERALA-CAPITAL</code>, or
+                            anything — on the Malayalam row and the English row.
+                            <span class="mt-1 block">
+                                A child is served whichever row matches their medium, and
+                                answering it retires the other, so switching medium never
+                                shows them the same question twice. Leave it blank for a
+                                question that exists in one language only.
+                            </span>
+                        </dd>
+                    </div>
+                    <div>
                         <dt class="font-mono font-medium text-slate-900">exam · year · source</dt>
                         <dd class="text-slate-600">Optional tags — <code>LSS</code>, <code>USS</code>, the paper's year, where it came from.</dd>
                     </div>

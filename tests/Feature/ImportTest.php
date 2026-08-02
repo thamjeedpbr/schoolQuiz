@@ -201,3 +201,113 @@ CSV);
             ->and(implode(' ', $result->errors))->toContain('blank for any class');
     });
 });
+
+describe('linking the two language versions', function () {
+    beforeEach(function () {
+        $this->csv = function (string $contents): string {
+            $path = storage_path('app/'.uniqid('import_').'.csv');
+            file_put_contents($path, $contents);
+
+            return $path;
+        };
+    });
+
+    it('ties rows that share a group into one translation pair', function () {
+        $path = ($this->csv)(<<<'CSV'
+medium,class,subject,type,question,option_1,option_2,correct,group
+ml,4,GK,mcq,കേരളത്തിന്റെ തലസ്ഥാനം ഏത്?,തിരുവനന്തപുരം,കൊച്ചി,1,KERALA-CAPITAL
+en,4,GK,mcq,What is the capital of Kerala?,Thiruvananthapuram,Kochi,1,KERALA-CAPITAL
+CSV);
+
+        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+
+        expect($result->errors)->toBeEmpty()->and($result->created)->toBe(2);
+
+        $questions = Question::query()->whereNotNull('translation_group_id')->get();
+
+        // One group id across both, so answering either retires the twin.
+        expect($questions)->toHaveCount(2)
+            ->and($questions->pluck('translation_group_id')->unique())->toHaveCount(1);
+    });
+
+    it('leaves a question with no group unlinked', function () {
+        $path = ($this->csv)(<<<'CSV'
+medium,class,subject,type,question,option_1,option_2,correct
+en,4,GK,mcq,A question with no twin,Yes,No,1
+CSV);
+
+        app(App\Services\Import\QuestionImporter::class)->import($path);
+
+        expect(Question::query()->first()->translation_group_id)->toBeNull();
+    });
+
+    it('refuses a group holding two questions in the same language', function () {
+        $path = ($this->csv)(<<<'CSV'
+medium,class,subject,type,question,option_1,option_2,correct,group
+en,4,GK,mcq,First English question,Yes,No,1,SAME
+en,4,GK,mcq,Second English question,Yes,No,1,SAME
+CSV);
+
+        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+
+        // Two rows in one language cannot be translations of each other, and
+        // linking them would retire a question the student never saw.
+        expect(implode(' ', $result->errors))->toContain('same medium')
+            ->and(Question::query()->whereNotNull('translation_group_id')->count())->toBe(0);
+    });
+
+    it('pairs rows that are not next to each other', function () {
+        $path = ($this->csv)(<<<'CSV'
+medium,class,subject,type,question,option_1,option_2,correct,group
+ml,4,GK,mcq,ആദ്യ ചോദ്യം,അതെ,അല്ല,1,PAIR
+en,4,MATHS,mcq,An unrelated question,Yes,No,1,
+en,4,GK,mcq,The first question,Yes,No,1,PAIR
+CSV);
+
+        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+
+        // Linking happens after the whole sheet is read, because the twin may be
+        // anywhere - a sheet sorted by subject splits every pair.
+        expect($result->errors)->toBeEmpty();
+
+        $linked = Question::query()->whereNotNull('translation_group_id')->get();
+
+        expect($linked)->toHaveCount(2)
+            ->and($linked->pluck('translation_group_id')->unique())->toHaveCount(1)
+            ->and($linked->pluck('medium')->map->value->sort()->values()->all())->toBe(['en', 'ml']);
+    });
+});
+
+it('makes an imported pair behave as one question in the feed', function () {
+    $this->seed(Database\Seeders\ExamCategorySeeder::class);
+
+    $csv = storage_path('app/'.uniqid('import_').'.csv');
+    file_put_contents($csv, <<<'CSV'
+medium,class,subject,type,question,option_1,option_2,correct,group
+ml,4,GK,mcq,കേരളത്തിന്റെ തലസ്ഥാനം ഏത്?,തിരുവനന്തപുരം,കൊച്ചി,1,CAPITAL
+en,4,GK,mcq,What is the capital of Kerala?,Thiruvananthapuram,Kochi,1,CAPITAL
+CSV);
+
+    app(App\Services\Import\QuestionImporter::class)->import($csv);
+
+    // Imported questions land as drafts; publish them the way an admin would.
+    Question::query()->update(['status' => App\Enums\ContentStatus::Active]);
+
+    $student = makeStudent(4, ['medium_preference' => 'ml']);
+    $malayalam = Question::query()->where('medium', 'ml')->firstOrFail();
+
+    actingAsStudent($student)->getJson('/api/v1/feed/next')->assertOk();
+
+    actingAsStudent($student)->postJson('/api/v1/answers', [
+        'question_id' => $malayalam->id,
+        'answer' => ['option_ids' => [$malayalam->options()->where('is_correct', true)->value('id')]],
+    ])->assertOk();
+
+    // The whole point of the group column: switching medium must not hand the
+    // child the same question a second time in the other language.
+    $student->update(['medium_preference' => 'en']);
+    config(['quiz.feed.revise_when_exhausted' => false]);
+
+    expect(actingAsStudent($student->fresh())->getJson('/api/v1/feed/next'))
+        ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
+});

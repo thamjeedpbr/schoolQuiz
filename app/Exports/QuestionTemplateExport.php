@@ -29,10 +29,12 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
             'correct',
             'blanks',
             'pair_1', 'pair_2', 'pair_3', 'pair_4', 'pair_5',
+            'group',
             'exam', 'year', 'source',
         ];
     }
 
+    /** @return list<list<string|int|null>> */
     /** @return list<list<string|int|null>> */
     public function array(): array
     {
@@ -45,6 +47,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 '1',
                 null,
                 null, null, null, null, null,
+                null,
                 'LSS', 2023, 'LSS 2023 paper',
             ],
             // True/false, English: two options, the answer key still points at one.
@@ -55,6 +58,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 '1',
                 null,
                 null, null, null, null, null,
+                null,
                 'USS', null, null,
             ],
             // Fill in the blank: every accepted answer, comma separated.
@@ -65,6 +69,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 'Thiruvananthapuram, തിരുവനന്തപുരം, Trivandrum',
                 null, null, null, null, null,
+                null,
                 'LSS', null, null,
             ],
             // No class: general knowledge that suits any child. A blank class
@@ -77,6 +82,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 '1',
                 null,
                 null, null, null, null, null,
+                null,
                 null, null, null,
             ],
             // Match the following: each pair is "left | right" in one cell.
@@ -87,7 +93,37 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 null,
                 'കേരളം | തിരുവനന്തപുരം', 'തമിഴ്നാട് | ചെന്നൈ', 'കർണാടക | ബെംഗളൂരു', null, null,
+                null,
                 'USS', null, null,
+            ],
+
+            /*
+             * The same question in both languages, tied together by `group`.
+             *
+             * Any word will do - it is thrown away after the import and exists
+             * only to say "these two rows are one question". A child is served
+             * whichever row matches their medium, and answering it retires the
+             * twin, so switching medium never hands them the same question twice.
+             */
+            [
+                'ml', 4, 'GK', 'mcq', 'easy',
+                'കേരളത്തിന്റെ തലസ്ഥാനം ഏത്?', 'തിരുവനന്തപുരം ആണ് തലസ്ഥാനം.',
+                'തിരുവനന്തപുരം', 'കൊച്ചി', 'കോഴിക്കോട്', 'തൃശൂർ', null, null,
+                '1',
+                null,
+                null, null, null, null, null,
+                'KERALA-CAPITAL',
+                'LSS', null, null,
+            ],
+            [
+                'en', 4, 'GK', 'mcq', 'easy',
+                'What is the capital of Kerala?', 'Thiruvananthapuram is the capital.',
+                'Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur', null, null,
+                '1',
+                null,
+                null, null, null, null, null,
+                'KERALA-CAPITAL',
+                'LSS', null, null,
             ],
         ];
     }

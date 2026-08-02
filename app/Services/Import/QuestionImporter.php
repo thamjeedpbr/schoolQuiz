@@ -18,6 +18,7 @@ use App\Support\Import\ImportResult;
 use App\Support\Import\SpreadsheetReader;
 use App\Support\Sanitizer;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 /**
  * Loads questions from a spreadsheet - how a set of LSS/USS past papers actually
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\Validator;
  *   blanks         accepted answers for a fill-in-the-blank, comma separated
  *   pair_1 … pair_5         "left | right"
  *   exam           LSS | USS | …               optional tag
+ *   group          any word shared by the two language versions of one question
  *   year, source                               optional
  *
  * Everything imported lands as a DRAFT, whatever the sheet says. A bad batch must
@@ -54,6 +56,13 @@ final class QuestionImporter
     /** @var array<string, int> normalised code => exam category id */
     private array $examCategories = [];
 
+    /**
+     * Rows that named a `group`, keyed by that value.
+     *
+     * @var array<string, list<array{question: Question, medium: string, row: int}>>
+     */
+    private array $groups = [];
+
     public function __construct(
         private readonly SpreadsheetReader $reader,
         private readonly SaveQuestion $save,
@@ -65,20 +74,65 @@ final class QuestionImporter
         $rows = $this->reader->read($path);
 
         $this->cacheLookups();
+        $this->groups = [];
 
         foreach ($rows as ['row' => $number, 'data' => $data]) {
             try {
-                $this->importRow($data, $result);
+                $this->importRow($data, $result, $number);
             } catch (\Throwable $e) {
                 $result->fail($number, $e->getMessage());
             }
         }
 
+        $this->linkTranslationGroups($result);
+
         return $result;
     }
 
+    /**
+     * Ties the rows that share a `group` value into one translation group.
+     *
+     * Done after the whole sheet is read rather than row by row, because the two
+     * halves of a pair are two rows and the second may be anywhere below the
+     * first - or, in a sheet somebody sorted by subject, above it.
+     *
+     * Without this an imported Malayalam and English pair stay strangers, and a
+     * child who switches medium is served the same question a second time - the
+     * one thing translation groups exist to prevent.
+     */
+    private function linkTranslationGroups(ImportResult $result): void
+    {
+        foreach ($this->groups as $key => $entries) {
+            if (count($entries) < 2) {
+                continue;   // one row naming a group is not a pair, and not an error
+            }
+
+            $mediums = array_column($entries, 'medium');
+
+            if (count($mediums) !== count(array_unique($mediums))) {
+                // Two rows in the SAME medium cannot be translations of each
+                // other, and linking them would retire a question the student
+                // never saw.
+                foreach ($entries as $entry) {
+                    $result->fail(
+                        $entry['row'],
+                        "Group \"{$key}\" has more than one question in the same medium - a group is one question per language.",
+                    );
+                }
+
+                continue;
+            }
+
+            $groupId = (string) Str::uuid();
+
+            foreach ($entries as $entry) {
+                $entry['question']->forceFill(['translation_group_id' => $groupId])->save();
+            }
+        }
+    }
+
     /** @param array<string, string|null> $data */
-    private function importRow(array $data, ImportResult $result): void
+    private function importRow(array $data, ImportResult $result, int $row): void
     {
         $type = QuestionType::tryFrom(mb_strtolower((string) ($data['type'] ?? 'mcq')))
             ?? throw new \RuntimeException("Unknown question type: {$data['type']}");
@@ -117,12 +171,34 @@ final class QuestionImporter
         if ($existing !== null) {
             $this->save->update($existing, $attributes);
             $result->updated++;
+            $this->rememberGroup($data, $existing, $attributes['medium'], $row);
 
             return;
         }
 
-        $this->save->create($attributes);
+        $question = $this->save->create($attributes);
         $result->created++;
+        $this->rememberGroup($data, $question, $attributes['medium'], $row);
+    }
+
+    /**
+     * Files a row under its `group` value, if it named one.
+     *
+     * The key is whatever the sheet says - "LEAP-YEAR", "q17", anything - so an
+     * author pairs two rows by typing the same word twice rather than by knowing
+     * a database id.
+     *
+     * @param  array<string, string|null>  $data
+     */
+    private function rememberGroup(array $data, Question $question, string $medium, int $row): void
+    {
+        $key = trim((string) ($data['group'] ?? $data['translation_group'] ?? ''));
+
+        if ($key === '') {
+            return;
+        }
+
+        $this->groups[$key][] = ['question' => $question, 'medium' => $medium, 'row' => $row];
     }
 
     /**
