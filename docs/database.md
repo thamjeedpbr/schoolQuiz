@@ -32,16 +32,23 @@ Framework/package tables used as-is: `personal_access_tokens`, `sessions`, `cach
 Index `(state_id, is_active)`
 
 ### `sub_districts`
-Kerala educational sub-district / block.
+The 248 units below a district: 154 development blocks in the countryside, 88
+municipalities and 6 corporations in the towns. Between them they cover each
+district exactly once, which is what a ranking scope needs — blocks alone leave
+every urban school unplaced.
 
 | Column | Type | Notes |
 |---|---|---|
 | `district_id` | FK → `districts` | cascade |
-| `code` | varchar(20) | unique with `district_id` |
-| `name_en`, `name_ml` | varchar(150) | |
+| `code` | varchar(20) | unique with `district_id`; `TVM-B01` block, `TVM-U01` urban |
+| `name_en`, `name_ml` | varchar(150) | `name_ml` is null — the source is English only |
 | `is_active` | boolean | |
 
 Index `(district_id, is_active)`
+
+Where a district uses one name twice the kind is appended — Kottayam the block and
+Kottayam the municipality are different places. Seeded by `GeographySeeder` from
+`database/data/kerala-sub-districts.csv`; provenance in `database/data/README.md`.
 
 ### `schools`
 | Column | Type | Notes |
@@ -64,7 +71,12 @@ Index `(district_id, is_active)`
 Indexes: unique `code` · `(district_id)` · `(sub_district_id)` ·
 FULLTEXT `(name_en, name_ml)` for the dropdown search · `(is_active, district_id)`
 
-The master list is thousands of rows and arrives as a spreadsheet:
+All 12,760 schools in Kerala are seeded from `database/data/kerala-schools.csv` by
+`SchoolSeeder`, so a fresh clone can find a real school without an import. It is
+kept out of `GeographySeeder` because most of the feature suite seeds that one and
+does not want twelve thousand rows it never reads.
+
+Updates arrive as a spreadsheet:
 `php artisan schools:import file.xlsx`. Header names are matched loosely, districts
 resolve by name or code, and a bad row is reported by line number and skipped rather
 than aborting the file. Re-importing a corrected sheet updates rather than duplicates.

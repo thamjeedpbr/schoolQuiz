@@ -169,7 +169,8 @@ php artisan quiz:repair-daily-stats      # reconcile the rollup against the answ
 php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
 php artisan backup:run                    # DB + uploads to every BACKUP_DESTINATION_DISKS
-php artisan schools:import file.xlsx      # school master list
+php artisan db:seed --class=SchoolSeeder  # all 12,760 Kerala schools (in migrate:fresh --seed)
+php artisan schools:import file.xlsx      # corrections to the school master list
 php artisan questions:import file.xlsx    # a batch of past papers
 php artisan db:seed --class=DemoSeeder    # families, history, boards, mixed subscription states
 php artisan scribe:generate               # regenerate public/docs

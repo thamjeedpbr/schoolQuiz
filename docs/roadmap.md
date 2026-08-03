@@ -37,5 +37,5 @@ The schema is already shaped for these, so none of them requires a destructive m
 - **Payment gateway** (Razorpay assumed) is not chosen until Phase 6.
 - **OTP phone login** slots into the existing auth controllers without a schema change —
   `users.phone` already exists.
-- **The school master list** arrives as a spreadsheet. The `schools:import` command to
-  load it is an M6 task and is not written yet.
+- **The school master list** is seeded in full (12,760 schools, from KITE's Sametham
+  directory); `schools:import` loads corrections and additions from a spreadsheet.

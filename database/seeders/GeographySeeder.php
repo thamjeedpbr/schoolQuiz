@@ -10,9 +10,23 @@ use App\Models\SubDistrict;
 use Illuminate\Database\Seeder;
 
 /**
- * Kerala and its 14 revenue districts. Sub-districts and the school master list
- * arrive as a spreadsheet via `php artisan schools:import`; a couple of
- * sub-districts are seeded here so the cascading dropdowns are usable immediately.
+ * Kerala, its 14 revenue districts and the 248 units beneath them.
+ *
+ * A district is covered by its development blocks in the countryside and by its
+ * municipalities and corporations in the towns - together they partition the
+ * district exactly once, which is what a ranking scope needs. Sametham leaves the
+ * block column empty for a school inside an urban body, and that is how the two
+ * halves are told apart when `database/data/kerala-sub-districts.csv` is built.
+ *
+ * Kottayam the block and Kottayam the municipality are different places, so where
+ * a name is used twice in one district the kind is appended to it.
+ *
+ * The names come from KITE's Sametham directory - see `database/data/README.md`.
+ * The schools themselves are far too many to seed alongside them (every feature
+ * test seeds this class), so they live in {@see SchoolSeeder}.
+ *
+ * Malayalam names exist only for the state and the districts; Sametham publishes
+ * the rest in English, and an invented transliteration would be worse than none.
  */
 final class GeographySeeder extends Seeder
 {
@@ -40,24 +54,92 @@ final class GeographySeeder extends Seeder
             ['name_en' => 'Kerala', 'name_ml' => 'കേരളം', 'is_active' => true],
         );
 
-        foreach (self::DISTRICTS as $code => [$nameEn, $nameMl]) {
-            District::query()->updateOrCreate(
-                ['state_id' => $kerala->id, 'code' => $code],
-                ['name_en' => $nameEn, 'name_ml' => $nameMl, 'is_active' => true],
-            );
+        $now = now();
+
+        // Bulk upsert rather than a row at a time: this seeder runs in the
+        // beforeEach of most of the feature suite, so its query count is felt.
+        District::query()->upsert(
+            collect(self::DISTRICTS)
+                ->map(fn (array $names, string $code): array => [
+                    'state_id' => $kerala->id,
+                    'code' => $code,
+                    'name_en' => $names[0],
+                    'name_ml' => $names[1],
+                    'is_active' => true,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])
+                ->values()
+                ->all(),
+            ['state_id', 'code'],
+            ['name_en', 'name_ml', 'is_active'],
+        );
+
+        /** @var array<string, int> $districtIds */
+        $districtIds = District::query()
+            ->where('state_id', $kerala->id)
+            ->pluck('id', 'code')
+            ->all();
+
+        $rows = [];
+
+        foreach (self::read(database_path('data/kerala-sub-districts.csv')) as $row) {
+            $districtId = $districtIds[$row['district_code']] ?? null;
+
+            if ($districtId === null) {
+                continue;
+            }
+
+            $rows[] = [
+                'district_id' => $districtId,
+                'code' => $row['code'],
+                'name_en' => $row['name'],
+                'is_active' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
         }
 
-        // A placeholder sub-district per district keeps registration working before
-        // the real master list is imported.
-        District::query()->each(function (District $district): void {
-            SubDistrict::query()->updateOrCreate(
-                ['district_id' => $district->id, 'code' => $district->code.'-01'],
-                [
-                    'name_en' => $district->name_en,
-                    'name_ml' => $district->name_ml,
-                    'is_active' => true,
-                ],
-            );
-        });
+        foreach (array_chunk($rows, 500) as $chunk) {
+            SubDistrict::query()->upsert($chunk, ['district_id', 'code'], ['name_en', 'is_active']);
+        }
+    }
+
+    /**
+     * @return \Generator<int, array<string, string>>
+     */
+    public static function read(string $path): \Generator
+    {
+        $handle = fopen($path, 'r');
+
+        if ($handle === false) {
+            throw new \RuntimeException("Cannot read {$path}.");
+        }
+
+        try {
+            $header = fgetcsv($handle, escape: '');
+
+            if (! is_array($header)) {
+                return;
+            }
+
+            /** @var list<string> $header */
+            while (($line = fgetcsv($handle, escape: '')) !== false) {
+                // A blank line comes back as a single null cell, not an empty row.
+                if ($line === [null]) {
+                    continue;
+                }
+
+                /** @var array<string, string> $row */
+                $row = array_combine($header, array_map(
+                    fn (?string $value): string => trim((string) $value),
+                    $line,
+                ));
+
+                yield $row;
+            }
+        } finally {
+            fclose($handle);
+        }
     }
 }
