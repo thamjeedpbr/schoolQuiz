@@ -1,249 +1,164 @@
-district_code,code,name,type
-TVM,TVM-B01,Athiyannoor,block
-TVM,TVM-B02,Chirayinkeezh,block
-TVM,TVM-B03,Kazhakuttom,block
-TVM,TVM-B04,Kilimanoor,block
-TVM,TVM-B05,Nedumangad (Block),block
-TVM,TVM-B06,Nemom,block
-TVM,TVM-B07,Parassala,block
-TVM,TVM-B08,Perumkadavila,block
-TVM,TVM-B09,Vamanapuram,block
-TVM,TVM-B10,Varkala (Block),block
-TVM,TVM-B11,Vellanad,block
-TVM,TVM-U01,Attingal,municipality
-TVM,TVM-U02,Nedumangad (Municipality),municipality
-TVM,TVM-U03,Neyyattinkara,municipality
-TVM,TVM-U04,Thiruvananthapuram,corporation
-TVM,TVM-U05,Varkala (Municipality),municipality
-KLM,KLM-B01,Anchal,block
-KLM,KLM-B02,Chadayamangalam,block
-KLM,KLM-B03,Chavara,block
-KLM,KLM-B04,Chittumala,block
-KLM,KLM-B05,Ithikkara,block
-KLM,KLM-B06,Kottarakara,block
-KLM,KLM-B07,Mukhathala,block
-KLM,KLM-B08,Oachira,block
-KLM,KLM-B09,Pathanapuram,block
-KLM,KLM-B10,Sasthamcotta,block
-KLM,KLM-B11,Vettikavala,block
-KLM,KLM-U01,Karunagapally,municipality
-KLM,KLM-U02,Kollam,corporation
-KLM,KLM-U03,Kottarakkara,municipality
-KLM,KLM-U04,Paravoor,municipality
-KLM,KLM-U05,Punaloor,municipality
-PTA,PTA-B01,Elanthoor,block
-PTA,PTA-B02,Koipuram,block
-PTA,PTA-B03,Konni,block
-PTA,PTA-B04,Mallappally,block
-PTA,PTA-B05,Pandalam (Block),block
-PTA,PTA-B06,Parakkode,block
-PTA,PTA-B07,Pulikeezhu,block
-PTA,PTA-B08,Ranni,block
-PTA,PTA-U01,Adoor,municipality
-PTA,PTA-U02,Pandalam (Municipality),municipality
-PTA,PTA-U03,Pathanamthitta,municipality
-PTA,PTA-U04,Thiruvalla,municipality
-ALP,ALP-B01,Ambalappuzha,block
-ALP,ALP-B02,Aryad,block
-ALP,ALP-B03,Bharanickavu,block
-ALP,ALP-B04,Champakulam,block
-ALP,ALP-B05,Chengannur,block
-ALP,ALP-B06,Haripad (Block),block
-ALP,ALP-B07,Kanjikuzhy,block
-ALP,ALP-B08,Mavelikara,block
-ALP,ALP-B09,Muthukulam,block
-ALP,ALP-B10,Pattanakkad,block
-ALP,ALP-B11,Thycattussery,block
-ALP,ALP-B12,Veliyanad,block
-ALP,ALP-U01,Alappuzha,municipality
-ALP,ALP-U02,Chengannoor,municipality
-ALP,ALP-U03,Cherthala,municipality
-ALP,ALP-U04,Haripad (Municipality),municipality
-ALP,ALP-U05,Kayamkulam,municipality
-ALP,ALP-U06,Mavelikkara,municipality
-KTM,KTM-B01,Erattupetta (Block),block
-KTM,KTM-B02,Ettumanoor (Block),block
-KTM,KTM-B03,Kaduthuruthy,block
-KTM,KTM-B04,Kanjirappally,block
-KTM,KTM-B05,Lalam,block
-KTM,KTM-B06,Madappally,block
-KTM,KTM-B07,Pallom,block
-KTM,KTM-B08,Pampady,block
-KTM,KTM-B09,Uzhavoor,block
-KTM,KTM-B10,Vaikom (Block),block
-KTM,KTM-B11,Vazhoor,block
-KTM,KTM-U01,Changanassery,municipality
-KTM,KTM-U02,Erattupetta (Municipality),municipality
-KTM,KTM-U03,Ettumanoor (Municipality),municipality
-KTM,KTM-U04,Kottayam,municipality
-KTM,KTM-U05,Pala,municipality
-KTM,KTM-U06,Vaikom (Municipality),municipality
-IDK,IDK-B01,Adimaly,block
-IDK,IDK-B02,Azhutha,block
-IDK,IDK-B03,Devikulam,block
-IDK,IDK-B04,Elemdesam,block
-IDK,IDK-B05,Idukki,block
-IDK,IDK-B06,Kattappana (Block),block
-IDK,IDK-B07,Nedumkandam,block
-IDK,IDK-B08,Thodupuzha (Block),block
-IDK,IDK-U01,Kattappana (Municipality),municipality
-IDK,IDK-U02,Thodupuzha (Municipality),municipality
-EKM,EKM-B01,Alangad,block
-EKM,EKM-B02,Angamaly (Block),block
-EKM,EKM-B03,Edappally,block
-EKM,EKM-B04,Koovappady,block
-EKM,EKM-B05,Kothamangalam (Block),block
-EKM,EKM-B06,Mulanthuruthy,block
-EKM,EKM-B07,Muvattupuzha (Block),block
-EKM,EKM-B08,Palluruthy,block
-EKM,EKM-B09,Pampakuda,block
-EKM,EKM-B10,Parakkadavu,block
-EKM,EKM-B11,Paravur,block
-EKM,EKM-B12,Vadavucode,block
-EKM,EKM-B13,Vazhakulam,block
-EKM,EKM-B14,Vypin,block
-EKM,EKM-B15,Vyttila,block
-EKM,EKM-U01,Aluva,municipality
-EKM,EKM-U02,Angamaly (Municipality),municipality
-EKM,EKM-U03,Cochin,corporation
-EKM,EKM-U04,Eloor,municipality
-EKM,EKM-U05,Kalamassery,municipality
-EKM,EKM-U06,Koothattukulam,municipality
-EKM,EKM-U07,Kothamangalam (Municipality),municipality
-EKM,EKM-U08,Maradu,municipality
-EKM,EKM-U09,Muvattupuzha (Municipality),municipality
-EKM,EKM-U10,North Paravur,municipality
-EKM,EKM-U11,Perumbavoor,municipality
-EKM,EKM-U12,Piravom,municipality
-EKM,EKM-U13,Thrikkakara,municipality
-EKM,EKM-U14,Tripunithura,municipality
-TSR,TSR-B01,Anthikad,block
-TSR,TSR-B02,Chalakudy (Block),block
-TSR,TSR-B03,Chavakkad (Block),block
-TSR,TSR-B04,Cherpu,block
-TSR,TSR-B05,Chowannur,block
-TSR,TSR-B06,Irinjalakuda (Block),block
-TSR,TSR-B07,Kodakara,block
-TSR,TSR-B08,Kodungallur,block
-TSR,TSR-B09,Mala,block
-TSR,TSR-B10,Mathilakam,block
-TSR,TSR-B11,Mullassery,block
-TSR,TSR-B12,Ollukkara,block
-TSR,TSR-B13,Pazhayannur,block
-TSR,TSR-B14,Puzhakkal,block
-TSR,TSR-B15,Thalikulam,block
-TSR,TSR-B16,Vellangallur,block
-TSR,TSR-B17,Wadakanchery,block
-TSR,TSR-U01,Chalakudy (Municipality),municipality
-TSR,TSR-U02,Chavakkad (Municipality),municipality
-TSR,TSR-U03,Guruvayoor,municipality
-TSR,TSR-U04,Irinjalakuda (Municipality),municipality
-TSR,TSR-U05,Kodungalloor,municipality
-TSR,TSR-U06,Kunnamkulam,municipality
-TSR,TSR-U07,Thrissur,corporation
-TSR,TSR-U08,Wadakkanchery,municipality
-PKD,PKD-B01,Alathur,block
-PKD,PKD-B02,Attappady,block
-PKD,PKD-B03,Chittur,block
-PKD,PKD-B04,Kollengode,block
-PKD,PKD-B05,Kuzhalmannam,block
-PKD,PKD-B06,Malampuzha,block
-PKD,PKD-B07,Mannarkad (Block),block
-PKD,PKD-B08,Nemmara,block
-PKD,PKD-B09,Ottapalam,block
-PKD,PKD-B10,Palakkad (Block),block
-PKD,PKD-B11,Pattambi (Block),block
-PKD,PKD-B12,Sreekrishnapuram,block
-PKD,PKD-B13,Trithala,block
-PKD,PKD-U01,Cherpulassery,municipality
-PKD,PKD-U02,Chittoor Thathamangalam,municipality
-PKD,PKD-U03,Mannarkad (Municipality),municipality
-PKD,PKD-U04,Ottappalam,municipality
-PKD,PKD-U05,Palakkad (Municipality),municipality
-PKD,PKD-U06,Pattambi (Municipality),municipality
-PKD,PKD-U07,Shornur,municipality
-MLP,MLP-B01,Areacode,block
-MLP,MLP-B02,Kalikavu,block
-MLP,MLP-B03,Kondotty (Block),block
-MLP,MLP-B04,Kuttippuram,block
-MLP,MLP-B05,Malappuram (Block),block
-MLP,MLP-B06,Mankada,block
-MLP,MLP-B07,Nilambur (Block),block
-MLP,MLP-B08,Perinthalmanna (Block),block
-MLP,MLP-B09,Perumpadappa,block
-MLP,MLP-B10,Ponnani (Block),block
-MLP,MLP-B11,Tanur (Block),block
-MLP,MLP-B12,Tirur,block
-MLP,MLP-B13,Tirurangadi (Block),block
-MLP,MLP-B14,Vengara,block
-MLP,MLP-B15,Wandoor,block
-MLP,MLP-U01,Kondotty (Municipality),municipality
-MLP,MLP-U02,Kottakkal,municipality
-MLP,MLP-U03,Malappuram (Municipality),municipality
-MLP,MLP-U04,Manjeri,municipality
-MLP,MLP-U05,Nilambur (Municipality),municipality
-MLP,MLP-U06,Parappanangadi,municipality
-MLP,MLP-U07,Perinthalmanna (Municipality),municipality
-MLP,MLP-U08,Ponnani (Municipality),municipality
-MLP,MLP-U09,Tanur (Municipality),municipality
-MLP,MLP-U10,Thirur,municipality
-MLP,MLP-U11,Tirurangadi (Municipality),municipality
-MLP,MLP-U12,Valanchery,municipality
-KKD,KKD-B01,Balussery,block
-KKD,KKD-B02,Chelannur,block
-KKD,KKD-B03,Koduvally (Block),block
-KKD,KKD-B04,Kozhikkode,block
-KKD,KKD-B05,Kunnamangalam,block
-KKD,KKD-B06,Kunnummal,block
-KKD,KKD-B07,Melady,block
-KKD,KKD-B08,Panthalayani,block
-KKD,KKD-B09,Perambra,block
-KKD,KKD-B10,Thodannur,block
-KKD,KKD-B11,Tuneri,block
-KKD,KKD-B12,Vatakara,block
-KKD,KKD-U01,Feroke,municipality
-KKD,KKD-U02,Koduvally (Municipality),municipality
-KKD,KKD-U03,Kozhikode,corporation
-KKD,KKD-U04,Mukkam,municipality
-KKD,KKD-U05,Payyoli,municipality
-KKD,KKD-U06,Quilandy,municipality
-KKD,KKD-U07,Ramanatukara,municipality
-KKD,KKD-U08,Vadakara,municipality
-WYD,WYD-B01,Kalpetta (Block),block
-WYD,WYD-B02,Mananthavady (Block),block
-WYD,WYD-B03,Panamaram,block
-WYD,WYD-B04,Sulthan Bathery (Block),block
-WYD,WYD-U01,Kalpetta (Municipality),municipality
-WYD,WYD-U02,Mananthavady (Municipality),municipality
-WYD,WYD-U03,Sulthan Bathery (Municipality),municipality
-KNR,KNR-B01,Edakkad,block
-KNR,KNR-B02,Irikkur,block
-KNR,KNR-B03,Iritty (Block),block
-KNR,KNR-B04,Kalliasseri,block
-KNR,KNR-B05,Kannur (Block),block
-KNR,KNR-B06,Kuthuparamba,block
-KNR,KNR-B07,Panoor (Block),block
-KNR,KNR-B08,Payyannur (Block),block
-KNR,KNR-B09,Peravoor,block
-KNR,KNR-B10,Thalassery (Block),block
-KNR,KNR-B11,Thalipparamba (Block),block
-KNR,KNR-U01,Andoor,municipality
-KNR,KNR-U02,Iritty (Municipality),municipality
-KNR,KNR-U03,Kannur (Corporation),corporation
-KNR,KNR-U04,Kannur Cantonment,municipality
-KNR,KNR-U05,Koothuparamba,municipality
-KNR,KNR-U06,Mattannur,municipality
-KNR,KNR-U07,Panoor (Municipality),municipality
-KNR,KNR-U08,Payyannur (Municipality),municipality
-KNR,KNR-U09,Sreekandapuram,municipality
-KNR,KNR-U10,Thalassery (Municipality),municipality
-KNR,KNR-U11,Thalipparamba (Municipality),municipality
-KSD,KSD-B01,Kanhangad (Block),block
-KSD,KSD-B02,Karadka,block
-KSD,KSD-B03,Kasaragod (Block),block
-KSD,KSD-B04,Manjeshwar,block
-KSD,KSD-B05,Neeleswaram,block
-KSD,KSD-B06,Parappa,block
-KSD,KSD-U01,Kanhangad (Municipality),municipality
-KSD,KSD-U02,Kasaragod (Municipality),municipality
-KSD,KSD-U03,Nileshwar,municipality
+district_code,code,name
+TVM,TVM-01,Attingal
+TVM,TVM-02,Balaramapuram
+TVM,TVM-03,Kaniapuram
+TVM,TVM-04,Kattakada
+TVM,TVM-05,Kilimanoor
+TVM,TVM-06,Nedumangad
+TVM,TVM-07,Neyyattinkara
+TVM,TVM-08,Palode
+TVM,TVM-09,Parassala
+TVM,TVM-10,Thiruvananthapuram North
+TVM,TVM-11,Thiruvananthapuram South
+TVM,TVM-12,Varkala
+KLM,KLM-01,Anchal
+KLM,KLM-02,Chadayamangalam
+KLM,KLM-03,Chathannoor
+KLM,KLM-04,Chavara
+KLM,KLM-05,Karunagappally
+KLM,KLM-06,Kollam
+KLM,KLM-07,Kottarakkara
+KLM,KLM-08,Kulakkada
+KLM,KLM-09,Kundara
+KLM,KLM-10,Punalur
+KLM,KLM-11,Sasthamcotta
+KLM,KLM-12,Veliyam
+PTA,PTA-01,Adoor
+PTA,PTA-02,Aranmula
+PTA,PTA-03,Konni
+PTA,PTA-04,Kozhencherry
+PTA,PTA-05,Mallappally
+PTA,PTA-06,Pandalam
+PTA,PTA-07,Pathanamthitta
+PTA,PTA-08,Pullad
+PTA,PTA-09,Ranni
+PTA,PTA-10,Tiruvalla
+PTA,PTA-11,Vennikulam
+ALP,ALP-01,Alappuzha
+ALP,ALP-02,Ambalappuzha
+ALP,ALP-03,Chengannur
+ALP,ALP-04,Cherthala
+ALP,ALP-05,Haripad
+ALP,ALP-06,Kayamkulam
+ALP,ALP-07,Mavelikara
+ALP,ALP-08,Moncompu
+ALP,ALP-09,Thalavady
+ALP,ALP-10,Thuravoor
+ALP,ALP-11,Veliyanadu
+KTM,KTM-01,Changanacherry
+KTM,KTM-02,Erattupetta
+KTM,KTM-03,Ettumanoor
+KTM,KTM-04,Kanjrappilly
+KTM,KTM-05,Karukachal
+KTM,KTM-06,Kottayam East
+KTM,KTM-07,Kottayam West
+KTM,KTM-08,Kozhuvanal
+KTM,KTM-09,Kuravilangadu
+KTM,KTM-10,Pala
+KTM,KTM-11,Pampady
+KTM,KTM-12,Ramapuram
+KTM,KTM-13,Vaikom
+IDK,IDK-01,Adimaly
+IDK,IDK-02,Arakkulam
+IDK,IDK-03,Kattappana
+IDK,IDK-04,Munnar
+IDK,IDK-05,Nedumkandam
+IDK,IDK-06,Peermedu
+IDK,IDK-07,Thodupuzha
+EKM,EKM-01,Aluva
+EKM,EKM-02,Angamaly
+EKM,EKM-03,Ernakulam
+EKM,EKM-04,Kalloorkadu
+EKM,EKM-05,Kolancherry
+EKM,EKM-06,Koothattukulam
+EKM,EKM-07,Kothamangalam
+EKM,EKM-08,Mattancherry
+EKM,EKM-09,Muvattupuzha
+EKM,EKM-10,North Paravur
+EKM,EKM-11,Perumbavoor
+EKM,EKM-12,Piravom
+EKM,EKM-13,Thripunithura
+EKM,EKM-14,Vypeen
+TSR,TSR-01,Chalakudy
+TSR,TSR-02,Chavakkad
+TSR,TSR-03,Cherpu
+TSR,TSR-04,Irinjalakuda
+TSR,TSR-05,Kodungallur
+TSR,TSR-06,Kunnamkulam
+TSR,TSR-07,Mala
+TSR,TSR-08,Mullassery
+TSR,TSR-09,Thrissur East
+TSR,TSR-10,Thrissur West
+TSR,TSR-11,Valappad
+TSR,TSR-12,Wadakancheri
+PKD,PKD-01,Alathur
+PKD,PKD-02,Cherpulassery
+PKD,PKD-03,Chittur
+PKD,PKD-04,Coyalamannam
+PKD,PKD-05,Kollamghode
+PKD,PKD-06,Mannarkkad
+PKD,PKD-07,Ottapalam
+PKD,PKD-08,Palakkad
+PKD,PKD-09,Parali
+PKD,PKD-10,Pattambi
+PKD,PKD-11,Shornur
+PKD,PKD-12,Thrithala
+MLP,MLP-01,Areacode
+MLP,MLP-02,Edappal
+MLP,MLP-03,Kizhisseri
+MLP,MLP-04,Kondotty
+MLP,MLP-05,Kuttippuram
+MLP,MLP-06,Malappuram
+MLP,MLP-07,Manjeri
+MLP,MLP-08,Mankada
+MLP,MLP-09,Melattur
+MLP,MLP-10,Nilambur
+MLP,MLP-11,Parappanangadi
+MLP,MLP-12,Perinthalmanna
+MLP,MLP-13,Ponnani
+MLP,MLP-14,Tanur
+MLP,MLP-15,Tirur
+MLP,MLP-16,Vengara
+MLP,MLP-17,Wandoor
+KKD,KKD-01,Balussery
+KKD,KKD-02,Chevayur
+KKD,KKD-03,Chombala
+KKD,KKD-04,Feroke
+KKD,KKD-05,Koduvally
+KKD,KKD-06,Koyilandy
+KKD,KKD-07,Kozhikode City
+KKD,KKD-08,Kozhikode Rural
+KKD,KKD-09,Kunnamangalam
+KKD,KKD-10,Kunnummal
+KKD,KKD-11,Melady
+KKD,KKD-12,Mukkam
+KKD,KKD-13,Nadapuram
+KKD,KKD-14,Perambra
+KKD,KKD-15,Thamarassery
+KKD,KKD-16,Thodannur
+KKD,KKD-17,Vatakara
+WYD,WYD-01,Mananthavady
+WYD,WYD-02,Sulthan Bathery
+WYD,WYD-03,Vythiri
+KNR,KNR-01,Chokli
+KNR,KNR-02,Irikur
+KNR,KNR-03,Iritty
+KNR,KNR-04,Kannur North
+KNR,KNR-05,Kannur South
+KNR,KNR-06,Kuthuparamba
+KNR,KNR-07,Madayi
+KNR,KNR-08,Mattannur
+KNR,KNR-09,Panoor
+KNR,KNR-10,Pappinissery
+KNR,KNR-11,Payyannur
+KNR,KNR-12,Thalassery North
+KNR,KNR-13,Thalassery South
+KNR,KNR-14,Thaliparamba South
+KNR,KNR-15,Thalparamba North
+KSD,KSD-01,Bekal
+KSD,KSD-02,Cheruvathur
+KSD,KSD-03,Chittarikal
+KSD,KSD-04,Hosdurg
+KSD,KSD-05,Kasaragod
+KSD,KSD-06,Kumbla
+KSD,KSD-07,Manjeshwar

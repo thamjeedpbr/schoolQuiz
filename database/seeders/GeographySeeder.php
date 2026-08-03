@@ -10,16 +10,9 @@ use App\Models\SubDistrict;
 use Illuminate\Database\Seeder;
 
 /**
- * Kerala, its 14 revenue districts and the 248 units beneath them.
- *
- * A district is covered by its development blocks in the countryside and by its
- * municipalities and corporations in the towns - together they partition the
- * district exactly once, which is what a ranking scope needs. Sametham leaves the
- * block column empty for a school inside an urban body, and that is how the two
- * halves are told apart when `database/data/kerala-sub-districts.csv` is built.
- *
- * Kottayam the block and Kottayam the municipality are different places, so where
- * a name is used twice in one district the kind is appended to it.
+ * Kerala, its 14 revenue districts and the 163 educational sub-districts beneath
+ * them - each an AEO (Assistant Educational Officer) office, the real unit a
+ * school is administered under, not an invented stand-in for one.
  *
  * The names come from KITE's Sametham directory - see `database/data/README.md`.
  * The schools themselves are far too many to seed alongside them (every feature

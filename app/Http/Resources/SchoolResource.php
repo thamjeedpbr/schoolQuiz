@@ -21,6 +21,8 @@ final class SchoolResource extends BaseApiResource
             'pincode' => $this->resource->pincode,
             'category' => $this->resource->category,
             'management' => $this->resource->management,
+            'class_from' => $this->resource->class_from,
+            'class_to' => $this->resource->class_to,
             'sub_district' => $this->whenLoaded('subDistrict', fn () => [
                 'id' => $this->resource->subDistrict->id,
                 'name_en' => $this->resource->subDistrict->name_en,

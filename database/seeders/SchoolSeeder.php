@@ -69,9 +69,16 @@ final class SchoolSeeder extends Seeder
                 'district_id' => $districtId,
                 'state_id' => $states[$districtId] ?? null,
                 'place' => $row['place'] !== '' ? $row['place'] : null,
+                'local_body_type' => $row['local_body_type'] !== '' ? $row['local_body_type'] : null,
+                'assembly_constituency' => $row['assembly_constituency'] !== '' ? $row['assembly_constituency'] : null,
+                'parliament_constituency' => $row['parliament_constituency'] !== '' ? $row['parliament_constituency'] : null,
                 'category' => $row['category'] !== '' ? $row['category'] : null,
                 'management' => $row['management'] !== '' ? $row['management'] : null,
+                'class_from' => $row['class_from'] !== '' ? (int) $row['class_from'] : null,
+                'class_to' => $row['class_to'] !== '' ? (int) $row['class_to'] : null,
                 'phone' => $row['phone'] !== '' ? $row['phone'] : null,
+                'latitude' => $row['latitude'] !== '' ? $row['latitude'] : null,
+                'longitude' => $row['longitude'] !== '' ? $row['longitude'] : null,
                 'is_active' => true,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -97,7 +104,9 @@ final class SchoolSeeder extends Seeder
     {
         School::query()->upsert($rows, ['code'], [
             'name_en', 'sub_district_id', 'district_id', 'state_id',
-            'place', 'category', 'management', 'phone', 'is_active',
+            'place', 'local_body_type', 'assembly_constituency', 'parliament_constituency',
+            'category', 'management', 'class_from', 'class_to', 'phone',
+            'latitude', 'longitude', 'is_active',
         ]);
 
         return count($rows);

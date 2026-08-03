@@ -32,23 +32,23 @@ Framework/package tables used as-is: `personal_access_tokens`, `sessions`, `cach
 Index `(state_id, is_active)`
 
 ### `sub_districts`
-The 248 units below a district: 154 development blocks in the countryside, 88
-municipalities and 6 corporations in the towns. Between them they cover each
-district exactly once, which is what a ranking scope needs — blocks alone leave
-every urban school unplaced.
+The 163 educational sub-districts below a district — each an AEO (Assistant
+Educational Officer) office, the real unit a school is administered under.
+Deliberately the AEO boundary rather than an invented block/municipality split:
+it's what Sametham itself uses to list a school, both rural and urban, so it
+covers every school with no separate rule for towns.
 
 | Column | Type | Notes |
 |---|---|---|
 | `district_id` | FK → `districts` | cascade |
-| `code` | varchar(20) | unique with `district_id`; `TVM-B01` block, `TVM-U01` urban |
+| `code` | varchar(20) | unique with `district_id`; positional, e.g. `TVM-01` |
 | `name_en`, `name_ml` | varchar(150) | `name_ml` is null — the source is English only |
 | `is_active` | boolean | |
 
 Index `(district_id, is_active)`
 
-Where a district uses one name twice the kind is appended — Kottayam the block and
-Kottayam the municipality are different places. Seeded by `GeographySeeder` from
-`database/data/kerala-sub-districts.csv`; provenance in `database/data/README.md`.
+Seeded by `GeographySeeder` from `database/data/kerala-sub-districts.csv`;
+provenance in `database/data/README.md`.
 
 ### `schools`
 | Column | Type | Notes |
@@ -60,16 +60,23 @@ Kottayam the municipality are different places. Seeded by `GeographySeeder` from
 | `district_id` | FK | **denormalised** — ranking groups by it |
 | `state_id` | FK | **denormalised** |
 | `address_line` | varchar(255) | nullable |
-| `place`, `post_office` | varchar(150) | nullable |
+| `place`, `post_office` | varchar(150) | nullable — `place` is the local body's name |
 | `pincode` | varchar(10) | nullable |
+| `local_body_type` | enum | `panchayat, municipality, corporation`; nullable |
+| `assembly_constituency`, `parliament_constituency` | varchar(100) | nullable |
+| `latitude`, `longitude` | decimal(10,7) | nullable — Kerala spans roughly 8.2–12.8 N, 74.8–77.4 E |
 | `category` | enum | `LP, UP, HS, HSS` |
 | `management` | enum | `govt, aided, unaided, cbse, others` |
 | `medium` | varchar(50) | nullable |
+| `class_from`, `class_to` | tinyint unsigned | nullable — the classes the school actually teaches; `category` only approximates this (two HSS can run 1–12 or 8–12) |
 | `phone`, `email` | varchar(100) | nullable |
 | `is_active` | boolean | default true |
 
 Indexes: unique `code` · `(district_id)` · `(sub_district_id)` ·
 FULLTEXT `(name_en, name_ml)` for the dropdown search · `(is_active, district_id)`
+
+`School::classRange()` renders `class_from`/`class_to` as "Classes 1-4";
+`School::teaches(int $class)` says whether a given class falls in that range.
 
 All 12,760 schools in Kerala are seeded from `database/data/kerala-schools.csv` by
 `SchoolSeeder`, so a fresh clone can find a real school without an import. It is

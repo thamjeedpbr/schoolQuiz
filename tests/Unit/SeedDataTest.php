@@ -21,7 +21,7 @@ it('has a sub-district file whose codes are unique and belong to real districts'
     $districts = ['TVM', 'KLM', 'PTA', 'ALP', 'KTM', 'IDK', 'EKM', 'TSR', 'PKD', 'MLP', 'KKD', 'WYD', 'KNR', 'KSD'];
     $rows = seedRows('kerala-sub-districts.csv');
 
-    expect($rows)->toHaveCount(248);
+    expect($rows)->toHaveCount(163);
 
     $codes = array_column($rows, 'code');
     expect(array_unique($codes))->toHaveCount(count($codes));
@@ -33,8 +33,7 @@ it('has a sub-district file whose codes are unique and belong to real districts'
             ->and(mb_strlen($row['code']))->toBeLessThanOrEqual(20)
             ->and(mb_strlen($row['name']))->toBeLessThanOrEqual(150)
             // The code carries its district, which is what the seeder matches on.
-            ->and($row['code'])->toStartWith($row['district_code'].'-')
-            ->and($row['type'])->toBeIn(['block', 'municipality', 'corporation']);
+            ->and($row['code'])->toStartWith($row['district_code'].'-');
     }
 });
 
@@ -62,16 +61,41 @@ it('has a school file that fits the schools table', function (): void {
     $codes = array_column($rows, 'code');
     expect(array_unique($codes))->toHaveCount(count($codes));
 
+    // Sametham lists this one school's local body cell blank, unlike every other
+    // row. Pinned by code so a rebuild losing more than this one cannot pass quietly.
+    $missingLocalBody = 0;
+
     foreach ($rows as $row) {
         expect($row['name'])->not->toBe('')
             ->and(mb_strlen($row['code']))->toBeLessThanOrEqual(20)
             ->and(mb_strlen($row['name']))->toBeLessThanOrEqual(255)
             ->and(mb_strlen($row['place']))->toBeLessThanOrEqual(150)
             ->and(mb_strlen($row['phone']))->toBeLessThanOrEqual(100)
+            ->and(mb_strlen($row['assembly_constituency']))->toBeLessThanOrEqual(100)
+            ->and(mb_strlen($row['parliament_constituency']))->toBeLessThanOrEqual(100)
             // Both are enums - anything else is rejected by MySQL, not coerced.
             ->and($row['category'])->toBeIn(['LP', 'UP', 'HS', 'HSS'])
-            ->and($row['management'])->toBeIn(['govt', 'aided', 'unaided', 'cbse', 'others']);
+            ->and($row['management'])->toBeIn(['govt', 'aided', 'unaided', 'cbse', 'others'])
+            // A school cannot teach class 0 or teach up before it teaches down.
+            ->and((int) $row['class_from'])->toBeGreaterThanOrEqual(1)
+            ->and((int) $row['class_to'])->toBeGreaterThanOrEqual((int) $row['class_from']);
+
+        if ($row['local_body_type'] === '') {
+            expect($row['code'])->toBe('28209');
+            $missingLocalBody++;
+        } else {
+            expect($row['local_body_type'])->toBeIn(['panchayat', 'municipality', 'corporation']);
+        }
+
+        if ($row['latitude'] !== '') {
+            // Kerala sits roughly 8.2-12.8 N, 74.8-77.4 E - a coordinate outside
+            // that box is a parsing mistake, not a real school.
+            expect((float) $row['latitude'])->toBeGreaterThan(8.0)->toBeLessThan(13.0)
+                ->and((float) $row['longitude'])->toBeGreaterThan(74.0)->toBeLessThan(78.0);
+        }
     }
+
+    expect($missingLocalBody)->toBe(1);
 });
 
 /**
@@ -79,27 +103,30 @@ it('has a school file that fits the schools table', function (): void {
  * the wrong board, and the seeder resolves the two columns independently - it
  * would not notice.
  */
-it('never points a school at a sub-district in another district', function (): void {
+it('places every school in a sub-district belonging to its own district', function (): void {
     $subDistricts = [];
 
     foreach (seedRows('kerala-sub-districts.csv') as $row) {
         $subDistricts[$row['code']] = $row['district_code'];
     }
 
-    $orphans = 0;
+    // Sametham's own two views disagree for this one school: the revenue-district
+    // page lists it under Pathanamthitta, but its AEO office is Sasthamcotta,
+    // Kollam - a genuine border quirk in the source, not a parsing bug. Pinned by
+    // code so a rebuild losing more than this one cannot pass quietly.
+    $mismatched = 0;
 
     foreach (seedRows('kerala-schools.csv') as $row) {
-        if ($row['sub_district_code'] === '') {
-            $orphans++;
-
-            continue;
-        }
-
+        // Every school was placed by walking district -> sub-district -> school on
+        // the source site itself, so there is no "not in the list" case to allow.
+        expect($row['sub_district_code'])->not->toBe('');
         expect($subDistricts)->toHaveKey($row['sub_district_code']);
-        expect($subDistricts[$row['sub_district_code']])->toBe($row['district_code']);
+
+        if ($subDistricts[$row['sub_district_code']] !== $row['district_code']) {
+            expect($row['code'])->toBe('39548');
+            $mismatched++;
+        }
     }
 
-    // Two schools have neither a block nor a local body in the source. Pinned so
-    // that a rebuild losing thousands of them cannot pass quietly.
-    expect($orphans)->toBe(2);
+    expect($mismatched)->toBe(1);
 });

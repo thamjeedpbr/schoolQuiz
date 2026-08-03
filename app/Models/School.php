@@ -21,7 +21,10 @@ final class School extends BaseModel
         'code', 'name_en', 'name_ml',
         'sub_district_id', 'district_id', 'state_id',
         'address_line', 'place', 'post_office', 'pincode',
-        'category', 'management', 'medium', 'phone', 'email', 'is_active',
+        'local_body_type', 'assembly_constituency', 'parliament_constituency',
+        'latitude', 'longitude',
+        'category', 'management', 'medium', 'class_from', 'class_to',
+        'phone', 'email', 'is_active',
     ];
 
     /**
@@ -39,7 +42,43 @@ final class School extends BaseModel
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return [
+            'is_active' => 'boolean',
+            'class_from' => 'integer',
+            'class_to' => 'integer',
+            // Left as strings: MySQL hands decimals back as strings, and turning
+            // them into floats would round the last place the column stores.
+            'latitude' => 'string',
+            'longitude' => 'string',
+        ];
+    }
+
+    /**
+     * "Classes 1-4" - what the school actually teaches, which `category` only
+     * approximates: two schools both filed as HSS can run 1-12 and 8-12.
+     */
+    public function classRange(): ?string
+    {
+        if ($this->class_from === null || $this->class_to === null) {
+            return null;
+        }
+
+        return $this->class_from === $this->class_to
+            ? "Class {$this->class_from}"
+            : "Classes {$this->class_from}-{$this->class_to}";
+    }
+
+    /**
+     * Does this school teach the given class? A parent picking a school their
+     * child cannot attend is a wrong answer the app can spot.
+     */
+    public function teaches(int $class): bool
+    {
+        if ($this->class_from === null || $this->class_to === null) {
+            return true;
+        }
+
+        return $class >= $this->class_from && $class <= $this->class_to;
     }
 
     /** @return BelongsTo<SubDistrict, $this> */
