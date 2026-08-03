@@ -270,3 +270,41 @@ describe('the student in an auth response is complete', function () {
             ->toEqualCanonicalizing(array_keys($response->json('data.user.students.0')));
     });
 });
+
+/**
+ * The same mobile written four ways is one account, not four. The uniqueness
+ * rule compares strings, so normalisation is what actually enforces it.
+ */
+it('treats +91, 0091, a leading zero and bare digits as the same number', function (): void {
+    $grade = App\Models\Grade::query()->value('id');
+
+    $register = fn (string $phone) => test()->postJson('/api/v1/auth/register', [
+        'name' => 'Parent',
+        'phone' => $phone,
+        'password' => 'secret123',
+        'password_confirmation' => 'secret123',
+        'grade_id' => $grade,
+    ]);
+
+    $register('+91 98470-12345')->assertCreated();
+
+    expect(App\Models\User::query()->where('phone', '9847012345')->count())->toBe(1);
+
+    foreach (['0091 9847012345', '09847012345', '9847012345'] as $variant) {
+        $register($variant)->assertStatus(422);
+    }
+});
+
+it('refuses a number that is not an Indian mobile', function (): void {
+    $grade = App\Models\Grade::query()->value('id');
+
+    foreach (['1234567890', '12345', '+1 555 0100'] as $bad) {
+        test()->postJson('/api/v1/auth/register', [
+            'name' => 'Parent',
+            'phone' => $bad,
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+            'grade_id' => $grade,
+        ])->assertStatus(422)->assertJsonPath('error_code', 'VALIDATION_ERROR');
+    }
+});

@@ -86,6 +86,10 @@ final class RegisterStudent
             'grade_id' => $data['grade_id'] ?? null,
             'school_id' => $data['school_id'] ?? null,
             'school_name_other' => $data['school_name_other'] ?? null,
+            // Ignored whenever a school is chosen - StudentObserver derives
+            // geography from the school and only falls back to these.
+            'district_id' => $data['district_id'] ?? null,
+            'sub_district_id' => $data['sub_district_id'] ?? null,
             'medium_preference' => $data['medium_preference'] ?? 'ml',
             'dob' => $data['dob'] ?? null,
             'gender' => $data['gender'] ?? null,

@@ -33,7 +33,16 @@ final class RegisterRequest extends BaseFormRequest
             // Either identifier is enough - a young student may only have a parent's
             // phone number.
             'email' => ['nullable', 'required_without:phone', 'email', 'max:191', 'unique:users,email'],
-            'phone' => ['nullable', 'required_without:email', 'string', 'digits_between:10,15', 'unique:users,phone'],
+            // A 10-digit Indian mobile, which always starts 6-9. Sanitizer::phone
+            // has already stripped +91 / 0091 / a leading 0, so the same person
+            // cannot register twice by typing their number a different way.
+            'phone' => [
+                'nullable',
+                'required_without:email',
+                'string',
+                'regex:/^[6-9][0-9]{9}$/',
+                'unique:users,phone',
+            ],
 
             'password' => ['required', 'confirmed', Password::min(6)],
 
@@ -43,6 +52,12 @@ final class RegisterRequest extends BaseFormRequest
             // may type it instead, or skip it entirely.
             'school_id' => ['nullable', 'integer', Rule::exists('schools', 'id')->where('is_active', true)],
             'school_name_other' => ['nullable', 'string', 'max:255', 'prohibited_unless:school_id,null'],
+
+            // Where the parent filtered while searching. Only used when no school
+            // is chosen - see StudentObserver - so a child whose school is not in
+            // the master list still appears on their district's board.
+            'district_id' => ['nullable', 'integer', Rule::exists('districts', 'id')],
+            'sub_district_id' => ['nullable', 'integer', Rule::exists('sub_districts', 'id')],
 
             'medium_preference' => ['nullable', Rule::enum(Medium::class)],
             'dob' => ['nullable', 'date', 'before:today'],
@@ -56,7 +71,8 @@ final class RegisterRequest extends BaseFormRequest
     {
         return [
             'email.required_without' => 'Enter an email address or a phone number.',
-            'phone.required_without' => 'Enter a phone number or an email address.',
+            'phone.required_without' => 'Enter a WhatsApp number or an email address.',
+            'phone.regex' => 'Enter a 10-digit Indian mobile number, starting 6, 7, 8 or 9.',
             'school_name_other.prohibited_unless' => 'Either pick a school from the list or type a name, not both.',
         ];
     }

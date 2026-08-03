@@ -21,6 +21,10 @@ final class UpdateStudentRequest extends BaseFormRequest
             'school_id' => ['sometimes', 'nullable', 'integer', Rule::exists('schools', 'id')->where('is_active', true)],
             'school_name_other' => ['sometimes', 'nullable', 'string', 'max:255'],
 
+            // See StudentObserver: only used when no school is chosen.
+            'district_id' => ['sometimes', 'nullable', 'integer', Rule::exists('districts', 'id')],
+            'sub_district_id' => ['sometimes', 'nullable', 'integer', Rule::exists('sub_districts', 'id')],
+
             // Optional override: a student may prepare for a different exam than
             // their class implies. Setting it locks the automatic derivation.
             'exam_category_id' => ['sometimes', 'nullable', 'integer', Rule::exists('exam_categories', 'id')->where('is_active', true)],

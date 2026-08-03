@@ -61,10 +61,38 @@ final class Sanitizer
         return $value === null ? null : str($value)->slug()->value();
     }
 
-    /** Digits only - what we store for phone numbers. */
+    /**
+     * A stored phone number: digits only, normalised to the bare 10-digit
+     * Indian mobile.
+     *
+     * Parents type the same number half a dozen ways - `+91 98470 00001`,
+     * `091-9847000001`, `9847 000 001`. Storing them verbatim means the same
+     * person can register twice, because `unique:users,phone` compares strings
+     * and those are four different strings. So the country code and any trunk
+     * zero come off before anything else looks at it.
+     *
+     * Anything that is not recognisably an Indian mobile is left as-is for the
+     * validator to reject with a message, rather than being silently mangled
+     * into something that happens to pass.
+     */
     public static function phone(?string $value): ?string
     {
-        return self::digits($value);
+        $digits = self::digits($value);
+
+        if ($digits === null) {
+            return null;
+        }
+
+        // +91 XXXXXXXXXX, 0091 XXXXXXXXXX, 0 XXXXXXXXXX
+        foreach (['0091', '91', '0'] as $prefix) {
+            $expected = strlen($prefix) + 10;
+
+            if (strlen($digits) === $expected && str_starts_with($digits, $prefix)) {
+                return substr($digits, strlen($prefix));
+            }
+        }
+
+        return $digits;
     }
 
     public static function digits(?string $value): ?string
