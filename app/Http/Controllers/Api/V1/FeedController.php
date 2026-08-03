@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\RecordAnswer;
 use App\Actions\ServeQuestions;
+use App\Enums\QuestionType;
 use App\Http\Requests\AnswerRequest;
 use App\Http\Resources\AnsweredQuestionResource;
 use App\Http\Resources\FeedQuestionResource;
@@ -15,6 +16,7 @@ use App\Support\CurrentStudent;
 use App\Models\UserSubjectProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * The loop that is the product: one question, one answer, the next question.
@@ -38,10 +40,21 @@ final class FeedController extends BaseController
      */
     public function next(Request $request, ServeQuestions $serve): JsonResponse
     {
+        // `type` narrows the pool to one kind of question, so "Fill in the blanks"
+        // serves fill-in-the-blanks and nothing else. Validated against the enum
+        // rather than passed through: an unknown value must be a 422, not a
+        // silently empty feed that reads as "you have finished the bank".
+        $validated = $request->validate([
+            'subject_id' => ['nullable', 'integer'],
+            'limit' => ['nullable', 'integer', 'min:1'],
+            'type' => ['nullable', Rule::enum(QuestionType::class)],
+        ]);
+
         $questions = $serve(
             CurrentStudent::from($request),
-            $request->integer('subject_id') ?: null,
-            $request->integer('limit') ?: null,
+            isset($validated['subject_id']) ? (int) $validated['subject_id'] : null,
+            isset($validated['limit']) ? (int) $validated['limit'] : null,
+            isset($validated['type']) ? QuestionType::from((string) $validated['type']) : null,
         );
 
         return $this->ok(FeedQuestionResource::collection($questions));

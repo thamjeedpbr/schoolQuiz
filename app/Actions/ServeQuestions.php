@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Enums\Difficulty;
 use App\Enums\QuestionStateStatus;
+use App\Enums\QuestionType;
 use App\Exceptions\NoQuestionsAvailableException;
 use App\Models\Grade;
 use App\Models\Question;
@@ -28,29 +29,38 @@ use Illuminate\Support\Facades\DB;
  *   - never a question they have already answered correctly
  *   - questions they got wrong come back once their review time has passed
  *   - the rest come from their current difficulty band, easy -> hard
+ *
+ * `$subjectId` and `$type` narrow the pool and nothing else. Both are honoured
+ * everywhere or nowhere: a filter the review path ignored would answer "Fill in
+ * the blanks" with a multiple-choice question the moment a review fell due,
+ * which is exactly the sort of thing nobody notices until a child does.
  */
 final class ServeQuestions
 {
     /** @return Collection<int, Question> */
-    public function __invoke(Student $student, ?int $subjectId = null, ?int $limit = null): Collection
-    {
+    public function __invoke(
+        Student $student,
+        ?int $subjectId = null,
+        ?int $limit = null,
+        ?QuestionType $type = null,
+    ): Collection {
         $limit = min($limit ?? (int) config('quiz.feed.default_limit'), (int) config('quiz.feed.max_limit'));
 
-        $reviews = $this->dueReviews($student, $subjectId, $this->reviewSlots($student, $limit));
-        $fresh = $this->fresh($student, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all());
+        $reviews = $this->dueReviews($student, $subjectId, $this->reviewSlots($student, $limit), $type);
+        $fresh = $this->fresh($student, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all(), $type);
 
         $questions = $reviews->merge($fresh);
 
         // Nothing new left, and it was not this turn's review slot: fall back to a
         // due review rather than telling a student with a backlog they are done.
         if ($questions->isEmpty()) {
-            $questions = $this->dueReviews($student, $subjectId, $limit);
+            $questions = $this->dueReviews($student, $subjectId, $limit, $type);
         }
 
         // Everything answered. Rather than a dead end, hand back questions they
         // have already retired, at random - practice a child can keep doing.
         if ($questions->isEmpty() && config('quiz.feed.revise_when_exhausted')) {
-            $revision = $this->revision($student, $subjectId, $limit);
+            $revision = $this->revision($student, $subjectId, $limit, $type);
 
             if ($revision->isNotEmpty()) {
                 // NOT reserved: a revision serve must not touch the state row, or
@@ -100,7 +110,7 @@ final class ServeQuestions
      *
      * @return Collection<int, Question>
      */
-    private function dueReviews(Student $student, ?int $subjectId, int $limit): Collection
+    private function dueReviews(Student $student, ?int $subjectId, int $limit, ?QuestionType $type = null): Collection
     {
         if ($limit < 1) {
             return new Collection;
@@ -119,7 +129,7 @@ final class ServeQuestions
             return new Collection;
         }
 
-        return $this->pool($student, $subjectId)
+        return $this->pool($student, $subjectId, $type)
             ->whereIn('questions.id', $dueIds)
             ->limit($limit)
             ->get();
@@ -132,7 +142,7 @@ final class ServeQuestions
      * @param  list<int>  $exclude
      * @return Collection<int, Question>
      */
-    private function fresh(Student $student, ?int $subjectId, int $limit, array $exclude): Collection
+    private function fresh(Student $student, ?int $subjectId, int $limit, array $exclude, ?QuestionType $type = null): Collection
     {
         if ($limit < 1) {
             return new Collection;
@@ -149,7 +159,7 @@ final class ServeQuestions
             }
 
             $picked = $picked->merge(
-                $this->pool($student, $subjectId)
+                $this->pool($student, $subjectId, $type)
                     ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id))
                     ->whereNotIn('questions.id', [...$exclude, ...$picked->pluck('id')->all()])
                     ->where('difficulty', $band)
@@ -199,7 +209,7 @@ final class ServeQuestions
      *
      * @return Builder<Question>
      */
-    private function pool(Student $student, ?int $subjectId): Builder
+    private function pool(Student $student, ?int $subjectId, ?QuestionType $type = null): Builder
     {
         $gradeIds = Grade::query()
             ->active()
@@ -220,6 +230,7 @@ final class ServeQuestions
             // whose plan does not include them - never served and then blocked.
             ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
+            ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
             // Never re-serve anything already retired for this student, including
             // the other-medium twin of a question they answered.
             ->whereDoesntHave('studentStates', fn (Builder $q) => $q
@@ -242,7 +253,7 @@ final class ServeQuestions
      *
      * @return Collection<int, Question>
      */
-    private function revision(Student $student, ?int $subjectId, int $limit): Collection
+    private function revision(Student $student, ?int $subjectId, int $limit, ?QuestionType $type = null): Collection
     {
         $questions = Question::query()
             ->with('options')
@@ -250,6 +261,7 @@ final class ServeQuestions
             ->where('medium', $student->medium_preference)
             ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
+            ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
             ->whereHas('studentStates', fn (Builder $q) => $q
                 ->where('student_id', $student->id)
                 ->where('status', QuestionStateStatus::Correct))

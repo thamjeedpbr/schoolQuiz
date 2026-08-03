@@ -21,6 +21,9 @@ final class StudentResource extends BaseApiResource
             'is_default' => $this->resource->is_default,
             'medium_preference' => $this->resource->medium_preference?->value,
             'dob' => $this->resource->dob?->toDateString(),
+            // Derived, never stored. An age column is correct for exactly one
+            // year and then quietly wrong for the rest of the child's life.
+            'age' => $this->resource->dob?->age,
             'gender' => $this->resource->gender,
             'avatar' => $this->resource->avatar,
             'status' => $this->resource->status?->value,
