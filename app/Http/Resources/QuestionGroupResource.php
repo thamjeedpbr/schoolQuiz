@@ -29,6 +29,9 @@ final class QuestionGroupResource extends BaseApiResource
             'name' => $this->resource->name,
             'description' => $this->resource->description,
             'icon_url' => $this->media(QuestionGroup::ICON),
+            // Promoted to the home screen. Sent even on the full list so the
+            // quizzes screen can mark the same sets the home screen shows.
+            'is_featured' => $this->resource->is_featured,
             'grade_id' => $this->resource->grade_id,
             'subject_id' => $this->resource->subject_id,
             // How many questions it holds, so a tile can say "8 questions" without

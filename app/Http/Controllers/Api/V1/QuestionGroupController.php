@@ -35,6 +35,11 @@ final class QuestionGroupController extends BaseController
      * every class below it, plus groups pitched at no class at all. Only groups
      * that are active and inside their scheduled window are listed.
      *
+     * `?featured=1` narrows further to the ones promoted to the home screen. The
+     * home screen asks for those; the quizzes screen asks for everything. Both
+     * read the same endpoint, because "which sets can this child open" has one
+     * answer and only the slice differs.
+     *
      * An empty list is the normal answer, not an error - most of the time there
      * is nothing running and the home screen simply has no section for it.
      */
@@ -42,8 +47,16 @@ final class QuestionGroupController extends BaseController
     {
         $student = CurrentStudent::from($request);
 
+        $validated = $request->validate([
+            'featured' => ['nullable', 'boolean'],
+        ]);
+
         $groups = QuestionGroup::query()
             ->live()
+            ->when(
+                (bool) ($validated['featured'] ?? false),
+                fn ($q) => $q->where('is_featured', true),
+            )
             ->where('medium', $student->medium_preference)
             ->forGradeUpTo($student->grade?->number)
             ->withCount('questions')

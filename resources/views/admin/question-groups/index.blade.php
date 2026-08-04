@@ -33,6 +33,7 @@
             'Class' => fn ($r) => $r->grade_id ? 'Class ' . $r->grade->number : 'Any class',
             'Questions' => fn ($r) => $r->questions_count,
             'Live' => fn ($r) => $r->isLive() ? 'Yes' : 'No',
+            'Featured' => fn ($r) => $r->is_featured ? 'Home screen' : '—',
             'Order' => fn ($r) => $r->order,
         ]" />
 @endsection

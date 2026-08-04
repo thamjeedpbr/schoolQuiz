@@ -100,16 +100,16 @@ final class QuestionController extends AdminController
     }
 
     /**
-     * Puts the question in the ticked sets, and takes it out of the rest.
+     * Puts the question in the chosen set, and out of any other.
      *
-     * `sync` rather than `syncWithoutDetaching`, unlike the group screen: this
-     * form shows EVERY set the question could be in, so an unticked box is a
-     * deliberate "not this one" rather than a set the current filter happened to
-     * hide.
+     * `sync` rather than `syncWithoutDetaching`: the form offers one set, so
+     * choosing "not in a set" has to actually remove it. A question CAN sit in
+     * several sets - the group screen attaches them - and the form warns when it
+     * is about to reduce that to one rather than doing it silently.
      *
-     * Keyed off the form's own marker, not off `groups` being present: with every
-     * box cleared a checkbox group sends nothing at all, and treating that as
-     * "field not sent" would make removing the last set impossible.
+     * Keyed off the form's own marker, because "— Not in a set —" posts an empty
+     * string that is otherwise indistinguishable from a request that never
+     * offered the field, and a partial update must not empty the list.
      */
     private function syncGroups(StoreQuestionRequest $request, Question $question): void
     {
@@ -117,10 +117,9 @@ final class QuestionController extends AdminController
             return;
         }
 
-        /** @var list<int> $groups */
-        $groups = $request->validated('groups') ?? [];
+        $groupId = $request->validated('question_group_id');
 
-        $question->groups()->sync($groups);
+        $question->groups()->sync($groupId === null ? [] : [$groupId]);
     }
 
     /** Removes the picture without touching anything else about the question. */

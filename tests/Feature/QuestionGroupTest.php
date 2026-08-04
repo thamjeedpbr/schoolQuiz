@@ -124,6 +124,32 @@ it('lists only groups that are live, in the student medium and within the class'
         ->and($response->json('data.0.question_count'))->toBe(2);
 });
 
+it('narrows to the featured sets when the home screen asks for them', function () {
+    $user = makeStudent(4);
+
+    groupWith(1, [], ['name' => 'On the home screen', 'is_featured' => true]);
+    groupWith(1, [], ['name' => 'Quizzes screen only', 'is_featured' => false]);
+
+    // The home screen asks for featured; the quizzes screen asks for everything.
+    $featured = actingAsStudent($user)->getJson('/api/v1/question-groups?featured=1');
+
+    expect(collect($featured->json('data'))->pluck('name')->all())->toBe(['On the home screen']);
+
+    $all = actingAsStudent($user)->getJson('/api/v1/question-groups');
+
+    expect(collect($all->json('data'))->pluck('name')->all())
+        ->toContain('On the home screen')
+        ->toContain('Quizzes screen only');
+});
+
+it('opens an unfeatured set just the same', function () {
+    // Not featured means "not on the home screen", never "not playable".
+    $user = makeStudent(4);
+    $group = groupWith(2, [], ['is_featured' => false]);
+
+    actingAsStudent($user)->getJson("/api/v1/question-groups/{$group->id}")->assertOk();
+});
+
 it('leaves an empty group off the list', function () {
     $user = makeStudent(4);
 

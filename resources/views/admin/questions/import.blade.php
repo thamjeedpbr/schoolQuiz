@@ -161,6 +161,29 @@
                         </dd>
                     </div>
                     <div>
+                        <dt class="font-mono font-medium text-slate-900">question_group</dt>
+                        <dd class="text-slate-600">
+                            <strong>Not the same as <code>group</code>.</strong> This files the
+                            question under a named set — a reading passage or a video — and is
+                            matched on the set's <strong>name</strong>, exactly as it is spelled
+                            on the Question groups screen, in the same medium as the row.
+                            <span class="mt-1 block">
+                                The set has to exist already. A name that does not match is a
+                                rejected row, not a silent skip: a comprehension question that
+                                quietly missed its passage would be served on its own.
+                            </span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="font-mono font-medium text-slate-900">general</dt>
+                        <dd class="text-slate-600">
+                            <code>no</code> keeps the question out of the ordinary practice
+                            feed, so it is only ever asked inside its set. Use it for anything
+                            unanswerable on its own — “what did the passage say?”.
+                            <span class="mt-1 block">Blank means yes, which is right for ordinary questions.</span>
+                        </dd>
+                    </div>
+                    <div>
                         <dt class="font-mono font-medium text-slate-900">exam · year · source</dt>
                         <dd class="text-slate-600">Optional tags — <code>LSS</code>, <code>USS</code>, the paper's year, where it came from.</dd>
                     </div>

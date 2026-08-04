@@ -12,6 +12,7 @@ use App\Enums\QuestionType;
 use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Question;
+use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Rules\ValidQuestionPayload;
 use App\Support\Import\ImportResult;
@@ -40,7 +41,15 @@ use Illuminate\Support\Str;
  *   pair_1 … pair_5         "left | right"
  *   exam           LSS | USS | …               optional tag
  *   group          any word shared by the two language versions of one question
+ *   question_group the NAME of a set to put this question in    optional
+ *   general        no to keep it out of the general feed        default yes
  *   year, source                               optional
+ *
+ * `group` and `question_group` are different things and easy to confuse. `group`
+ * pairs the Malayalam and English rows of ONE question so a child is never shown
+ * both. `question_group` files the question under a named set - a comprehension
+ * passage or a video - and matches on the set's name, which must already exist
+ * and be in the same medium as the row.
  *
  * Everything imported lands as a DRAFT, whatever the sheet says. A bad batch must
  * never reach students before somebody has looked at it - and an editor, who
@@ -56,6 +65,9 @@ final class QuestionImporter
 
     /** @var array<string, int> normalised code => exam category id */
     private array $examCategories = [];
+
+    /** @var array<string, int> "medium|normalised name" => question group id */
+    private array $questionGroups = [];
 
     /**
      * Rows that named a `group`, keyed by that value.
@@ -74,6 +86,8 @@ final class QuestionImporter
         $result = new ImportResult;
         $rows = $this->reader->read($path);
 
+        // Before cacheLookups, which is what fills questionGroups.
+        $this->questionGroups = [];
         $this->cacheLookups();
         $this->groups = [];
 
@@ -149,6 +163,7 @@ final class QuestionImporter
             'body' => Sanitizer::text($data['question'] ?? $data['body'] ?? null)
                 ?? throw new \RuntimeException('Missing question text.'),
             'explanation' => Sanitizer::text($data['explanation'] ?? null),
+            'is_general' => $this->isGeneral($data),
             'year' => isset($data['year']) ? (int) $data['year'] : null,
             'source' => Sanitizer::text($data['source'] ?? null),
             // ALWAYS a draft, whatever the sheet says. Editors can upload
@@ -173,6 +188,7 @@ final class QuestionImporter
             $this->save->update($existing, $attributes);
             $result->updated++;
             $this->rememberGroup($data, $existing, $attributes['medium'], $row);
+            $this->attachToQuestionGroup($data, $existing, $attributes['medium']);
 
             return;
         }
@@ -180,6 +196,7 @@ final class QuestionImporter
         $question = $this->save->create($attributes);
         $result->created++;
         $this->rememberGroup($data, $question, $attributes['medium'], $row);
+        $this->attachToQuestionGroup($data, $question, $attributes['medium']);
     }
 
     /**
@@ -343,6 +360,66 @@ final class QuestionImporter
         foreach (ExamCategory::query()->get() as $category) {
             $this->examCategories[$this->key($category->code)] = $category->id;
         }
+
+        // Keyed by medium too: two sets may share a name across languages, and a
+        // row must land in the one written in its own.
+        foreach (QuestionGroup::query()->get() as $group) {
+            $this->questionGroups[$group->medium->value.'|'.$this->key($group->name)] = $group->id;
+        }
+    }
+
+    /**
+     * Files the row under a named set, if it asked for one.
+     *
+     * Matched on name rather than id so an author types what they see on the
+     * group screen. An unknown name is an ERROR, not a silent skip: a
+     * comprehension question that quietly failed to join its passage would be
+     * served on its own, which is the one thing `general` exists to prevent.
+     *
+     * @param  array<string, string|null>  $data
+     */
+    private function attachToQuestionGroup(array $data, Question $question, string $medium): void
+    {
+        $name = trim((string) ($data['question_group'] ?? $data['set'] ?? ''));
+
+        if ($name === '') {
+            return;
+        }
+
+        $id = $this->questionGroups[$medium.'|'.$this->key($name)] ?? null;
+
+        if ($id === null) {
+            throw new \RuntimeException(
+                "No question group called \"{$name}\" in {$medium}. Create it first, or check the spelling.",
+            );
+        }
+
+        // syncWithoutDetaching: re-importing a corrected sheet must not drop the
+        // question out of sets it was put in by hand.
+        $question->groups()->syncWithoutDetaching([$id]);
+    }
+
+    /**
+     * Whether the row said this question stands on its own in the feed.
+     *
+     * Absent means yes - every sheet written before sets existed is full of
+     * ordinary questions, and they must keep behaving like ordinary questions.
+     *
+     * @param  array<string, string|null>  $data
+     */
+    private function isGeneral(array $data): bool
+    {
+        $value = $data['general'] ?? $data['is_general'] ?? null;
+
+        if ($value === null || trim((string) $value) === '') {
+            return true;
+        }
+
+        return ! in_array(
+            mb_strtolower(trim((string) $value)),
+            ['no', 'n', 'false', '0', 'group only', 'group_only'],
+            true,
+        );
     }
 
     private function key(?string $value): ?string

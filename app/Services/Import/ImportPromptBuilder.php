@@ -8,6 +8,7 @@ use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
 use App\Support\QuestionPromptContext;
@@ -54,9 +55,10 @@ final class ImportPromptBuilder
         ?int $year = null,
         ?string $source = null,
         ?string $instructions = null,
+        ?QuestionGroup $questionGroup = null,
     ): string {
         $bilingual = count($mediums) > 1;
-        $columns = $this->columns($type, $bilingual, $examCategory, $year, $source);
+        $columns = $this->columns($type, $bilingual, $examCategory, $year, $source, $questionGroup);
 
         $parts = [
             implode("\n", QuestionPromptContext::lines(
@@ -71,6 +73,17 @@ final class ImportPromptBuilder
             "Write {$count} questions of this type: {$type->label()}.",
         ];
 
+        /*
+         * A set changes the job entirely: the questions must be answerable ONLY
+         * from the material below, which is the whole point of a comprehension
+         * set. So the passage goes in the prompt, and the instruction is explicit
+         * that outside knowledge is not allowed - a model left to itself writes
+         * general-knowledge questions that happen to mention the topic.
+         */
+        if ($questionGroup !== null) {
+            $parts[] = $this->setBrief($questionGroup);
+        }
+
         if ($year !== null || $source !== null) {
             $parts[] = 'Model them on: '.trim(($source ?? '').' '.($year ?? '')).'.';
         }
@@ -80,8 +93,8 @@ final class ImportPromptBuilder
         }
 
         $parts[] = $this->outputFormat($count, $columns, $bilingual);
-        $parts[] = $this->columnGuide($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $mediums);
-        $parts[] = $this->example($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $bilingual, $mediums);
+        $parts[] = $this->columnGuide($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $mediums, $questionGroup);
+        $parts[] = $this->example($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $bilingual, $mediums, $questionGroup);
 
         return implode("\n\n", $parts);
     }
@@ -98,6 +111,7 @@ final class ImportPromptBuilder
         ?ExamCategory $examCategory,
         ?int $year,
         ?string $source,
+        ?QuestionGroup $questionGroup = null,
     ): array {
         $columns = ['medium', 'class', 'subject', 'type', 'difficulty', 'question', 'explanation'];
 
@@ -121,6 +135,14 @@ final class ImportPromptBuilder
             $columns[] = 'group';
         }
 
+        // Set membership, and the flag that keeps these out of the ordinary
+        // feed. Both only appear when a set was chosen - there is nothing for
+        // the model to put in them otherwise.
+        if ($questionGroup !== null) {
+            $columns[] = 'question_group';
+            $columns[] = 'general';
+        }
+
         if ($examCategory !== null) {
             $columns[] = 'exam';
         }
@@ -134,6 +156,47 @@ final class ImportPromptBuilder
         }
 
         return $columns;
+    }
+
+    /**
+     * The material the questions must be built from, when a set was chosen.
+     *
+     * The passage is quoted in full rather than summarised: a question written
+     * from a summary asks about something the child never read, which is the
+     * exact failure a comprehension set exists to avoid. A video set has no text
+     * to give, so it says so and leans on the title and the instructions box.
+     */
+    private function setBrief(QuestionGroup $group): string
+    {
+        $lines = [
+            '=== THE MATERIAL ===',
+            '',
+            "These questions belong to a set called \"{$group->name}\".",
+            'Every question must be answerable from the material below and from '
+                .'NOTHING else - no outside general knowledge, no facts a reader '
+                .'would have to already know. A child answers these having just '
+                .'read or watched it.',
+        ];
+
+        if ($group->description !== null && trim($group->description) !== '') {
+            $lines[] = '';
+            $lines[] = 'What the set is about: '.trim($group->description);
+        }
+
+        if ($group->reference_text !== null && trim($group->reference_text) !== '') {
+            $lines[] = '';
+            $lines[] = 'The passage, in full:';
+            $lines[] = '"""';
+            $lines[] = trim($group->reference_text);
+            $lines[] = '"""';
+        } elseif ($group->video_url !== null) {
+            $lines[] = '';
+            $lines[] = 'This set is a video, so there is no passage here: '.$group->video_url;
+            $lines[] = 'Describe what it covers in the extra instructions above, or '
+                .'write the questions yourself once you have watched it.';
+        }
+
+        return implode("\n", $lines);
     }
 
     /** @param list<string> $columns */
@@ -181,6 +244,7 @@ final class ImportPromptBuilder
         ?int $year,
         ?string $source,
         array $mediums,
+        ?QuestionGroup $questionGroup = null,
     ): string {
         $bilingual = count($mediums) > 1;
 
@@ -201,6 +265,12 @@ final class ImportPromptBuilder
                 : 'the number of the correct option - 1 to '.self::MCQ_OPTIONS.'. Just the number.',
             'blanks' => 'every answer that should be marked correct, separated by commas - include common spellings and the other language\'s spelling. Write the blank in the question as ______ (six underscores).',
             'group' => 'a short code shared by the two language rows of the SAME question, e.g. Q1, Q2, Q3. It ties them together so a child is never shown the same question twice in two languages. Never reuse a code across different questions.',
+            'question_group' => $questionGroup === null
+                ? null
+                : "always exactly: {$questionGroup->name}. Copy it character for character - it is matched by name against a set that already exists.",
+            'general' => $questionGroup === null
+                ? null
+                : 'always no. These questions depend on the material, so they must never be served on their own in the ordinary practice feed.',
             'exam' => "always {$examCategory?->code}.",
             'year' => "always {$year}.",
             'source' => "always {$source}.",
@@ -259,6 +329,7 @@ final class ImportPromptBuilder
         ?string $source,
         bool $bilingual,
         array $mediums,
+        ?QuestionGroup $questionGroup = null,
     ): string {
         $rows = [];
 
@@ -276,6 +347,8 @@ final class ImportPromptBuilder
                 'correct' => $sample['correct'] ?? null,
                 'blanks' => $sample['blanks'] ?? null,
                 'group' => 'Q1',
+                'question_group' => $questionGroup?->name,
+                'general' => $questionGroup === null ? null : 'no',
                 'exam' => $examCategory?->code,
                 'year' => $year,
                 'source' => $source,

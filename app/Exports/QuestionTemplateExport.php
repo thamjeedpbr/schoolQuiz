@@ -30,6 +30,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
             'blanks',
             'pair_1', 'pair_2', 'pair_3', 'pair_4', 'pair_5',
             'group',
+            'question_group', 'general',
             'exam', 'year', 'source',
         ];
     }
@@ -48,6 +49,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 null, null, null, null, null,
                 null,
+                null, null,
                 'LSS', 2023, 'LSS 2023 paper',
             ],
             // True/false, English: two options, the answer key still points at one.
@@ -59,6 +61,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 null, null, null, null, null,
                 null,
+                null, null,
                 'USS', null, null,
             ],
             // Fill in the blank: every accepted answer, comma separated.
@@ -70,6 +73,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 'Thiruvananthapuram, തിരുവനന്തപുരം, Trivandrum',
                 null, null, null, null, null,
                 null,
+                null, null,
                 'LSS', null, null,
             ],
             // No class: general knowledge that suits any child. A blank class
@@ -83,6 +87,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 null, null, null, null, null,
                 null,
+                null, null,
                 null, null, null,
             ],
             // Match the following: each pair is "left | right" in one cell.
@@ -94,6 +99,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 'കേരളം | തിരുവനന്തപുരം', 'തമിഴ്നാട് | ചെന്നൈ', 'കർണാടക | ബെംഗളൂരു', null, null,
                 null,
+                null, null,
                 'USS', null, null,
             ],
 
@@ -113,6 +119,7 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 null, null, null, null, null,
                 'KERALA-CAPITAL',
+                null, null,
                 'LSS', null, null,
             ],
             [
@@ -123,7 +130,33 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
                 null,
                 null, null, null, null, null,
                 'KERALA-CAPITAL',
+                null, null,
                 'LSS', null, null,
+            ],
+
+            /*
+             * A question about a passage, filed under a set.
+             *
+             * `question_group` is NOT `group`. `group` above pairs two languages
+             * of one question; this names a set that already exists on the
+             * Question groups screen, and it must be spelled the same and be in
+             * the same medium or the row is rejected.
+             *
+             * `general` is "no" because the question cannot be answered without
+             * the passage - so it is kept out of the ordinary feed, where it
+             * would appear between two unrelated maths questions.
+             */
+            [
+                'en', null, 'GK', 'mcq', 'easy',
+                'What was the kingfisher holding when it came back up?',
+                'It caught a small fish, held crossways in its beak.',
+                'A small fish', 'A twig', 'Nothing at all', 'A leaf', null, null,
+                '1',
+                null,
+                null, null, null, null, null,
+                null,
+                'The Kingfisher', 'no',
+                null, null, null,
             ],
         ];
     }

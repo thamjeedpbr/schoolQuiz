@@ -81,7 +81,12 @@
                            :value="$record->order ?? 0" />
         </div>
 
-        <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
+        <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true"
+                       help="Off hides it everywhere. On, it appears on the app's Quizzes screen." />
+
+        <x-admin.field name="is_featured" label="Feature on the home screen" type="checkbox"
+                       :value="$record->is_featured ?? false"
+                       help="Promotes it to the home screen, under “Start practising”. Everything active is on the Quizzes screen whether it is featured or not — this is for the few worth interrupting the home screen for." />
     </x-admin.form-shell>
 
     @if ($record->exists && $record->iconUrl())

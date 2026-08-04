@@ -202,6 +202,64 @@ CSV);
     });
 });
 
+describe('filing imported questions under a set', function () {
+    it('puts a row in a named set and keeps it out of the general feed', function () {
+        $group = App\Models\QuestionGroup::factory()->create([
+            'medium' => App\Enums\Medium::English,
+            'name' => 'The Kingfisher',
+        ]);
+
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct,Question Group,General
+        en,4,MATHS,mcq,What was it holding?,A fish,A twig,1,The Kingfisher,no
+        en,4,MATHS,mcq,An ordinary question?,Yes,No,1,,
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('2 created')
+            ->assertSuccessful();
+
+        $inSet = Question::query()->where('body', 'What was it holding?')->firstOrFail();
+        $ordinary = Question::query()->where('body', 'An ordinary question?')->firstOrFail();
+
+        expect($inSet->groups()->pluck('question_groups.id')->all())->toBe([$group->id])
+            ->and($inSet->is_general)->toBeFalse()
+            // A blank `general` column is the sheet everybody already has, and
+            // those questions must keep behaving like ordinary questions.
+            ->and($ordinary->is_general)->toBeTrue()
+            ->and($ordinary->groups()->count())->toBe(0);
+    });
+
+    it('rejects a set name that does not exist rather than dropping it silently', function () {
+        // A comprehension question that quietly missed its passage would be
+        // served on its own - the one thing the flag exists to prevent.
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct,Question Group
+        en,4,MATHS,mcq,Whose passage?,A,B,1,No Such Set
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('No question group called')
+            ->assertSuccessful();
+    });
+
+    it('refuses to file a row under a set in another medium', function () {
+        App\Models\QuestionGroup::factory()->create([
+            'medium' => App\Enums\Medium::Malayalam,
+            'name' => 'Malayalam Only',
+        ]);
+
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct,Question Group
+        en,4,MATHS,mcq,Wrong language?,A,B,1,Malayalam Only
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('No question group called')
+            ->assertSuccessful();
+    });
+});
+
 describe('linking the two language versions', function () {
     beforeEach(function () {
         $this->csv = function (string $contents): string {

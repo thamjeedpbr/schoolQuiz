@@ -48,14 +48,14 @@ final class QuestionGroup extends BaseModel implements HasMedia
     protected $fillable = [
         'type', 'medium', 'name', 'description', 'reference_text', 'video_url',
         'grade_id', 'subject_id', 'exam_category_id',
-        'order', 'is_active', 'starts_at', 'ends_at', 'created_by',
+        'order', 'is_active', 'is_featured', 'starts_at', 'ends_at', 'created_by',
     ];
 
     /**
      * @var array{filters?: list<string>, sorts?: list<string>, includes?: list<string>, default_sort?: string}
      */
     protected array $filterable = [
-        'filters' => ['type', 'medium', 'is_active', 'grade_id', 'subject_id', 'exam_category_id'],
+        'filters' => ['type', 'medium', 'is_active', 'is_featured', 'grade_id', 'subject_id', 'exam_category_id'],
         'sorts' => ['id', 'order', 'created_at', 'name'],
         'includes' => ['grade', 'subject', 'examCategory'],
         'default_sort' => 'order',
@@ -68,6 +68,7 @@ final class QuestionGroup extends BaseModel implements HasMedia
             'medium' => Medium::class,
             'order' => 'integer',
             'is_active' => 'boolean',
+            'is_featured' => 'boolean',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
         ];

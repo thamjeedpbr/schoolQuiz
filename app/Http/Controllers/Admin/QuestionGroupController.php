@@ -81,6 +81,7 @@ final class QuestionGroupController extends AdminController
 
             'order' => ['required', 'integer', 'min:0', 'max:999'],
             'is_active' => ['boolean'],
+            'is_featured' => ['boolean'],
 
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],

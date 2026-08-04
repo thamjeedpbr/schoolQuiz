@@ -74,6 +74,11 @@
                     <x-admin.field name="source" label="Source tag" :value="request('source')" />
                 </div>
 
+                <x-admin.field name="question_group_id" label="Question set" type="select"
+                               :options="$questionGroups" :value="request('question_group_id')"
+                               placeholder="— Not part of a set —"
+                               help="Choosing a set puts its passage in the prompt and tells the model to write questions answerable from that and nothing else. The pasted rows file themselves back under it." />
+
                 <x-admin.field name="instructions" label="Extra instructions" type="textarea" :rows="2"
                                :value="request('instructions')"
                                help="A chapter, a theme, anything to avoid — added to the prompt as written." />

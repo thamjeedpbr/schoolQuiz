@@ -273,7 +273,7 @@ describe('every screen loads', function () {
         $this->actingAs($this->admin)
             ->get(route('admin.questions.edit', $question))
             ->assertOk()
-            ->assertSee('Question sets')
+            ->assertSee('Question set')
             ->assertSee('Malayalam set')
             // A set in the other medium would never be served with this question,
             // so it is not offered at all.
@@ -302,14 +302,14 @@ describe('every screen loads', function () {
         $this->actingAs($this->admin)
             ->put(route('admin.questions.update', $question), $payload([
                 'groups_shown' => '1',
-                'groups' => [$group->id],
+                'question_group_id' => $group->id,
             ]))
             ->assertRedirect();
 
         expect($question->groups()->pluck('question_groups.id')->all())->toBe([$group->id]);
 
-        // Clearing every box sends no `groups` key at all - the marker is what
-        // makes that mean "none" rather than "not sent".
+        // "— Not in a set —" posts an empty value - the marker is what makes
+        // that mean "none" rather than "not sent".
         $this->actingAs($this->admin)
             ->put(route('admin.questions.update', $question), $payload(['groups_shown' => '1']))
             ->assertRedirect();
@@ -339,9 +339,9 @@ describe('every screen loads', function () {
         $this->actingAs($this->admin)
             ->put(route('admin.questions.update', $question), [
                 'groups_shown' => '1',
-                'groups' => [$english->id],
+                'question_group_id' => $english->id,
             ])
-            ->assertSessionHasErrors('groups.0');
+            ->assertSessionHasErrors('question_group_id');
 
         expect($question->groups()->count())->toBe(0);
     });

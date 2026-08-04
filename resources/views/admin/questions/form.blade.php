@@ -61,43 +61,40 @@
                 // defaults to Malayalam.
                 $questionMedium = old('medium', $question->medium?->value ?? 'ml');
                 $availableGroups = $groupsByMedium[$questionMedium] ?? [];
-                $selectedGroups = old('groups', $question->exists ? $question->groups->pluck('id')->all() : []);
+                $currentGroups = $question->exists ? $question->groups->pluck('id')->all() : [];
+                $selectedGroup = old('question_group_id', $currentGroups[0] ?? null);
             @endphp
 
             <div>
-                <span class="block text-sm font-medium text-slate-700">Question sets</span>
-                <p class="text-xs text-slate-500">
-                    Sets in {{ \App\Enums\Medium::from($questionMedium)->label() }}, this question's medium.
-                    Change the medium and save to see the others.
+                {{-- A marker, because a select with "— None —" chosen posts an
+                     empty string that is indistinguishable from a field the form
+                     never offered. Without it, clearing the set would be ignored. --}}
+                <input type="hidden" name="groups_shown" value="1">
+
+                <x-admin.field name="question_group_id" label="Question set" type="select"
+                               :options="$availableGroups" :value="$selectedGroup"
+                               placeholder="— Not in a set —" />
+
+                <p class="mt-1 text-xs text-slate-500">
+                    Sets in {{ \App\Enums\Medium::from($questionMedium)->label() }}, this question's
+                    medium — change the medium and save to see the others.
                     <a href="{{ route('admin.question-groups.index') }}" class="underline">Manage sets</a>.
+                    @if ($availableGroups === [])
+                        <span class="block">There are no sets in this medium yet.</span>
+                    @endif
                 </p>
 
-                @if ($availableGroups === [])
-                    <p class="mt-2 text-sm text-slate-500">
-                        No sets in this medium yet.
+                @if (count($currentGroups) > 1)
+                    {{-- Only reachable from the group screen, which can attach the
+                         same question to several sets. Saying so beats a dropdown
+                         that silently drops the rest. --}}
+                    <p class="mt-1 text-xs text-amber-700">
+                        This question is currently in {{ count($currentGroups) }} sets. Saving
+                        this form will leave it in only the one chosen above.
                     </p>
-                @else
-                    {{-- A marker rather than an empty `groups` value: `name="groups"`
-                         beside `name="groups[]"` collide in PHP's form parser. This
-                         says "the form offered sets", so clearing every box removes
-                         the question from all of them instead of reading as
-                         "field not sent". --}}
-                    <input type="hidden" name="groups_shown" value="1">
-
-                    <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                        @foreach ($availableGroups as $id => $label)
-                            <label class="flex items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
-                                <input type="checkbox" name="groups[]" value="{{ $id }}"
-                                       @checked(in_array($id, (array) $selectedGroups))
-                                       class="rounded border-slate-300 text-slate-800 focus:ring-slate-400">
-                                <span class="min-w-0 truncate">{{ $label }}</span>
-                            </label>
-                        @endforeach
-                    </div>
                 @endif
 
-                @error('groups')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                @error('groups.*')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                @error('question_group_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
             </div>
         </div>
 

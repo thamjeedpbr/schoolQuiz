@@ -149,16 +149,16 @@ class StoreQuestionRequest extends BaseFormRequest
             'is_general' => ['nullable', 'boolean'],
 
             /*
-             * The sets this question belongs to.
+             * The set this question belongs to.
              *
-             * Constrained to groups of the SAME medium, because a group and its
+             * Constrained to a group of the SAME medium, because a group and its
              * questions are written in one language and the server will not serve
              * a mismatch. Rejecting it here means an editor finds out while the
              * form is in front of them, rather than by wondering later why a
              * question they added never appears.
              */
-            'groups' => ['nullable', 'array'],
-            'groups.*' => [
+            'question_group_id' => [
+                'nullable',
                 'integer',
                 Rule::exists('question_groups', 'id')->where('medium', $this->questionMedium()),
             ],
@@ -231,7 +231,7 @@ class StoreQuestionRequest extends BaseFormRequest
         return [
             'options.min' => 'A question needs at least :min options.',
             'options.max' => 'A question can have at most :max options.',
-            'groups.*.exists' => 'A question can only go in a set of the same medium.',
+            'question_group_id.exists' => 'A question can only go in a set of the same medium.',
         ];
     }
 

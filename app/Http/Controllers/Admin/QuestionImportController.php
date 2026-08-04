@@ -11,6 +11,7 @@ use App\Exports\QuestionTemplateExport;
 use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Question;
+use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
 use App\Services\Import\ImportPromptBuilder;
@@ -102,6 +103,7 @@ final class QuestionImportController extends AdminController
             'subject_id' => ['nullable', 'integer', 'exists:subjects,id'],
             'topic_id' => ['nullable', 'integer', 'exists:topics,id'],
             'exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],
+            'question_group_id' => ['nullable', 'integer', 'exists:question_groups,id'],
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(now()->year + 1)],
             'source' => ['nullable', 'string', 'max:150'],
             'instructions' => ['nullable', 'string', 'max:2000'],
@@ -129,6 +131,11 @@ final class QuestionImportController extends AdminController
             year: isset($validated['year']) ? (int) $validated['year'] : null,
             source: $validated['source'] ?? null,
             instructions: $validated['instructions'] ?? null,
+            // Picking a set puts its passage in the prompt and pins the two
+            // columns that file the answers back under it.
+            questionGroup: isset($validated['question_group_id'])
+                ? QuestionGroup::query()->find($validated['question_group_id'])
+                : null,
         );
 
         return $this->view('questions.import-prompt', [
@@ -142,6 +149,10 @@ final class QuestionImportController extends AdminController
                 ->mapWithKeys(fn (Topic $t): array => [$t->id => $t->translate('name')])->all(),
             'examCategories' => ExamCategory::query()->active()->ordered()->get()
                 ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->code])->all(),
+            'questionGroups' => QuestionGroup::query()->ordered()->get()
+                ->mapWithKeys(fn (QuestionGroup $g): array => [
+                    $g->id => "{$g->name} · {$g->medium->label()}",
+                ])->all(),
             // Image identification is left out for the same reason as the API
             // generator: nothing can produce the picture.
             'types' => collect(QuestionType::options())->except(QuestionType::ImageIdentify->value)->all(),
