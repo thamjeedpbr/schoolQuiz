@@ -18,7 +18,7 @@ use Illuminate\Database\Seeder;
  */
 final class ExamCategorySeeder extends Seeder
 {
-    /** code => [name, short, description, order, class numbers] */
+    /** code => [name, short, description, order, class numbers, published] */
     private const CATEGORIES = [
         'LSS' => [
             ['ml' => 'എൽ.എസ്.എസ്', 'en' => 'LSS'],
@@ -29,6 +29,7 @@ final class ExamCategorySeeder extends Seeder
             ],
             1,
             [1, 2, 3, 4],
+            true,
         ],
         'USS' => [
             ['ml' => 'യു.എസ്.എസ്', 'en' => 'USS'],
@@ -39,6 +40,7 @@ final class ExamCategorySeeder extends Seeder
             ],
             2,
             [5, 6, 7],
+            false,
         ],
         'NMMS' => [
             ['ml' => 'എൻ.എം.എം.എസ്', 'en' => 'NMMS'],
@@ -49,6 +51,7 @@ final class ExamCategorySeeder extends Seeder
             ],
             3,
             [8, 9, 10],
+            false,
         ],
     ];
 
@@ -56,7 +59,7 @@ final class ExamCategorySeeder extends Seeder
     {
         $gradeIds = Grade::query()->pluck('id', 'number');
 
-        foreach (self::CATEGORIES as $code => [$name, $short, $description, $order, $gradeNumbers]) {
+        foreach (self::CATEGORIES as $code => [$name, $short, $description, $order, $gradeNumbers, $published]) {
             $category = ExamCategory::query()->updateOrCreate(
                 ['code' => $code],
                 [
@@ -65,6 +68,7 @@ final class ExamCategorySeeder extends Seeder
                     'description' => $description,
                     'order' => $order,
                     'is_active' => true,
+                    'is_published' => $published,
                 ],
             );
 

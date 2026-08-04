@@ -20,6 +20,9 @@ final class ExamCategoryResource extends BaseApiResource
             'icon' => $this->resource->icon,
             'order' => $this->resource->order,
             'is_active' => $this->resource->is_active,
+            // Registration-form availability. Separate from is_active: a category
+            // can be built up with content before it is opened to sign-ups.
+            'is_published' => $this->resource->is_published,
             // The classes that define this category - the whole rule, as data.
             'grades' => GradeResource::collection($this->whenLoaded('grades')),
         ];

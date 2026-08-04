@@ -209,6 +209,25 @@ describe('every screen loads', function () {
 
         expect($category->refresh()->grades->pluck('id')->all())->toBe([$grade->id]);
     });
+
+    it('opens and closes a category to sign-ups without touching whether it is active', function () {
+        $category = ExamCategory::query()->where('code', 'USS')->firstOrFail();
+
+        expect($category->is_published)->toBeFalse();
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.exam-categories.update', $category), [
+                'code' => $category->code,
+                'name' => ['ml' => 'യു.എസ്.എസ്', 'en' => 'USS'],
+                'order' => $category->order,
+                'is_active' => true,
+                'is_published' => true,
+            ])
+            ->assertRedirect(route('admin.exam-categories.index'));
+
+        expect($category->refresh()->is_published)->toBeTrue()
+            ->and($category->is_active)->toBeTrue();
+    });
 });
 
 describe('question management', function () {

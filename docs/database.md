@@ -194,7 +194,13 @@ sub-topic) · `name` **json¹** · `order` · `is_active`. Index `(subject_id, g
 | `description` | **json¹** | nullable |
 | `icon` | varchar(255) | nullable |
 | `order` | unsigned smallint | **priority** — lowest wins when a class belongs to several categories |
-| `is_active` | boolean | |
+| `is_active` | boolean | usable at all: tagging, derivation, rankings |
+| `is_published` | boolean | offered on the registration form; unpublished renders as a "Coming soon" card |
+
+`is_published` is deliberately separate from `is_active`. An unpublished category is
+still a real category — questions can be tagged against it, and a student whose class
+falls in it still derives it — it simply is not offered as a choice at sign-up. That is
+how USS and NMMS content is built up while only LSS is open to new families.
 
 ### `exam_category_grade` — what defines a category
 `exam_category_id` FK · `grade_id` FK. Unique `(exam_category_id, grade_id)`,

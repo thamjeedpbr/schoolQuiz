@@ -27,5 +27,6 @@
             'Classes' => fn ($r) => $r->grades->sortBy('number')->pluck('number')->implode(', ') ?: '— none —',
             'Order' => fn ($r) => $r->order,
             'Active' => fn ($r) => $r->is_active ? 'Yes' : 'No',
+            'Published' => fn ($r) => $r->is_published ? 'Yes' : 'No',
         ]" />
 @endsection

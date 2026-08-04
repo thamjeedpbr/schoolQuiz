@@ -26,7 +26,7 @@ final class ExamCategory extends BaseModel
     use HasOrdering;
 
     protected $fillable = [
-        'code', 'name', 'short_name', 'description', 'icon', 'order', 'is_active',
+        'code', 'name', 'short_name', 'description', 'icon', 'order', 'is_active', 'is_published',
     ];
 
     /** @var list<string> */
@@ -37,6 +37,7 @@ final class ExamCategory extends BaseModel
         return [
             'order' => 'integer',
             'is_active' => 'boolean',
+            'is_published' => 'boolean',
         ];
     }
 

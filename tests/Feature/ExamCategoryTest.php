@@ -106,6 +106,22 @@ it('lists categories with the classes that define them', function () {
     expect(collect($english->json('data'))->firstWhere('code', 'LSS')['name'])->toBe('LSS');
 });
 
+it('lists both published and unpublished categories, but marks which is which', function () {
+    // Unpublished is not the same as inactive: USS still has content and still
+    // derives for a class-5 student, it just is not offered on the sign-up form.
+    $response = $this->getJson('/api/v1/catalog/exam-categories');
+
+    $response->assertOk();
+    $byCode = collect($response->json('data'))->keyBy('code');
+
+    expect($byCode['LSS']['is_published'])->toBeTrue()
+        ->and($byCode['USS']['is_published'])->toBeFalse()
+        ->and($byCode['NMMS']['is_published'])->toBeFalse();
+
+    $user = makeStudent(5);
+    expect($user->examCategory->code)->toBe('USS');
+});
+
 it('labels the interface by the device language, not the child medium', function () {
     $user = makeStudent(4, ['medium_preference' => 'ml']);
 

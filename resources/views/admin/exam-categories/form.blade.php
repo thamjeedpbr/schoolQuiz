@@ -40,6 +40,10 @@
         <x-admin.field name="order" label="Priority order" type="number" :value="$record->order"
                        help="Lowest wins when a class belongs to more than one category." />
 
-        <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
+        <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true"
+                       help="Whether the category can be used at all - questions can still be tagged and it can still be derived for a student while this is off." />
+
+        <x-admin.field name="is_published" label="Published" type="checkbox" :value="$record->is_published ?? false"
+                       help="Shown as available on the registration form. Unpublished categories still show as a card, marked 'Coming soon', and cannot be selected." />
     </x-admin.form-shell>
 @endsection
