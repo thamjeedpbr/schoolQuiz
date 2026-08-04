@@ -52,7 +52,53 @@
 
             <x-admin.field name="is_general" label="Also serve in the general feed" type="checkbox"
                            :value="$question->exists ? $question->is_general : true"
-                           help="Leave ticked for an ordinary question. Untick only when it makes no sense on its own — “what did the passage say?” needs its group, so it is kept out of the feed entirely." />
+                           help="Leave ticked for an ordinary question. Untick only when it makes no sense on its own — “what did the passage say?” needs its set, so it is kept out of the feed entirely." />
+
+            @php
+                // Only sets in this question's own medium: a set and its questions
+                // are written in one language, and the server will not serve a
+                // mismatch. On a new question the medium field decides, and it
+                // defaults to Malayalam.
+                $questionMedium = old('medium', $question->medium?->value ?? 'ml');
+                $availableGroups = $groupsByMedium[$questionMedium] ?? [];
+                $selectedGroups = old('groups', $question->exists ? $question->groups->pluck('id')->all() : []);
+            @endphp
+
+            <div>
+                <span class="block text-sm font-medium text-slate-700">Question sets</span>
+                <p class="text-xs text-slate-500">
+                    Sets in {{ \App\Enums\Medium::from($questionMedium)->label() }}, this question's medium.
+                    Change the medium and save to see the others.
+                    <a href="{{ route('admin.question-groups.index') }}" class="underline">Manage sets</a>.
+                </p>
+
+                @if ($availableGroups === [])
+                    <p class="mt-2 text-sm text-slate-500">
+                        No sets in this medium yet.
+                    </p>
+                @else
+                    {{-- A marker rather than an empty `groups` value: `name="groups"`
+                         beside `name="groups[]"` collide in PHP's form parser. This
+                         says "the form offered sets", so clearing every box removes
+                         the question from all of them instead of reading as
+                         "field not sent". --}}
+                    <input type="hidden" name="groups_shown" value="1">
+
+                    <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                        @foreach ($availableGroups as $id => $label)
+                            <label class="flex items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
+                                <input type="checkbox" name="groups[]" value="{{ $id }}"
+                                       @checked(in_array($id, (array) $selectedGroups))
+                                       class="rounded border-slate-300 text-slate-800 focus:ring-slate-400">
+                                <span class="min-w-0 truncate">{{ $label }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
+
+                @error('groups')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                @error('groups.*')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+            </div>
         </div>
 
         {{-- The question itself --}}

@@ -264,6 +264,88 @@ describe('every screen loads', function () {
         expect($group->questions()->count())->toBe(2);
     });
 
+    it('offers only the sets matching the question\'s medium on its form', function () {
+        \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam, 'name' => 'Malayalam set']);
+        \App\Models\QuestionGroup::factory()->create(['medium' => Medium::English, 'name' => 'English set']);
+
+        $question = Question::factory()->medium(Medium::Malayalam)->create();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.questions.edit', $question))
+            ->assertOk()
+            ->assertSee('Question sets')
+            ->assertSee('Malayalam set')
+            // A set in the other medium would never be served with this question,
+            // so it is not offered at all.
+            ->assertDontSee('English set');
+    });
+
+    it('puts a question in a set from the question form, and takes it out again', function () {
+        $group = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
+        $question = Question::factory()->medium(Medium::Malayalam)->create();
+
+        $payload = fn (array $extra = []): array => [
+            'medium' => 'ml',
+            'grade_id' => Grade::query()->where('number', 4)->value('id'),
+            'subject_id' => Subject::query()->where('code', 'MATHS')->value('id'),
+            'type' => 'mcq',
+            'difficulty' => 'easy',
+            'body' => 'Which set does this belong to?',
+            'status' => 'draft',
+            'options' => [
+                ['body' => 'One', 'is_correct' => true],
+                ['body' => 'Two', 'is_correct' => false],
+            ],
+            ...$extra,
+        ];
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.questions.update', $question), $payload([
+                'groups_shown' => '1',
+                'groups' => [$group->id],
+            ]))
+            ->assertRedirect();
+
+        expect($question->groups()->pluck('question_groups.id')->all())->toBe([$group->id]);
+
+        // Clearing every box sends no `groups` key at all - the marker is what
+        // makes that mean "none" rather than "not sent".
+        $this->actingAs($this->admin)
+            ->put(route('admin.questions.update', $question), $payload(['groups_shown' => '1']))
+            ->assertRedirect();
+
+        expect($question->groups()->count())->toBe(0);
+    });
+
+    it('leaves the sets alone when the form did not offer them', function () {
+        $group = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
+        $question = Question::factory()->medium(Medium::Malayalam)->create();
+        $question->groups()->attach($group->id, ['order' => 0]);
+
+        // No marker: a partial update must not silently empty the list.
+        $this->actingAs($this->admin)
+            ->put(route('admin.questions.update', $question), ['body' => 'Just a wording fix?'])
+            ->assertRedirect();
+
+        expect($question->groups()->count())->toBe(1);
+    });
+
+    it('refuses to put a question in a set of another medium', function () {
+        // The server will not serve that pairing, so the form says so now rather
+        // than letting an editor wonder later why it never appears.
+        $english = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::English]);
+        $question = Question::factory()->medium(Medium::Malayalam)->create();
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.questions.update', $question), [
+                'groups_shown' => '1',
+                'groups' => [$english->id],
+            ])
+            ->assertSessionHasErrors('groups.0');
+
+        expect($question->groups()->count())->toBe(0);
+    });
+
     it('renders the group edit screen with results and attached rows', function () {
         // The router sweep only opens this screen with no filter, so the two
         // branches that actually render rows - the attached list and the search

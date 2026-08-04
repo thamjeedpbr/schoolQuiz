@@ -14,6 +14,7 @@ use App\Http\Requests\Admin\UpdateQuestionRequest;
 use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Question;
+use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
 use Illuminate\Contracts\View\View;
@@ -30,6 +31,9 @@ use Illuminate\Http\Request;
 final class QuestionController extends AdminController
 {
     private const RELATIONS = ['grade', 'subject', 'topic', 'examCategory', 'options'];
+
+    /** The same relations plus the sets, for the form only - the listing has no column for them. */
+    private const FORM_RELATIONS = [...self::RELATIONS, 'groups'];
 
     public function index(Request $request): View
     {
@@ -70,6 +74,7 @@ final class QuestionController extends AdminController
     {
         $question = $save->create($request->validated(), $request->user()->id);
         $this->storeImage($request, $question);
+        $this->syncGroups($request, $question);
 
         return $this->done('admin.questions.edit', 'Question created. Publish it when it is ready.', [$question]);
     }
@@ -77,7 +82,7 @@ final class QuestionController extends AdminController
     public function edit(Question $question): View
     {
         return $this->view('questions.form', [
-            'question' => $question->load(self::RELATIONS),
+            'question' => $question->load(self::FORM_RELATIONS),
             'twins' => $question->translation_group_id === null
                 ? collect()
                 : $question->translations()->get(),
@@ -89,8 +94,33 @@ final class QuestionController extends AdminController
     {
         $save->update($question, $request->validated());
         $this->storeImage($request, $question);
+        $this->syncGroups($request, $question);
 
         return $this->done('admin.questions.edit', 'Question updated.', [$question]);
+    }
+
+    /**
+     * Puts the question in the ticked sets, and takes it out of the rest.
+     *
+     * `sync` rather than `syncWithoutDetaching`, unlike the group screen: this
+     * form shows EVERY set the question could be in, so an unticked box is a
+     * deliberate "not this one" rather than a set the current filter happened to
+     * hide.
+     *
+     * Keyed off the form's own marker, not off `groups` being present: with every
+     * box cleared a checkbox group sends nothing at all, and treating that as
+     * "field not sent" would make removing the last set impossible.
+     */
+    private function syncGroups(StoreQuestionRequest $request, Question $question): void
+    {
+        if (! $request->boolean('groups_shown')) {
+            return;
+        }
+
+        /** @var list<int> $groups */
+        $groups = $request->validated('groups') ?? [];
+
+        $question->groups()->sync($groups);
     }
 
     /** Removes the picture without touching anything else about the question. */
@@ -187,6 +217,16 @@ final class QuestionController extends AdminController
                 ->mapWithKeys(fn (Topic $t): array => [$t->id => $t->translate('name')])->all(),
             'examCategories' => ExamCategory::query()->active()->ordered()->get()
                 ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->code])->all(),
+            // Every set, grouped by medium so the form can offer only the ones
+            // that match the question - a set and its questions share a language.
+            'groupsByMedium' => QuestionGroup::query()
+                ->ordered()
+                ->get()
+                ->groupBy(fn (QuestionGroup $g): string => $g->medium->value)
+                ->map(fn ($groups) => $groups->mapWithKeys(
+                    fn (QuestionGroup $g): array => [$g->id => "{$g->name} · {$g->type->label()}"],
+                )->all())
+                ->all(),
             'mediums' => Medium::options(),
             'types' => QuestionType::options(),
             'difficulties' => Difficulty::options(),

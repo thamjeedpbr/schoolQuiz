@@ -9,6 +9,7 @@ use App\Enums\Difficulty;
 use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Http\Requests\BaseFormRequest;
+use App\Models\Question;
 use App\Rules\ValidQuestionPayload;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -146,6 +147,21 @@ class StoreQuestionRequest extends BaseFormRequest
             // migration: false marks a question that only makes sense inside its
             // group, and those are absent from the feed entirely.
             'is_general' => ['nullable', 'boolean'],
+
+            /*
+             * The sets this question belongs to.
+             *
+             * Constrained to groups of the SAME medium, because a group and its
+             * questions are written in one language and the server will not serve
+             * a mismatch. Rejecting it here means an editor finds out while the
+             * form is in front of them, rather than by wondering later why a
+             * question they added never appears.
+             */
+            'groups' => ['nullable', 'array'],
+            'groups.*' => [
+                'integer',
+                Rule::exists('question_groups', 'id')->where('medium', $this->questionMedium()),
+            ],
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(date('Y') + 1)],
             'source' => ['nullable', 'string', 'max:150'],
             'tags' => ['nullable', 'array'],
@@ -178,12 +194,19 @@ class StoreQuestionRequest extends BaseFormRequest
                 return;
             }
 
-            /** @var array<int, array<string, mixed>> $options */
-            $options = $this->input('options', []);
+            /*
+             * `input('options', [])` hands back the default only when the key is
+             * MISSING - a key present and null returns null, which an update
+             * carrying no options does. array_filter on that is a 500, so the
+             * shape is checked rather than assumed.
+             */
+            $options = $this->input('options');
 
-            if ($options === []) {
-                return;   // already reported by the required rule
+            if (! is_array($options) || $options === []) {
+                return;   // absent, or already reported by the required rule
             }
+
+            /** @var array<int, array<string, mixed>> $options */
 
             $correct = array_filter($options, static fn (array $o): bool => (bool) ($o['is_correct'] ?? false));
 
@@ -208,11 +231,31 @@ class StoreQuestionRequest extends BaseFormRequest
         return [
             'options.min' => 'A question needs at least :min options.',
             'options.max' => 'A question can have at most :max options.',
+            'groups.*.exists' => 'A question can only go in a set of the same medium.',
         ];
     }
 
     protected function questionType(): ?QuestionType
     {
         return QuestionType::tryFrom((string) $this->input('type'));
+    }
+
+    /**
+     * The medium this question will end up in.
+     *
+     * On update the field may not have been sent at all, in which case the row's
+     * existing medium is the one the group has to match.
+     */
+    protected function questionMedium(): ?string
+    {
+        $submitted = $this->input('medium');
+
+        if (is_string($submitted) && $submitted !== '') {
+            return $submitted;
+        }
+
+        $question = $this->route('question');
+
+        return $question instanceof Question ? $question->medium->value : null;
     }
 }
