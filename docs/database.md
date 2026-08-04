@@ -299,7 +299,8 @@ through `RecordAnswer` into the same tables as any other answer.
 | `grade_id` | FK | nullable — **null = any class**, same as the bank |
 | `subject_id`, `exam_category_id` | FK | nullable |
 | `order` | unsigned smallint | display order |
-| `is_active` | boolean | |
+| `is_active` | boolean | may a child open it at all |
+| `is_featured` | boolean | default false — promoted to the **home screen** |
 | `starts_at`, `ends_at` | timestamp | nullable — a null bound is an open one |
 | `created_by` | FK → `users` | nullable |
 
@@ -310,6 +311,10 @@ column — the app draws it on its own background, so it needs an alpha channel.
 **Live** = active **and** in window **and** the student's medium **and** at or below
 their class. `scopeLive()` covers the first two; `QuestionGroupController` applies the
 same gate when opening one by id, so guessing an id gets nothing.
+
+`is_featured` is a display choice, not a permission: the home screen asks
+`GET question-groups?featured=1` because it can only afford a couple of rows, and the
+app's Quizzes screen asks for everything. An unfeatured set is fully playable.
 
 ### `question_group_question` — what is in a group
 `question_group_id` FK · `question_id` FK · `order`. Unique `(question_group_id,

@@ -92,6 +92,11 @@ It is not the entity ruled out above, and the difference is the whole point:
   content, not chrome.
 - Live means active **and** inside `starts_at`/`ends_at` **and** the student's medium
   **and** at or below their class — the same gate on the listing and on opening one by id.
+- **`is_featured`** promotes a set to the home screen; everything live is on the app's
+  Quizzes screen either way. It is a display choice, never a permission.
+- The Excel importer's **`group` column is translation pairing** — filing a question
+  under a set is **`question_group`** (matched on name, same medium), with `general`
+  for the `is_general` flag. Do not conflate the two.
 
 The feed is still the product. A group sits beside it, never in front of it.
 
