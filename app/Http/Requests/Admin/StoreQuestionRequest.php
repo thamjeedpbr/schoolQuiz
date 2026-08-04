@@ -142,6 +142,10 @@ class StoreQuestionRequest extends BaseFormRequest
             'points' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'status' => ['nullable', Rule::enum(ContentStatus::class)],
             'is_premium' => ['nullable', 'boolean'],
+            // Whether this stands on its own in the feed. See the column's
+            // migration: false marks a question that only makes sense inside its
+            // group, and those are absent from the feed entirely.
+            'is_general' => ['nullable', 'boolean'],
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(date('Y') + 1)],
             'source' => ['nullable', 'string', 'max:150'],
             'tags' => ['nullable', 'array'],

@@ -49,6 +49,10 @@
                                :options="$statuses" :value="$question->status?->value"
                                help="Only Active is served to students." />
             </div>
+
+            <x-admin.field name="is_general" label="Also serve in the general feed" type="checkbox"
+                           :value="$question->exists ? $question->is_general : true"
+                           help="Leave ticked for an ordinary question. Untick only when it makes no sense on its own — “what did the passage say?” needs its group, so it is kept out of the feed entirely." />
         </div>
 
         {{-- The question itself --}}

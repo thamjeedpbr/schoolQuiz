@@ -24,6 +24,7 @@ use Database\Seeders\TaxonomySeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
@@ -96,6 +97,7 @@ describe('every screen loads', function () {
         'admin.subjects.index',
         'admin.topics.index',
         'admin.exam-categories.index',
+        'admin.question-groups.index',
         'admin.schools.index',
         'admin.states.index',
         'admin.districts.index',
@@ -118,6 +120,7 @@ describe('every screen loads', function () {
         'admin.subjects.create',
         'admin.topics.create',
         'admin.exam-categories.create',
+        'admin.question-groups.create',
         'admin.schools.create',
         'admin.states.create',
         'admin.districts.create',
@@ -141,6 +144,7 @@ describe('every screen loads', function () {
         Question::factory()->create();
         \App\Models\AiModel::factory()->create();
         \App\Models\Banner::factory()->create();
+        \App\Models\QuestionGroup::factory()->create();
         Topic::query()->create([
             'subject_id' => Subject::query()->value('id'),
             'grade_id' => Grade::query()->value('id'),
@@ -208,6 +212,106 @@ describe('every screen loads', function () {
             ->assertRedirect(route('admin.exam-categories.index'));
 
         expect($category->refresh()->grades->pluck('id')->all())->toBe([$grade->id]);
+    });
+
+    it('builds a question group: create, attach, reorder, detach', function () {
+        $questions = Question::factory()->count(3)->medium(Medium::Malayalam)->create();
+
+        // Creating lands on the edit screen, because a group with no questions
+        // in it is not finished.
+        $this->actingAs($this->admin)
+            ->post(route('admin.question-groups.store'), [
+                'type' => 'read_and_answer',
+                'medium' => 'ml',
+                'name' => 'The Kingfisher',
+                'reference_text' => 'The kingfisher waited on the low branch.',
+                'order' => 0,
+                'is_active' => true,
+            ])
+            ->assertRedirect();
+
+        $group = \App\Models\QuestionGroup::query()->firstOrFail();
+
+        expect($group->name)->toBe('The Kingfisher')
+            ->and($group->created_by)->toBe($this->admin->id);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.question-groups.questions.attach', $group), [
+                'questions' => $questions->pluck('id')->all(),
+            ])
+            ->assertRedirect();
+
+        expect($group->questions()->count())->toBe(3);
+
+        // Reordering moves the last question to the front.
+        $last = $questions->last();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.question-groups.questions.reorder', $group), [
+                'order' => [$last->id => 0] + $questions->take(2)
+                    ->mapWithKeys(fn ($q, $i) => [$q->id => $i + 1])->all(),
+            ])
+            ->assertRedirect();
+
+        expect($group->questions()->first()->id)->toBe($last->id);
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.question-groups.questions.detach', $group), [
+                'question_id' => $last->id,
+            ])
+            ->assertRedirect();
+
+        expect($group->questions()->count())->toBe(2);
+    });
+
+    it('renders the group edit screen with results and attached rows', function () {
+        // The router sweep only opens this screen with no filter, so the two
+        // branches that actually render rows - the attached list and the search
+        // results - are only exercised here.
+        $group = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
+        $attached = Question::factory()->medium(Medium::Malayalam)->create();
+        $group->questions()->attach($attached->id, ['order' => 0]);
+
+        Question::factory()->medium(Medium::Malayalam)->create(['body' => 'A findable question?']);
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('admin.question-groups.edit', $group).'?search=findable');
+
+        $response->assertOk()
+            ->assertSee('A findable question?')
+            ->assertSee(Str::limit($attached->body, 140));
+    });
+
+    it('clears the content field the chosen type does not use', function () {
+        $group = \App\Models\QuestionGroup::factory()->readAndAnswer()->create();
+
+        expect($group->reference_text)->not->toBeNull();
+
+        // Switching to a plain quiz must not leave a passage behind that nothing
+        // renders and nobody can see to delete.
+        $this->actingAs($this->admin)
+            ->put(route('admin.question-groups.update', $group), [
+                'type' => 'quiz',
+                'medium' => $group->medium->value,
+                'name' => $group->name,
+                'reference_text' => $group->reference_text,
+                'order' => 0,
+                'is_active' => true,
+            ])
+            ->assertRedirect(route('admin.question-groups.index'));
+
+        expect($group->refresh()->reference_text)->toBeNull();
+    });
+
+    it('requires the passage or the video the chosen type depends on', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.question-groups.store'), [
+                'type' => 'watch_and_answer',
+                'medium' => 'ml',
+                'name' => 'No link',
+                'order' => 0,
+            ])
+            ->assertSessionHasErrors('video_url');
     });
 
     it('opens and closes a category to sign-ups without touching whether it is active', function () {

@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use App\Models\QuestionGroup;
+use Illuminate\Http\Request;
+
+/**
+ * A group as it appears in the list on the home screen - the tile, not the content.
+ *
+ * Deliberately carries no `reference_text` and no questions: the listing is drawn
+ * before a child has chosen anything, and shipping every passage in the app would
+ * make the home screen pay for content nobody has opened.
+ *
+ * No colour and no layout, in line with the house rule - the app draws the tile
+ * in its own palette, and an icon is the only artwork a group can contribute.
+ */
+final class QuestionGroupResource extends BaseApiResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->resource->id,
+            'type' => $this->resource->type->value,
+            'medium' => $this->resource->medium->value,
+            'name' => $this->resource->name,
+            'description' => $this->resource->description,
+            'icon_url' => $this->media(QuestionGroup::ICON),
+            'grade_id' => $this->resource->grade_id,
+            'subject_id' => $this->resource->subject_id,
+            // How many questions it holds, so a tile can say "8 questions" without
+            // the app fetching the group to count them.
+            'question_count' => $this->resource->questions_count ?? $this->resource->questions()->count(),
+        ];
+    }
+}

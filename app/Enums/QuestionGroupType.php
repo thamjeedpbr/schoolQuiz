@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+use App\Enums\Concerns\HasEnumHelpers;
+
+/**
+ * What a student does before answering a group's questions.
+ *
+ * The type decides which content field the group carries and what the app draws
+ * above the questions - a passage, a video, or nothing at all.
+ */
+enum QuestionGroupType: string
+{
+    use HasEnumHelpers;
+
+    /** Straight to the questions. No reference material. */
+    case Quiz = 'quiz';
+
+    /** A passage in `reference_text`, read first. */
+    case ReadAndAnswer = 'read_and_answer';
+
+    /** A video at `video_url`, watched first. */
+    case WatchAndAnswer = 'watch_and_answer';
+
+    /** Whether this type expects a passage in `reference_text`. */
+    public function needsReferenceText(): bool
+    {
+        return $this === self::ReadAndAnswer;
+    }
+
+    /** Whether this type expects a `video_url`. */
+    public function needsVideo(): bool
+    {
+        return $this === self::WatchAndAnswer;
+    }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Quiz => 'Quiz',
+            self::ReadAndAnswer => 'Read and answer',
+            self::WatchAndAnswer => 'Watch and answer',
+        };
+    }
+}

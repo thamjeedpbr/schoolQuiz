@@ -229,6 +229,10 @@ final class ServeQuestions
             // Premium questions are simply absent from the pool for a family
             // whose plan does not include them - never served and then blocked.
             ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
+            // Questions written for a group and nothing else. "What was the boy
+            // carrying?" is unanswerable served cold between two maths questions,
+            // so it is absent from the feed rather than merely unlikely.
+            ->where('is_general', true)
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
             // Never re-serve anything already retired for this student, including
@@ -260,6 +264,12 @@ final class ServeQuestions
             ->servable()
             ->where('medium', $student->medium_preference)
             ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
+            // Repeated from pool() rather than shared, because this query is
+            // deliberately not pool(): it wants the retired questions pool()
+            // excludes. Missing it here would leak group-only questions back into
+            // the feed the moment the bank ran dry - the one path where a
+            // question a student HAS answered comes round again.
+            ->where('is_general', true)
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
             ->whereHas('studentStates', fn (Builder $q) => $q

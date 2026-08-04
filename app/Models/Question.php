@@ -11,6 +11,7 @@ use App\Enums\QuestionType;
 use App\Models\Concerns\HasContentStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
@@ -47,7 +48,7 @@ final class Question extends BaseModel implements HasMedia
         'medium', 'translation_group_id',
         'grade_id', 'subject_id', 'topic_id', 'exam_category_id',
         'type', 'difficulty', 'body', 'payload', 'explanation',
-        'points', 'status', 'is_premium', 'year', 'source', 'tags',
+        'points', 'status', 'is_premium', 'is_general', 'year', 'source', 'tags',
         'created_by', 'approved_by', 'approved_at',
     ];
 
@@ -60,6 +61,7 @@ final class Question extends BaseModel implements HasMedia
         'filters' => [
             'scope:search', 'medium', 'status', 'type', 'difficulty',
             'grade_id', 'subject_id', 'topic_id', 'exam_category_id', 'year',
+            'is_general',
         ],
         'sorts' => ['id', 'created_at', 'difficulty', 'year', 'served_count', 'wrong_count'],
         'includes' => ['grade', 'subject', 'topic', 'examCategory', 'options'],
@@ -77,6 +79,7 @@ final class Question extends BaseModel implements HasMedia
             'payload' => 'array',
             'tags' => 'array',
             'is_premium' => 'boolean',
+            'is_general' => 'boolean',
             'points' => 'integer',
             'year' => 'integer',
             'approved_at' => 'datetime',
@@ -157,6 +160,22 @@ final class Question extends BaseModel implements HasMedia
     public function examCategory(): BelongsTo
     {
         return $this->belongsTo(ExamCategory::class);
+    }
+
+    /**
+     * The curated groups this question appears in, if any.
+     *
+     * Membership says nothing about whether the question also stands on its own
+     * in the feed - that is `is_general`, and it is set deliberately rather than
+     * inferred from being in a group.
+     *
+     * @return BelongsToMany<QuestionGroup, $this>
+     */
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(QuestionGroup::class, 'question_group_question')
+            ->withPivot('order')
+            ->withTimestamps();
     }
 
     /** @return BelongsTo<User, $this> */

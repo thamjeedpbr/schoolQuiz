@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PlanPriceController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\QuestionGroupController;
 use App\Http\Controllers\Admin\QuestionImportController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RewardController;
@@ -99,6 +100,21 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::resource('ai-models', AiModelController::class)->except('show');
             Route::post('ai-models/{ai_model}/test', [AiModelController::class, 'test'])->name('ai-models.test');
         });
+
+        /*
+         * Curated sets of questions. The extra routes are the attach/reorder side
+         * of the edit screen - a group draws from the whole bank, so choosing its
+         * questions is a search, not a field on the form.
+         */
+        Route::resource('question-groups', QuestionGroupController::class)->except('show');
+        Route::post('question-groups/{questionGroup}/questions', [QuestionGroupController::class, 'attachQuestions'])
+            ->name('question-groups.questions.attach');
+        Route::delete('question-groups/{questionGroup}/questions', [QuestionGroupController::class, 'detachQuestion'])
+            ->name('question-groups.questions.detach');
+        Route::post('question-groups/{questionGroup}/reorder', [QuestionGroupController::class, 'reorderQuestions'])
+            ->name('question-groups.questions.reorder');
+        Route::delete('question-groups/{questionGroup}/icon', [QuestionGroupController::class, 'deleteIcon'])
+            ->name('question-groups.icon.destroy');
 
         /*
         | Everything below is the same screen with different columns, which is why

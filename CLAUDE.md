@@ -66,6 +66,35 @@ single question bank and a continuous feed:
 
 If you find yourself adding a `quizzes` table, stop — that is not this product.
 
+## Question groups are the one exception, and they are not quizzes
+
+`question_groups` is a **curated set pointing at questions already in the bank** — a
+comprehension passage, a video, or a plain themed set — for content the feed cannot
+express: "what did the passage say?" is unanswerable served cold between two maths
+questions.
+
+It is not the entity ruled out above, and the difference is the whole point:
+
+- **No attempt, no paper, no score of its own.** Answering inside a group goes through
+  `RecordAnswer` into the same `question_responses` and `student_question_states` rows
+  as any other answer. Points, the attempt-decay ladder, streaks and all seven
+  leaderboards are untouched. There is no group result to look up, because there isn't one.
+- **Retirement still wins.** A question answered correctly is gone for that student,
+  and re-opening the group does not hand it back — `ServeGroupQuestions` excludes it
+  rather than re-reserving it, which would otherwise un-retire it and pay full points
+  on a second pass.
+- **`questions.is_general`** (default **true**) decides whether a question also stands
+  on its own in the feed. False means group-only, and those are filtered out in **both**
+  `ServeQuestions::pool()` **and** `ServeQuestions::revision()` — the second is easy to
+  miss and is the path that would leak them back once the bank is exhausted.
+- **One medium per group**, like a question: name, description and passage are plain
+  text, not the `{"ml": …, "en": …}` JSON used for interface labels. A passage is
+  content, not chrome.
+- Live means active **and** inside `starts_at`/`ends_at` **and** the student's medium
+  **and** at or below their class — the same gate on the listing and on opening one by id.
+
+The feed is still the product. A group sits beside it, never in front of it.
+
 ## Exam categories are data, not code
 
 LSS, USS and NMMS are rows in `exam_categories`, each defined by the classes ticked

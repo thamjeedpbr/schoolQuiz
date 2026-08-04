@@ -246,6 +246,7 @@ bilingual JSON: those are interface labels, not content.
 | `points` | unsigned smallint | nullable — overrides the difficulty default |
 | `status` | enum | `draft, active, inactive, archived` — **only `active` is served** |
 | `is_premium` | boolean | default false (Phase 6) |
+| `is_general` | boolean | default **true** — false = only servable inside its `question_groups` set |
 | `year` | smallint | nullable — past-paper year |
 | `source` | varchar(150) | nullable |
 | `tags` | json | nullable |
@@ -280,6 +281,43 @@ Indexes — the first is the exact feed query shape and matters most:
 Index `(question_id, order)`. **Four options is the norm, not a rule** — two to six are
 accepted, validated by `StoreQuestionRequest`. True/false is constrained to exactly two
 options with exactly one correct.
+
+### `question_groups` — a passage or a video, then its questions
+
+**Not the `quizzes` table the architecture rules out.** A group owns no attempt, no
+paper and no score: it points at questions already in the bank, and answering one runs
+through `RecordAnswer` into the same tables as any other answer.
+
+| Column | Type | Notes |
+|---|---|---|
+| `type` | enum | `quiz, read_and_answer, watch_and_answer` |
+| `medium` | enum | `ml, en` — **one medium per group**, like a question |
+| `name` | varchar(200) | plain text, in this row's medium — content, not an interface label |
+| `description` | text | nullable |
+| `reference_text` | longtext | nullable — the passage, for `read_and_answer` |
+| `video_url` | varchar(500) | nullable — for `watch_and_answer` |
+| `grade_id` | FK | nullable — **null = any class**, same as the bank |
+| `subject_id`, `exam_category_id` | FK | nullable |
+| `order` | unsigned smallint | display order |
+| `is_active` | boolean | |
+| `starts_at`, `ends_at` | timestamp | nullable — a null bound is an open one |
+| `created_by` | FK → `users` | nullable |
+
+Indexes `(is_active, medium, grade_id)` · `(starts_at, ends_at)` · `(is_active, order)`.
+The icon is a **PNG/WebP** in the Spatie media collection `question-group-icon`, not a
+column — the app draws it on its own background, so it needs an alpha channel.
+
+**Live** = active **and** in window **and** the student's medium **and** at or below
+their class. `scopeLive()` covers the first two; `QuestionGroupController` applies the
+same gate when opening one by id, so guessing an id gets nothing.
+
+### `question_group_question` — what is in a group
+`question_group_id` FK · `question_id` FK · `order`. Unique `(question_group_id,
+question_id)`, index `(question_group_id, order)`.
+
+Membership says nothing about whether a question also stands alone in the feed — that
+is `questions.is_general`, set deliberately rather than inferred, because most questions
+in a plain quiz group are perfectly good on their own.
 
 ---
 

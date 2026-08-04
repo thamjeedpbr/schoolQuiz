@@ -1,0 +1,97 @@
+@extends('admin.layout')
+
+@section('title', $record->exists ? 'Edit question group' : 'New question group')
+@section('heading', $record->exists ? $record->name : 'New question group')
+@section('subheading', 'A passage or a video, then the questions about it.')
+
+@section('content')
+    <x-admin.form-shell :record="$record" route-name="admin.question-groups" label="group" files>
+        <div class="grid gap-4 sm:grid-cols-2">
+            <x-admin.field name="type" label="Type" type="select" required
+                           :options="$types" :value="$record->type?->value"
+                           help="What the student does before the questions." />
+
+            <x-admin.field name="medium" label="Medium" type="select" required
+                           :options="$mediums" :value="$record->medium?->value"
+                           help="One medium per group — its name, passage and questions are all written in it, and only children reading that medium are shown it." />
+        </div>
+
+        <x-admin.field name="name" label="Name" required :value="$record->name"
+                       help="What the tile says on the home screen." />
+
+        <x-admin.field name="description" label="Description" type="textarea" rows="2"
+                       :value="$record->description" />
+
+        {{--
+            Both content fields are always shown rather than switched by JS: the
+            panel carries no framework, and a field that vanishes is worse than one
+            that is plainly labelled. Whichever the type does not use is cleared on
+            save, so a leftover passage can never sit invisibly on a quiz group.
+        --}}
+        <x-admin.field name="reference_text" label="Passage to read" type="textarea" rows="10"
+                       :value="$record->reference_text"
+                       help="Required for “Read and answer”. Ignored by the other types." />
+
+        <x-admin.field name="video_url" label="Video link" :value="$record->video_url"
+                       help="Required for “Watch and answer”. A YouTube link." />
+
+        <div>
+            <label for="icon" class="block text-sm font-medium text-slate-700">Icon</label>
+            <p class="text-xs text-slate-500">
+                PNG or WebP, up to 1 MB. The app draws this on its own background, so it
+                needs a transparent one — a JPEG would arrive in a white box.
+            </p>
+
+            @if ($record->exists && $record->iconUrl())
+                <div class="mt-2 flex items-center gap-3">
+                    <img src="{{ $record->iconUrl() }}" alt=""
+                         class="h-16 w-16 rounded border border-slate-200 object-contain">
+                    <button form="remove-icon" class="text-sm text-rose-600 underline">Remove</button>
+                </div>
+            @endif
+
+            <input type="file" id="icon" name="icon" accept="image/png,image/webp"
+                   class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm">
+            @error('icon')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-3">
+            <x-admin.field name="grade_id" label="Class" type="select" :options="$grades"
+                           :value="$record->grade_id" placeholder="— Any class —"
+                           help="Served to this class and every class above it. Leave empty for any." />
+
+            <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjects"
+                           :value="$record->subject_id" placeholder="— None —" />
+
+            <x-admin.field name="exam_category_id" label="Exam category" type="select"
+                           :options="$examCategories" :value="$record->exam_category_id"
+                           placeholder="— None —" />
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-3">
+            <x-admin.field name="starts_at" label="Starts" type="datetime-local"
+                           :value="$record->starts_at?->format('Y-m-d\TH:i')"
+                           help="Leave empty to start straight away." />
+
+            <x-admin.field name="ends_at" label="Ends" type="datetime-local"
+                           :value="$record->ends_at?->format('Y-m-d\TH:i')"
+                           help="Leave empty to run until switched off." />
+
+            <x-admin.field name="order" label="Order" type="number" required
+                           :value="$record->order ?? 0" />
+        </div>
+
+        <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
+    </x-admin.form-shell>
+
+    @if ($record->exists && $record->iconUrl())
+        {{-- Outside the main form: HTML forbids nesting one form inside another. --}}
+        <form id="remove-icon" method="POST" action="{{ route('admin.question-groups.icon.destroy', $record) }}">
+            @csrf @method('DELETE')
+        </form>
+    @endif
+
+    @if ($record->exists)
+        @include('admin.question-groups.partials.questions')
+    @endif
+@endsection

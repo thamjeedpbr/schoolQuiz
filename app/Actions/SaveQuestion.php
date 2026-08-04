@@ -61,7 +61,7 @@ final class SaveQuestion
             'medium', 'translation_group_id',
             'grade_id', 'subject_id', 'topic_id', 'exam_category_id',
             'type', 'difficulty', 'body', 'payload', 'explanation',
-            'points', 'status', 'is_premium', 'year', 'source', 'tags',
+            'points', 'status', 'is_premium', 'is_general', 'year', 'source', 'tags',
         ]));
     }
 

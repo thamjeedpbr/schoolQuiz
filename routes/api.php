@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProgressController;
+use App\Http\Controllers\Api\V1\QuestionGroupController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\StudentController;
 use App\Http\Controllers\Api\V1\RewardController;
@@ -132,6 +133,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->middleware('throttle:answers')->name('answers.store');
 
         Route::get('me/review', [FeedController::class, 'review'])->name('me.review');
+
+        // Curated sets - a passage or a video, then its questions. Answering them
+        // goes through POST /answers like anything else; these two endpoints only
+        // decide which questions are asked and what is shown above them.
+        Route::get('question-groups', [QuestionGroupController::class, 'index'])
+            ->name('question-groups.index');
+        Route::get('question-groups/{questionGroup}', [QuestionGroupController::class, 'show'])
+            ->name('question-groups.show');
 
         Route::get('me/progress', [ProgressController::class, 'progress'])->name('me.progress');
         Route::get('me/stats', [ProgressController::class, 'stats'])->name('me.stats');
