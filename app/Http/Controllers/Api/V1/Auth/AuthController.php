@@ -8,6 +8,7 @@ use App\Actions\IssueStudentToken;
 use App\Actions\RegisterStudent;
 use App\Actions\ResetPassword;
 use App\Actions\SendPasswordResetCode;
+use App\Enums\PasswordResetDelivery;
 use App\Http\Controllers\Api\V1\BaseController;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
@@ -99,9 +100,15 @@ final class AuthController extends BaseController
      */
     public function forgotPassword(ForgotPasswordRequest $request, SendPasswordResetCode $send): JsonResponse
     {
-        $send($request->string('login')->value());
+        $delivery = $send($request->string('login')->value(), $request->ip());
 
-        return $this->ok(null, 'If that account exists, a reset code is on its way.');
+        $message = match ($delivery) {
+            PasswordResetDelivery::NotRegistered => 'No account uses that email address or number.',
+            PasswordResetDelivery::NotOnWhatsApp => 'That number is not on WhatsApp. Check it, or use the email address on the account.',
+            PasswordResetDelivery::Sent => 'A reset code is on its way.',
+        };
+
+        return $this->ok(['delivery' => $delivery->value], $message);
     }
 
     /**
@@ -112,7 +119,7 @@ final class AuthController extends BaseController
     public function resetPassword(ResetPasswordRequest $request, ResetPassword $reset): JsonResponse
     {
         ['user' => $user, 'token' => $token] = $reset(
-            $request->string('email')->value(),
+            $request->identifier(),
             $request->string('code')->value(),
             $request->string('password')->value(),
         );

@@ -155,6 +155,19 @@ return [
         'code_length' => 6,
         'expires_minutes' => 15,
         'max_attempts' => 5,
+
+        // Where the emailed reset link points. The Nuxt app owns that screen, so
+        // this is the frontend origin, not this API's. Must be set in production
+        // or the link in the email goes to localhost.
+        'link_base' => env('FRONTEND_URL', 'http://localhost:3000').'/auth/reset-password',
+
+        // WhatsApp delivery, for accounts that registered with a phone number
+        // and no email address. Both limits exist because the endpoint is
+        // unauthenticated and sends on our own WhatsApp number: uncapped, anyone
+        // could get that number flagged for spam, which would take every other
+        // message it sends down with it.
+        'resend_cooldown_seconds' => 60,
+        'max_per_day' => 10,
     ],
 
     /*

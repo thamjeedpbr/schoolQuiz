@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Exceptions\InvalidResetCodeException;
+use App\Models\PasswordResetOtp;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -12,7 +13,12 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Consumes a reset code and sets the new password.
  *
- * Every failure - unknown address, expired code, wrong code, too many guesses -
+ * Takes the same one field as login and forgot-password - an email address or a
+ * phone number - and checks the code against whichever store issued it:
+ * `password_reset_tokens` for mailed codes, `password_reset_otps` for the ones
+ * sent over WhatsApp.
+ *
+ * Every failure - unknown account, expired code, wrong code, too many guesses -
  * raises the same exception, so the endpoint reveals nothing about which accounts
  * exist.
  */
@@ -23,38 +29,24 @@ final class ResetPassword
     /**
      * @return array{user: User, token: string}
      */
-    public function __invoke(string $email, string $code, string $password): array
+    public function __invoke(string $login, string $code, string $password): array
     {
-        $email = mb_strtolower($email);
+        $user = User::findByLogin($login);
 
-        $row = DB::table('password_reset_tokens')->where('email', $email)->first();
-        $user = User::query()->where('email', $email)->first();
-
-        if ($row === null || $user === null) {
+        if ($user === null || ! $user->status->canLogIn()) {
             throw new InvalidResetCodeException;
         }
 
-        $expired = $row->created_at === null
-            || now()->diffInMinutes($row->created_at, absolute: true) > (int) config('quiz.password_reset.expires_minutes');
-
-        if ($expired || $row->attempts >= (int) config('quiz.password_reset.max_attempts')) {
-            $this->forget($email);
-
-            throw new InvalidResetCodeException;
+        // Which store to check follows the same rule that decided delivery: an
+        // account with an email address was mailed its code, never messaged it.
+        if ($user->email !== null) {
+            $this->consumeMailedCode($user, $code);
+        } else {
+            $this->consumeWhatsAppCode($user, $code);
         }
 
-        if (! Hash::check($code, $row->token)) {
-            // Count the miss before rejecting - a six-digit code has to burn out
-            // after a handful of guesses, not merely be slowed down.
-            DB::table('password_reset_tokens')->where('email', $email)->increment('attempts');
-
-            throw new InvalidResetCodeException;
-        }
-
-        return DB::transaction(function () use ($user, $email, $password): array {
+        return DB::transaction(function () use ($user, $password): array {
             $user->forceFill(['password' => $password])->save();
-
-            $this->forget($email);
 
             // A password reset is what somebody does when they think their account
             // is compromised, so every existing token dies with the old password -
@@ -68,7 +60,66 @@ final class ResetPassword
         });
     }
 
-    private function forget(string $email): void
+    /**
+     * @throws InvalidResetCodeException
+     */
+    private function consumeMailedCode(User $user, string $code): void
+    {
+        $email = mb_strtolower((string) $user->email);
+
+        $row = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if ($row === null) {
+            throw new InvalidResetCodeException;
+        }
+
+        $expired = $row->created_at === null
+            || now()->diffInMinutes($row->created_at, absolute: true) > (int) config('quiz.password_reset.expires_minutes');
+
+        if ($expired || $row->attempts >= (int) config('quiz.password_reset.max_attempts')) {
+            $this->forgetMailed($email);
+
+            throw new InvalidResetCodeException;
+        }
+
+        if (! Hash::check($code, $row->token)) {
+            // Count the miss before rejecting - a six-digit code has to burn out
+            // after a handful of guesses, not merely be slowed down.
+            DB::table('password_reset_tokens')->where('email', $email)->increment('attempts');
+
+            throw new InvalidResetCodeException;
+        }
+
+        $this->forgetMailed($email);
+    }
+
+    /**
+     * @throws InvalidResetCodeException
+     */
+    private function consumeWhatsAppCode(User $user, string $code): void
+    {
+        $otp = PasswordResetOtp::query()
+            ->forPhone((string) $user->phone)
+            ->live()
+            ->latest('id')
+            ->first();
+
+        if ($otp === null) {
+            throw new InvalidResetCodeException;
+        }
+
+        if (! Hash::check($code, $otp->otp_hash)) {
+            // Same reasoning as the mailed path: the attempt counter is the only
+            // thing between a 6-digit code and an exhaustive search.
+            $otp->increment('attempts');
+
+            throw new InvalidResetCodeException;
+        }
+
+        $otp->update(['consumed_at' => now()]);
+    }
+
+    private function forgetMailed(string $email): void
     {
         DB::table('password_reset_tokens')->where('email', $email)->delete();
     }

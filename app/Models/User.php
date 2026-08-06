@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\UserStatus;
+use App\Support\Sanitizer;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -106,14 +107,21 @@ class User extends Authenticatable
             ->first();
     }
 
-    /** Login accepts either an email address or a phone number. */
+    /**
+     * Login accepts either an email address or a phone number.
+     *
+     * The number goes through the same Sanitizer::phone() that stored it, so
+     * "+91 98470 11111", "09847011111" and "9847011111" all find the one account
+     * that owns that number. Matching on raw digits instead would turn every way
+     * a parent habitually writes their number into a failed login.
+     */
     public static function findByLogin(string $login): ?self
     {
-        $digits = preg_replace('/\D+/', '', $login) ?? '';
+        $phone = Sanitizer::phone($login);
 
         return self::query()
             ->where('email', mb_strtolower($login))
-            ->when($digits !== '', fn ($q) => $q->orWhere('phone', $digits))
+            ->when($phone !== null && $phone !== '', fn ($q) => $q->orWhere('phone', $phone))
             ->first();
     }
 }

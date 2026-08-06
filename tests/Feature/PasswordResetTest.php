@@ -51,8 +51,13 @@ describe('requesting a code', function () {
             ->and(DB::table('password_reset_tokens')->where('email', 'parent@example.com')->exists())->toBeTrue();
     });
 
-    it('finds the account by phone number too', function () {
-        expect(requestResetCode('9847011111'))->toHaveLength(6);
+    it('does not email when asked by phone number', function () {
+        // Same account, different channel: a number goes to WhatsApp even when
+        // the account also has an address. Covered end to end in
+        // PasswordResetWhatsAppTest; here we only pin that mail stays out of it.
+        $this->postJson('/api/v1/auth/forgot-password', ['login' => '9847011111'])->assertOk();
+
+        Notification::assertNothingSent();
     });
 
     it('stores the code hashed', function () {
@@ -65,16 +70,48 @@ describe('requesting a code', function () {
             ->and(Hash::check($code, (string) $stored))->toBeTrue();
     });
 
-    it('answers the same way for an address that is not registered', function () {
-        $known = $this->postJson('/api/v1/auth/forgot-password', ['login' => 'parent@example.com']);
-        $unknown = $this->postJson('/api/v1/auth/forgot-password', ['login' => 'nobody@example.com']);
+    it('emails a link that carries the code to the reset screen', function () {
+        $this->postJson('/api/v1/auth/forgot-password', ['login' => 'parent@example.com'])->assertOk();
 
-        // Anything that distinguished these two turns the endpoint into a way of
-        // testing which addresses are registered.
-        expect($unknown->status())->toBe($known->status())
-            ->and($unknown->json('message'))->toBe($known->json('message'));
+        Notification::assertSentTo(
+            $this->account,
+            function (PasswordResetCode $notification) {
+                $mail = $notification->toMail($this->account);
+                $code = (new ReflectionProperty($notification, 'code'))->getValue($notification);
 
-        Notification::assertCount(1);
+                // The link points at the Nuxt reset screen and prefills both
+                // fields, so a parent clicks once instead of retyping anything.
+                expect($mail->actionUrl)->toContain(config('quiz.password_reset.link_base'))
+                    ->and($mail->actionUrl)->toContain('login=parent%40example.com')
+                    ->and($mail->actionUrl)->toContain("code={$code}");
+
+                return true;
+            },
+        );
+    });
+
+    it('says plainly when an address is not registered', function () {
+        // A deliberate product decision: the endpoint answers "is this address
+        // registered?" rather than staying blind. What bounds the resulting
+        // enumeration risk is the `auth` rate limiter on the route - if that is
+        // ever loosened, this is what it was holding back.
+        $this->postJson('/api/v1/auth/forgot-password', ['login' => 'nobody@example.com'])
+            ->assertOk()
+            ->assertJsonPath('data.delivery', 'not_registered');
+
+        Notification::assertNothingSent();
+    });
+
+    it('does not say that about a suspended account', function () {
+        // The account exists; calling it unregistered would be a lie to someone
+        // who has one. No code either - there is nothing to reset into.
+        $this->account->forceFill(['status' => App\Enums\UserStatus::Suspended])->save();
+
+        $this->postJson('/api/v1/auth/forgot-password', ['login' => 'parent@example.com'])
+            ->assertOk()
+            ->assertJsonPath('data.delivery', 'sent');
+
+        Notification::assertNothingSent();
     });
 
     it('sends nothing for a phone-only account', function () {

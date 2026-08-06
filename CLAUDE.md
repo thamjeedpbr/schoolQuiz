@@ -245,8 +245,8 @@ it. The tests that must never be deleted or weakened:
 
 Do not assume these exist because `docs/` mentions them:
 
-- **SMS.** Password reset reaches accounts with an email address only; phone-only
-  accounts are reset by an administrator.
+- **SMS.** There is no SMS gateway. Phone-only accounts are reached on **WhatsApp**
+  instead - see [`docs/whatsapp.md`](docs/whatsapp.md). Indian numbers only.
 - **Actually sending pushes.** Devices register and the inbox fills, but nothing
   dispatches to FCM or APNs.
 - Multiplayer, teacher/parent portals, premium plans, AI generation, offline sync.

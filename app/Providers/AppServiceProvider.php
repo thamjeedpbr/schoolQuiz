@@ -8,6 +8,7 @@ use App\Models\Question;
 use App\Models\Student;
 use App\Policies\QuestionPolicy;
 use App\Policies\StudentPolicy;
+use App\Services\WhatsApp\WhatsAppManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Date;
@@ -17,7 +18,10 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // WhatsApp sending. Which provider actually sends is config('whatsapp.default'),
+        // so swapping providers is an env change, not a code change. Every call site
+        // goes through the App\Facades\WhatsApp facade, which resolves this.
+        $this->app->singleton(WhatsAppManager::class, fn ($app) => new WhatsAppManager($app));
     }
 
     public function boot(): void

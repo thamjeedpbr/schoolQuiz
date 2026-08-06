@@ -1,0 +1,139 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Default Driver
+    |--------------------------------------------------------------------------
+    |
+    | Which provider sends WhatsApp messages. Every driver implements the same
+    | contract (App\Services\WhatsApp\Contracts\WhatsAppDriverContract), so
+    | switching provider is a one-line env change — no call sites move.
+    |
+    | Supported: "adam", "meta", "msg91", "infobip", "log"
+    |
+    */
+
+    'default' => env('WHATSAPP_DRIVER', 'adam'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Master Switch
+    |--------------------------------------------------------------------------
+    |
+    | When false every send is short-circuited and logged instead of dispatched.
+    | Useful for local/staging where a real number would be on the other end.
+    |
+    */
+
+    'enabled' => env('WHATSAPP_ENABLED', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Phone Normalisation
+    |--------------------------------------------------------------------------
+    |
+    | Providers want E.164 without the leading "+". Numbers are stored here as
+    | bare national digits ("9544446002"), so the drivers prefix this country
+    | code when the number is clearly not already international.
+    |
+    | India only for now. Support\PhoneNumber is the single place that knows
+    | that; widening to other countries starts there, not here.
+    |
+    */
+
+    'default_country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '91'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Queue
+    |--------------------------------------------------------------------------
+    |
+    | SendWhatsAppMessage runs here. Providers rate-limit per number (Adam:
+    | 20 msg/min), so keep this on a connection that can back off and retry.
+    |
+    | Note that password-reset codes are sent INLINE, not through this queue —
+    | a child is watching the screen waiting for the code, and this app has no
+    | long-running worker (the queue uses the database driver).
+    |
+    */
+
+    'queue' => [
+        'connection' => env('WHATSAPP_QUEUE_CONNECTION'),
+        'name'       => env('WHATSAPP_QUEUE', 'whatsapp'),
+        'tries'      => env('WHATSAPP_QUEUE_TRIES', 3),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP
+    |--------------------------------------------------------------------------
+    */
+
+    'timeout'       => env('WHATSAPP_TIMEOUT', 20),
+    'connect_timeout' => env('WHATSAPP_CONNECT_TIMEOUT', 10),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Drivers
+    |--------------------------------------------------------------------------
+    */
+
+    'drivers' => [
+
+        // Adam Innovations WhatsApp API — https://wa.adaminnovations.in/docs
+        'adam' => [
+            'base_url'   => env('ADAM_WHATSAPP_BASE_URL', 'https://wa.adaminnovations.in'),
+            'api_key'    => env('ADAM_WHATSAPP_API_KEY'),
+            // Optional when the key is scoped to a single number. Sending it
+            // explicitly works with either key type, so prefer setting it.
+            'session_id' => env('ADAM_WHATSAPP_SESSION_ID'),
+            // Shown once when registering the webhook; used to verify X-WA-Signature.
+            'webhook_secret' => env('ADAM_WHATSAPP_WEBHOOK_SECRET'),
+        ],
+
+        // Meta WhatsApp Cloud API — https://developers.facebook.com/docs/whatsapp/cloud-api
+        'meta' => [
+            'base_url'          => env('META_WHATSAPP_BASE_URL', 'https://graph.facebook.com'),
+            'version'           => env('META_WHATSAPP_VERSION', 'v21.0'),
+            'phone_number_id'   => env('META_WHATSAPP_PHONE_NUMBER_ID'),
+            'access_token'      => env('META_WHATSAPP_ACCESS_TOKEN'),
+            'business_account_id' => env('META_WHATSAPP_BUSINESS_ACCOUNT_ID'),
+            'default_template_language' => env('META_WHATSAPP_TEMPLATE_LANG', 'en'),
+            'webhook_verify_token' => env('META_WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
+            'app_secret'        => env('META_WHATSAPP_APP_SECRET'),
+        ],
+
+        // MSG91 WhatsApp — https://docs.msg91.com/whatsapp
+        'msg91' => [
+            'base_url'          => env('MSG91_BASE_URL', 'https://control.msg91.com'),
+            'auth_key'          => env('MSG91_AUTH_KEY'),
+            // The WhatsApp-enabled number on the MSG91 account, E.164 without "+".
+            'integrated_number' => env('MSG91_WHATSAPP_NUMBER'),
+            'default_namespace' => env('MSG91_WHATSAPP_NAMESPACE'),
+            'default_template_language' => env('MSG91_WHATSAPP_TEMPLATE_LANG', 'en'),
+        ],
+
+        // Infobip WhatsApp — https://www.infobip.com/docs/api/channels/whatsapp
+        'infobip' => [
+            // Account-specific host, e.g. https://xxxxx.api.infobip.com
+            'base_url' => env('INFOBIP_BASE_URL'),
+            'api_key'  => env('INFOBIP_API_KEY'),
+            'sender'   => env('INFOBIP_WHATSAPP_SENDER'),
+            'default_template_language' => env('INFOBIP_WHATSAPP_TEMPLATE_LANG', 'en'),
+        ],
+
+        // Writes to the log instead of calling out. Local/CI default.
+        'log' => [
+            'channel' => env('WHATSAPP_LOG_CHANNEL'),
+            // Deliberately `warning`, not `info`: this app runs with
+            // LOG_LEVEL=warning, and a driver whose entire purpose is to show
+            // you the message is useless if the level filters it out. A send
+            // that did not really happen is worth a warning anyway.
+            'level'   => env('WHATSAPP_LOG_LEVEL', 'warning'),
+        ],
+
+    ],
+
+];

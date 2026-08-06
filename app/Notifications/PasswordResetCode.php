@@ -9,10 +9,16 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * The reset code, emailed to the account holder.
+ * The reset link, emailed to the account holder.
+ *
+ * The link carries the same six-digit code the WhatsApp path sends, as a query
+ * parameter that prefills the reset screen. It is deliberately NOT Laravel's
+ * stock broker token: the Flutter app posts `email` + `code` to
+ * /auth/reset-password and ships on its own release cycle, so the code has to
+ * stay typeable by hand. Clicking is the convenience, not the mechanism.
  *
  * Queued, because a slow mail server must not make the endpoint slow enough to
- * time whether an account exists - the response has to look identical either way.
+ * time whether an account exists.
  */
 final class PasswordResetCode extends Notification
 {
@@ -31,11 +37,21 @@ final class PasswordResetCode extends Notification
         $minutes = (int) config('quiz.password_reset.expires_minutes');
 
         return (new MailMessage)
-            ->subject('Your password reset code')
+            ->subject('Reset your SchoolQuiz password')
             ->greeting('Password reset')
-            ->line('Use this code to set a new password:')
-            ->line("**{$this->code}**")
-            ->line("The code expires in {$minutes} minutes.")
+            ->line('Tap the button to set a new password.')
+            ->action('Set a new password', $this->link($notifiable))
+            ->line("The link expires in {$minutes} minutes.")
+            ->line("If the button does not work, enter this code on the reset screen: **{$this->code}**")
             ->line('If you did not ask for this, ignore this email - your password has not changed.');
+    }
+
+    private function link(object $notifiable): string
+    {
+        $login = is_string($notifiable->email ?? null) ? $notifiable->email : '';
+
+        return (string) config('quiz.password_reset.link_base')
+            .'?login='.urlencode($login)
+            .'&code='.urlencode($this->code);
     }
 }
