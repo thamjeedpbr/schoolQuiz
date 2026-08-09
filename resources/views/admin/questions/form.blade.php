@@ -4,7 +4,7 @@
 
 @section('title', $isEdit ? 'Edit question' : 'New question')
 @section('heading', $isEdit ? 'Edit question' : 'New question')
-@section('subheading', 'Options carry the answer key. Match pairs and blanks are entered further down.')
+@section('subheading', 'The answer fields follow the question type you pick.')
 
 @section('content')
     <form method="POST"
@@ -145,13 +145,13 @@
         </div>
 
         {{-- Options: MCQ, true/false, image identification --}}
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div data-for-type="mcq true_false image_identify"
+             class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <div>
                 <h2 class="font-medium text-slate-900">Answer options</h2>
                 <p class="text-xs text-slate-500">
-                    For multiple choice, true/false and image identification. Tick every
-                    correct option — more than one is allowed. Two to six options; leave
-                    the rest blank. True/false needs exactly two.
+                    Tick every correct option — more than one is allowed. Two to six
+                    options; leave the rest blank.
                 </p>
             </div>
 
@@ -160,7 +160,9 @@
             <div class="space-y-2">
                 @for ($i = 0; $i < 6; $i++)
                     @php $option = $options[$i] ?? null; @endphp
-                    <div class="flex items-start gap-3">
+                    {{-- True/false is exactly two, so rows 3-6 are hidden for it. --}}
+                    <div @if ($i >= 2) data-not-for-type="true_false" @endif
+                         class="flex items-start gap-3">
                         <label class="flex items-center gap-2 pt-2 shrink-0">
                             <input type="hidden" name="options[{{ $i }}][is_correct]" value="0">
                             <input type="checkbox" name="options[{{ $i }}][is_correct]" value="1"
@@ -183,19 +185,22 @@
         </div>
 
         {{-- Payload: match pairs and fill-in-the-blank answers --}}
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div data-for-type="match fill_blank"
+             class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <div>
-                <h2 class="font-medium text-slate-900">Match pairs &amp; blanks</h2>
-                <p class="text-xs text-slate-500">
-                    Only for “match the following” and “fill in the blanks”. Leave empty
-                    for every other type.
+                <h2 class="font-medium text-slate-900" data-for-type="match">Match pairs</h2>
+                <h2 class="font-medium text-slate-900" data-for-type="fill_blank">Blanks</h2>
+                <p class="text-xs text-slate-500" data-for-type="match">
+                    Each pair is one row. At least two.
+                </p>
+                <p class="text-xs text-slate-500" data-for-type="fill_blank">
+                    Write the blank in the question text as ______ (six underscores).
                 </p>
             </div>
 
             @php $payload = old('payload', $question->payload ?? []); @endphp
 
-            <div>
-                <span class="block text-sm font-medium text-slate-700">Match pairs</span>
+            <div data-for-type="match">
                 <div class="mt-1 space-y-2">
                     @for ($i = 0; $i < 5; $i++)
                         <div class="grid gap-2 sm:grid-cols-2">
@@ -212,8 +217,7 @@
                 </div>
             </div>
 
-            <div>
-                <span class="block text-sm font-medium text-slate-700">Blanks</span>
+            <div data-for-type="fill_blank">
                 <p class="text-xs text-slate-500">
                     One row per blank. Separate alternative spellings with a comma — any of
                     them counts as correct.
@@ -257,6 +261,55 @@
             @method('DELETE')
         </form>
     @endif
+
+    {{--
+        Show only the answer fields the chosen type actually uses.
+
+        A match question has no options and an MCQ has no blanks, so showing all
+        of them at once meant every editor scrolled past two thirds of the form
+        that did not apply - and, worse, invited somebody to fill in a section
+        that would be silently thrown away on save.
+
+        Progressive enhancement on purpose: with no JavaScript every section is
+        visible, which is exactly how this screen behaved before. Nothing is
+        disabled, only hidden - the empty inputs still post and are dropped
+        server-side as they always were, so the type is decided by the `type`
+        column and never by which fields happened to be on screen.
+    --}}
+    {{--
+        The `hidden` attribute comes from the UA stylesheet, so any element also
+        carrying a Tailwind display class - `flex` on the option rows, `grid` on
+        the match pairs - would out-specify it and stay visible. This is what
+        makes the attribute actually mean hidden here.
+    --}}
+    <style>[hidden] { display: none !important; }</style>
+
+    <script>
+        (function () {
+            const type = document.getElementById('type');
+            if (!type) return;
+
+            const shown = document.querySelectorAll('[data-for-type]');
+            const hidden = document.querySelectorAll('[data-not-for-type]');
+
+            function apply() {
+                const current = type.value;
+
+                shown.forEach(function (el) {
+                    const types = el.dataset.forType.split(' ');
+                    el.hidden = !types.includes(current);
+                });
+
+                hidden.forEach(function (el) {
+                    const types = el.dataset.notForType.split(' ');
+                    el.hidden = types.includes(current);
+                });
+            }
+
+            type.addEventListener('change', apply);
+            apply();
+        })();
+    </script>
 
     {{-- Translation linking, once the question exists --}}
     @if ($isEdit)
