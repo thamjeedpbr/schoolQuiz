@@ -132,6 +132,9 @@ class StoreQuestionRequest extends BaseFormRequest
             'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where('is_active', true)],
             'topic_id' => ['nullable', 'integer', 'exists:topics,id'],
             'exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],
+            // Null means any level. A set level is an EXACT match in the feed -
+            // see the column's migration for what that costs.
+            'level_id' => ['nullable', 'integer', 'exists:levels,id'],
 
             'type' => ['required', Rule::enum(QuestionType::class)],
             'difficulty' => ['required', Rule::enum(Difficulty::class)],

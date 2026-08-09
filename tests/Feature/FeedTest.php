@@ -16,6 +16,8 @@ beforeEach(function () {
     $this->seed(RoleSeeder::class);
     $this->seed(TaxonomySeeder::class);
     $this->seed(ExamCategorySeeder::class);
+    // The XP curve, for the level-pinning tests at the foot of this file.
+    $this->seed(Database\Seeders\GamificationSeeder::class);
 });
 
 /** Answer a question by picking the option with the given correctness. */
@@ -334,4 +336,70 @@ describe('questions with no class', function () {
             ->and(collect($seen)->filter(fn ($g) => $g === null))->not->toBeEmpty()
             ->and(collect($seen)->filter(fn ($g) => $g !== null))->not->toBeEmpty();
     });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Questions pinned to an XP level
+|--------------------------------------------------------------------------
+*/
+
+it('serves a level-pinned question only to students on exactly that level', function () {
+    $user = makeStudent(4);
+    $level = App\Models\Level::query()->where('level_number', 3)->firstOrFail();
+
+    Question::factory()->inGrade(4)->subject('MATHS')->withOptions()
+        ->create(['level_id' => $level->id]);
+
+    // The student is on level 1, so a level-3 question is not in the pool.
+    $user->forceFill(['level' => 1])->save();
+    actingAsStudent($user)->getJson('/api/v1/feed/next')->assertStatus(404);
+
+    // Reach level 3 and it appears.
+    $user->forceFill(['level' => 3])->save();
+    actingAsStudent($user)->getJson('/api/v1/feed/next')->assertOk();
+
+    // Level past it and it is gone again - the exact-match rule, and the reason
+    // a level is a window rather than an unlock.
+    $user->forceFill(['level' => 4])->save();
+    actingAsStudent($user)->getJson('/api/v1/feed/next')->assertStatus(404);
+});
+
+it('serves a question with no level to every student', function () {
+    $user = makeStudent(4);
+
+    // One per pass: serving reserves a question, so the same one would be held
+    // inside its grace window on the second look and prove nothing.
+    Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions()
+        ->create(['level_id' => null]);
+
+    foreach ([1, 5, 9] as $level) {
+        $user->forceFill(['level' => $level])->save();
+        actingAsStudent($user)->getJson('/api/v1/feed/next')->assertOk();
+    }
+});
+
+it('keeps another level\'s questions out of revision too', function () {
+    $user = makeStudent(4);
+    $level = App\Models\Level::query()->where('level_number', 3)->firstOrFail();
+
+    // Answer a level-3 question while on level 3, then level up. Revision is the
+    // path that hands back retired questions, so it needs the same filter.
+    $pinned = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()
+        ->create(['level_id' => $level->id]);
+
+    $user->forceFill(['level' => 3])->save();
+    actingAsStudent($user)->getJson('/api/v1/feed/next')->assertOk();
+
+    actingAsStudent($user)->postJson('/api/v1/answers', [
+        'question_id' => $pinned->id,
+        'answer' => ['option_id' => $pinned->options->firstWhere('is_correct', true)->id],
+        'time_taken_ms' => 1000,
+    ])->assertOk();
+
+    $user->forceFill(['level' => 4])->save();
+
+    // Bank exhausted for level 4, and the retired level-3 question must not come
+    // back as revision.
+    actingAsStudent($user)->getJson('/api/v1/feed/next')->assertStatus(404);
 });

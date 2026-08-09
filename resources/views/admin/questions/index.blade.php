@@ -35,6 +35,7 @@
         <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjects" :value="request('subject_id')" placeholder="Any subject" />
         <x-admin.field name="type" label="Type" type="select" :options="$types" :value="request('type')" placeholder="Any type" />
         <x-admin.field name="difficulty" label="Difficulty" type="select" :options="$difficulties" :value="request('difficulty')" placeholder="Any difficulty" />
+        <x-admin.field name="level_id" label="XP level" type="select" :options="$levels" :value="request('level_id')" placeholder="Any level" />
 
         <div class="flex items-end gap-2">
             <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Filter</button>

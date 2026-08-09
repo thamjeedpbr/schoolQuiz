@@ -9,6 +9,7 @@ use App\Enums\QuestionStateStatus;
 use App\Enums\QuestionType;
 use App\Exceptions\NoQuestionsAvailableException;
 use App\Models\Grade;
+use App\Models\Level;
 use App\Models\Question;
 use App\Models\Student;
 use App\Models\UserQuestionState;
@@ -37,6 +38,15 @@ use Illuminate\Support\Facades\DB;
  */
 final class ServeQuestions
 {
+    /**
+     * Memoised for the life of one serve, so the two queries that need it do not
+     * each go and look it up.
+     *
+     * Safe because the action is resolved fresh per request and a student cannot
+     * level up midway through being served.
+     */
+    private ?int $levelId = null;
+
     /** @return Collection<int, Question> */
     public function __invoke(
         Student $student,
@@ -233,6 +243,10 @@ final class ServeQuestions
             // carrying?" is unanswerable served cold between two maths questions,
             // so it is absent from the feed rather than merely unlikely.
             ->where('is_general', true)
+            // Questions pinned to an XP level, which only that level sees.
+            ->where(fn (Builder $q) => $q
+                ->whereNull('level_id')
+                ->orWhere('level_id', $this->levelId($student)))
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
             // Never re-serve anything already retired for this student, including
@@ -270,6 +284,10 @@ final class ServeQuestions
             // the feed the moment the bank ran dry - the one path where a
             // question a student HAS answered comes round again.
             ->where('is_general', true)
+            // Questions pinned to an XP level, which only that level sees.
+            ->where(fn (Builder $q) => $q
+                ->whereNull('level_id')
+                ->orWhere('level_id', $this->levelId($student)))
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
             ->whereHas('studentStates', fn (Builder $q) => $q
@@ -280,6 +298,26 @@ final class ServeQuestions
             ->get();
 
         return $questions->each(fn (Question $question) => $question->setAttribute('is_revision', true));
+    }
+
+    /**
+     * The id of the level this student is on right now, or null if the curve has
+     * no row for it.
+     *
+     * `students.level` holds the level NUMBER, while a question points at a
+     * `levels` row - so the two are matched through here rather than compared
+     * directly. Resolved once per serve and reused by both queries: an equality
+     * on an indexed column beats a `whereHas` on every candidate row.
+     *
+     * Null is the honest answer when no level matches, and it makes the feed fall
+     * back to level-less questions only - which is right, because a level that
+     * does not exist cannot have content pinned to it.
+     */
+    private function levelId(Student $student): ?int
+    {
+        return $this->levelId ??= Level::query()
+            ->where('level_number', $student->level)
+            ->value('id');
     }
 
     /** Whether this student's account may be served `is_premium` questions. */

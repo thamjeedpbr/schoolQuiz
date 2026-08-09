@@ -83,6 +83,12 @@ It is not the entity ruled out above, and the difference is the whole point:
   and re-opening the group does not hand it back — `ServeGroupQuestions` excludes it
   rather than re-reserving it, which would otherwise un-retire it and pay full points
   on a second pass.
+- **`questions.level_id`** pins a question to one XP level. Null means any level, and
+  a set level is an **exact match** — not "this level and above". A student's level is
+  derived from XP and climbs on its own, so a pinned question stops being served the
+  moment they level past it, including ones they never saw. That was a deliberate
+  choice; content pinned to a level is content with a window. Filtered in the same two
+  places as `is_general`.
 - **`questions.is_general`** (default **true**) decides whether a question also stands
   on its own in the feed. False means group-only, and those are filtered out in **both**
   `ServeQuestions::pool()` **and** `ServeQuestions::revision()` — the second is easy to

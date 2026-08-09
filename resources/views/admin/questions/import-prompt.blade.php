@@ -74,6 +74,11 @@
                     <x-admin.field name="source" label="Source tag" :value="request('source')" />
                 </div>
 
+                <x-admin.field name="level_id" label="XP level" type="select"
+                               :options="$levels" :value="request('level_id')"
+                               placeholder="— Any level —"
+                               help="Pins every generated question to one level. Leave on “Any level” unless you mean it — a pinned question is only ever served to students on exactly that level." />
+
                 <x-admin.field name="question_group_id" label="Question set" type="select"
                                :options="$questionGroups" :value="request('question_group_id')"
                                placeholder="— Not part of a set —"

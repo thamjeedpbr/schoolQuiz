@@ -10,6 +10,7 @@ use App\Enums\QuestionType;
 use App\Exports\QuestionTemplateExport;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
@@ -104,6 +105,7 @@ final class QuestionImportController extends AdminController
             'topic_id' => ['nullable', 'integer', 'exists:topics,id'],
             'exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],
             'question_group_id' => ['nullable', 'integer', 'exists:question_groups,id'],
+            'level_id' => ['nullable', 'integer', 'exists:levels,id'],
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(now()->year + 1)],
             'source' => ['nullable', 'string', 'max:150'],
             'instructions' => ['nullable', 'string', 'max:2000'],
@@ -136,6 +138,9 @@ final class QuestionImportController extends AdminController
             questionGroup: isset($validated['question_group_id'])
                 ? QuestionGroup::query()->find($validated['question_group_id'])
                 : null,
+            level: isset($validated['level_id'])
+                ? Level::query()->find($validated['level_id'])
+                : null,
         );
 
         return $this->view('questions.import-prompt', [
@@ -149,6 +154,14 @@ final class QuestionImportController extends AdminController
                 ->mapWithKeys(fn (Topic $t): array => [$t->id => $t->translate('name')])->all(),
             'examCategories' => ExamCategory::query()->active()->ordered()->get()
                 ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->code])->all(),
+            'levels' => Level::query()->orderBy('level_number')->get()
+                ->mapWithKeys(function (Level $l): array {
+                    $title = $l->translate('title');
+
+                    return [$l->id => $title === null || $title === ''
+                        ? "Level {$l->level_number}"
+                        : "Level {$l->level_number} · {$title}"];
+                })->all(),
             'questionGroups' => QuestionGroup::query()->ordered()->get()
                 ->mapWithKeys(fn (QuestionGroup $g): array => [
                     $g->id => "{$g->name} · {$g->medium->label()}",

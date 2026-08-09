@@ -8,6 +8,7 @@ use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\Level;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
@@ -56,9 +57,10 @@ final class ImportPromptBuilder
         ?string $source = null,
         ?string $instructions = null,
         ?QuestionGroup $questionGroup = null,
+        ?Level $level = null,
     ): string {
         $bilingual = count($mediums) > 1;
-        $columns = $this->columns($type, $bilingual, $examCategory, $year, $source, $questionGroup);
+        $columns = $this->columns($type, $bilingual, $examCategory, $year, $source, $questionGroup, $level);
 
         $parts = [
             implode("\n", QuestionPromptContext::lines(
@@ -93,8 +95,8 @@ final class ImportPromptBuilder
         }
 
         $parts[] = $this->outputFormat($count, $columns, $bilingual);
-        $parts[] = $this->columnGuide($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $mediums, $questionGroup);
-        $parts[] = $this->example($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $bilingual, $mediums, $questionGroup);
+        $parts[] = $this->columnGuide($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $mediums, $questionGroup, $level);
+        $parts[] = $this->example($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $bilingual, $mediums, $questionGroup, $level);
 
         return implode("\n\n", $parts);
     }
@@ -112,6 +114,7 @@ final class ImportPromptBuilder
         ?int $year,
         ?string $source,
         ?QuestionGroup $questionGroup = null,
+        ?Level $level = null,
     ): array {
         $columns = ['medium', 'class', 'subject', 'type', 'difficulty', 'question', 'explanation'];
 
@@ -141,6 +144,12 @@ final class ImportPromptBuilder
         if ($questionGroup !== null) {
             $columns[] = 'question_group';
             $columns[] = 'general';
+        }
+
+        // Only when a level was chosen - there is nothing for the model to put
+        // in it otherwise, and a stray value would pin content by accident.
+        if ($level !== null) {
+            $columns[] = 'level';
         }
 
         if ($examCategory !== null) {
@@ -245,6 +254,7 @@ final class ImportPromptBuilder
         ?string $source,
         array $mediums,
         ?QuestionGroup $questionGroup = null,
+        ?Level $level = null,
     ): string {
         $bilingual = count($mediums) > 1;
 
@@ -271,6 +281,9 @@ final class ImportPromptBuilder
             'general' => $questionGroup === null
                 ? null
                 : 'always no. These questions depend on the material, so they must never be served on their own in the ordinary practice feed.',
+            'level' => $level === null
+                ? null
+                : "always {$level->level_number}. Just the number.",
             'exam' => "always {$examCategory?->code}.",
             'year' => "always {$year}.",
             'source' => "always {$source}.",
@@ -330,6 +343,7 @@ final class ImportPromptBuilder
         bool $bilingual,
         array $mediums,
         ?QuestionGroup $questionGroup = null,
+        ?Level $level = null,
     ): string {
         $rows = [];
 
@@ -349,6 +363,7 @@ final class ImportPromptBuilder
                 'group' => 'Q1',
                 'question_group' => $questionGroup?->name,
                 'general' => $questionGroup === null ? null : 'no',
+                'level' => $level?->level_number,
                 'exam' => $examCategory?->code,
                 'year' => $year,
                 'source' => $source,

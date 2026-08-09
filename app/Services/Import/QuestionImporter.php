@@ -11,6 +11,7 @@ use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
@@ -43,6 +44,7 @@ use Illuminate\Support\Str;
  *   group          any word shared by the two language versions of one question
  *   question_group the NAME of a set to put this question in    optional
  *   general        no to keep it out of the general feed        default yes
+ *   level          XP level number this is pinned to           default any
  *   year, source                               optional
  *
  * `group` and `question_group` are different things and easy to confuse. `group`
@@ -69,6 +71,9 @@ final class QuestionImporter
     /** @var array<string, int> "medium|normalised name" => question group id */
     private array $questionGroups = [];
 
+    /** @var array<int, int> level number => level id */
+    private array $levels = [];
+
     /**
      * Rows that named a `group`, keyed by that value.
      *
@@ -88,6 +93,7 @@ final class QuestionImporter
 
         // Before cacheLookups, which is what fills questionGroups.
         $this->questionGroups = [];
+        $this->levels = [];
         $this->cacheLookups();
         $this->groups = [];
 
@@ -164,6 +170,7 @@ final class QuestionImporter
                 ?? throw new \RuntimeException('Missing question text.'),
             'explanation' => Sanitizer::text($data['explanation'] ?? null),
             'is_general' => $this->isGeneral($data),
+            'level_id' => $this->levelId($data),
             'year' => isset($data['year']) ? (int) $data['year'] : null,
             'source' => Sanitizer::text($data['source'] ?? null),
             // ALWAYS a draft, whatever the sheet says. Editors can upload
@@ -366,6 +373,37 @@ final class QuestionImporter
         foreach (QuestionGroup::query()->get() as $group) {
             $this->questionGroups[$group->medium->value.'|'.$this->key($group->name)] = $group->id;
         }
+
+        foreach (Level::query()->get() as $level) {
+            $this->levels[$level->level_number] = $level->id;
+        }
+    }
+
+    /**
+     * The XP level a row pins itself to, by level NUMBER.
+     *
+     * By number rather than by title, because the number is what an editor sees
+     * on the levels screen and what the curve is actually keyed on. An unknown
+     * number is an error rather than a silent "any level": a question meant for
+     * one level and quietly served to everybody is the wrong way to fail.
+     *
+     * @param  array<string, string|null>  $data
+     */
+    private function levelId(array $data): ?int
+    {
+        $value = trim((string) ($data['level'] ?? $data['level_number'] ?? ''));
+
+        if ($value === '') {
+            return null;
+        }
+
+        $id = $this->levels[(int) $value] ?? null;
+
+        if ($id === null) {
+            throw new \RuntimeException("No level numbered \"{$value}\". Check the levels screen.");
+        }
+
+        return $id;
     }
 
     /**

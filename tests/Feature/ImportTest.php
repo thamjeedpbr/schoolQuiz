@@ -202,6 +202,45 @@ CSV);
     });
 });
 
+describe('pinning imported questions to an XP level', function () {
+    beforeEach(fn () => $this->seed(Database\Seeders\GamificationSeeder::class));
+
+    it('pins a row to the level number it names, and leaves a blank one open', function () {
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct,Level
+        en,4,MATHS,mcq,For level three only?,A,B,1,3
+        en,4,MATHS,mcq,For anybody?,A,B,1,
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('2 created')
+            ->assertSuccessful();
+
+        $level = App\Models\Level::query()->where('level_number', 3)->firstOrFail();
+
+        expect(Question::query()->where('body', 'For level three only?')->value('level_id'))
+            ->toBe($level->id)
+            // Blank is the sheet everybody already has; those stay open to all.
+            ->and(Question::query()->where('body', 'For anybody?')->value('level_id'))
+            ->toBeNull();
+    });
+
+    it('rejects a level number that is not on the curve', function () {
+        // Silently importing it as "any level" would serve a question meant for
+        // one level to everybody - the wrong way to fail.
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct,Level
+        en,4,MATHS,mcq,Level nine hundred?,A,B,1,900
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('No level numbered')
+            ->assertSuccessful();
+
+        expect(Question::query()->where('body', 'Level nine hundred?')->exists())->toBeFalse();
+    });
+});
+
 describe('filing imported questions under a set', function () {
     it('puts a row in a named set and keeps it out of the general feed', function () {
         $group = App\Models\QuestionGroup::factory()->create([

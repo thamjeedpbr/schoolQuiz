@@ -46,7 +46,7 @@ final class Question extends BaseModel implements HasMedia
 
     protected $fillable = [
         'medium', 'translation_group_id',
-        'grade_id', 'subject_id', 'topic_id', 'exam_category_id',
+        'grade_id', 'subject_id', 'topic_id', 'exam_category_id', 'level_id',
         'type', 'difficulty', 'body', 'payload', 'explanation',
         'points', 'status', 'is_premium', 'is_general', 'year', 'source', 'tags',
         'created_by', 'approved_by', 'approved_at',
@@ -60,11 +60,11 @@ final class Question extends BaseModel implements HasMedia
     protected array $filterable = [
         'filters' => [
             'scope:search', 'medium', 'status', 'type', 'difficulty',
-            'grade_id', 'subject_id', 'topic_id', 'exam_category_id', 'year',
+            'grade_id', 'subject_id', 'topic_id', 'exam_category_id', 'level_id', 'year',
             'is_general',
         ],
         'sorts' => ['id', 'created_at', 'difficulty', 'year', 'served_count', 'wrong_count'],
-        'includes' => ['grade', 'subject', 'topic', 'examCategory', 'options'],
+        'includes' => ['grade', 'subject', 'topic', 'examCategory', 'level', 'options'],
         // Newest first: an editor is nearly always looking for what they just added.
         'default_sort' => '-id',
     ];
@@ -160,6 +160,19 @@ final class Question extends BaseModel implements HasMedia
     public function examCategory(): BelongsTo
     {
         return $this->belongsTo(ExamCategory::class);
+    }
+
+    /**
+     * The XP level this question is pinned to, if any.
+     *
+     * Null means any level, and is the overwhelming majority. See the column's
+     * migration for why a set level is an exact match rather than a floor.
+     *
+     * @return BelongsTo<Level, $this>
+     */
+    public function level(): BelongsTo
+    {
+        return $this->belongsTo(Level::class);
     }
 
     /**

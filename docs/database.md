@@ -247,6 +247,7 @@ bilingual JSON: those are interface labels, not content.
 | `status` | enum | `draft, active, inactive, archived` — **only `active` is served** |
 | `is_premium` | boolean | default false (Phase 6) |
 | `is_general` | boolean | default **true** — false = only servable inside its `question_groups` set |
+| `level_id` | FK → `levels` | nullable — **null = any level**; set = served **only** at exactly that level |
 | `year` | smallint | nullable — past-paper year |
 | `source` | varchar(150) | nullable |
 | `tags` | json | nullable |

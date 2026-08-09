@@ -59,7 +59,7 @@ final class SaveQuestion
     {
         return array_intersect_key($data, array_flip([
             'medium', 'translation_group_id',
-            'grade_id', 'subject_id', 'topic_id', 'exam_category_id',
+            'grade_id', 'subject_id', 'topic_id', 'exam_category_id', 'level_id',
             'type', 'difficulty', 'body', 'payload', 'explanation',
             'points', 'status', 'is_premium', 'is_general', 'year', 'source', 'tags',
         ]));

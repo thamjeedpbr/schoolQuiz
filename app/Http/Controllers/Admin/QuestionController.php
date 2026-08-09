@@ -13,6 +13,7 @@ use App\Http\Requests\Admin\StoreQuestionRequest;
 use App\Http\Requests\Admin\UpdateQuestionRequest;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
@@ -226,6 +227,16 @@ final class QuestionController extends AdminController
                     fn (QuestionGroup $g): array => [$g->id => "{$g->name} · {$g->type->label()}"],
                 )->all())
                 ->all(),
+            // The XP curve, lowest first. Titled where a level has one, because
+            // "Level 3 · Bright" is what an editor recognises.
+            'levels' => Level::query()->orderBy('level_number')->get()
+                ->mapWithKeys(function (Level $l): array {
+                    $title = $l->translate('title');
+
+                    return [$l->id => $title === null || $title === ''
+                        ? "Level {$l->level_number}"
+                        : "Level {$l->level_number} · {$title}"];
+                })->all(),
             'mediums' => Medium::options(),
             'types' => QuestionType::options(),
             'difficulties' => Difficulty::options(),

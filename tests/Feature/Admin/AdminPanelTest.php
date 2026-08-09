@@ -873,3 +873,48 @@ describe('importing questions from a spreadsheet', function () {
             ->assertSessionHasErrors('file');
     });
 });
+
+describe('pinning a question to an XP level', function () {
+    it('saves the chosen level and clears it again', function () {
+        $this->seed(Database\Seeders\GamificationSeeder::class);
+
+        $level = Level::query()->where('level_number', 3)->firstOrFail();
+        $question = Question::factory()->withOptions()->create();
+
+        $payload = fn (?int $levelId): array => [
+            'medium' => $question->medium->value,
+            'subject_id' => $question->subject_id,
+            'type' => 'mcq',
+            'difficulty' => 'easy',
+            'status' => 'draft',
+            'body' => $question->body,
+            'level_id' => $levelId,
+            'options' => $question->options->map(fn ($o, $i) => [
+                'body' => $o->body, 'is_correct' => $o->is_correct ? '1' : '0', 'order' => $i,
+            ])->all(),
+        ];
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.questions.update', $question), $payload($level->id))
+            ->assertRedirect();
+
+        expect($question->refresh()->level_id)->toBe($level->id);
+
+        // "— Any level —" posts empty, and that has to actually unpin it.
+        $this->actingAs($this->admin)
+            ->put(route('admin.questions.update', $question), $payload(null))
+            ->assertRedirect();
+
+        expect($question->refresh()->level_id)->toBeNull();
+    });
+
+    it('offers the level dropdown on the question form', function () {
+        $this->seed(Database\Seeders\GamificationSeeder::class);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.questions.create'))
+            ->assertOk()
+            ->assertSee('XP level')
+            ->assertSee('— Any level —');
+    });
+});
