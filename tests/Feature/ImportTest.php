@@ -202,6 +202,48 @@ CSV);
     });
 });
 
+describe('questions with more than one right answer', function () {
+    it('imports a comma-separated `correct` as several correct options', function () {
+        $path = ($this->csv)(<<<'CSV'
+        Medium,Class,Subject,Type,Question,Option 1,Option 2,Option 3,Option 4,Correct
+        en,4,MATHS,mcq,Which of these are even?,2,3,4,5,"1,3"
+        CSV);
+
+        $this->artisan('questions:import', ['file' => $path])
+            ->expectsOutputToContain('1 created')
+            ->assertSuccessful();
+
+        $question = Question::query()->with('options')->latest('id')->firstOrFail();
+
+        expect($question->correctOptions()->pluck('body')->all())->toBe(['2', '4'])
+            ->and($question->options)->toHaveCount(4);
+    });
+
+    it('scores it only when the student picks exactly the right set', function () {
+        // The rule the prompt and the import screen both promise: every correct
+        // option and no others. Worth a test because "picked one of the two
+        // right answers" is the obvious thing to get wrong, and it would make
+        // multi-answer questions quietly easier than single-answer ones.
+        $question = Question::factory()->inGrade(4)->subject('MATHS')->create(['type' => 'mcq']);
+
+        foreach ([['2', true], ['3', false], ['4', true], ['5', false]] as $i => [$body, $isCorrect]) {
+            $question->options()->create(['body' => $body, 'is_correct' => $isCorrect, 'order' => $i]);
+        }
+
+        $question->load('options');
+        $right = $question->options->where('is_correct', true)->pluck('id')->all();
+        $wrong = $question->options->where('is_correct', false)->pluck('id')->first();
+
+        $grader = app(App\Services\Grading\OptionGrader::class);
+
+        expect($grader->grade($question, ['option_ids' => $right])->isCorrect)->toBeTrue()
+            // One of the two right answers is not the answer.
+            ->and($grader->grade($question, ['option_ids' => [$right[0]]])->isCorrect)->toBeFalse()
+            // Both right ones plus a wrong one is not either.
+            ->and($grader->grade($question, ['option_ids' => [...$right, $wrong]])->isCorrect)->toBeFalse();
+    });
+});
+
 describe('pinning imported questions to an XP level', function () {
     beforeEach(fn () => $this->seed(Database\Seeders\GamificationSeeder::class));
 

@@ -136,7 +136,16 @@
                     </div>
                     <div>
                         <dt class="font-mono font-medium text-slate-900">option_1 … option_6 + correct</dt>
-                        <dd class="text-slate-600">For mcq and true/false. Fill at least two options; put the right option's number in <span class="font-mono">correct</span> — <code>1</code>, or <code>1,3</code> when more than one is right.</dd>
+                        <dd class="text-slate-600">
+                            For mcq and true/false. Fill at least two options; put the right
+                            option's number in <span class="font-mono">correct</span> —
+                            <code>1</code>, or <code>1,3</code> when more than one is right.
+                            <span class="mt-1 block">
+                                A student has to tick <strong>every</strong> correct option and no
+                                others to score, so a two-answer question is a good deal harder
+                                than it looks. Use it deliberately.
+                            </span>
+                        </dd>
                     </div>
                     <div>
                         <dt class="font-mono font-medium text-slate-900">blanks</dt>

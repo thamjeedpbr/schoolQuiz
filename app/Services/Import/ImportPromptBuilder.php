@@ -270,9 +270,23 @@ final class ImportPromptBuilder
             'difficulty' => "always {$difficulty}.",
             'question' => 'the question text itself, in the language of that row.',
             'explanation' => 'one short sentence saying why the answer is right, in the same language. Students see it after answering.',
+            /*
+             * True/false is exactly one of two, so it gets the simpler rule and
+             * no mention of multiples - offering the option there would only
+             * invite "1,2", which is not a thing.
+             *
+             * For the rest, multiple correct answers are permitted but not
+             * encouraged: a student has to tick every right option and no wrong
+             * one to score, so a question with three answers is much harder than
+             * it looks on paper. Saying "nearly always one" is what keeps a model
+             * from producing a whole batch of them because it can.
+             */
             'correct' => $type === QuestionType::TrueFalse
                 ? 'write 1 if the statement is true, 2 if it is false. Just the number.'
-                : 'the number of the correct option - 1 to '.self::MCQ_OPTIONS.'. Just the number.',
+                : 'the number of the correct option - 1 to '.self::MCQ_OPTIONS.'. Just the number, no letters, no brackets. '
+                    .'If more than one option is right, list them separated by commas with no spaces, e.g. 1,3 - but keep '
+                    .'this rare: a student must tick every correct option and no others to score, so nearly all of these '
+                    .'should have a single answer.',
             'blanks' => 'every answer that should be marked correct, separated by commas - include common spellings and the other language\'s spelling. Write the blank in the question as ______ (six underscores).',
             'group' => 'a short code shared by the two language rows of the SAME question, e.g. Q1, Q2, Q3. It ties them together so a child is never shown the same question twice in two languages. Never reuse a code across different questions.',
             'question_group' => $questionGroup === null
