@@ -309,9 +309,14 @@ final class ImportPromptBuilder
         $lines = ['=== WHAT GOES IN EACH COLUMN ==='];
 
         foreach ($columns as $column) {
-            if (($text = $guide[$column] ?? null) !== null) {
-                $lines[] = "{$column}: {$text}";
+            if (($text = $guide[$column] ?? null) === null) {
+                // Covered by the range label on the first of its family - see
+                // familyLabel(). Skipping silently is what would leave a column
+                // in the header with nothing said about it.
+                continue;
             }
+
+            $lines[] = $this->familyLabel($column, $columns, $guide).": {$text}";
         }
 
         if ($bilingual) {
@@ -322,6 +327,41 @@ final class ImportPromptBuilder
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * How a column is named in the guide - "option_1 … option_4" rather than
+     * "option_1", when one line covers the whole numbered family.
+     *
+     * The alternative was repeating "same as option_1" three times, which reads
+     * as padding and gives a model three more chances to treat the columns as
+     * different. This way every header column is visibly accounted for and the
+     * instruction is still written once.
+     *
+     * @param  list<string>  $columns
+     * @param  array<string, string|null>  $guide
+     */
+    private function familyLabel(string $column, array $columns, array $guide): string
+    {
+        if (! preg_match('/^([a-z_]+_)1$/', $column, $matches)) {
+            return $column;
+        }
+
+        $prefix = $matches[1];
+
+        // Only collapse where the rest of the family has nothing of its own to
+        // say - true/false documents option_1 and option_2 separately, and must
+        // keep both lines.
+        $siblings = array_values(array_filter(
+            $columns,
+            static fn (string $c): bool => str_starts_with($c, $prefix) && $c !== $column,
+        ));
+
+        if ($siblings === [] || ($guide[$siblings[0]] ?? null) !== null) {
+            return $column;
+        }
+
+        return $column.' … '.end($siblings);
     }
 
     /**
