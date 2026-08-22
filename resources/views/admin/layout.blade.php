@@ -8,6 +8,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Admin') &middot; {{ config('app.name') }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('logo/logo-mark.png') }}">
     @vite(['resources/css/app.css'])
 </head>
 <body class="h-full bg-slate-100 text-slate-800">
@@ -16,10 +17,14 @@
     {{-- Sidebar --}}
     <aside class="lg:w-64 lg:shrink-0 bg-slate-900 text-slate-300">
         <div class="px-5 py-4 border-b border-slate-800">
-            <a href="{{ route('admin.dashboard') }}" class="block text-white font-semibold">
-                {{ config('app.name') }}
+            {{-- The mark, not the full lockup: "LEARNING" under it is unreadable
+                 at sidebar size, and the wordmark file carries its own purple
+                 background, which would sit on this dark panel as a coloured box. --}}
+            <a href="{{ route('admin.dashboard') }}" class="block">
+                <img src="{{ asset('logo/logo-mark.png') }}" alt="{{ config('app.name') }}"
+                     class="h-7 w-auto">
             </a>
-            <p class="text-xs text-slate-500 mt-0.5">Admin panel</p>
+            <p class="text-xs text-slate-500 mt-1.5">Admin panel</p>
         </div>
 
         <nav class="p-3 space-y-6 text-sm">
