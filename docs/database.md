@@ -222,7 +222,14 @@ tracks the class. The lock is never inferred from a write.
 
 ### `questions`
 
-**A question is written in ONE medium.** The Malayalam version and the English version
+**A question is written in ONE medium** — or, when it has no language in it at all, in
+none. A null `medium` means "any medium": `7 × 8 = ?` with numeric options reads the
+same to both children, so one row serves everybody instead of two that have to be kept
+in step. Those must never be given a translation twin — they already are both languages,
+and `QuestionController::linkTranslation` refuses it. In the Excel importer `any` has to
+be typed; a **blank** medium column still means `ml`.
+
+The Malayalam version and the English version
 of the same question are separate rows, entered independently — which is how real
 LSS/USS papers arrive. `translation_group_id` optionally marks two rows as the same
 question, so a student is never served both.
@@ -232,7 +239,7 @@ bilingual JSON: those are interface labels, not content.
 
 | Column | Type | Notes |
 |---|---|---|
-| `medium` | enum | `ml, en` — **a student is only served questions in their own medium** |
+| `medium` | enum, **nullable** | `ml, en` — **a student is only served questions in their own medium**; **null = any medium**, served to both |
 | `translation_group_id` | uuid | nullable — shared by the ml and en versions of one question |
 | `grade_id` | FK **nullable** | the class this question is pitched at. **Null means *any class*** — always eligible, whatever the student's own class. General knowledge and reasoning are not pitched at a year group. |
 | `subject_id` | FK | |

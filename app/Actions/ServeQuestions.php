@@ -229,7 +229,12 @@ final class ServeQuestions
         return Question::query()
             ->with('options')
             ->servable()
-            ->where('medium', $student->medium_preference)
+            // Their own language, plus questions with no language in them at
+            // all - "7 x 8 = ?" reads the same to both children, and null
+            // here means "any medium", not missing data.
+            ->where(fn (Builder $q) => $q
+                ->whereNull('medium')
+                ->orWhere('medium', $student->medium_preference))
             // Classes up to the student's own, PLUS questions pitched at no
             // class in particular - general knowledge and reasoning suit any
             // child, and null here means "any class", not missing data.
@@ -276,7 +281,12 @@ final class ServeQuestions
         $questions = Question::query()
             ->with('options')
             ->servable()
-            ->where('medium', $student->medium_preference)
+            // Their own language, plus questions with no language in them at
+            // all - "7 x 8 = ?" reads the same to both children, and null
+            // here means "any medium", not missing data.
+            ->where(fn (Builder $q) => $q
+                ->whereNull('medium')
+                ->orWhere('medium', $student->medium_preference))
             ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
             // Repeated from pool() rather than shared, because this query is
             // deliberately not pool(): it wants the retired questions pool()

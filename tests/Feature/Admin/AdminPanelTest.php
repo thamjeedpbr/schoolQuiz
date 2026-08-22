@@ -918,3 +918,115 @@ describe('pinning a question to an XP level', function () {
             ->assertSee('— Any level —');
     });
 });
+
+describe('publishing in bulk', function () {
+    it('publishes and unpublishes many questions in one request', function () {
+        $questions = Question::factory()->count(3)->create(['status' => ContentStatus::Draft]);
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('admin.questions.status'), [
+                'ids' => $questions->pluck('id')->all(),
+                'status' => 'active',
+            ]);
+
+        $response->assertOk()
+            ->assertJson(['status' => 'active', 'refused' => 0]);
+
+        expect($response->json('updated'))->toHaveCount(3)
+            ->and(Question::query()->where('status', ContentStatus::Active)->count())->toBe(3)
+            // The audit trail must not depend on which button was used.
+            ->and(Question::query()->whereNull('approved_at')->count())->toBe(0);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.questions.status'), [
+                'ids' => $questions->pluck('id')->all(),
+                'status' => 'inactive',
+            ])
+            ->assertOk();
+
+        expect(Question::query()->where('status', ContentStatus::Inactive)->count())->toBe(3);
+    });
+
+    it('refuses a content editor, and says how many it refused', function () {
+        // Writing a question and deciding thousands of students should see it are
+        // different decisions - the bulk bar must not be a way round that.
+        $editor = User::factory()->create(['password' => 'secret123']);
+        $editor->assignRole('content_editor');
+
+        $questions = Question::factory()->count(2)->create(['status' => ContentStatus::Draft]);
+
+        $response = $this->actingAs($editor)
+            ->postJson(route('admin.questions.status'), [
+                'ids' => $questions->pluck('id')->all(),
+                'status' => 'active',
+            ]);
+
+        $response->assertOk()->assertJson(['refused' => 2]);
+
+        expect($response->json('updated'))->toBe([])
+            ->and(Question::query()->where('status', ContentStatus::Active)->count())->toBe(0);
+    });
+
+    it('accepts only publish and unpublish, never archive', function () {
+        $question = Question::factory()->create();
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.questions.status'), [
+                'ids' => [$question->id],
+                'status' => 'archived',
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.questions.status'), ['ids' => [], 'status' => 'active'])
+            ->assertStatus(422);
+    });
+
+    it('puts the checkboxes and the bulk bar on the listing', function () {
+        Question::factory()->create();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.questions.index'))
+            ->assertOk()
+            ->assertSee('data-pick', false)
+            ->assertSee('id="bulk-bar"', false)
+            ->assertSee('data-status-form', false);
+    });
+});
+
+describe('how many rows the bank shows', function () {
+    it('shows 25 by default and honours a chosen count', function () {
+        Question::factory()->count(60)->create();
+
+        $default = $this->actingAs($this->admin)->get(route('admin.questions.index'));
+        expect(substr_count($default->getContent(), 'data-pick='))->toBe(25);
+
+        $fifty = $this->actingAs($this->admin)->get(route('admin.questions.index', ['per_page' => 50]));
+        expect(substr_count($fifty->getContent(), 'data-pick='))->toBe(50);
+    });
+
+    it('ignores a row count it does not offer', function () {
+        // A URL is not trusted input just because only staff have the link -
+        // ?per_page=100000 would render the whole bank into one page of HTML.
+        Question::factory()->count(30)->create();
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('admin.questions.index', ['per_page' => 100000]));
+
+        $response->assertOk();
+        expect(substr_count($response->getContent(), 'data-pick='))->toBe(25);
+    });
+
+    it('keeps the row count while paging and filtering', function () {
+        Question::factory()->count(60)->medium(Medium::English)->create();
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('admin.questions.index', ['per_page' => 50, 'medium' => 'en']));
+
+        $response->assertOk()
+            // withQueryString() has to carry both onto the page links, or page 2
+            // silently drops back to 25 rows of every medium.
+            ->assertSee('per_page=50', false)
+            ->assertSee('medium=en', false);
+    });
+});

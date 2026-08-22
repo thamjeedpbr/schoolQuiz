@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Medium;
 use App\Models\Grade;
+use App\Models\Question;
 use App\Models\User;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
@@ -125,4 +126,89 @@ it('still serves questions in the child own medium', function () {
 
         expect($response->json('data.0.medium'))->toBe('ml');
     }
+});
+
+/*
+|--------------------------------------------------------------------------
+| Questions with no language in them
+|--------------------------------------------------------------------------
+*/
+
+it('serves an any-medium question to both children', function () {
+    // "7 x 8 = ?" with numeric options reads identically either way, so one row
+    // covers both instead of two that have to be kept in step.
+    $malayalam = makeStudent(4, ['medium_preference' => Medium::Malayalam]);
+    $english = makeStudent(4, ['medium_preference' => Medium::English]);
+
+    Question::factory()->count(2)->inGrade(4)->subject('MATHS')->withOptions()
+        ->create(['medium' => null]);
+
+    foreach ([$malayalam, $english] as $student) {
+        $response = actingAsStudent($student)->getJson('/api/v1/feed/next');
+
+        $response->assertOk();
+        expect($response->json('data.0.medium'))->toBeNull();
+    }
+});
+
+it('still keeps a language-bearing question to its own medium', function () {
+    $english = makeStudent(4, ['medium_preference' => Medium::English]);
+
+    Question::factory()->inGrade(4)->subject('MATHS')->withOptions()
+        ->create(['medium' => Medium::Malayalam]);
+
+    // The any-medium option must not have loosened the ordinary rule.
+    actingAsStudent($english)->getJson('/api/v1/feed/next')->assertStatus(404);
+});
+
+it('retires an any-medium question for the child who answered it, and nobody else', function () {
+    $first = makeStudent(4, ['medium_preference' => Medium::Malayalam]);
+    $second = makeStudent(4, ['medium_preference' => Medium::English]);
+
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()
+        ->create(['medium' => null]);
+
+    actingAsStudent($first)->getJson('/api/v1/feed/next')->assertOk();
+
+    actingAsStudent($first)->postJson('/api/v1/answers', [
+        'question_id' => $question->id,
+        'answer' => ['option_id' => $question->options->firstWhere('is_correct', true)->id],
+        'time_taken_ms' => 1000,
+    ])->assertOk();
+
+    // Retired for the one who answered it. The bank is now empty for them, so
+    // it comes back only as revision - flagged, and worth less.
+    $again = actingAsStudent($first)->getJson('/api/v1/feed/next');
+
+    $again->assertOk();
+    expect($again->json('data.0.is_revision'))->toBeTrue();
+
+    // Untouched for the other child, exactly as any other question would be.
+    $fresh = actingAsStudent($second)->getJson('/api/v1/feed/next');
+
+    $fresh->assertOk();
+    expect($fresh->json('data.0.is_revision'))->toBeFalse();
+});
+
+it('imports "any" as a question with no medium, and blank as Malayalam', function () {
+    $path = storage_path('app/'.uniqid('medium_').'.csv');
+
+    Illuminate\Support\Facades\File::put($path, <<<'CSV'
+    Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct
+    any,4,MATHS,mcq,7 x 8 = ?,56,54,1
+    ,4,MATHS,mcq,A blank medium column?,A,B,1
+    CSV);
+
+    try {
+        test()->artisan('questions:import', ['file' => $path])->assertSuccessful();
+    } finally {
+        Illuminate\Support\Facades\File::delete($path);
+    }
+
+    expect(Question::query()->where('body', '7 x 8 = ?')->value('medium'))->toBeNull()
+        // Blank keeps its old meaning. Reading it as "any" would put Malayalam
+        // text in front of English students the first time somebody forgot the
+        // column - a worse failure than hiding a row from half the bank.
+        ->and(Question::query()->where('body', 'A blank medium column?')->value('medium'))
+        ->toBe(Medium::Malayalam);
 });

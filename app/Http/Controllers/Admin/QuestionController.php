@@ -19,8 +19,11 @@ use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * The question bank screens.
@@ -32,6 +35,9 @@ use Illuminate\Http\Request;
 final class QuestionController extends AdminController
 {
     private const RELATIONS = ['grade', 'subject', 'topic', 'examCategory', 'options'];
+
+    /** The row counts the listing offers, and the only ones it will honour. */
+    public const PER_PAGE = [25, 50, 100, 200];
 
     /** The same relations plus the sets, for the form only - the listing has no column for them. */
     private const FORM_RELATIONS = [...self::RELATIONS, 'groups'];
@@ -54,13 +60,35 @@ final class QuestionController extends AdminController
                 ? $request->duplicate(array_diff_key($request->query(), ['grade_id' => '']))
                 : $request,
         )
-            ->paginate(25)
+            ->paginate($this->perPage($request))
             ->withQueryString();
 
         return $this->view('questions.index', [
             'questions' => $questions,
+            'perPageOptions' => array_combine(self::PER_PAGE, array_map(
+                static fn (int $n): string => "{$n} per page",
+                self::PER_PAGE,
+            )),
+            'perPage' => $this->perPage($request),
             ...$this->formData(),
         ]);
+    }
+
+    /**
+     * How many rows to show.
+     *
+     * Whitelisted rather than clamped: `?per_page=100000` would otherwise render
+     * the whole bank into one page of HTML and take the browser down with it, and
+     * a URL is not a trusted input just because only staff have the link.
+     *
+     * The bulk bar caps at 200 ids per request, so the largest page is still one
+     * "select all, publish" away from being done in a single call.
+     */
+    private function perPage(Request $request): int
+    {
+        $asked = $request->integer('per_page');
+
+        return in_array($asked, self::PER_PAGE, true) ? $asked : self::PER_PAGE[0];
     }
 
     public function create(): View
@@ -178,6 +206,84 @@ final class QuestionController extends AdminController
     }
 
     /**
+     * Publish or unpublish any number of questions at once.
+     *
+     * Serves the row buttons AND the bulk bar, because "publish one" is just
+     * "publish these ids" with one id - two endpoints would have been two places
+     * to forget the authorisation check.
+     *
+     * Answers JSON so the listing can repaint the rows it changed instead of
+     * reloading. A full page load to flip one chip loses the filters, the page
+     * you were on and your scroll position, which is most of the cost of
+     * publishing a batch by hand.
+     *
+     * `approved_by`/`approved_at` are stamped on publish exactly as the single
+     * action did - the audit trail must not depend on which button was used.
+     */
+    public function updateStatus(Request $request): JsonResponse
+    {
+        /*
+         * Validated by hand rather than with $request->validate().
+         *
+         * bootstrap/app.php renders exceptions as JSON only for `api/*`, so a
+         * ValidationException thrown here would come back to fetch() as an HTML
+         * redirect - and the script would have no message to show. This endpoint
+         * is JSON-only, so it answers in JSON on the way out too.
+         */
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+            // Only the two the listing offers. Archiving is a separate, heavier
+            // action with its own confirmation, and draft is not something to
+            // return a published question to in bulk.
+            'status' => ['required', Rule::in([ContentStatus::Active->value, ContentStatus::Inactive->value])],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+
+        /** @var array{ids: list<int>, status: string} $data */
+        $data = $validator->validated();
+
+        $status = ContentStatus::from($data['status']);
+        $questions = Question::query()->whereIn('id', $data['ids'])->get();
+
+        $updated = [];
+
+        foreach ($questions as $question) {
+            // Per question, not once for the batch: the policy takes the record,
+            // and a future rule that varies by question must not be bypassed by
+            // ticking a box.
+            if ($request->user()->cannot('publish', $question)) {
+                continue;
+            }
+
+            $question->forceFill($status === ContentStatus::Active
+                ? [
+                    'status' => ContentStatus::Active,
+                    'approved_by' => $request->user()->id,
+                    'approved_at' => now(),
+                ]
+                : ['status' => ContentStatus::Inactive])->save();
+
+            $updated[] = $question->id;
+        }
+
+        return response()->json([
+            'updated' => $updated,
+            'status' => $status->value,
+            'label' => $status->label(),
+            // Said plainly rather than inferred from a count mismatch, so an
+            // editor who cannot publish is told why nothing happened.
+            'refused' => $questions->count() - count($updated),
+        ]);
+    }
+
+    /**
      * Ties this question to the same question in the other medium, so a student who
      * answers one is never served its twin.
      */
@@ -188,6 +294,15 @@ final class QuestionController extends AdminController
         ]);
 
         $twin = Question::query()->findOrFail($data['question_id']);
+
+        // An any-medium question is ALREADY both languages. Pairing it would
+        // retire a question the student never saw, which is the one thing
+        // translation groups exist to prevent.
+        if ($question->medium === null || $twin->medium === null) {
+            return back()->withErrors([
+                'question_id' => 'A question set to “Any medium” is already served in both languages, so it cannot have a translation.',
+            ]);
+        }
 
         if ($twin->medium === $question->medium) {
             return back()->withErrors(['question_id' => 'Linked questions must be in different mediums.']);
@@ -206,6 +321,31 @@ final class QuestionController extends AdminController
     }
 
     /** @return array<string, mixed> */
+    /**
+     * Sets, bucketed by the medium of question that may join them.
+     *
+     * An extra "any" bucket holds every set: a question with no language in it
+     * fits a Malayalam passage and an English one equally, so nothing narrows it.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function groupsByMedium(): array
+    {
+        $groups = QuestionGroup::query()->ordered()->get();
+
+        $label = fn (QuestionGroup $g): array => [$g->id => "{$g->name} · {$g->type->label()}"];
+
+        $buckets = $groups
+            ->groupBy(fn (QuestionGroup $g): string => $g->medium->value)
+            ->map(fn ($set) => $set->mapWithKeys($label)->all())
+            ->all();
+
+        $buckets['any'] = $groups->mapWithKeys($label)->all();
+
+        return $buckets;
+    }
+
+    /** @return array<string, mixed> */
     private function formData(): array
     {
         return [
@@ -219,14 +359,7 @@ final class QuestionController extends AdminController
                 ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->code])->all(),
             // Every set, grouped by medium so the form can offer only the ones
             // that match the question - a set and its questions share a language.
-            'groupsByMedium' => QuestionGroup::query()
-                ->ordered()
-                ->get()
-                ->groupBy(fn (QuestionGroup $g): string => $g->medium->value)
-                ->map(fn ($groups) => $groups->mapWithKeys(
-                    fn (QuestionGroup $g): array => [$g->id => "{$g->name} · {$g->type->label()}"],
-                )->all())
-                ->all(),
+            'groupsByMedium' => $this->groupsByMedium(),
             // The XP curve, lowest first. Titled where a level has one, because
             // "Level 3 · Bright" is what an editor recognises.
             'levels' => Level::query()->orderBy('level_number')->get()

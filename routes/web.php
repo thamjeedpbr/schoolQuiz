@@ -70,6 +70,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('questions.import.prompt');
 
         Route::resource('questions', QuestionController::class)->except('show');
+        // One route for the row buttons and the bulk bar - see updateStatus.
+        Route::post('questions/status', [QuestionController::class, 'updateStatus'])
+            ->name('questions.status');
+
         Route::post('questions/{question}/activate', [QuestionController::class, 'activate'])
             ->name('questions.activate');
         Route::post('questions/{question}/deactivate', [QuestionController::class, 'deactivate'])

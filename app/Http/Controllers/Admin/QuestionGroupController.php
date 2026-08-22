@@ -159,7 +159,11 @@ final class QuestionGroupController extends AdminController
         if ($request->hasAny(['search', 'subject_id_filter', 'grade_id_filter', 'is_general'])) {
             $candidates = Question::query()
                 ->with(['grade', 'subject'])
-                ->where('medium', $record->medium)
+                // This set's language, plus questions written in none - those
+                // suit a set in either language.
+                ->where(fn (Builder $q) => $q
+                    ->whereNull('medium')
+                    ->orWhere('medium', $record->medium))
                 ->when(
                     $request->filled('search'),
                     fn (Builder $q) => $q->search((string) $request->string('search')),

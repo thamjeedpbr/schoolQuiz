@@ -19,14 +19,19 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * One question, written in one medium.
+ * One question, written in one medium - or in none.
  *
  * The Malayalam and English versions of the same question are separate rows.
  * `translation_group_id` links them when they are a pair, so a student who has
  * already answered one is never served the other.
  *
+ * A NULL medium means "any medium": content with no language in it, like
+ * "7 x 8 = ?" with numeric options, which reads identically to both children.
+ * Those are served to everybody and must never be given a translation twin -
+ * they already are both languages.
+ *
  * @property int $id
- * @property Medium $medium
+ * @property Medium|null $medium
  * @property string|null $translation_group_id
  * @property QuestionType $type
  * @property Difficulty $difficulty
@@ -216,7 +221,9 @@ final class Question extends BaseModel implements HasMedia
      */
     public function scopeForMedium(Builder $query, Medium $medium): Builder
     {
-        return $query->where('medium', $medium);
+        return $query->where(fn (Builder $q) => $q
+            ->whereNull('medium')
+            ->orWhere('medium', $medium));
     }
 
     /**

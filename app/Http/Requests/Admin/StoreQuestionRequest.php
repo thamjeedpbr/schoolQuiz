@@ -121,7 +121,9 @@ class StoreQuestionRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'medium' => ['required', Rule::enum(Medium::class)],
+            // Null means "any medium" - served to both, like a null class is
+            // served to every class.
+            'medium' => ['nullable', Rule::enum(Medium::class)],
             // Set only when this question is the other-language twin of an existing
             // one; the admin normally links them afterwards instead.
             'translation_group_id' => ['nullable', 'uuid'],
@@ -163,7 +165,11 @@ class StoreQuestionRequest extends BaseFormRequest
             'question_group_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('question_groups', 'id')->where('medium', $this->questionMedium()),
+                // An any-medium question fits a set in either language, so there
+                // is nothing to constrain; one with a language must match.
+                $this->questionMedium() === null
+                    ? Rule::exists('question_groups', 'id')
+                    : Rule::exists('question_groups', 'id')->where('medium', $this->questionMedium()),
             ],
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(date('Y') + 1)],
             'source' => ['nullable', 'string', 'max:150'],
@@ -259,6 +265,6 @@ class StoreQuestionRequest extends BaseFormRequest
 
         $question = $this->route('question');
 
-        return $question instanceof Question ? $question->medium->value : null;
+        return $question instanceof Question ? $question->medium?->value : null;
     }
 }

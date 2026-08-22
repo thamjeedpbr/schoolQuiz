@@ -83,7 +83,9 @@ final class ServeGroupQuestions
             // A group is written in one medium and so are its questions. Filtering
             // again is belt and braces: a question added to the wrong group is
             // silently not served rather than shown to a child who cannot read it.
-            ->where('questions.medium', $student->medium_preference)
+            ->where(fn (Builder $q) => $q
+                ->whereNull('questions.medium')
+                ->orWhere('questions.medium', $student->medium_preference))
             ->when(
                 ! $this->allowsPremium($student),
                 fn (Builder $q) => $q->where('questions.is_premium', false),

@@ -24,7 +24,8 @@ final class FeedQuestionResource extends BaseApiResource
             'id' => $this->resource->id,
             'type' => $this->resource->type->value,
             'difficulty' => $this->resource->difficulty->value,
-            'medium' => $this->resource->medium->value,
+            // Null when the question suits either language.
+            'medium' => $this->resource->medium?->value,
             'body' => $this->resource->body,
             'image' => $this->resource->imageUrl(),
             'grade_id' => $this->resource->grade_id,

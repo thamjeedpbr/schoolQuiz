@@ -142,6 +142,27 @@ final class QuestionTemplateExport implements FromArray, WithHeadings
             ],
 
             /*
+             * A question with no language in it at all.
+             *
+             * `any` in the medium column serves this one row to BOTH Malayalam
+             * and English students. Only use it when nothing in the question or
+             * its options needs reading - numbers, symbols, a picture. Anything
+             * with words in it needs two rows and a `group` code instead.
+             */
+            [
+                'any', 4, 'MATHS', 'mcq', 'easy',
+                '7 × 8 = ?', '7 × 8 = 56.',
+                '56', '54', '63', '48', null, null,
+                '1',
+                null,
+                null, null, null, null, null,
+                null,
+                null, null,
+                null,
+                null, null, null,
+            ],
+
+            /*
              * A question about a passage, filed under a set.
              *
              * `question_group` is NOT `group`. `group` above pairs two languages

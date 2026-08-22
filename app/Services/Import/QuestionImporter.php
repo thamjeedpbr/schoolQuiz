@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
  *
  * Expected columns:
  *
- *   medium         ml | en                     required
+ *   medium         ml | en | any               "any" = served to both; blank = ml
  *   class          1-10                        required
  *   subject        subject code or name        required
  *   type           mcq | true_false | image_identify | match | fill_blank
@@ -159,7 +159,7 @@ final class QuestionImporter
             ?? throw new \RuntimeException("Unknown question type: {$data['type']}");
 
         $attributes = [
-            'medium' => $this->medium($data)->value,
+            'medium' => $this->medium($data)?->value,
             'grade_id' => $this->grade($data),
             'subject_id' => $this->subject($data),
             'exam_category_id' => $this->examCategory($data),
@@ -215,11 +215,19 @@ final class QuestionImporter
      *
      * @param  array<string, string|null>  $data
      */
-    private function rememberGroup(array $data, Question $question, string $medium, int $row): void
+    private function rememberGroup(array $data, Question $question, ?string $medium, int $row): void
     {
         $key = trim((string) ($data['group'] ?? $data['translation_group'] ?? ''));
 
         if ($key === '') {
+            return;
+        }
+
+        // An "any medium" row is already both languages, so it has no twin to be
+        // paired with - and pairing it would retire a question the student never
+        // saw. Ignored rather than failed: the `group` code is very likely left
+        // over from copying the row above.
+        if ($medium === null) {
             return;
         }
 
@@ -304,12 +312,26 @@ final class QuestionImporter
     }
 
     /** @param array<string, string|null> $data */
-    private function medium(array $data): Medium
+    private function medium(array $data): ?Medium
     {
         $value = mb_strtolower(trim((string) ($data['medium'] ?? 'ml')));
 
+        /*
+         * "any" has to be typed. A blank column keeps its old meaning of ml.
+         *
+         * Tempting to read blank as "any" - it matches `class` and `level`, where
+         * blank means no limit - but the failures are not symmetrical. A blank
+         * class shows a question to more children who can all still READ it; a
+         * blank medium read as "any" would put Malayalam text in front of English
+         * students. Hiding a row from half the bank is recoverable; showing a
+         * child a question in a language they do not read is not.
+         */
+        if (in_array($value, ['any', 'both', 'all'], true)) {
+            return null;
+        }
+
         return Medium::tryFrom($value)
-            ?? throw new \RuntimeException("Unknown medium: {$value}. Use ml or en.");
+            ?? throw new \RuntimeException("Unknown medium: {$value}. Use ml, en, or any.");
     }
 
     /**
@@ -416,7 +438,7 @@ final class QuestionImporter
      *
      * @param  array<string, string|null>  $data
      */
-    private function attachToQuestionGroup(array $data, Question $question, string $medium): void
+    private function attachToQuestionGroup(array $data, Question $question, ?string $medium): void
     {
         $name = trim((string) ($data['question_group'] ?? $data['set'] ?? ''));
 
@@ -424,11 +446,23 @@ final class QuestionImporter
             return;
         }
 
-        $id = $this->questionGroups[$medium.'|'.$this->key($name)] ?? null;
+        $key = $this->key($name);
+
+        // A row with a language must find a set in that language. One with none
+        // fits either, so it takes whichever set carries the name.
+        $mediums = $medium === null ? [Medium::Malayalam->value, Medium::English->value] : [$medium];
+
+        $id = null;
+
+        foreach ($mediums as $candidate) {
+            $id ??= $this->questionGroups[$candidate.'|'.$key] ?? null;
+        }
 
         if ($id === null) {
+            $where = $medium === null ? 'in any medium' : "in {$medium}";
+
             throw new \RuntimeException(
-                "No question group called \"{$name}\" in {$medium}. Create it first, or check the spelling.",
+                "No question group called \"{$name}\" {$where}. Create it first, or check the spelling.",
             );
         }
 

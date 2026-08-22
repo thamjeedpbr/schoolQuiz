@@ -19,9 +19,10 @@
             <h2 class="font-medium text-slate-900">Where it belongs</h2>
 
             <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field name="medium" label="Medium" type="select" required
+                <x-admin.field name="medium" label="Medium" type="select"
                                :options="$mediums" :value="$question->medium?->value"
-                               help="A student is only ever served questions in their own medium." />
+                               placeholder="— Any medium —"
+                               help="A student is only ever served questions in their own medium. Choose “Any medium” for a question with no language in it — “7 × 8 = ?” with numeric options reads the same to both, and one row then serves everybody instead of two that must be kept in step." />
 
                 <x-admin.field name="grade_id" label="Class" type="select"
                                :options="['' => 'Any class — served to everyone'] + $grades"
@@ -62,10 +63,14 @@
             @php
                 // Only sets in this question's own medium: a set and its questions
                 // are written in one language, and the server will not serve a
-                // mismatch. On a new question the medium field decides, and it
-                // defaults to Malayalam.
-                $questionMedium = old('medium', $question->medium?->value ?? 'ml');
+                // mismatch. A question set to "Any medium" has no language to
+                // clash with, so it may join a set in either - hence the `any`
+                // bucket, which holds all of them.
+                $questionMedium = old('medium', $question->medium?->value) ?: 'any';
                 $availableGroups = $groupsByMedium[$questionMedium] ?? [];
+                $mediumLabel = $questionMedium === 'any'
+                    ? 'any medium'
+                    : \App\Enums\Medium::from($questionMedium)->label();
                 $currentGroups = $question->exists ? $question->groups->pluck('id')->all() : [];
                 $selectedGroup = old('question_group_id', $currentGroups[0] ?? null);
             @endphp
@@ -81,11 +86,15 @@
                                placeholder="— Not in a set —" />
 
                 <p class="mt-1 text-xs text-slate-500">
-                    Sets in {{ \App\Enums\Medium::from($questionMedium)->label() }}, this question's
-                    medium — change the medium and save to see the others.
+                    @if ($questionMedium === 'any')
+                        Every set — a question in “Any medium” fits one in either language.
+                    @else
+                        Sets in {{ $mediumLabel }}, this question's medium — change the medium
+                        and save to see the others.
+                    @endif
                     <a href="{{ route('admin.question-groups.index') }}" class="underline">Manage sets</a>.
                     @if ($availableGroups === [])
-                        <span class="block">There are no sets in this medium yet.</span>
+                        <span class="block">There are no sets to choose from yet.</span>
                     @endif
                 </p>
 

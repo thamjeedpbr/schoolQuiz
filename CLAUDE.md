@@ -150,6 +150,13 @@ questions from classes 1–6.
      rows a child is served — that, and nothing else, is its job. The Malayalam and English versions of a question
      are **separate rows** linked by `translation_group_id`. A student is served only
      their own medium, and answering one retires the whole group.
+   - *One exception:* `questions.medium` is **nullable**, and null means **any medium** —
+     content with no language in it, like `7 × 8 = ?` with numeric options. Those are
+     served to both children from one row, and must never be given a translation twin
+     (they already are both languages); `linkTranslation` refuses it. In the Excel
+     importer `any` has to be typed — a **blank** medium column still means `ml`,
+     because reading blank as "any" would put Malayalam text in front of English
+     students the first time somebody forgot the column.
 7. **Sentinel `0`, never `NULL`**, in ranking tables for "all subjects" / "all grades" /
    "not applicable" — MySQL unique indexes do not dedupe NULLs.
 8. **Nothing is hard-coded.** Points, caps, review ladder, difficulty thresholds, feed
