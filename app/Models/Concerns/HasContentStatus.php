@@ -31,7 +31,10 @@ trait HasContentStatus
      */
     public function scopeServable(Builder $query): Builder
     {
-        return $query->where('status', ContentStatus::Active);
+        // Table-qualified so the scope still means something once the caller has
+        // joined another table that also has a `status` column - the feed joins
+        // student_question_states to find due reviews.
+        return $query->where($query->getModel()->getTable().'.status', ContentStatus::Active);
     }
 
     /**

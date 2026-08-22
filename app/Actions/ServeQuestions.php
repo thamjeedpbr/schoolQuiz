@@ -17,6 +17,7 @@ use App\Models\UserSubjectProgress;
 use App\Support\CurrentSubscription;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,13 +40,16 @@ use Illuminate\Support\Facades\DB;
 final class ServeQuestions
 {
     /**
-     * Memoised for the life of one serve, so the two queries that need it do not
-     * each go and look it up.
+     * The level row id behind each student's level NUMBER, keyed by student.
      *
-     * Safe because the action is resolved fresh per request and a student cannot
-     * level up midway through being served.
+     * Keyed rather than a single value: one instance of this action can serve
+     * more than one student - a queued job, a console command, a test - and a
+     * shared memo handed the second student the first one's level, which meant
+     * being served content pinned to a level they are not on.
+     *
+     * @var array<int, int|null>
      */
-    private ?int $levelId = null;
+    private array $levelIds = [];
 
     /** @return Collection<int, Question> */
     public function __invoke(
@@ -126,21 +130,31 @@ final class ServeQuestions
             return new Collection;
         }
 
-        $dueIds = UserQuestionState::query()
-            ->where('student_id', $student->id)
-            ->where('status', QuestionStateStatus::Wrong)
-            ->whereNotNull('next_review_at')
-            ->where('next_review_at', '<=', now())
-            ->orderBy('next_review_at')
-            ->limit($limit * 3)          // over-fetch: some may fail the pool filters
-            ->pluck('question_id');
-
-        if ($dueIds->isEmpty()) {
-            return new Collection;
-        }
-
+        /*
+         * Joined rather than "read the oldest few due ids, then filter them".
+         *
+         * That older shape took the 3 oldest due rows and ran them through the
+         * pool, which quietly starved reviews the moment a student had a few due
+         * questions they can no longer be served. Level pinning made that a real
+         * category rather than a transient one: a question pinned to level 3 is
+         * unreachable forever once the student reaches level 4, so those rows sat
+         * at the head of the due list permanently and an eligible review behind
+         * them was never found. Letting the database order the ELIGIBLE rows
+         * removes the guess entirely.
+         *
+         * select('questions.*') because the join makes a bare `id` ambiguous, and
+         * it would otherwise resolve to the state row's id.
+         */
         return $this->pool($student, $subjectId, $type)
-            ->whereIn('questions.id', $dueIds)
+            ->select('questions.*')
+            ->join('student_question_states as due', function (JoinClause $join) use ($student): void {
+                $join->on('due.question_id', '=', 'questions.id')
+                    ->where('due.student_id', '=', $student->id)
+                    ->where('due.status', '=', QuestionStateStatus::Wrong->value)
+                    ->whereNotNull('due.next_review_at')
+                    ->where('due.next_review_at', '<=', now());
+            })
+            ->orderBy('due.next_review_at')
             ->limit($limit)
             ->get();
     }
@@ -172,7 +186,7 @@ final class ServeQuestions
                 $this->pool($student, $subjectId, $type)
                     ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id))
                     ->whereNotIn('questions.id', [...$exclude, ...$picked->pluck('id')->all()])
-                    ->where('difficulty', $band)
+                    ->where('questions.difficulty', $band)
                     ->inRandomOrder()
                     ->limit($remaining)
                     ->get()
@@ -233,27 +247,27 @@ final class ServeQuestions
             // all - "7 x 8 = ?" reads the same to both children, and null
             // here means "any medium", not missing data.
             ->where(fn (Builder $q) => $q
-                ->whereNull('medium')
-                ->orWhere('medium', $student->medium_preference))
+                ->whereNull('questions.medium')
+                ->orWhere('questions.medium', $student->medium_preference))
             // Classes up to the student's own, PLUS questions pitched at no
             // class in particular - general knowledge and reasoning suit any
             // child, and null here means "any class", not missing data.
             ->where(fn (Builder $q) => $q
-                ->whereIn('grade_id', $gradeIds)
-                ->orWhereNull('grade_id'))
+                ->whereIn('questions.grade_id', $gradeIds)
+                ->orWhereNull('questions.grade_id'))
             // Premium questions are simply absent from the pool for a family
             // whose plan does not include them - never served and then blocked.
-            ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('is_premium', false))
+            ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('questions.is_premium', false))
             // Questions written for a group and nothing else. "What was the boy
             // carrying?" is unanswerable served cold between two maths questions,
             // so it is absent from the feed rather than merely unlikely.
-            ->where('is_general', true)
+            ->where('questions.is_general', true)
             // Questions pinned to an XP level, which only that level sees.
             ->where(fn (Builder $q) => $q
-                ->whereNull('level_id')
-                ->orWhere('level_id', $this->levelId($student)))
-            ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
-            ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
+                ->whereNull('questions.level_id')
+                ->orWhere('questions.level_id', $this->levelId($student)))
+            ->when($subjectId !== null, fn (Builder $q) => $q->where('questions.subject_id', $subjectId))
+            ->when($type !== null, fn (Builder $q) => $q->where('questions.type', $type))
             // Never re-serve anything already retired for this student, including
             // the other-medium twin of a question they answered.
             ->whereDoesntHave('studentStates', fn (Builder $q) => $q
@@ -325,9 +339,15 @@ final class ServeQuestions
      */
     private function levelId(Student $student): ?int
     {
-        return $this->levelId ??= Level::query()
-            ->where('level_number', $student->level)
-            ->value('id');
+        // array_key_exists, not ??=: "no level row for this number" is a real
+        // answer worth remembering, and ?? would re-query for it every time.
+        if (! array_key_exists($student->id, $this->levelIds)) {
+            $this->levelIds[$student->id] = Level::query()
+                ->where('level_number', $student->level)
+                ->value('id');
+        }
+
+        return $this->levelIds[$student->id];
     }
 
     /** Whether this student's account may be served `is_premium` questions. */
