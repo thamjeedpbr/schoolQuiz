@@ -85,10 +85,16 @@
                             </span>
                         </label>
 
+                        {{-- A year out when there is nothing to pre-fill from. The
+                             field is required, and an account with no subscription
+                             rendered it empty - so the form as drawn could not be
+                             submitted, and "Add a subscription" always bounced with
+                             "The ends at field is required." A default that can be
+                             typed over beats a blank that cannot be saved. --}}
                         <label class="block">
                             <span class="mb-1 block text-sm font-medium text-slate-700">Access until</span>
-                            <input type="date" name="ends_at"
-                                   value="{{ old('ends_at', $subscription?->ends_at?->toDateString()) }}"
+                            <input type="date" name="ends_at" required
+                                   value="{{ old('ends_at', $subscription?->ends_at?->toDateString() ?? now()->addYear()->toDateString()) }}"
                                    class="w-full rounded border-slate-300 text-sm shadow-sm">
                         </label>
                     </div>

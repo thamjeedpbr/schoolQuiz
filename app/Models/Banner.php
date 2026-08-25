@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\BannerLayout;
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasOrdering;
 use Carbon\CarbonImmutable;
@@ -19,6 +20,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property array<string, string>|null $subtitle
  * @property array<string, string>|null $cta_label
  * @property string|null $link_url
+ * @property BannerLayout $layout
  * @property CarbonImmutable|null $starts_at
  * @property CarbonImmutable|null $ends_at
  */
@@ -28,7 +30,11 @@ final class Banner extends BaseModel implements HasMedia
     use HasOrdering;
     use InteractsWithMedia;
 
-    /** The cut-out illustration that sits beside the text. */
+    /**
+     * The picture: a cut-out beside the text on a `card` banner, or the entire
+     * banner on an `image` one. One collection either way - a banner has one
+     * picture, and what it is FOR is what `layout` says.
+     */
     public const IMAGE = 'banner';
 
     protected $fillable = [
@@ -37,6 +43,7 @@ final class Banner extends BaseModel implements HasMedia
         'subtitle',
         'cta_label',
         'link_url',
+        'layout',
         'order',
         'is_active',
         'starts_at',
@@ -49,6 +56,7 @@ final class Banner extends BaseModel implements HasMedia
     protected function casts(): array
     {
         return [
+            'layout' => BannerLayout::class,
             'order' => 'integer',
             'is_active' => 'boolean',
             'starts_at' => 'immutable_datetime',
@@ -65,6 +73,18 @@ final class Banner extends BaseModel implements HasMedia
         $this->addMediaCollection(self::IMAGE)
             ->singleFile()
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']);
+    }
+
+    /**
+     * The whole card is one picture.
+     *
+     * False without one attached, however the row is set: a full-image banner
+     * with no image is an empty box, and falling back to the house card at least
+     * shows the heading somebody typed.
+     */
+    public function isFullImage(): bool
+    {
+        return $this->layout === BannerLayout::Image && $this->imageUrl() !== null;
     }
 
     public function imageUrl(): ?string

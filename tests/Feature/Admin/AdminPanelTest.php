@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 use App\Enums\ContentStatus;
 use App\Enums\Medium;
+use App\Models\AiModel;
 use App\Models\Badge;
+use App\Models\Banner;
 use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Level;
 use App\Models\Plan;
 use App\Models\Question;
+use App\Models\QuestionGroup;
 use App\Models\School;
 use App\Models\SubDistrict;
 use App\Models\Subject;
@@ -142,9 +145,9 @@ describe('every screen loads', function () {
         $this->seed(PlanSeeder::class);
         School::factory()->create();
         Question::factory()->create();
-        \App\Models\AiModel::factory()->create();
-        \App\Models\Banner::factory()->create();
-        \App\Models\QuestionGroup::factory()->create();
+        AiModel::factory()->create();
+        Banner::factory()->create();
+        QuestionGroup::factory()->create();
         Topic::query()->create([
             'subject_id' => Subject::query()->value('id'),
             'grade_id' => Grade::query()->value('id'),
@@ -230,7 +233,7 @@ describe('every screen loads', function () {
             ])
             ->assertRedirect();
 
-        $group = \App\Models\QuestionGroup::query()->firstOrFail();
+        $group = QuestionGroup::query()->firstOrFail();
 
         expect($group->name)->toBe('The Kingfisher')
             ->and($group->created_by)->toBe($this->admin->id);
@@ -265,8 +268,8 @@ describe('every screen loads', function () {
     });
 
     it('offers only the sets matching the question\'s medium on its form', function () {
-        \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam, 'name' => 'Malayalam set']);
-        \App\Models\QuestionGroup::factory()->create(['medium' => Medium::English, 'name' => 'English set']);
+        QuestionGroup::factory()->create(['medium' => Medium::Malayalam, 'name' => 'Malayalam set']);
+        QuestionGroup::factory()->create(['medium' => Medium::English, 'name' => 'English set']);
 
         $question = Question::factory()->medium(Medium::Malayalam)->create();
 
@@ -281,7 +284,7 @@ describe('every screen loads', function () {
     });
 
     it('puts a question in a set from the question form, and takes it out again', function () {
-        $group = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
+        $group = QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
         $question = Question::factory()->medium(Medium::Malayalam)->create();
 
         $payload = fn (array $extra = []): array => [
@@ -318,7 +321,7 @@ describe('every screen loads', function () {
     });
 
     it('leaves the sets alone when the form did not offer them', function () {
-        $group = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
+        $group = QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
         $question = Question::factory()->medium(Medium::Malayalam)->create();
         $question->groups()->attach($group->id, ['order' => 0]);
 
@@ -333,7 +336,7 @@ describe('every screen loads', function () {
     it('refuses to put a question in a set of another medium', function () {
         // The server will not serve that pairing, so the form says so now rather
         // than letting an editor wonder later why it never appears.
-        $english = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::English]);
+        $english = QuestionGroup::factory()->create(['medium' => Medium::English]);
         $question = Question::factory()->medium(Medium::Malayalam)->create();
 
         $this->actingAs($this->admin)
@@ -350,7 +353,7 @@ describe('every screen loads', function () {
         // The router sweep only opens this screen with no filter, so the two
         // branches that actually render rows - the attached list and the search
         // results - are only exercised here.
-        $group = \App\Models\QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
+        $group = QuestionGroup::factory()->create(['medium' => Medium::Malayalam]);
         $attached = Question::factory()->medium(Medium::Malayalam)->create();
         $group->questions()->attach($attached->id, ['order' => 0]);
 
@@ -365,7 +368,7 @@ describe('every screen loads', function () {
     });
 
     it('clears the content field the chosen type does not use', function () {
-        $group = \App\Models\QuestionGroup::factory()->readAndAnswer()->create();
+        $group = QuestionGroup::factory()->readAndAnswer()->create();
 
         expect($group->reference_text)->not->toBeNull();
 
@@ -669,6 +672,49 @@ describe('subscriptions in the panel', function () {
             ->and($event->actorName())->toBe($this->admin->name);
     });
 
+    it('clears the plan when an administrator chooses "No plan"', function () {
+        $family = Plan::query()->where('code', 'FAMILY')->firstOrFail();
+        $price = $family->prices()->first();
+
+        $this->actingAs($this->admin)->patch(route('admin.subscriptions.update', $this->family), [
+            'plan_id' => $family->id,
+            'plan_price_id' => $price?->id,
+            'status' => 'active',
+            'extra_students' => 0,
+            'ends_at' => now()->addYear()->toDateString(),
+            'reason' => 'Paid up front',
+        ])->assertSessionHasNoErrors();
+
+        // The form sends every field every time, so "No plan" arrives as an
+        // empty string. It used to be read as "unchanged" and quietly ignored.
+        $this->actingAs($this->admin)->patch(route('admin.subscriptions.update', $this->family), [
+            'plan_id' => '',
+            'plan_price_id' => '',
+            'status' => 'active',
+            'extra_students' => 0,
+            'ends_at' => now()->addYear()->toDateString(),
+            'reason' => 'Moved off the plan, goodwill access',
+        ])->assertSessionHasNoErrors();
+
+        $subscription = $this->family->fresh()->subscription;
+
+        // And the price goes with it: every price belongs to a plan.
+        expect($subscription->plan_id)->toBeNull()
+            ->and($subscription->plan_price_id)->toBeNull();
+    });
+
+    it('offers a date on the form for an account with no subscription', function () {
+        $account = User::factory()->create();
+        $account->assignRole('student');
+
+        // Required and empty is a form that cannot be submitted as drawn, which
+        // is what "Add a subscription" used to be.
+        $this->actingAs($this->admin)
+            ->get(route('admin.subscriptions.show', $account))
+            ->assertOk()
+            ->assertSee('value="'.now()->addYear()->toDateString().'"', false);
+    });
+
     it('refuses a grant with no reason', function () {
         $this->actingAs($this->admin)
             ->patch(route('admin.subscriptions.update', $this->family), [
@@ -876,7 +922,7 @@ describe('importing questions from a spreadsheet', function () {
 
 describe('pinning a question to an XP level', function () {
     it('saves the chosen level and clears it again', function () {
-        $this->seed(Database\Seeders\GamificationSeeder::class);
+        $this->seed(GamificationSeeder::class);
 
         $level = Level::query()->where('level_number', 3)->firstOrFail();
         $question = Question::factory()->withOptions()->create();
@@ -909,7 +955,7 @@ describe('pinning a question to an XP level', function () {
     });
 
     it('offers the level dropdown on the question form', function () {
-        $this->seed(Database\Seeders\GamificationSeeder::class);
+        $this->seed(GamificationSeeder::class);
 
         $this->actingAs($this->admin)
             ->get(route('admin.questions.create'))

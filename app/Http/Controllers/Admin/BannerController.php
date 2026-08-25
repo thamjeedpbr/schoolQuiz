@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\BannerLayout;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Banner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Home-screen banners.
@@ -67,13 +69,65 @@ final class BannerController extends AdminController
             // external URL. Both are legitimate; the app decides how to open it.
             'link_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/)#'],
 
+            // Two named layouts the app knows how to draw. Not a style field.
+            //
+            // `sometimes`, not `required`: the form always sends it, and leaving
+            // it out means "whatever it already is" - which for a new row is the
+            // column default, the house card.
+            'layout' => ['sometimes', Rule::enum(BannerLayout::class)],
+
             'order' => ['required', 'integer', 'min:0', 'max:999'],
             'is_active' => ['boolean'],
 
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
 
-            'image' => ['nullable', 'image', 'mimes:jpeg,png,webp,svg', 'max:2048'],
+            /*
+             * A full-image banner IS its picture, so it cannot be saved without
+             * one - a banner that renders as an empty box is worse than a
+             * refused form. Already has one? Then this upload is optional and
+             * replaces it.
+             *
+             * The size cap is larger for a full image than for a cut-out: a
+             * poster at phone width is a bigger file than a character on a
+             * transparent background, and 2 MB refused designed artwork that was
+             * perfectly reasonable.
+             */
+            'image' => [
+                $this->needsImage($request, $record) ? 'required' : 'nullable',
+                'image',
+                'mimes:jpeg,png,webp,svg',
+                $this->isFullImage($request) ? 'max:4096' : 'max:2048',
+            ],
+        ];
+    }
+
+    private function isFullImage(Request $request): bool
+    {
+        return $request->input('layout') === BannerLayout::Image->value;
+    }
+
+    /** A full-image banner with nothing already attached must be given one now. */
+    private function needsImage(Request $request, ?Model $record): bool
+    {
+        if (! $this->isFullImage($request)) {
+            return false;
+        }
+
+        return ! ($record instanceof Banner && $record->imageUrl() !== null);
+    }
+
+    /**
+     * Extra data every banner form needs - the layout choices.
+     *
+     * @return array<string, mixed>
+     */
+    protected function formData(): array
+    {
+        return [
+            'layouts' => collect(BannerLayout::cases())
+                ->mapWithKeys(fn (BannerLayout $l): array => [$l->value => $l->label()])
+                ->all(),
         ];
     }
 

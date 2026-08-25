@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\BannerLayout;
 use App\Models\Banner;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -33,6 +34,53 @@ it('creates a banner with an illustration', function (): void {
 
     expect($banner->translate('title'))->toBe('Challenge your brain!')
         ->and($banner->imageUrl())->not->toBeNull();
+});
+
+it('creates a full-image banner, where the picture is the whole card', function (): void {
+    Storage::fake('public');
+
+    $this->actingAs($this->admin)
+        ->post('/admin/banners', [
+            // The heading is still required: it names the banner in the panel and
+            // is the picture's only alt text.
+            'title' => ['en' => 'Independence Day', 'ml' => 'സ്വാതന്ത്ര്യ ദിനം'],
+            'link_url' => '/app/play',
+            'layout' => 'image',
+            'order' => 0,
+            'is_active' => '1',
+            'image' => UploadedFile::fake()->image('poster.png'),
+        ])
+        ->assertRedirect('/admin/banners');
+
+    $banner = Banner::query()->firstOrFail();
+
+    expect($banner->layout)->toBe(BannerLayout::Image)
+        ->and($banner->isFullImage())->toBeTrue();
+});
+
+it('refuses a full-image banner with no picture', function (): void {
+    $this->actingAs($this->admin)
+        ->post('/admin/banners', [
+            'title' => ['en' => 'Nothing to show', 'ml' => ''],
+            'layout' => 'image',
+            'order' => 0,
+        ])
+        ->assertSessionHasErrors('image');
+
+    expect(Banner::query()->count())->toBe(0);
+});
+
+it('keeps the picture optional on a house card', function (): void {
+    $this->actingAs($this->admin)
+        ->post('/admin/banners', [
+            'title' => ['en' => 'Words only', 'ml' => ''],
+            'layout' => 'card',
+            'order' => 0,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/admin/banners');
+
+    expect(Banner::query()->firstOrFail()->layout)->toBe(BannerLayout::Card);
 });
 
 it('rejects a link that is neither an in-app path nor a real URL', function (): void {

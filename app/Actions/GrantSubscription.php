@@ -39,7 +39,14 @@ final class GrantSubscription
 
             $before = $this->snapshot($subscription);
 
-            $plan = isset($data['plan_id']) ? Plan::query()->find($data['plan_id']) : $subscription->plan;
+            // `array_key_exists`, not `isset`: the form always sends `plan_id`,
+            // and sends it empty for "No plan" - which arrives here as null.
+            // Under `isset` that null read as "not given" and the old plan was
+            // kept, so choosing "No plan" and saving appeared to do nothing.
+            // Absent from `$data` altogether still means "leave it alone".
+            $plan = array_key_exists('plan_id', $data)
+                ? Plan::query()->find($data['plan_id'])
+                : $subscription->plan;
 
             // What they are paying, and on what cycle. Without it a granted
             // subscription says nothing about the money behind it, and a renewal
@@ -50,7 +57,11 @@ final class GrantSubscription
 
             // A price belonging to another plan would record a lie. Dropped
             // rather than refused, because the plan is what was actually chosen.
-            if ($price !== null && $plan !== null && $price->plan_id !== $plan->id) {
+            //
+            // No plan drops it too: every price belongs to one, so a price left
+            // behind on a plan-less subscription names an amount for something
+            // the account is no longer on.
+            if ($price !== null && ($plan === null || $price->plan_id !== $plan->id)) {
                 $price = null;
             }
 
