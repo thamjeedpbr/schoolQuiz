@@ -7,21 +7,25 @@ use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Models\DailyUserStat;
 use App\Models\District;
+use App\Models\ExamCategory;
 use App\Models\LeaderboardEntry;
 use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\School;
+use App\Models\Student;
 use App\Models\SubDistrict;
 use App\Models\Subject;
 use App\Models\TopperAward;
-use App\Models\User;
+use App\Models\UserQuestionState;
 use App\Services\Ranking\LeaderboardBuilder;
 use App\Support\PeriodKey;
+use Carbon\CarbonImmutable;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GamificationSeeder;
 use Database\Seeders\GeographySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -37,7 +41,7 @@ beforeEach(function () {
  * Put a student on the board directly, so ranking can be tested without driving
  * hundreds of answers through the feed.
  */
-function scoreOn(App\Models\Student $user, int $points, int $correct = 10, int $answered = 10, ?string $date = null, int $subjectId = 0): void
+function scoreOn(Student $user, int $points, int $correct = 10, int $answered = 10, ?string $date = null, int $subjectId = 0): void
 {
     $date ??= PeriodKey::day();
 
@@ -204,7 +208,7 @@ describe('boards', function () {
         scoreOn($lssStudent, 100);
         scoreOn($ussStudent, 900);
 
-        $lssId = App\Models\ExamCategory::query()->where('code', 'LSS')->value('id');
+        $lssId = ExamCategory::query()->where('code', 'LSS')->value('id');
 
         $this->builder->build(RankScope::Overall, RankPeriod::Daily, examCategoryId: $lssId);
 
@@ -246,7 +250,7 @@ describe('boards', function () {
     it('sums a week from its days', function () {
         $user = makeStudent(4);
 
-        $monday = Carbon\CarbonImmutable::now()->startOfWeek();
+        $monday = CarbonImmutable::now()->startOfWeek();
         $this->travelTo($monday);
 
         scoreOn($user, 50, date: $monday->toDateString());
@@ -320,6 +324,46 @@ describe('endpoints', function () {
             ->and($response->json('data.ranks.district.rank'))->toBe(2);
     });
 
+    /**
+     * The home screen shows one number. Asking for all seven costs an entry
+     * lookup AND a board count each - fourteen queries to answer a question
+     * about one of them.
+     *
+     * Measured as a difference rather than an absolute: the rest of the request
+     * (resolving the token, the student, their account) is queries this test has
+     * no business asserting about.
+     */
+    it('queries one board when asked for one scope', function () {
+        $count = function (string $url): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+
+            actingAsStudent($this->me)->getJson($url)->assertOk();
+
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $queries;
+        };
+
+        $all = $count('/api/v1/me/rank?period=weekly');
+        $one = $count('/api/v1/me/rank?period=weekly&scope=overall');
+
+        expect($one)->toBeLessThan($all - 8);
+    });
+
+    it('returns only the scope it was asked for', function () {
+        $response = actingAsStudent($this->me)->getJson('/api/v1/me/rank?period=weekly&scope=overall');
+
+        expect($response->json('data.ranks'))->toHaveCount(1)
+            ->and($response->json('data.ranks.overall.rank'))->toBe(2);
+    });
+
+    it('rejects a scope it does not have', function () {
+        expect(actingAsStudent($this->me)->getJson('/api/v1/me/rank?scope=galaxy'))
+            ->toBeErrorEnvelope('VALIDATION_ERROR');
+    });
+
     it('reports null for a scope the student is not part of', function () {
         $noSchool = makeStudent(4);
         scoreOn($noSchool, 10);
@@ -342,7 +386,7 @@ describe('toppers', function () {
         $winner = makeStudent(4, ['name' => 'Winner']);
         $runnerUp = makeStudent(4);
 
-        $yesterday = Carbon\CarbonImmutable::yesterday();
+        $yesterday = CarbonImmutable::yesterday();
         scoreOn($winner, 500, date: $yesterday->toDateString());
         scoreOn($runnerUp, 100, date: $yesterday->toDateString());
 
@@ -364,7 +408,7 @@ describe('toppers', function () {
     it('serves the last closed period by default', function () {
         $winner = makeStudent(4, ['name' => 'Champion']);
 
-        $yesterday = Carbon\CarbonImmutable::yesterday();
+        $yesterday = CarbonImmutable::yesterday();
         scoreOn($winner, 500, date: $yesterday->toDateString());
 
         $this->builder->build(RankScope::Overall, RankPeriod::Daily, $yesterday);
@@ -393,12 +437,12 @@ describe('scheduled commands', function () {
         $fresh = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
         $previouslyWrong = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
 
-        App\Models\UserQuestionState::query()->create([
+        UserQuestionState::query()->create([
             'student_id' => $user->id, 'question_id' => $fresh->id,
             'status' => 'served', 'served_at' => now()->subHours(2), 'attempts' => 0,
         ]);
 
-        App\Models\UserQuestionState::query()->create([
+        UserQuestionState::query()->create([
             'student_id' => $user->id, 'question_id' => $previouslyWrong->id,
             'status' => 'served', 'served_at' => now()->subHours(2),
             'attempts' => 1, 'wrong_attempts' => 1,
@@ -406,11 +450,11 @@ describe('scheduled commands', function () {
 
         $this->artisan('quiz:release-stale-serves')->assertSuccessful();
 
-        expect(App\Models\UserQuestionState::query()->where('question_id', $fresh->id)->exists())
+        expect(UserQuestionState::query()->where('question_id', $fresh->id)->exists())
             ->toBeFalse();
 
         // Dropping this one would have forgiven the earlier mistake.
-        $kept = App\Models\UserQuestionState::query()->where('question_id', $previouslyWrong->id)->first();
+        $kept = UserQuestionState::query()->where('question_id', $previouslyWrong->id)->first();
 
         expect($kept->status->value)->toBe('wrong')
             ->and($kept->wrong_attempts)->toBe(1);

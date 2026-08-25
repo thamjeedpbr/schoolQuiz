@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\RankPeriod;
 use App\Http\Resources\BadgeResource;
-use App\Models\Badge;
 use App\Http\Resources\SubjectResource;
+use App\Models\Badge;
 use App\Models\Level;
 use App\Models\QuestionResponse;
 use App\Models\UserSubjectProgress;
 use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
-use App\Enums\RankPeriod;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,25 +26,41 @@ final class ProgressController extends BaseController
 {
     public function progress(Request $request): JsonResponse
     {
+        $request->validate([
+            // `?subjects=0` drops the per-subject breakdown.
+            'subjects' => ['nullable', 'boolean'],
+        ]);
+
         $student = CurrentStudent::from($request);
 
         $current = Level::forXp($student->xp_total);
         $next = Level::nextAfter($student->xp_total);
 
-        $subjects = UserSubjectProgress::query()
-            ->where('student_id', $student->id)
-            ->with('subject')
-            ->get()
-            ->map(fn (UserSubjectProgress $p): array => [
-                'subject' => new SubjectResource($p->subject),
-                'current_difficulty' => $p->current_difficulty->value,
-                'answered' => $p->answered,
-                'correct' => $p->correct,
-                'wrong' => $p->wrong,
-                'accuracy' => (float) $p->accuracy,
-                'mastery' => (float) $p->mastery,
-                'streak_correct' => $p->streak_correct,
-            ]);
+        /*
+         * The per-subject rows are the expensive half of this endpoint - a query,
+         * a subject eager-load and a resource per row - and the home screen uses
+         * none of it: four numbers from `level` and `totals`, and nothing else.
+         *
+         * Opt-OUT rather than opt-in, deliberately. The Flutter app and the
+         * progress screen both want the breakdown, and a default that silently
+         * stopped sending it would break them quietly.
+         */
+        $subjects = $request->boolean('subjects', true)
+            ? UserSubjectProgress::query()
+                ->where('student_id', $student->id)
+                ->with('subject')
+                ->get()
+                ->map(fn (UserSubjectProgress $p): array => [
+                    'subject' => new SubjectResource($p->subject),
+                    'current_difficulty' => $p->current_difficulty->value,
+                    'answered' => $p->answered,
+                    'correct' => $p->correct,
+                    'wrong' => $p->wrong,
+                    'accuracy' => (float) $p->accuracy,
+                    'mastery' => (float) $p->mastery,
+                    'streak_correct' => $p->streak_correct,
+                ])
+            : [];
 
         return $this->ok([
             'points_total' => $student->points_total,

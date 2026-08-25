@@ -9,10 +9,11 @@ use App\Enums\RankScope;
 use App\Http\Resources\LeaderboardEntryResource;
 use App\Http\Resources\StudentSummaryResource;
 use App\Models\LeaderboardEntry;
-use App\Models\TopperAward;
 use App\Models\Student;
+use App\Models\TopperAward;
 use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -87,6 +88,11 @@ final class LeaderboardController extends BaseController
     {
         $request->validate([
             'period' => ['nullable', Rule::enum(RankPeriod::class)],
+            // One board instead of seven. The home screen shows a single number
+            // and was paying for all of them: every scope costs an entry lookup
+            // AND a count of the board it sits on, so the unfiltered call is
+            // fourteen queries to answer a question about one.
+            'scope' => ['nullable', Rule::enum(RankScope::class)],
             'subject_id' => ['nullable', 'integer'],
             'exam_category_id' => ['nullable', 'integer'],
         ]);
@@ -99,7 +105,11 @@ final class LeaderboardController extends BaseController
 
         $ranks = [];
 
-        foreach (RankScope::cases() as $scope) {
+        // Absent means every scope, so an existing client sees no change.
+        $only = RankScope::tryFrom((string) $request->string('scope'));
+        $scopes = $only === null ? RankScope::cases() : [$only];
+
+        foreach ($scopes as $scope) {
             $scopeId = $this->scopeIdFor($student, $scope);
 
             if ($scope !== RankScope::Overall && $scopeId === 0) {
@@ -192,7 +202,7 @@ final class LeaderboardController extends BaseController
     /** The most recent period that has actually finished. */
     private function lastClosedKey(RankPeriod $period): string
     {
-        $now = \Carbon\CarbonImmutable::now();
+        $now = CarbonImmutable::now();
 
         return PeriodKey::for($period, match ($period) {
             RankPeriod::Daily => $now->subDay(),
