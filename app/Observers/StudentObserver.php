@@ -31,7 +31,31 @@ final class StudentObserver
             $this->syncGeography($student);
         }
 
-        if (! $student->exam_category_locked) {
+        /*
+         * Only when the answer can have changed.
+         *
+         * This used to run on every save, unconditionally - and the lookup under
+         * it is a join with an `exists`. On the answer path a student is saved
+         * more than once per question, so the most-run write in the app carried
+         * two of those to recalculate a value that cannot move unless the class,
+         * the lock, or the class-to-category map does.
+         *
+         * The map is the one input this cannot see from here. When an
+         * administrator re-ticks which classes belong to a category, the
+         * ExamCategory screen runs `ResyncExamCategories` for the classes it
+         * touched - the same rule, applied where the change happens rather than
+         * paid for on every write forever.
+         */
+        $mayHaveChanged = ! $student->exists
+            || $student->isDirty('grade_id')
+            || $student->isDirty('exam_category_locked')
+            // Somebody has written the column on an unlocked student. Recomputing
+            // is what makes that write not stick, which is the whole rule: while
+            // the lock is off, the class decides and nothing else does.
+            || $student->isDirty('exam_category_id')
+            || $student->exam_category_id === null;
+
+        if (! $student->exam_category_locked && $mayHaveChanged) {
             $student->exam_category_id = ExamCategory::forGrade($student->grade_id)?->id;
         }
     }

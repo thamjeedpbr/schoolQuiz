@@ -8,6 +8,7 @@ use App\Enums\QuestionStateStatus;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
 use App\Exceptions\SubscriptionRequiredException;
+use App\Models\Badge;
 use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionResponse;
@@ -16,6 +17,7 @@ use App\Models\UserQuestionState;
 use App\Models\XpTransaction;
 use App\Notifications\BadgeEarned;
 use App\Notifications\LevelledUp;
+use App\Services\Grading\Grader;
 use App\Services\Grading\GraderFactory;
 use App\Services\Scoring\PointsCalculator;
 use App\Support\CurrentSubscription;
@@ -51,7 +53,7 @@ final class RecordAnswer
      *     correct_answer: array<string, mixed>,
      *     question: Question,
      *     level_up: bool,
-     *     badges_earned: \Illuminate\Support\Collection<int, \App\Models\Badge>,
+     *     badges_earned: Collection<int, Badge>,
      *     is_revision: bool,
      * }
      */
@@ -140,7 +142,7 @@ final class RecordAnswer
      * Files the good news in the account's inbox, so it survives the app being
      * closed and can be pushed to a device later.
      *
-     * @param  \Illuminate\Support\Collection<int, \App\Models\Badge>  $badges
+     * @param  Collection<int, Badge>  $badges
      */
     private function announce(Student $student, bool $levelledUp, Collection $badges): void
     {
@@ -185,12 +187,12 @@ final class RecordAnswer
      * ladder fighting over the same rows.
      *
      * @param  array<string, mixed>  $answer
-     * @return array{response: QuestionResponse, level_up: bool, badges_earned: Collection<int, \App\Models\Badge>, is_revision: bool}
+     * @return array{response: QuestionResponse, level_up: bool, badges_earned: Collection<int, Badge>, is_revision: bool}
      */
     private function reviseAnswer(
         Student $student,
         Question $question,
-        \App\Services\Grading\Grader $grader,
+        Grader $grader,
         array $answer,
         UserQuestionState $state,
     ): array {
@@ -399,16 +401,30 @@ final class RecordAnswer
         ]);
     }
 
-    /** The cached counters on the student row, which the profile screen reads. */
+    /**
+     * The cached counters on the student row, which the profile screen reads.
+     *
+     * One statement for the counters, not five.
+     *
+     * `increment()` per column is an UPDATE per column - five round trips on the
+     * hottest write in the app - and each one still has to be `column = column +
+     * n` for two answers landing together not to lose one. `incrementEach` is
+     * the same arithmetic, in one statement, and it updates the model in memory
+     * as well.
+     *
+     * There is no `refresh()` any more. It re-read the row AND re-loaded grade,
+     * school and exam category - three more queries to learn things that had not
+     * changed - when the increments had already left the in-memory model correct.
+     */
     private function updateCounters(Student $student, bool $isCorrect, int $points, int $xp, int $timeTakenMs): void
     {
-        $student->increment('total_answered');
-        $student->increment($isCorrect ? 'total_correct' : 'total_wrong');
-        $student->increment('points_total', $points);
-        $student->increment('xp_total', $xp);
-        $student->increment('total_time_ms', $timeTakenMs);
-
-        $student->refresh();
+        $student->incrementEach([
+            'total_answered' => 1,
+            $isCorrect ? 'total_correct' : 'total_wrong' => 1,
+            'points_total' => $points,
+            'xp_total' => $xp,
+            'total_time_ms' => $timeTakenMs,
+        ]);
 
         $student->forceFill([
             'accuracy' => $student->total_answered > 0

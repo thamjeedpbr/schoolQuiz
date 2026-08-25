@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\ResyncExamCategories;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\ExamCategory;
 use App\Models\Grade;
@@ -61,6 +62,24 @@ final class ExamCategoryController extends AdminController
     }
 
     /**
+     * Moves the students the changed mapping now decides differently for.
+     *
+     * @param  array<int, int|string>  $gradeIds
+     */
+    private function resync(array $gradeIds): int
+    {
+        $ids = array_values(array_map(intval(...), $gradeIds));
+
+        return $ids === [] ? 0 : app(ResyncExamCategories::class)($ids);
+    }
+
+    /** Said out loud, because moving somebody between boards is not a small edit. */
+    private function movedSuffix(int $moved): string
+    {
+        return $moved === 0 ? '' : " {$moved} student(s) moved to a different board.";
+    }
+
+    /**
      * The ticked classes ARE the rule: which classes belong to LSS, USS or NMMS is
      * this pivot and nothing else. Saving them is why this screen overrides store
      * and update rather than using the trait's versions unchanged.
@@ -72,7 +91,13 @@ final class ExamCategoryController extends AdminController
         $category = ExamCategory::query()->create($this->attributes($validated, $request));
         $category->grades()->sync($validated['grades'] ?? []);
 
-        return $this->done('admin.exam-categories.index', 'Exam category created.');
+        // The map just changed; the students it decides for are moved now.
+        $moved = $this->resync($validated['grades'] ?? []);
+
+        return $this->done(
+            'admin.exam-categories.index',
+            'Exam category created.'.$this->movedSuffix($moved),
+        );
     }
 
     public function update(Request $request): RedirectResponse
@@ -82,10 +107,19 @@ final class ExamCategoryController extends AdminController
 
         $validated = $request->validate($this->rules($request, $record));
 
+        // Both sides matter: a class REMOVED from this category has to be
+        // re-checked as well as one added to it.
+        $before = $record->grades()->pluck('grades.id')->all();
+
         $record->update($this->attributes($validated, $request));
         $record->grades()->sync($validated['grades'] ?? []);
 
-        return $this->done('admin.exam-categories.index', 'Exam category updated.');
+        $moved = $this->resync(array_unique([...$before, ...($validated['grades'] ?? [])]));
+
+        return $this->done(
+            'admin.exam-categories.index',
+            'Exam category updated.'.$this->movedSuffix($moved),
+        );
     }
 
     /**

@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\ResyncExamCategories;
 use App\Models\ExamCategory;
 use App\Models\Grade;
-use App\Models\User;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -150,4 +151,78 @@ it('creates a category from data alone, with no code change', function () {
     $user = makeStudent(9);
 
     expect($user->examCategory->code)->toBe('STATE_TALENT');
+});
+
+/*
+|------------------------------------------------------------------------------
+| Keeping the mapping true without paying for it on every write
+|------------------------------------------------------------------------------
+| The observer used to re-derive the category on EVERY save of a student. It now
+| does so only when the answer can differ, and the ExamCategory screen re-syncs
+| the classes it changed. These tests hold both halves of that bargain.
+*/
+describe('re-deriving the category', function () {
+    it('does not look the mapping up again when nothing relevant changed', function () {
+        $student = makeStudent(4);
+
+        expect($student->exam_category_id)->not->toBeNull();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        // The shape of a save on the answer path: counters, nothing structural.
+        $student->forceFill(['points_total' => 10])->save();
+
+        $lookups = collect(DB::getQueryLog())
+            ->filter(fn (array $entry): bool => str_contains($entry['query'], 'exam_category_grade'))
+            ->count();
+
+        DB::disableQueryLog();
+
+        expect($lookups)->toBe(0);
+    });
+
+    it('still re-derives when the class changes', function () {
+        $student = makeStudent(4);
+        $before = $student->exam_category_id;
+
+        $seven = Grade::query()->where('number', 7)->firstOrFail();
+        $student->forceFill(['grade_id' => $seven->id])->save();
+
+        expect($student->fresh()->exam_category_id)->not->toBe($before)->not->toBeNull();
+    });
+
+    it('re-derives when a lock is released', function () {
+        $student = makeStudent(4);
+        $other = ExamCategory::query()->where('id', '!=', $student->exam_category_id)->firstOrFail();
+
+        $student->forceFill(['exam_category_id' => $other->id, 'exam_category_locked' => true])->save();
+        expect($student->fresh()->exam_category_id)->toBe($other->id);
+
+        $student->forceFill(['exam_category_locked' => false])->save();
+
+        expect($student->fresh()->exam_category_id)->not->toBe($other->id);
+    });
+
+    it('moves students when an administrator re-ticks the classes', function () {
+        $student = makeStudent(4);
+        $lss = ExamCategory::query()->findOrFail($student->exam_category_id);
+
+        // Class 4 no longer belongs to the category it was on.
+        $lss->grades()->detach(Grade::query()->where('number', 4)->value('id'));
+
+        expect((new ResyncExamCategories)(null))->toBeGreaterThan(0)
+            ->and($student->fresh()->exam_category_id)->not->toBe($lss->id);
+    });
+
+    it('leaves a locked student where somebody put them', function () {
+        $student = makeStudent(4);
+        $other = ExamCategory::query()->where('id', '!=', $student->exam_category_id)->firstOrFail();
+
+        $student->forceFill(['exam_category_id' => $other->id, 'exam_category_locked' => true])->save();
+
+        (new ResyncExamCategories)(null);
+
+        expect($student->fresh()->exam_category_id)->toBe($other->id);
+    });
 });
