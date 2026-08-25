@@ -33,6 +33,10 @@
         <env name="DB_PASSWORD" value=""/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <!-- No gateway in tests. See the binding in AppServiceProvider. -->
+        <env name="RAZORPAY_KEY" value="" force="true"/>
+        <env name="RAZORPAY_SECRET" value="" force="true"/>
+        <env name="RAZORPAY_WEBHOOK_SECRET" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

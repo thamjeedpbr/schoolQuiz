@@ -28,6 +28,22 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+     * Razorpay. The key is public and reaches the browser; the secret signs
+     * orders and verifies callbacks and must not. The webhook secret is a
+     * different value again, set on the webhook in their dashboard - without it
+     * no webhook is trusted, because that endpoint grants subscriptions.
+     *
+     * All three absent is a supported state: the app falls back to the fake
+     * gateway, which is what every test and any machine without credentials
+     * uses. See AppServiceProvider.
+     */
+    'razorpay' => [
+        'key' => env('RAZORPAY_KEY'),
+        'secret' => env('RAZORPAY_SECRET'),
+        'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

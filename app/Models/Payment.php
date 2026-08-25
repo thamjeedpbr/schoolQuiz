@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -15,6 +16,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property PaymentStatus $status
  * @property int $amount
+ * @property int $extra_students
+ * @property string $gateway_order_id
+ * @property string|null $gateway_payment_id
+ * @property string $currency
+ * @property CarbonImmutable|null $paid_at
+ * @property array<string, mixed>|null $payload
  */
 final class Payment extends BaseModel
 {

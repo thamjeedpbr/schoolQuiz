@@ -5,16 +5,18 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\BannerController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PingController;
 use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\QuestionGroupController;
-use App\Http\Controllers\Api\V1\SubscriptionController;
-use App\Http\Controllers\Api\V1\StudentController;
+use App\Http\Controllers\Api\V1\RazorpayWebhookController;
 use App\Http\Controllers\Api\V1\RewardController;
-use App\Http\Controllers\Api\V1\PingController;
+use App\Http\Controllers\Api\V1\StudentController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -53,6 +55,19 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     // and the pricing page has to be crawlable.
     Route::get('plans', [SubscriptionController::class, 'plans'])
         ->middleware('throttle:public')->name('plans.index');
+
+    /*
+     * Razorpay's own report of what happened, and the source of truth for every
+     * payment.
+     *
+     * Unauthenticated by necessity - the caller is a gateway, not a family - and
+     * authenticated in fact by the signature on the raw body, which the
+     * controller checks before it reads anything else. Not throttled by IP:
+     * Razorpay retries a failed delivery for hours, and a 429 would look to them
+     * like an outage worth retrying harder.
+     */
+    Route::post('webhooks/razorpay', [RazorpayWebhookController::class, 'handle'])
+        ->name('webhooks.razorpay');
 
     // Home-screen banners. Public because none of it is student-specific - the
     // app can draw the home screen's furniture before the child's own data lands.
@@ -110,6 +125,22 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         // Account-level: what the family is entitled to, not what one child did.
         Route::get('subscription', [SubscriptionController::class, 'show'])->name('subscription.show');
+
+        /*
+         * Buying. Two steps because a hosted checkout is two steps: we reserve
+         * an order, their browser pays Razorpay directly, their browser reports
+         * back. The report is signature-checked here, but the webhook below is
+         * the source of truth - both run the same idempotent ApplyPayment.
+         *
+         * Throttled hard. Each call to `checkout` writes a payment row and
+         * reserves an order with the gateway.
+         */
+        Route::post('subscription/checkout', [CheckoutController::class, 'store'])
+            ->middleware('throttle:6,1')->name('subscription.checkout');
+        Route::post('subscription/confirm', [CheckoutController::class, 'confirm'])
+            ->middleware('throttle:20,1')->name('subscription.confirm');
+        Route::get('subscription/payments', [CheckoutController::class, 'payments'])
+            ->name('subscription.payments');
 
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount'])

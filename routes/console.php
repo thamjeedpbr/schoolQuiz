@@ -54,6 +54,15 @@ Schedule::command('quiz:archive-toppers --period=yearly')->yearlyOn(1, 1, '02:30
 Schedule::command('quiz:release-stale-serves')->everyFifteenMinutes();
 
 /*
+ * Subscriptions whose window has closed, marked as expired.
+ *
+ * Nightly, just after midnight: nothing depends on it for access - entitlement
+ * is computed from the date - so the only cost of it running late is a row that
+ * still calls itself a trial for a few hours.
+ */
+Schedule::command('subscriptions:expire')->dailyAt('00:20');
+
+/*
  * The queue worker.
  *
  * This app is deployed to shared hosting, where cron is all there is - so the
