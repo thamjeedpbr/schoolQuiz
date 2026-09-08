@@ -98,6 +98,58 @@ describe('levels', function () {
     });
 });
 
+describe('the journey map', function () {
+    it('returns the whole ladder with a state on every rung', function () {
+        $response = actingAsStudent($this->student)->getJson('/api/v1/me/journey');
+
+        $response->assertOk();
+
+        $levels = collect($response->json('data.levels'));
+
+        // The seeded curve is ten levels; the endpoint reads rows, so it must
+        // report however many there are rather than a hard-coded ten.
+        expect($levels)->toHaveCount(App\Models\Level::query()->count())
+            ->and($levels->pluck('number')->all())->toBe(range(1, $levels->count()))
+            ->and($levels->pluck('state')->unique()->diff(['done', 'current', 'locked']))->toBeEmpty();
+
+        // A brand-new student sits on level 1: nothing done, the rest locked.
+        expect($levels->firstWhere('number', 1)['state'])->toBe('current')
+            ->and($levels->firstWhere('number', 2)['state'])->toBe('locked')
+            ->and($levels->where('state', 'done'))->toBeEmpty();
+    });
+
+    it('moves the current marker up as XP is earned', function () {
+        config()->set('quiz.xp.correct', 60);
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        answerNext($this->student);
+
+        $levels = collect(actingAsStudent($this->student)->getJson('/api/v1/me/journey')->json('data.levels'));
+
+        // 120 XP is past level 2's 100, short of level 3's 300.
+        expect($levels->firstWhere('number', 1)['state'])->toBe('done')
+            ->and($levels->firstWhere('number', 2)['state'])->toBe('current')
+            ->and($levels->firstWhere('number', 3)['state'])->toBe('locked')
+            // What is still to earn for a locked rung, not its total cost.
+            ->and($levels->firstWhere('number', 3)['xp_to_unlock'])->toBe(180)
+            ->and($levels->firstWhere('number', 2)['xp_to_unlock'])->toBe(0);
+    });
+
+    it('agrees with me/progress about where the student stands', function () {
+        config()->set('quiz.xp.correct', 60);
+        Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
+
+        answerNext($this->student);
+        answerNext($this->student);
+
+        $journey = actingAsStudent($this->student)->getJson('/api/v1/me/journey')->json('data.level');
+        $progress = actingAsStudent($this->student)->getJson('/api/v1/me/progress')->json('data.level');
+
+        expect($journey)->toBe($progress);
+    });
+});
+
 describe('streaks', function () {
     it('counts one day however many questions are answered', function () {
         Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();

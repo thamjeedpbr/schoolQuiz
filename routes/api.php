@@ -174,6 +174,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->name('question-groups.show');
 
         Route::get('me/progress', [ProgressController::class, 'progress'])->name('me.progress');
+        // The whole XP ladder plus where this child stands on it - the journey map.
+        Route::get('me/journey', [ProgressController::class, 'journey'])->name('me.journey');
         Route::get('me/stats', [ProgressController::class, 'stats'])->name('me.stats');
         Route::get('me/badges', [ProgressController::class, 'badges'])->name('me.badges');
 

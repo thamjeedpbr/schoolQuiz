@@ -131,6 +131,67 @@ final class ProgressController extends BaseController
     }
 
     /**
+     * The whole XP ladder, with this student's position on it.
+     *
+     * `me/progress` answers "where am I"; this answers "where am I going". The
+     * app draws a journey map from it - every level a child has passed, the one
+     * they are on, and the ones still locked - which needs the rungs above them,
+     * and those are the one thing `me/progress` cannot say.
+     *
+     * The curve is rows, not code (see the Level model), so this reads it rather
+     * than assuming ten levels: re-costing or adding one changes the map without
+     * a deploy on either side.
+     */
+    public function journey(Request $request): JsonResponse
+    {
+        $student = CurrentStudent::from($request);
+
+        $levels = Level::query()->orderBy('level_number')->get();
+        $current = Level::forXp($student->xp_total);
+        $next = Level::nextAfter($student->xp_total);
+
+        return $this->ok([
+            'xp_total' => $student->xp_total,
+
+            // The same shape as me/progress `level`, so the app has one type for
+            // "where this child stands" rather than two that must agree.
+            'level' => [
+                'number' => $student->level,
+                'title' => $current?->translate('title'),
+                'xp_into_level' => $current === null ? $student->xp_total : $student->xp_total - $current->xp_required,
+                'xp_for_next' => $next?->xp_required,
+                'xp_to_next' => $next === null ? null : max(0, $next->xp_required - $student->xp_total),
+                'is_max' => $next === null,
+            ],
+
+            'levels' => $levels->map(fn (Level $level): array => [
+                'number' => $level->level_number,
+                'title' => $level->translate('title'),
+                'xp_required' => $level->xp_required,
+
+                /*
+                 * Three states, decided here rather than by the app comparing
+                 * numbers - "done" is a level strictly below the one they are on,
+                 * and a child sitting exactly on level 5's threshold is ON level
+                 * 5, not through it. That off-by-one is worth owning once.
+                 */
+                'state' => match (true) {
+                    $level->level_number < $student->level => 'done',
+                    $level->level_number === $student->level => 'current',
+                    default => 'locked',
+                },
+
+                // 0 on everything reached. What is still to earn, not the total.
+                'xp_to_unlock' => max(0, $level->xp_required - $student->xp_total),
+
+                // What reaching it pays, when an admin has set one. Null is the
+                // common case and means "the level itself is the reward".
+                'reward' => $level->reward,
+            ])->all(),
+        ]);
+    }
+
+    /**
      * Every badge, earned or not, with progress towards the ones still to come -
      * so the app can show the whole set rather than only what has been achieved.
      */
