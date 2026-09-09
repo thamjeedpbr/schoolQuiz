@@ -64,7 +64,16 @@ final class SubjectController extends AdminController
              * 512 KB is generous for something drawn at 48px and still small
              * enough that nobody uploads a photograph by accident.
              */
-            'icon_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:512'],
+            /*
+             * 4 MB, not 512 KB. The cap used to be tight enough that a normal
+             * export off a design tool - around 1-2 MB at 1250px - was rejected
+             * outright, which made uploading an icon a job of resizing it first.
+             * The server downscales to 256px WebP on the way in now (see
+             * Subject::registerMediaConversions), so the only thing this number
+             * still has to do is stop somebody uploading a photograph by
+             * accident.
+             */
+            'icon_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:4096'],
         ];
     }
 

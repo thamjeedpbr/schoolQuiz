@@ -37,6 +37,42 @@ it('uploads an icon from the admin form', function (): void {
     expect(Subject::query()->firstOrFail()->iconUrl())->not->toBeNull();
 });
 
+it('accepts a full-size export and serves a downscaled copy', function (): void {
+    Storage::fake('public');
+
+    /*
+     * The shape of the real problem: the artwork is exported at ~1250px and over
+     * a megabyte, the app draws it at 36-64px, and the old 512 KB cap rejected
+     * the file outright. An administrator should be able to upload what they
+     * have and let the server deal with it.
+     */
+    $this->actingAs($this->admin)
+        ->post('/admin/subjects', [
+            'code' => 'MATHS',
+            'name' => ['en' => 'Mathematics', 'ml' => 'ഗണിതം'],
+            'order' => 0,
+            'is_active' => '1',
+            'icon_image' => UploadedFile::fake()->image('maths.png', 1250, 1250),
+        ])
+        ->assertRedirect('/admin/subjects');
+
+    $subject = Subject::query()->firstOrFail();
+    $media = $subject->getFirstMedia(Subject::ICON);
+
+    expect($media)->not->toBeNull()
+        ->and($media->hasGeneratedConversion(Subject::ICON_THUMB))->toBeTrue()
+        // What the app is handed is the conversion, not the upload.
+        ->and($subject->iconUrl())->toContain(Subject::ICON_THUMB);
+
+    [$width, $height] = getimagesize($media->getPath(Subject::ICON_THUMB));
+
+    expect($width)->toBeLessThanOrEqual(256)
+        ->and($height)->toBeLessThanOrEqual(256)
+        // Smaller than what went in, which is the whole point of the exercise.
+        ->and(filesize($media->getPath(Subject::ICON_THUMB)))
+        ->toBeLessThan(filesize($media->getPath()));
+});
+
 it('creates a subject without one, because the app draws a letter instead', function (): void {
     $this->actingAs($this->admin)
         ->post('/admin/subjects', [
