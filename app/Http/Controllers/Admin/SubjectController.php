@@ -7,12 +7,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Subject;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
  * Subject administration. The listing, form and delete behaviour all come from
  * CrudController - only what differs is declared here.
+ *
+ * The one addition is the icon upload. store() and update() are written out
+ * rather than inherited because the trait's versions know nothing about media,
+ * and a subject's picture has to be attached after the row exists - the same
+ * shape as BannerController, for the same reason.
  */
 final class SubjectController extends AdminController
 {
@@ -48,6 +54,66 @@ final class SubjectController extends AdminController
             'name.en' => ['nullable', 'string', 'max:100'],
             'order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
+
+            /*
+             * Optional, always. A subject without a picture is not broken - the
+             * app draws its initial in a coloured tile instead, which is a
+             * deliberate design rather than a placeholder, so there is nothing
+             * to force here.
+             *
+             * 512 KB is generous for something drawn at 48px and still small
+             * enough that nobody uploads a photograph by accident.
+             */
+            'icon_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg,webp,svg', 'max:512'],
         ];
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate($this->rules($request));
+
+        $subject = Subject::query()->create($this->attributes($validated, $request));
+        $this->storeIcon($request, $subject);
+
+        return redirect()->route('admin.subjects.index')->with('status', 'Subject created.');
+    }
+
+    public function update(Request $request, Subject $subject): RedirectResponse
+    {
+        $validated = $request->validate($this->rules($request, $subject));
+
+        $subject->update($this->attributes($validated, $request));
+        $this->storeIcon($request, $subject);
+
+        return redirect()->route('admin.subjects.index')->with('status', 'Subject updated.');
+    }
+
+    /** Removes the picture and leaves the rest of the subject alone. */
+    public function deleteIcon(Subject $subject): RedirectResponse
+    {
+        $subject->clearMediaCollection(Subject::ICON);
+
+        return back()->with('status', 'Icon removed. The subject falls back to its initial.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    protected function attributes(array $validated, Request $request): array
+    {
+        // `icon_image` is a file, not a column - `icon` is the column, and it
+        // holds a short text mark rather than a picture.
+        unset($validated['icon_image']);
+
+        return $validated;
+    }
+
+    /** Single-file collection, so a new upload replaces the old one. */
+    private function storeIcon(Request $request, Subject $subject): void
+    {
+        if ($request->hasFile('icon_image')) {
+            $subject->addMediaFromRequest('icon_image')->toMediaCollection(Subject::ICON);
+        }
     }
 }

@@ -126,6 +126,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         */
         Route::resource('grades', GradeController::class)->except('show');
         Route::resource('subjects', SubjectController::class)->except('show');
+        // The icon is media-library-backed, hence the extra delete route - the
+        // same shape as the banner illustration below.
+        Route::delete('subjects/{subject}/icon', [SubjectController::class, 'deleteIcon'])
+            ->name('subjects.icon.destroy');
         Route::resource('topics', TopicController::class)->except('show');
         Route::resource('exam-categories', ExamCategoryController::class)->except('show');
         Route::resource('schools', SchoolController::class)->except('show');
