@@ -108,6 +108,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Daily quiz
+    |--------------------------------------------------------------------------
+    | One fixed set a day, the same for every student in a class and medium.
+    | Each question in it can be answered once; after that the day's quiz is
+    | done. A right answer earns `points_multiplier` times its ordinary
+    | first-attempt value (no speed bonus - the set is not timed). The daily
+    | scoring cap still applies. See docs/daily-quiz.md.
+    */
+
+    'daily_quiz' => [
+        'size' => 10,
+        'points_multiplier' => 2,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | XP
     |--------------------------------------------------------------------------
     | XP is the progression currency (levels), separate from ranking points.

@@ -19,6 +19,7 @@ this repo** at `/admin` — server-rendered, session auth, no SPA.
 | [feed-engine.md](feed-engine.md) | How questions are selected, repeated and retired |
 | [scoring-and-gamification.md](scoring-and-gamification.md) | Points, XP, levels, badges, rewards |
 | [ranking.md](ranking.md) | Rollups, leaderboards, toppers, reports |
+| [daily-quiz.md](daily-quiz.md) | The one exception to "no quizzes": a fixed daily set per class |
 | [api.md](api.md) | Full endpoint reference |
 | [subscriptions.md](subscriptions.md) | **Proposed** — plans, the 7-day trial, student slots, payments |
 | [roadmap.md](roadmap.md) | Build milestones and later phases |

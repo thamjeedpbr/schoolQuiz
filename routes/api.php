@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\BannerController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\CheckoutController;
+use App\Http\Controllers\Api\V1\DailyQuizController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\FeedController;
 use App\Http\Controllers\Api\V1\LeaderboardController;
@@ -164,6 +165,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->middleware('throttle:answers')->name('answers.store');
 
         Route::get('me/review', [FeedController::class, 'review'])->name('me.review');
+
+        // The daily quiz - one fixed set a day per class, each question answered
+        // once, right answers worth double. See docs/daily-quiz.md.
+        Route::get('daily-quiz', [DailyQuizController::class, 'show'])
+            ->middleware('throttle:feed')->name('daily-quiz.show');
+        Route::post('daily-quiz/answers', [DailyQuizController::class, 'answer'])
+            ->middleware('throttle:answers')->name('daily-quiz.answers.store');
 
         // Curated sets - a passage or a video, then its questions. Answering them
         // goes through POST /answers like anything else; these two endpoints only

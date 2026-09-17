@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions;
+
+use App\Exceptions\NoDailyQuizException;
+use App\Models\DailyQuiz;
+use App\Models\Grade;
+use App\Models\Question;
+use App\Models\Student;
+use App\Support\PeriodKey;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Today's daily quiz for a student's class and medium - found, or built.
+ *
+ * The first student of a class to open the quiz on a given day builds the set;
+ * everyone after that, in the same class and medium, gets exactly the same
+ * questions in the same order. The unique index on (date, grade, medium) is
+ * what makes that true under concurrency: two children opening it at the same
+ * moment both try to insert, one wins, and the other reads the winner's set.
+ *
+ * What goes in, and why it differs from the feed:
+ *
+ * - **Nothing student-specific.** The feed filters on what THIS child has
+ *   retired, their XP level and their family's plan. A shared set cannot, so
+ *   premium questions and questions pinned to a level are left out entirely -
+ *   including them would make the set different for different children.
+ * - **The child's own class first.** A Class 3 set is Class 3 questions,
+ *   topped up from lower classes and class-less questions only if Class 3 has
+ *   fewer than the set size.
+ * - **A spread of subjects**, taken in turn, then ordered easy to hard.
+ * - Group-only questions (`is_general` false) are left out, as in the feed.
+ */
+final class ResolveDailyQuiz
+{
+    /** @throws NoDailyQuizException */
+    public function __invoke(Student $student): DailyQuiz
+    {
+        if ($student->grade_id === null) {
+            throw new NoDailyQuizException;
+        }
+
+        $key = [
+            'date' => PeriodKey::day(),
+            'grade_id' => $student->grade_id,
+            'medium' => $student->medium_preference,
+        ];
+
+        $existing = $this->find($key);
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $questions = $this->pick($student);
+
+        if ($questions->isEmpty()) {
+            throw new NoDailyQuizException;
+        }
+
+        try {
+            return DB::transaction(function () use ($key, $questions): DailyQuiz {
+                $quiz = DailyQuiz::query()->create($key);
+
+                $quiz->questions()->sync(
+                    $questions->values()
+                        ->mapWithKeys(fn (Question $q, int $i): array => [$q->id => ['position' => $i]])
+                        ->all(),
+                );
+
+                return $quiz;
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Somebody else in the class built it a moment ago. Theirs is the set.
+            return $this->find($key) ?? throw new NoDailyQuizException;
+        }
+    }
+
+    /** @param  array<string, mixed>  $key */
+    private function find(array $key): ?DailyQuiz
+    {
+        return DailyQuiz::query()
+            ->whereDate('date', $key['date'])
+            ->where('grade_id', $key['grade_id'])
+            ->where('medium', $key['medium'])
+            ->first();
+    }
+
+    /** @return Collection<int, Question> */
+    private function pick(Student $student): Collection
+    {
+        $size = (int) config('quiz.daily_quiz.size');
+        $gradeNumber = (int) $student->loadMissing('grade')->grade?->number;
+
+        // Their own class first.
+        $picked = $this->spread(
+            $this->pool($student)->where('questions.grade_id', $student->grade_id),
+            $size,
+        );
+
+        // Topped up from the classes below and from class-less questions.
+        if ($picked->count() < $size) {
+            $lower = Grade::query()
+                ->where('is_active', true)
+                ->where('number', '<', $gradeNumber)
+                ->pluck('id');
+
+            $picked = $picked->merge($this->spread(
+                $this->pool($student)
+                    ->whereNotIn('questions.id', $picked->pluck('id'))
+                    ->where(fn (Builder $q) => $q
+                        ->whereIn('questions.grade_id', $lower)
+                        ->orWhereNull('questions.grade_id')),
+                $size - $picked->count(),
+            ));
+        }
+
+        return $picked
+            ->sortBy(static fn (Question $q): int => $q->difficulty->level())
+            ->values();
+    }
+
+    /**
+     * Everything any child of this class and medium could be given.
+     *
+     * @return Builder<Question>
+     */
+    private function pool(Student $student): Builder
+    {
+        return Question::query()
+            ->servable()
+            ->where(fn (Builder $q) => $q
+                ->whereNull('questions.medium')
+                ->orWhere('questions.medium', $student->medium_preference))
+            ->where('questions.is_general', true)
+            ->where('questions.is_premium', false)
+            ->whereNull('questions.level_id');
+    }
+
+    /**
+     * Up to `$limit` questions, taking one subject at a time in turn so a set
+     * is not ten maths questions because the bank happens to be mostly maths.
+     *
+     * @param  Builder<Question>  $query
+     * @return Collection<int, Question>
+     */
+    private function spread(Builder $query, int $limit): Collection
+    {
+        if ($limit < 1) {
+            return new Collection;
+        }
+
+        // A random sample a few times the size needed is plenty to spread from,
+        // and keeps this off a full-table shuffle of the bank.
+        $candidates = $query->inRandomOrder()->limit($limit * 5)->get();
+
+        $bySubject = $candidates->groupBy('subject_id')->map->values();
+        $picked = new Collection;
+
+        for ($round = 0; $picked->count() < $limit; $round++) {
+            $took = false;
+
+            foreach ($bySubject as $questions) {
+                if ($picked->count() >= $limit) {
+                    break;
+                }
+
+                if (isset($questions[$round])) {
+                    $picked->push($questions[$round]);
+                    $took = true;
+                }
+            }
+
+            if (! $took) {
+                break;
+            }
+        }
+
+        return $picked;
+    }
+}

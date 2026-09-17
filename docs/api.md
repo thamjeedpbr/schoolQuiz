@@ -61,6 +61,8 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 | GET | `/catalog/subjects` | **authenticated** — subjects across classes 1…the current student's class, in their medium |
 | GET | `/feed/next?subject_id=` | **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
+| GET | `/daily-quiz` | today's set for the student's class and medium — `total`, `answered`, `correct`, `points_earned`, `points_multiplier`, `is_complete`, `next_quiz_at`, and `questions` still to answer (feed shape, no answers). Builds the set on first request. `NO_DAILY_QUIZ` when there is nothing to build it from. See [daily-quiz.md](daily-quiz.md) |
+| POST | `/daily-quiz/answers` | `{question_id, answer, time_taken_ms}` — each question once; right answers × `points_multiplier`. Returns `{answer, daily_quiz}`: `answer` is the `POST /answers` verdict, `daily_quiz` the progress after it |
 | GET | `/me/progress` | points, XP, level (with `xp_to_next` for the bar), streak, totals, per-subject mastery |
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
 | GET | `/me/review` | wrong questions due for re-practice |
@@ -166,7 +168,7 @@ naturally writes.
 | Group | Budget | Keyed on |
 |---|---|---|
 | `auth` — login, register | 10/min | IP **and** the login being tried, so one attacker cannot lock every account behind a shared connection |
-| `feed` — `GET /feed/next` | 90/min | the student |
+| `feed` — `GET /feed/next`, `GET /daily-quiz` | 90/min | the student |
 | `answers` — `POST /answers` | 60/min | the student |
 | `api` — everything else signed in | 120/min | the student, falling back to the account |
 | `public` — catalog lookups | 60/min | IP |
@@ -190,6 +192,9 @@ throttle the third child for the first two's activity. Exceeding one returns
 | `SERVE_EXPIRED` | 409 | the serve grace window elapsed — re-fetch the feed |
 | `DAILY_LIMIT_REACHED` | 429 | daily scored-answer cap hit; answers still record, points do not |
 | `REWARD_ALREADY_CLAIMED` | 409 | |
+| `NO_DAILY_QUIZ` | 404 | no daily quiz for this student today — no class set, or nothing in the bank for it |
+| `NOT_IN_DAILY_QUIZ` | 422 | the question is not in today's set — re-fetch `GET /daily-quiz` (the day may have rolled over) |
+| `DAILY_QUIZ_ALREADY_ANSWERED` | 409 | this question of today's quiz was already answered |
 | `SCOPE_NOT_AVAILABLE` | 404 | asked for a school/district board without belonging to one |
 | `NO_STUDENT_SELECTED` | 409 | an account-level token hit an endpoint that acts for a child — call `POST /students/{id}/token` |
 | `LAST_STUDENT` | 422 | cannot remove an account's only student |

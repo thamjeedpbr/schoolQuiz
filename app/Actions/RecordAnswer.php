@@ -7,7 +7,6 @@ namespace App\Actions;
 use App\Enums\QuestionStateStatus;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
-use App\Exceptions\SubscriptionRequiredException;
 use App\Models\Badge;
 use App\Models\Level;
 use App\Models\Question;
@@ -20,8 +19,6 @@ use App\Notifications\LevelledUp;
 use App\Services\Grading\Grader;
 use App\Services\Grading\GraderFactory;
 use App\Services\Scoring\PointsCalculator;
-use App\Support\CurrentSubscription;
-use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +32,14 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecordAnswer
 {
+    /*
+     * announce(), writeResponse(), awardXp() and updateCounters() are public
+     * because RecordDailyQuizAnswer records its answers the same way. They are
+     * the bookkeeping every answer shares, kept in one place so the two paths
+     * cannot drift; the decisions about WHAT an answer earns stay in each
+     * action.
+     */
+
     public function __construct(
         private readonly GraderFactory $graders,
         private readonly PointsCalculator $points,
@@ -44,6 +49,7 @@ final class RecordAnswer
         private readonly RecalculateLevel $recalculateLevel,
         private readonly EvaluateBadges $evaluateBadges,
         private readonly RollupDailyStats $rollupDailyStats,
+        private readonly AssertAnswerAllowance $assertAllowance,
     ) {}
 
     /**
@@ -82,7 +88,7 @@ final class RecordAnswer
             }
 
             $this->assertAnswerable($state);
-            $this->assertWithinAllowance($student);
+            ($this->assertAllowance)($student);
 
             $result = $grader->grade($question, $answer);
 
@@ -144,7 +150,7 @@ final class RecordAnswer
      *
      * @param  Collection<int, Badge>  $badges
      */
-    private function announce(Student $student, bool $levelledUp, Collection $badges): void
+    public function announce(Student $student, bool $levelledUp, Collection $badges): void
     {
         $account = $student->loadMissing('account')->account;
 
@@ -198,7 +204,7 @@ final class RecordAnswer
     ): array {
         // Revision writes a response row now, so it has to count against a
         // lapsed family's daily allowance like every other answer.
-        $this->assertWithinAllowance($student);
+        ($this->assertAllowance)($student);
 
         $result = $grader->grade($question, $answer);
 
@@ -245,42 +251,6 @@ final class RecordAnswer
         ];
     }
 
-    /**
-     * A lapsed account keeps answering, just less.
-     *
-     * Checked here rather than on the feed on purpose: a family whose
-     * subscription ran out should see the question and be told afterwards, not
-     * find a paywall where a question should be. The allowance counts answers,
-     * not serves, so a question handed out and abandoned costs nothing.
-     *
-     * It counts the WHOLE account's answers, not one child's - the allowance is
-     * what the family is entitled to, and splitting it per child would hand a
-     * three-child family three times the free ride.
-     */
-    private function assertWithinAllowance(Student $student): void
-    {
-        $account = $student->loadMissing('account')->account;
-
-        if ($account === null) {
-            return;
-        }
-
-        $limit = CurrentSubscription::dailyLimitFor($account);
-
-        if ($limit === null) {
-            return;   // entitled: only the ordinary scoring cap applies
-        }
-
-        $answeredToday = QuestionResponse::query()
-            ->whereIn('student_id', $account->students()->select('students.id'))
-            ->whereDate('answered_at', PeriodKey::day())
-            ->count();
-
-        if ($answeredToday >= $limit) {
-            throw new SubscriptionRequiredException($limit);
-        }
-    }
-
     private function assertAnswerable(?UserQuestionState $state): void
     {
         if ($state === null) {
@@ -309,7 +279,7 @@ final class RecordAnswer
      *
      * @param  array<string, mixed>  $answer
      */
-    private function writeResponse(
+    public function writeResponse(
         Student $student,
         Question $question,
         array $answer,
@@ -386,7 +356,7 @@ final class RecordAnswer
         }
     }
 
-    private function awardXp(Student $student, QuestionResponse $response, int $xp): void
+    public function awardXp(Student $student, QuestionResponse $response, int $xp): void
     {
         if ($xp === 0) {
             return;
@@ -416,7 +386,7 @@ final class RecordAnswer
      * school and exam category - three more queries to learn things that had not
      * changed - when the increments had already left the in-memory model correct.
      */
-    private function updateCounters(Student $student, bool $isCorrect, int $points, int $xp, int $timeTakenMs): void
+    public function updateCounters(Student $student, bool $isCorrect, int $points, int $xp, int $timeTakenMs): void
     {
         $student->incrementEach([
             'total_answered' => 1,

@@ -64,7 +64,8 @@ single question bank and a continuous feed:
 - Answered **wrongly → returns later** on a spaced ladder until answered correctly.
 - Every answer feeds points, XP, badges and rankings across seven scopes and five periods.
 
-If you find yourself adding a `quizzes` table, stop — that is not this product.
+If you find yourself adding a `quizzes` table, stop — that is not this product. (The
+one exception, the daily quiz, is described below.)
 
 ## Question groups are the one exception, and they are not quizzes
 
@@ -105,6 +106,24 @@ It is not the entity ruled out above, and the difference is the whole point:
   for the `is_general` flag. Do not conflate the two.
 
 The feed is still the product. A group sits beside it, never in front of it.
+
+## The daily quiz is the other exception
+
+`daily_quizzes` is one fixed set a day per `(date, grade, medium)` — the same questions
+for every child in a class, each answered **once**, right answers worth
+`quiz.daily_quiz.points_multiplier` × their first-attempt value (no speed bonus). It is
+the only place a "done today" record exists. Full design:
+[`docs/daily-quiz.md`](docs/daily-quiz.md).
+
+- Answers go through `RecordDailyQuizAnswer` into ordinary `question_responses`, so
+  leaderboards, XP, streaks and badges include them, and they spend the lapsed-family
+  allowance (`AssertAnswerAllowance`) and the daily scoring cap.
+- They **never touch `student_question_states`** — a daily answer neither retires a
+  question nor schedules a review.
+- The set excludes premium and level-pinned questions, because both would make it differ
+  between children.
+- Do not grow this into a general quiz system. A second quiz-like feature belongs on
+  question groups or the feed.
 
 ## Exam categories are data, not code
 
