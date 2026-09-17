@@ -43,6 +43,12 @@ final class ImportPromptBuilder
 
     private const MATCH_PAIRS = 3;
 
+    /** The model builds a real .xlsx and hands it back - ChatGPT, Claude. */
+    public const OUTPUT_FILE = 'xlsx';
+
+    /** The model replies with a pasteable table - for chats that cannot make files. */
+    public const OUTPUT_TABLE = 'table';
+
     /** @param list<string> $mediums */
     public function build(
         int $count,
@@ -58,6 +64,7 @@ final class ImportPromptBuilder
         ?string $instructions = null,
         ?QuestionGroup $questionGroup = null,
         ?Level $level = null,
+        string $output = self::OUTPUT_FILE,
     ): string {
         $bilingual = count($mediums) > 1;
         $columns = $this->columns($type, $bilingual, $examCategory, $year, $source, $questionGroup, $level);
@@ -94,9 +101,11 @@ final class ImportPromptBuilder
             $parts[] = "Extra instructions:\n".trim($instructions);
         }
 
-        $parts[] = $this->outputFormat($count, $columns, $bilingual);
+        $parts[] = $output === self::OUTPUT_TABLE
+            ? $this->outputFormat($count, $columns, $bilingual)
+            : $this->fileFormat($count, $columns, $bilingual, $subject);
         $parts[] = $this->columnGuide($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $mediums, $questionGroup, $level);
-        $parts[] = $this->example($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $bilingual, $mediums, $questionGroup, $level);
+        $parts[] = $this->example($type, $columns, $subject, $grade, $difficulty, $examCategory, $year, $source, $bilingual, $mediums, $questionGroup, $level, $output);
 
         return implode("\n\n", $parts);
     }
@@ -206,6 +215,73 @@ final class ImportPromptBuilder
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Asks for the spreadsheet itself, shaped like the downloadable template.
+     *
+     * Same header names and the same one-row-per-question layout, so the file
+     * goes straight onto the import screen with nobody pasting anything. The
+     * rules below are the ways a model-built workbook actually goes wrong: a
+     * title row above the header, the questions on a second sheet (the reader
+     * only opens the first), and `1,3` stored as a number.
+     *
+     * The table format stays as the fallback, spelled out in full, because a
+     * chat with no file tool otherwise replies with an apology and nothing.
+     *
+     * @param  list<string>  $columns
+     */
+    private function fileFormat(int $count, array $columns, bool $bilingual, Subject $subject): string
+    {
+        $rows = $bilingual ? $count * 2 : $count;
+        $last = $this->columnLetter(count($columns));
+
+        $header = collect($columns)
+            ->map(fn (string $c, int $i): string => '  '.$this->columnLetter($i + 1).'1 = '.$c)
+            ->all();
+
+        return implode("\n", [
+            '=== OUTPUT FORMAT - follow exactly ===',
+            '',
+            'Create a real Excel file (.xlsx) and give it to me as a download. It is uploaded '
+                .'unchanged into an importer, so its shape matters more than its looks.',
+            '',
+            'Name it: questions-'.mb_strtolower($subject->code).'.xlsx',
+            '',
+            'The workbook:',
+            '- Exactly ONE worksheet. The questions go on the first sheet - nothing else is read.',
+            "- Row 1 is the header, columns A to {$last}, with exactly these names, lowercase, one per cell:",
+            ...$header,
+            $bilingual
+                ? "- Rows 2 onward: one row per question per language - {$count} questions = {$rows} rows, no more, no fewer."
+                : "- Rows 2 onward: one question per row - exactly {$rows} rows.",
+            '- No title row, no blank rows, no notes, no totals, no merged cells, no formulas.',
+            '- Store every cell as plain text, so 1,3 stays 1,3 and never becomes a number or a date.',
+            '- Leave a cell empty if it does not apply. Never put a line break inside a cell.',
+            '',
+            'Before sending, open the file again and check: the header matches the list above, '
+                ."there are {$rows} data rows, and every answer key points at an option that is filled in.",
+            '',
+            'In the chat, reply with the download link and one line saying how many rows it has. '
+                .'Do not also paste the questions as text.',
+            '',
+            'If you cannot create files, reply instead with a tab-separated table and nothing else: '
+                .'the same header as the first line, then one line per row, with a real TAB between cells.',
+        ]);
+    }
+
+    /** 1 => A, 27 => AA. */
+    private function columnLetter(int $n): string
+    {
+        $letter = '';
+
+        while ($n > 0) {
+            $n--;
+            $letter = chr(65 + $n % 26).$letter;
+            $n = intdiv($n, 26);
+        }
+
+        return $letter;
     }
 
     /** @param list<string> $columns */
@@ -398,6 +474,7 @@ final class ImportPromptBuilder
         array $mediums,
         ?QuestionGroup $questionGroup = null,
         ?Level $level = null,
+        string $output = self::OUTPUT_FILE,
     ): string {
         $rows = [];
 
@@ -436,13 +513,20 @@ final class ImportPromptBuilder
                 ->implode("\t");
         }
 
+        $file = $output === self::OUTPUT_FILE;
+
         return implode("\n", [
             '=== EXAMPLE '.($bilingual ? '(one question, both languages)' : '(one row)').' ===',
             '',
+            // The same lines serve both formats: in a file, each TAB is the
+            // next cell, which is exactly how a pasted table lands too.
+            ...($file ? ['What the top of the sheet looks like - each TAB below is the next cell:', ''] : []),
             implode("\t", $columns),
             ...$rows,
             '',
-            'Now write the real rows. Output the header line once, then the rows, and nothing else.',
+            $file
+                ? 'Now build the real file with the real questions. Leave the example out of it.'
+                : 'Now write the real rows. Output the header line once, then the rows, and nothing else.',
         ]);
     }
 

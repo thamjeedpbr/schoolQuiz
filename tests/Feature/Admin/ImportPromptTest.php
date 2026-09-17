@@ -117,6 +117,37 @@ describe('the prompt builder', function () {
             ->toContain('difficulty: always hard.');
     });
 
+    it('asks for an Excel file shaped like the template by default', function () {
+        $prompt = app(ImportPromptBuilder::class)->build(
+            count: 5, type: QuestionType::Mcq, difficulty: 'easy',
+            mediums: ['en'], subject: $this->subject,
+        );
+
+        // Row 1, one header per cell, in the order the example shows - and the
+        // two ways a model-built workbook imports nothing are ruled out.
+        expect($prompt)->toContain('.xlsx')
+            ->toContain('A1 = medium')
+            ->toContain('K1 = option_4')
+            ->toContain('L1 = correct')
+            ->toContain('Exactly ONE worksheet')
+            ->toContain('plain text')
+            ->toContain('exactly 5 rows')
+            // The fallback for a chat with no file tool.
+            ->toContain('tab-separated table');
+    });
+
+    it('asks for a pasteable table when told to', function () {
+        $prompt = app(ImportPromptBuilder::class)->build(
+            count: 5, type: QuestionType::Mcq, difficulty: 'easy',
+            mediums: ['en'], subject: $this->subject,
+            output: ImportPromptBuilder::OUTPUT_TABLE,
+        );
+
+        expect($prompt)->toContain('Reply with a tab-separated table and NOTHING else')
+            ->not->toContain('.xlsx')
+            ->not->toContain('A1 = medium');
+    });
+
     it('tells the model to leave the class empty when the questions suit any child', function () {
         $prompt = app(ImportPromptBuilder::class)->build(
             count: 5, type: QuestionType::Mcq, difficulty: 'easy',
@@ -137,7 +168,7 @@ describe('prompt to bank, end to end', function () {
      * So: build a prompt, take the worked example it shows the model, save it as
      * a spreadsheet exactly as an editor pasting into Excel would, and import it.
      */
-    it('imports the very example the prompt shows the model', function (string $type) {
+    it('imports the very example the prompt shows the model', function (string $type, string $output) {
         $prompt = app(ImportPromptBuilder::class)->build(
             count: 4,
             type: QuestionType::from($type),
@@ -145,6 +176,7 @@ describe('prompt to bank, end to end', function () {
             mediums: ['en'],
             subject: $this->subject,
             grade: $this->grade,
+            output: $output,
         );
 
         $result = app(QuestionImporter::class)->import(($this->sheetFromExample)($prompt));
@@ -158,7 +190,8 @@ describe('prompt to bank, end to end', function () {
             ->and($question->grade_id)->toBe($this->grade->id)
             // Never published, whatever the sheet says.
             ->and($question->status)->toBe(ContentStatus::Draft);
-    })->with(['mcq', 'true_false', 'fill_blank', 'match']);
+    })->with(['mcq', 'true_false', 'fill_blank', 'match'])
+        ->with([ImportPromptBuilder::OUTPUT_FILE, ImportPromptBuilder::OUTPUT_TABLE]);
 
     it('links the two language rows of the bilingual example', function () {
         $prompt = app(ImportPromptBuilder::class)->build(
@@ -216,6 +249,17 @@ describe('the screen', function () {
             ->assertOk()
             ->assertSee('Write 8 questions')
             ->assertSee('16 rows');
+    });
+
+    it('builds the table prompt when that is chosen, and refuses anything else', function () {
+        $this->actingAs($this->editor)
+            ->get(route('admin.questions.import.prompt', ['output' => 'table']))
+            ->assertOk()
+            ->assertSee('Reply with a tab-separated table and NOTHING else');
+
+        $this->actingAs($this->editor)
+            ->get(route('admin.questions.import.prompt', ['output' => 'pdf']))
+            ->assertSessionHasErrors('output');
     });
 
     it('renders with no parameters at all', function () {

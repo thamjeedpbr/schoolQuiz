@@ -70,15 +70,18 @@ as the status code. Otherwise the failure would surface much later as
 
 Free tiers run out, and an editor should not be blocked when they do. This
 screen takes the same filters as the generator and produces a prompt to paste
-into ChatGPT, Gemini or anything else; the reply pastes straight into a sheet
-and uploads through the ordinary importer. No key, no queue, no new code path
+into ChatGPT, Gemini or anything else. By default the prompt asks the model to
+**build the `.xlsx` itself** — the template's header names in row 1 of a single
+sheet, every cell as text — so the download uploads through the ordinary importer
+as it is. Chats that cannot make files pick *a table to copy and paste* instead
+(and the file prompt falls back to that on its own). No key, no queue, no new code path
 into the bank.
 
 `Services\Import\ImportPromptBuilder` shares its framing with the API generator
 (`Support\QuestionPromptContext`), so both doors describe a good LSS/USS
 question identically. Two decisions carry it:
 
-- **Tab-separated, not CSV.** A pasted TSV block lands in separate columns in
+- **Tab-separated, not CSV,** when the reply is a table. A pasted TSV block lands in separate columns in
   Excel and Sheets with no import dialog; pasted CSV lands in one column. It
   also survives the commas *inside* our cells — `blanks` is a comma-separated
   list of accepted answers, which would tear a CSV row apart.

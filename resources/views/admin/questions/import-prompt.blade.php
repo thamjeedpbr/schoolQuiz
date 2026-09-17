@@ -2,7 +2,7 @@
 
 @section('title', 'Build a prompt')
 @section('heading', 'Build a prompt for ChatGPT or Gemini')
-@section('subheading', 'Choose what you need, copy the prompt, paste it into any AI chat, then paste the answer into your sheet and upload it.')
+@section('subheading', 'Choose what you need, copy the prompt, paste it into any AI chat, then upload the Excel file it gives back.')
 
 @section('actions')
     <a href="{{ route('admin.questions.import.form') }}" class="text-sm text-slate-600 hover:underline">
@@ -27,6 +27,10 @@
                                    :options="$types" :value="request('type', 'mcq')"
                                    help="Image identification is left out — no AI can supply the picture." />
                 </div>
+
+                <x-admin.field name="output" label="What the AI sends back" type="select" required
+                               :options="$outputs" :value="$output"
+                               help="Pick the table if your chat cannot create files — the prompt still falls back to one if it can't." />
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-admin.field name="subject_id" label="Subject" type="select" required
@@ -125,10 +129,18 @@
                 <h2 class="mb-3 text-base font-semibold text-slate-900">What to do with it</h2>
                 <ol class="list-inside list-decimal space-y-2 text-slate-600">
                     <li>Copy the prompt and paste it into ChatGPT, Gemini, Claude — any of them.</li>
-                    <li>It answers with a table. Select the whole answer and copy it.</li>
-                    <li>Paste into a blank spreadsheet. It lands in
-                        <strong>separate columns</strong> by itself, headers and all.</li>
-                    <li>Save as <span class="font-mono">.xlsx</span> and upload it on the
+                    @if ($output === \App\Services\Import\ImportPromptBuilder::OUTPUT_FILE)
+                        <li>It builds an <span class="font-mono">.xlsx</span> in the template's format.
+                            Download it.</li>
+                        <li>If it replies with a table instead, paste that into a blank spreadsheet
+                            and save it as <span class="font-mono">.xlsx</span>.</li>
+                    @else
+                        <li>It answers with a table. Select the whole answer and copy it.</li>
+                        <li>Paste into a blank spreadsheet. It lands in
+                            <strong>separate columns</strong> by itself, headers and all.
+                            Save as <span class="font-mono">.xlsx</span>.</li>
+                    @endif
+                    <li>Upload it on the
                         <a href="{{ route('admin.questions.import.form') }}" class="text-indigo-600 hover:underline">import screen</a>.</li>
                 </ol>
 
@@ -141,6 +153,11 @@
 
             <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">If the columns come out wrong</h2>
+                <p class="mb-2 text-slate-600">
+                    A file with a title row above the headers, or the questions on a second sheet,
+                    imports nothing — the importer reads row 1 of the first sheet. Ask it to
+                    <em>“put the header in row 1 of a single sheet”</em>.
+                </p>
                 <p class="text-slate-600">
                     Everything landing in one column means the AI used commas or spaces instead of
                     tabs. Ask it: <em>“send that again as tab-separated values, tabs between

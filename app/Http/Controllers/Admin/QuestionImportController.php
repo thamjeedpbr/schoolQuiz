@@ -109,6 +109,7 @@ final class QuestionImportController extends AdminController
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(now()->year + 1)],
             'source' => ['nullable', 'string', 'max:150'],
             'instructions' => ['nullable', 'string', 'max:2000'],
+            'output' => ['nullable', Rule::in([ImportPromptBuilder::OUTPUT_FILE, ImportPromptBuilder::OUTPUT_TABLE])],
         ]);
 
         $subject = isset($validated['subject_id'])
@@ -141,6 +142,7 @@ final class QuestionImportController extends AdminController
             level: isset($validated['level_id'])
                 ? Level::query()->find($validated['level_id'])
                 : null,
+            output: $validated['output'] ?? ImportPromptBuilder::OUTPUT_FILE,
         );
 
         return $this->view('questions.import-prompt', [
@@ -171,6 +173,11 @@ final class QuestionImportController extends AdminController
             'types' => collect(QuestionType::options())->except(QuestionType::ImageIdentify->value)->all(),
             'difficulties' => Difficulty::options(),
             'mediums' => Medium::options(),
+            'outputs' => [
+                ImportPromptBuilder::OUTPUT_FILE => 'An Excel file to download (ChatGPT, Claude)',
+                ImportPromptBuilder::OUTPUT_TABLE => 'A table to copy and paste (Gemini, others)',
+            ],
+            'output' => $validated['output'] ?? ImportPromptBuilder::OUTPUT_FILE,
         ]);
     }
 
