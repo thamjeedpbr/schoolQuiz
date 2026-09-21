@@ -29,7 +29,11 @@
             <tbody class="divide-y divide-slate-100">
             @forelse ($rows as $row)
                 <tr>
-                    <td class="px-4 py-2.5">{{ $subjects[$row->subject_id]?->translate('name') ?? '—' }}</td>
+                    {{-- get(), not [$id]: stats outlive a deleted subject, and indexing a
+                         Collection by a missing key throws rather than returning null. --}}
+                    <td class="px-4 py-2.5">
+                        {{ $subjects->get($row->subject_id)?->translate('name') ?? "Deleted subject (#{$row->subject_id})" }}
+                    </td>
                     <td class="px-4 py-2.5 text-right">{{ number_format($row->students) }}</td>
                     <td class="px-4 py-2.5 text-right">{{ number_format($row->answered) }}</td>
                     <td class="px-4 py-2.5 text-right">{{ number_format($row->correct) }}</td>

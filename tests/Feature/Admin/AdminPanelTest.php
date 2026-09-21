@@ -115,6 +115,21 @@ describe('every screen loads', function () {
         'admin.reports.question-quality',
     ]);
 
+    it('keeps the subject report up when a subject has been deleted', function () {
+        // Subjects are hard-deleted but their daily stats stay behind, so the
+        // report meets subject ids that no longer exist.
+        App\Models\DailyUserStat::query()->create([
+            'student_id' => makeStudent(4)->id,
+            'stat_date' => now()->toDateString(),
+            'subject_id' => 999999,
+            'points' => 10, 'answered' => 3, 'correct' => 2, 'wrong' => 1, 'time_spent_ms' => 0,
+        ]);
+
+        $this->actingAs($this->admin)->get(route('admin.reports.subjects'))
+            ->assertOk()
+            ->assertSee('Deleted subject (#999999)');
+    });
+
     it('renders each create form', function (string $route) {
         $this->actingAs($this->admin)->get(route($route))->assertOk();
     })->with([
