@@ -77,7 +77,10 @@ function questionIn(string $subjectCode, ?int $gradeNumber = 4): Question
 {
     $factory = Question::factory()->subject($subjectCode)->withOptions();
 
-    return ($gradeNumber === null ? $factory : $factory->inGrade($gradeNumber))->create(['medium' => null]);
+    // Null is "no class" and must be written as such: the factory otherwise
+    // picks a random class, which made a test pass or fail on the dice.
+    return ($gradeNumber === null ? $factory->state(['grade_id' => null]) : $factory->inGrade($gradeNumber))
+        ->create(['medium' => null]);
 }
 
 function makeStudent(int $classNumber = 4, array $attributes = []): Student
