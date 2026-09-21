@@ -811,6 +811,14 @@ describe('subscriptions in the panel', function () {
         expect($plan->fresh()->features)->toBe([]);
     });
 
+    it('ticks every feature on a new plan by default', function () {
+        $html = $this->actingAs($this->admin)->get(route('admin.plans.create'))->assertOk()->getContent();
+
+        foreach (App\Enums\Feature::storable() as $feature) {
+            expect($html)->toMatch('/value="'.$feature->value.'"\s+checked/');
+        }
+    });
+
     it('refuses a feature code that does not exist', function () {
         $this->actingAs($this->admin)->post(route('admin.plans.store'), [
             'code' => 'BAD',

@@ -89,7 +89,19 @@ final class Plan extends BaseModel
             return $this->includes_premium;
         }
 
-        return in_array($feature->value, $this->features ?? [], true);
+        // Null is "never configured", not "nothing": a plan row from before
+        // features existed, or a server where the features migration has not
+        // run yet. Reading that as an empty list locked every paying family
+        // out of what they paid for, so a sold plan gets everything and the
+        // free tier gets its defaults. An empty ARRAY is a real choice made in
+        // the admin form, and is honoured.
+        if ($this->features === null) {
+            return $this->isFree()
+                ? in_array($feature, Feature::freeDefaults(), true)
+                : true;
+        }
+
+        return in_array($feature->value, $this->features, true);
     }
 
     /**

@@ -201,6 +201,30 @@ describe('where the free list comes from', function () {
             ->not->toContain(Feature::TimedQuiz->value);
     });
 
+    it('never locks a paying family out when features were never configured', function () {
+        // A server that has the code but not the migration: every plan's
+        // features read as null. Paying for a plan must still open it.
+        Plan::query()->update(['features' => null]);
+
+        $student = makeStudent(4);
+
+        expect(actingAsStudent($student)->getJson('/api/v1/auth/me')->json('data.features'))
+            ->toEqualCanonicalizing(featureCodes(Feature::cases()));
+
+        actingAsStudent($student)->getJson('/api/v1/feed/next?mode=timed')->assertOk();
+
+        // And the free tier stays at its defaults, not everything.
+        expect(CurrentSubscription::featuresFor(lapsedStudent()->account))
+            ->toEqualCanonicalizing(Feature::freeDefaults());
+    });
+
+    it('honours a plan an admin deliberately left with no features', function () {
+        $student = makeStudent(4);
+        $student->account->subscription()->firstOrFail()->plan->forceFill(['features' => []])->save();
+
+        expect(actingAsStudent($student)->getJson('/api/v1/feed/next'))->toBeErrorEnvelope('FEATURE_LOCKED');
+    });
+
     it('falls back to the built-in list when the FREE row is gone', function () {
         Plan::free()->delete();
 

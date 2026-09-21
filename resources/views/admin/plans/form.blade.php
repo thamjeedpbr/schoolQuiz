@@ -30,7 +30,13 @@
                 A paid plan always includes the FREE plan's features as well.
             </p>
 
-            @php $selected = old('features', $record->features ?? []); @endphp
+            {{-- A new plan starts with every box ticked: forgetting to tick them
+                 would sell a plan that unlocks nothing. --}}
+            @php
+                $selected = old('features', $record->exists
+                    ? ($record->features ?? array_map(fn ($f) => $f->value, \App\Enums\Feature::storable()))
+                    : array_map(fn ($f) => $f->value, \App\Enums\Feature::storable()));
+            @endphp
 
             <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 @foreach (\App\Enums\Feature::storable() as $feature)
