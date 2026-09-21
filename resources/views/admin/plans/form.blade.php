@@ -6,7 +6,7 @@
 @section('content')
     <x-admin.form-shell :record="$record" route-name="admin.plans" :label="$label">
         <x-admin.field name="code" label="Code" :value="$record->code" required
-                       hint="Short and stable — FAMILY, SCHOOL. Never shown to a parent." />
+                       hint="Short and stable — FAMILY, SCHOOL. Never shown to a parent. FREE is what an unpaid account gets." />
 
         <x-admin.translatable name="name" label="Name" :record="$record" required />
         <x-admin.translatable name="description" label="Description" :record="$record" type="textarea"
@@ -22,6 +22,30 @@
 
         <x-admin.field name="includes_premium" label="Includes premium questions" type="checkbox"
                        :value="$record->includes_premium" />
+
+        <div>
+            <span class="block text-sm font-medium text-slate-700">Features included</span>
+            <p class="text-xs text-slate-500">
+                Anything left unticked shows a lock in the app and opens the plans page.
+                A paid plan always includes the FREE plan's features as well.
+            </p>
+
+            @php $selected = old('features', $record->features ?? []); @endphp
+
+            <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                @foreach (\App\Enums\Feature::storable() as $feature)
+                    <label class="flex items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
+                        <input type="checkbox" name="features[]" value="{{ $feature->value }}"
+                               @checked(in_array($feature->value, $selected, true))
+                               class="rounded border-slate-300 text-slate-800 focus:ring-slate-400">
+                        {{ $feature->label() }}
+                    </label>
+                @endforeach
+            </div>
+
+            @error('features')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+            @error('features.*')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+        </div>
 
         <x-admin.field name="is_default" label="New accounts start here" type="checkbox"
                        :value="$record->is_default"

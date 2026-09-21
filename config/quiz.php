@@ -153,6 +153,11 @@ return [
         'included_students' => 2,
         'lapsed_daily_limit' => 5,
         'currency' => 'INR',
+
+        // The plan whose features an account gets when it has no paid plan -
+        // lapsed, or never subscribed. Its features are edited in the admin
+        // panel like any other plan's. See docs/subscriptions.md, "Features".
+        'free_plan_code' => 'FREE',
     ],
 
     /*

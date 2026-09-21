@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Support\Facades\File;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -72,6 +73,8 @@ it('rejects a medium that is not offered', function () {
 });
 
 it('does not re-label the interface for the child medium', function () {
+    questionIn('MATHS');
+
     $malayalam = makeStudent(4, ['medium_preference' => 'ml']);
     $english = makeStudent(4, ['medium_preference' => 'en']);
 
@@ -88,6 +91,8 @@ it('does not re-label the interface for the child medium', function () {
 });
 
 it('lets the device ask for the interface language', function () {
+    questionIn('MATHS');
+
     $student = makeStudent(4, ['medium_preference' => 'en']);
 
     $inMalayalam = actingAsStudent($student)
@@ -100,6 +105,8 @@ it('lets the device ask for the interface language', function () {
 });
 
 it('defaults the interface to English when nothing is asked for', function () {
+    questionIn('MATHS');
+
     $student = makeStudent(4, ['medium_preference' => 'ml']);
 
     $response = actingAsStudent($student)->getJson('/api/v1/catalog/subjects');
@@ -112,10 +119,10 @@ it('still serves questions in the child own medium', function () {
     // The half that must keep working: the medium is about the question bank.
     $malayalam = makeStudent(4, ['medium_preference' => 'ml']);
 
-    App\Models\Question::factory()->count(3)->inGrade(4)->subject('MATHS')
-        ->medium(App\Enums\Medium::Malayalam)->withOptions()->create();
-    App\Models\Question::factory()->count(3)->inGrade(4)->subject('MATHS')
-        ->medium(App\Enums\Medium::English)->withOptions()->create();
+    Question::factory()->count(3)->inGrade(4)->subject('MATHS')
+        ->medium(Medium::Malayalam)->withOptions()->create();
+    Question::factory()->count(3)->inGrade(4)->subject('MATHS')
+        ->medium(Medium::English)->withOptions()->create();
 
     for ($i = 0; $i < 4; $i++) {
         $response = actingAsStudent($malayalam)->getJson('/api/v1/feed/next');
@@ -193,7 +200,7 @@ it('retires an any-medium question for the child who answered it, and nobody els
 it('imports "any" as a question with no medium, and blank as Malayalam', function () {
     $path = storage_path('app/'.uniqid('medium_').'.csv');
 
-    Illuminate\Support\Facades\File::put($path, <<<'CSV'
+    File::put($path, <<<'CSV'
     Medium,Class,Subject,Type,Question,Option 1,Option 2,Correct
     any,4,MATHS,mcq,7 x 8 = ?,56,54,1
     ,4,MATHS,mcq,A blank medium column?,A,B,1
@@ -202,7 +209,7 @@ it('imports "any" as a question with no medium, and blank as Malayalam', functio
     try {
         test()->artisan('questions:import', ['file' => $path])->assertSuccessful();
     } finally {
-        Illuminate\Support\Facades\File::delete($path);
+        File::delete($path);
     }
 
     expect(Question::query()->where('body', '7 x 8 = ?')->value('medium'))->toBeNull()

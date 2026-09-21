@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Actions\IssueStudentToken;
+use App\Actions\StartTrial;
 use App\Models\Grade;
 use App\Models\Question;
 use App\Models\QuestionResponse;
@@ -30,7 +30,7 @@ beforeEach(function () {
 
     // Every real account has a subscription; one built by hand needs the same,
     // or it reads as lapsed and gets the five-answer daily cap.
-    app(App\Actions\StartTrial::class)($this->parent);
+    app(StartTrial::class)($this->parent);
 });
 
 it('lists every child on the account with their progress', function () {
@@ -76,6 +76,9 @@ it('gives each child their own class, medium and exam board', function () {
     // label in the app change language around them.
     expect($this->elder->medium_preference->value)->toBe('ml')
         ->and($this->younger->fresh()->medium_preference->value)->toBe('en');
+
+    questionIn('MATHS', 3);
+    questionIn('BASIC_SCIENCE', 5);
 
     $elderSubjects = actingAsStudent($this->elder)->getJson('/api/v1/catalog/subjects');
     $youngerSubjects = actingAsStudent($this->younger->fresh())->getJson('/api/v1/catalog/subjects');

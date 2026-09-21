@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\Feature;
 use App\Models\PlanPrice;
 use Illuminate\Http\Request;
 
@@ -28,6 +29,13 @@ final class PlanResource extends BaseApiResource
             'includes_premium' => $this->resource->includes_premium,
             'trial_days' => $this->resource->trial_days,
             'is_trial' => $this->resource->isTrial(),
+            // What nobody pays for. Listed so the pricing page can show what
+            // the free tier includes beside what a plan adds.
+            'is_free' => $this->resource->isFree(),
+            'features' => array_map(
+                fn (Feature $feature): string => $feature->value,
+                $this->resource->featureList(),
+            ),
 
             'prices' => $this->resource->relationLoaded('prices')
                 ? $this->resource->prices->map(fn (PlanPrice $price): array => [

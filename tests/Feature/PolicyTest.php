@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Actions\StartTrial;
 use App\Models\Question;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Cache\RateLimiter;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -130,7 +132,7 @@ describe('rate limits', function () {
         // A parent with three children answering on one tablet is legitimate
         // traffic; keying on the account would throttle the third child for the
         // first two's activity.
-        $limiter = app(Illuminate\Cache\RateLimiter::class);
+        $limiter = app(RateLimiter::class);
         $limiter->clear('answers');
 
         $parent = User::factory()->create();
@@ -138,6 +140,10 @@ describe('rate limits', function () {
 
         $first = Student::factory()->forAccount($parent)->inGrade(4)->create();
         $second = Student::factory()->forAccount($parent)->inGrade(6)->create();
+
+        // Without a subscription the account is on the free tier, where the
+        // random feed is locked - and this test is about rate limits, not plans.
+        app(StartTrial::class)($parent);
 
         Question::factory()->count(2)->inGrade(4)->subject('MATHS')->withOptions()->create();
 

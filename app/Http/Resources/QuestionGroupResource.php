@@ -25,6 +25,9 @@ final class QuestionGroupResource extends BaseApiResource
         return [
             'id' => $this->resource->id,
             'type' => $this->resource->type->value,
+            // The plan feature that opens it. The account's own list is on
+            // `auth/me`, so the app can draw the lock without a query per tile.
+            'feature' => $this->resource->type->feature()->value,
             'medium' => $this->resource->medium->value,
             'name' => $this->resource->name,
             'description' => $this->resource->description,

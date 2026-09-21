@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\IssueStudentToken;
+use App\Actions\StartTrial;
+use App\Enums\Feature;
+use App\Models\Plan;
+use App\Models\Question;
+use App\Models\Student;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -24,7 +31,7 @@ pest()->extend(TestCase::class)->in('Unit');
  * wants to answer a particular question has to ask for it. Returns false if the
  * question never comes up, which usually means it is not eligible.
  */
-function serveUntil(App\Models\Student $student, App\Models\Question $question, int $tries = 25): bool
+function serveUntil(Student $student, Question $question, int $tries = 25): bool
 {
     for ($i = 0; $i < $tries; $i++) {
         $response = actingAsStudent($student)->getJson('/api/v1/feed/next');
@@ -44,12 +51,41 @@ function serveUntil(App\Models\Student $student, App\Models\Question $question, 
 /**
  * Make a student on a brand-new account - the common case in tests.
  */
-function makeStudent(int $classNumber = 4, array $attributes = []): App\Models\Student
+/**
+ * Adds features to the FREE plan - what a lapsed or never-paid account gets.
+ * Needs PlanSeeder, which creates that row.
+ */
+function freeTierIncludes(Feature ...$features): void
 {
-    $account = App\Models\User::factory()->create();
+    $plan = Plan::free() ?? throw new RuntimeException('Seed PlanSeeder first.');
+
+    $plan->forceFill([
+        'features' => array_values(array_unique([
+            ...($plan->features ?? []),
+            ...array_map(fn (Feature $f): string => $f->value, $features),
+        ])),
+    ])->save();
+}
+
+/**
+ * A live question in a subject, readable in either medium.
+ *
+ * The student subject list only shows subjects with something to serve, so a
+ * test that reads that list needs a question behind each subject it expects.
+ */
+function questionIn(string $subjectCode, ?int $gradeNumber = 4): Question
+{
+    $factory = Question::factory()->subject($subjectCode)->withOptions();
+
+    return ($gradeNumber === null ? $factory : $factory->inGrade($gradeNumber))->create(['medium' => null]);
+}
+
+function makeStudent(int $classNumber = 4, array $attributes = []): Student
+{
+    $account = User::factory()->create();
     $account->assignRole('student');
 
-    $student = App\Models\Student::factory()
+    $student = Student::factory()
         ->forAccount($account)
         ->inGrade($classNumber)
         ->create($attributes);
@@ -57,7 +93,7 @@ function makeStudent(int $classNumber = 4, array $attributes = []): App\Models\S
     // Registration always starts a trial, so a test account without one is not a
     // simpler case - it is a LAPSED account, and every feed test would quietly
     // run against a five-answer daily cap.
-    app(App\Actions\StartTrial::class)($account);
+    app(StartTrial::class)($account);
 
     return $student;
 }
@@ -69,9 +105,9 @@ function makeStudent(int $classNumber = 4, array $attributes = []): App\Models\S
  * account-level endpoint - students, devices, the inbox, the subscription - is
  * reached with.
  */
-function actingAsAccount(App\Models\User $account): Tests\TestCase
+function actingAsAccount(User $account): TestCase
 {
-    $token = app(App\Actions\IssueStudentToken::class)($account);
+    $token = app(IssueStudentToken::class)($account);
 
     app('auth')->forgetGuards();
 
@@ -84,9 +120,9 @@ function actingAsAccount(App\Models\User $account): Tests\TestCase
  * Tests go through a real token rather than actingAs() because the student is
  * carried BY the token - that binding is the thing under test.
  */
-function actingAsStudent(App\Models\Student $student): Tests\TestCase
+function actingAsStudent(Student $student): TestCase
 {
-    $token = app(App\Actions\IssueStudentToken::class)($student->account, $student);
+    $token = app(IssueStudentToken::class)($student->account, $student);
 
     // The guard caches the resolved user for the lifetime of the test container,
     // so switching student mid-test would otherwise keep the previous one.

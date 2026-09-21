@@ -9,6 +9,7 @@ use App\Http\Resources\QuestionGroupDetailResource;
 use App\Http\Resources\QuestionGroupResource;
 use App\Models\QuestionGroup;
 use App\Support\CurrentStudent;
+use App\Support\CurrentSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -100,6 +101,10 @@ final class QuestionGroupController extends BaseController
             ->exists();
 
         abort_unless($visible, 404);
+
+        // After the visibility check, so a locked group this child could not
+        // see anyway is still a 404 rather than an advert for a plan.
+        CurrentSubscription::assert($request->user(), $questionGroup->type->feature());
 
         return $this->ok(new QuestionGroupDetailResource(
             $questionGroup,

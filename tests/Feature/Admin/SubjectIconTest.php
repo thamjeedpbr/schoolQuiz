@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\Subject;
 use App\Models\User;
+use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
+use Database\Seeders\TaxonomySeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -129,10 +131,12 @@ it('sends the icon to the app as a URL, and null when there is none', function (
     Storage::fake('public');
 
     // The real catalogue, because this asserts on the shape the app receives.
-    $this->seed(Database\Seeders\TaxonomySeeder::class);
-    $this->seed(Database\Seeders\ExamCategorySeeder::class);
+    $this->seed(TaxonomySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
 
     $student = makeStudent(4);
+    questionIn('MATHS');
+    questionIn('EVS');
 
     $withIcon = Subject::query()->where('code', 'MATHS')->firstOrFail();
     $withIcon->addMedia(UploadedFile::fake()->image('maths.png'))->toMediaCollection(Subject::ICON);

@@ -21,6 +21,7 @@
             'Students' => fn ($r) => $r->included_students,
             'Trial' => fn ($r) => $r->trial_days > 0 ? $r->trial_days.' days' : '—',
             'Prices' => fn ($r) => $r->prices->count() ?: '—',
+            'Features' => fn ($r) => count($r->featureList()).' of '.count(\App\Enums\Feature::cases()),
             'Default' => fn ($r) => $r->is_default ? 'Yes' : '',
             'Active' => fn ($r) => $r->is_active ? 'Yes' : 'No',
         ]" />

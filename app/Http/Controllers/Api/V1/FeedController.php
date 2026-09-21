@@ -6,14 +6,17 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\RecordAnswer;
 use App\Actions\ServeQuestions;
+use App\Enums\Feature;
+use App\Enums\QuestionStateStatus;
 use App\Enums\QuestionType;
 use App\Http\Requests\AnswerRequest;
 use App\Http\Resources\AnsweredQuestionResource;
 use App\Http\Resources\FeedQuestionResource;
 use App\Models\Question;
 use App\Models\UserQuestionState;
-use App\Support\CurrentStudent;
 use App\Models\UserSubjectProgress;
+use App\Support\CurrentStudent;
+use App\Support\CurrentSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -48,7 +51,14 @@ final class FeedController extends BaseController
             'subject_id' => ['nullable', 'integer'],
             'limit' => ['nullable', 'integer', 'min:1'],
             'type' => ['nullable', Rule::enum(QuestionType::class)],
+            // Timed runs are counted in the browser, but the server has to know
+            // about them to lock them separately from the plain random feed.
+            'mode' => ['nullable', Rule::in(['random', 'timed'])],
         ]);
+
+        foreach (self::featuresFor($validated) as $feature) {
+            CurrentSubscription::assert($request->user(), $feature);
+        }
 
         $questions = $serve(
             CurrentStudent::from($request),
@@ -58,6 +68,37 @@ final class FeedController extends BaseController
         );
 
         return $this->ok(FeedQuestionResource::collection($questions));
+    }
+
+    /**
+     * Which plan features a feed request uses. All of them must be included.
+     *
+     * Every filter is its own feature, so adding `subject_id` to a photo quiz
+     * cannot reach subject practice on a plan without it. A request with no
+     * filter at all is the Random Quiz.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return list<Feature>
+     */
+    private static function featuresFor(array $validated): array
+    {
+        $features = [];
+
+        if (($validated['mode'] ?? null) === 'timed') {
+            $features[] = Feature::TimedQuiz;
+        }
+
+        if (isset($validated['type'])) {
+            $features[] = $validated['type'] === QuestionType::ImageIdentify->value
+                ? Feature::PhotoQuiz
+                : Feature::TypeQuiz;
+        }
+
+        if (isset($validated['subject_id'])) {
+            $features[] = Feature::SubjectPractice;
+        }
+
+        return $features === [] ? [Feature::RandomQuiz] : $features;
     }
 
     /**
@@ -113,7 +154,7 @@ final class FeedController extends BaseController
 
         $due = UserQuestionState::query()
             ->where('student_id', $student->id)
-            ->where('status', \App\Enums\QuestionStateStatus::Wrong)
+            ->where('status', QuestionStateStatus::Wrong)
             ->whereNotNull('next_review_at');
 
         return $this->ok([

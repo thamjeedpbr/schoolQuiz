@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\Feature;
+use App\Support\CurrentSubscription;
 use Illuminate\Http\Request;
 
 /**
@@ -22,6 +24,13 @@ final class UserResource extends BaseApiResource
             'phone' => $this->resource->phone,
             'status' => $this->resource->status?->value,
             'students' => StudentResource::collection($this->whenLoaded('students')),
+            // What this account may use right now - the app draws a lock on
+            // everything else. The server still refuses a locked feature with
+            // FEATURE_LOCKED; this list only saves a child the wasted tap.
+            'features' => array_map(
+                fn (Feature $feature): string => $feature->value,
+                CurrentSubscription::featuresFor($this->resource),
+            ),
         ];
     }
 }

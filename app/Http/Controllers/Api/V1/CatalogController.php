@@ -13,11 +13,13 @@ use App\Http\Resources\SubjectResource;
 use App\Models\District;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\Question;
 use App\Models\School;
 use App\Models\State;
 use App\Models\SubDistrict;
 use App\Models\Subject;
 use App\Support\CurrentStudent;
+use App\Support\CurrentSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -80,18 +82,29 @@ final class CatalogController extends BaseController
     }
 
     /**
-     * Subjects for the current student's class and every class below it.
+     * The subjects this student can actually practise.
+     *
+     * A subject is listed when it has at least one question the feed could
+     * serve them - their medium, their class or below, their plan. That is the
+     * whole test: a subject with nothing to serve is never listed, and a new
+     * subject appears the moment its first question is published, without
+     * anyone linking it to a class first.
      *
      * Reads the student rather than the account: two children on one login are in
-     * different classes and see different subject lists.
+     * different classes and see different subject lists. An account-level token
+     * gets every subject with any live question.
      */
     public function subjects(Request $request): JsonResponse
     {
-        $gradeNumber = CurrentStudent::tryFrom($request)?->grade?->number;
+        $student = CurrentStudent::tryFrom($request);
+        $premium = $student?->account !== null && CurrentSubscription::allowsPremium($student->account);
 
         $subjects = Subject::query()
             ->active()
-            ->when($gradeNumber !== null, fn ($q) => $q->forGradeUpTo($gradeNumber))
+            ->whereIn('id', ($student !== null
+                ? Question::query()->availableTo($student, $premium)
+                : Question::query()->servable()->where('questions.is_general', true)
+            )->select('questions.subject_id'))
             ->ordered()
             ->get();
 

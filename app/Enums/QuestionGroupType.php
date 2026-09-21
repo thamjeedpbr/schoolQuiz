@@ -37,6 +37,16 @@ enum QuestionGroupType: string
         return $this === self::WatchAndAnswer;
     }
 
+    /** The plan feature that opens a group of this type. */
+    public function feature(): Feature
+    {
+        return match ($this) {
+            self::Quiz => Feature::GroupQuiz,
+            self::ReadAndAnswer => Feature::ReadAndAnswer,
+            self::WatchAndAnswer => Feature::WatchAndAnswer,
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {

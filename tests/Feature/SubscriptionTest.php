@@ -2,11 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Actions\GrantSubscription;
+use App\Actions\StartTrial;
+use App\Enums\Feature;
 use App\Enums\SubscriptionStatus;
+use App\Models\Grade;
 use App\Models\Plan;
+use App\Models\PlanPrice;
 use App\Models\Question;
 use App\Models\Student;
+use App\Models\Subscription;
 use App\Models\User;
+use App\Support\CurrentSubscription;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\PlanSeeder;
 use Database\Seeders\RoleSeeder;
@@ -22,7 +29,7 @@ beforeEach(function () {
 /** Registers through the real endpoint, so the trial is created the way it is in life. */
 function registerAccount(array $overrides = []): array
 {
-    $grade = App\Models\Grade::query()->where('number', 4)->firstOrFail();
+    $grade = Grade::query()->where('number', 4)->firstOrFail();
 
     $response = test()->postJson('/api/v1/auth/register', [
         'name' => 'Reshma',
@@ -73,10 +80,10 @@ describe('the trial', function () {
     it('is not started twice', function () {
         [, $account] = registerAccount();
 
-        app(App\Actions\StartTrial::class)($account);
+        app(StartTrial::class)($account);
 
         // Registration is retried more often than anyone expects.
-        expect($account->subscriptions ?? App\Models\Subscription::query()->where('user_id', $account->id)->count())
+        expect($account->subscriptions ?? Subscription::query()->where('user_id', $account->id)->count())
             ->toBe(1);
     });
 });
@@ -87,7 +94,7 @@ describe('student slots', function () {
 
         actingAsAccount($account)->postJson('/api/v1/students', [
             'name' => 'Ananya',
-            'grade_id' => App\Models\Grade::query()->where('number', 6)->value('id'),
+            'grade_id' => Grade::query()->where('number', 6)->value('id'),
         ])->assertCreated();
 
         expect($account->students()->count())->toBe(2);
@@ -99,7 +106,7 @@ describe('student slots', function () {
 
         $response = actingAsAccount($account)->postJson('/api/v1/students', [
             'name' => 'Third',
-            'grade_id' => App\Models\Grade::query()->where('number', 5)->value('id'),
+            'grade_id' => Grade::query()->where('number', 5)->value('id'),
         ]);
 
         expect($response)->toBeErrorEnvelope('STUDENT_LIMIT_REACHED');
@@ -119,7 +126,7 @@ describe('student slots', function () {
 
         actingAsAccount($account->fresh())->postJson('/api/v1/students', [
             'name' => 'Third',
-            'grade_id' => App\Models\Grade::query()->where('number', 5)->value('id'),
+            'grade_id' => Grade::query()->where('number', 5)->value('id'),
         ])->assertCreated();
 
         expect($account->students()->count())->toBe(3);
@@ -141,6 +148,11 @@ describe('a lapsed account', function () {
     beforeEach(function () {
         [, $this->account] = registerAccount();
         $this->student = $this->account->students()->firstOrFail();
+
+        // The daily cap only bites where the free tier can reach the feed, and
+        // by default it cannot - so these tests open the random feed to it.
+        // The lock itself is covered in FeatureGateTest.
+        freeTierIncludes(Feature::RandomQuiz);
 
         Question::factory()->count(30)->inGrade(4)->subject('MATHS')->withOptions()->create();
     });
@@ -263,6 +275,7 @@ describe('premium questions', function () {
     it('are hidden once the subscription lapses, whatever the plan says', function () {
         [, $account] = registerAccount();
         $student = $account->students()->firstOrFail();
+        freeTierIncludes(Feature::RandomQuiz);
 
         $account->subscription->forceFill([
             'status' => SubscriptionStatus::Expired,
@@ -313,7 +326,7 @@ describe('the endpoints', function () {
     });
 
     it('refuses to call a base price a discount when it is not higher', function () {
-        $price = App\Models\PlanPrice::query()->firstOrFail();
+        $price = PlanPrice::query()->firstOrFail();
 
         // A base at or below the charged amount is a lie told in the shop window.
         $price->forceFill(['amount' => 19900, 'base_amount' => 19900])->save();
@@ -368,21 +381,21 @@ describe('accounts that predate subscriptions', function () {
         $student = makeStudent(4);
         $account = $student->account;
 
-        App\Models\Subscription::query()->where('user_id', $account->id)->delete();
+        Subscription::query()->where('user_id', $account->id)->delete();
 
         // Absent entitlement is not full entitlement.
-        expect(App\Support\CurrentSubscription::dailyLimitFor($account->fresh()))
+        expect(CurrentSubscription::dailyLimitFor($account->fresh()))
             ->toBe((int) config('quiz.subscription.lapsed_daily_limit'))
-            ->and(App\Support\CurrentSubscription::allowsPremium($account->fresh()))->toBeFalse();
+            ->and(CurrentSubscription::allowsPremium($account->fresh()))->toBeFalse();
     });
 
     it('are given a trial by the backfill', function () {
         $student = makeStudent(4);
         $account = $student->account;
 
-        App\Models\Subscription::query()->where('user_id', $account->id)->delete();
+        Subscription::query()->where('user_id', $account->id)->delete();
 
-        app(App\Actions\StartTrial::class)($account->fresh());
+        app(StartTrial::class)($account->fresh());
 
         expect($account->fresh()->subscription->status)->toBe(SubscriptionStatus::Trialing);
     });
@@ -397,7 +410,7 @@ describe('a granted subscription records what is paid', function () {
     });
 
     it('stores the price and says so in the history', function () {
-        app(App\Actions\GrantSubscription::class)($this->account, [
+        app(GrantSubscription::class)($this->account, [
             'plan_id' => $this->family->id,
             'plan_price_id' => $this->yearly->id,
             'status' => 'active',
@@ -422,7 +435,7 @@ describe('a granted subscription records what is paid', function () {
             'is_active' => true,
         ]);
 
-        app(App\Actions\GrantSubscription::class)($this->account, [
+        app(GrantSubscription::class)($this->account, [
             'plan_id' => $other->id,
             // Belongs to FAMILY, not to the plan being granted. Recording it
             // would say this account pays for something it is not on.
@@ -437,7 +450,7 @@ describe('a granted subscription records what is paid', function () {
     });
 
     it('tells the family what they pay', function () {
-        app(App\Actions\GrantSubscription::class)($this->account, [
+        app(GrantSubscription::class)($this->account, [
             'plan_id' => $this->family->id,
             'plan_price_id' => $this->yearly->id,
             'status' => 'active',

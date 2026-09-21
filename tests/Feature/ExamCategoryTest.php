@@ -124,6 +124,7 @@ it('lists both published and unpublished categories, but marks which is which', 
 });
 
 it('labels the interface by the device language, not the child medium', function () {
+    questionIn('MATHS');
     $user = makeStudent(4, ['medium_preference' => 'ml']);
 
     // The medium picks the question bank; the device picks the chrome. Keeping

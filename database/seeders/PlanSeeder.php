@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Enums\BillingPeriod;
+use App\Enums\Feature;
 use App\Models\Plan;
 use Illuminate\Database\Seeder;
 
@@ -19,6 +20,25 @@ final class PlanSeeder extends Seeder
 {
     public function run(): void
     {
+        $every = array_map(fn (Feature $f): string => $f->value, Feature::storable());
+
+        // What an account gets with no paid plan: the daily habit and the
+        // things that bring a child back to it. No prices - it is not sold.
+        Plan::query()->updateOrCreate(['code' => config('quiz.subscription.free_plan_code')], [
+            'name' => ['ml' => 'സൗജന്യം', 'en' => 'Free'],
+            'description' => [
+                'ml' => 'ഡെയ്‌ലി ക്വിസ് എല്ലാ ദിവസവും സൗജന്യം.',
+                'en' => 'The Daily Quiz, free every day.',
+            ],
+            'included_students' => (int) config('quiz.subscription.included_students'),
+            'trial_days' => 0,
+            'includes_premium' => false,
+            'features' => array_map(fn (Feature $f): string => $f->value, Feature::freeDefaults()),
+            'is_default' => false,
+            'order' => 0,
+            'is_active' => true,
+        ]);
+
         $trial = Plan::query()->updateOrCreate(['code' => 'TRIAL'], [
             'name' => ['ml' => 'സൗജന്യ ട്രയൽ', 'en' => 'Free trial'],
             'description' => [
@@ -28,6 +48,8 @@ final class PlanSeeder extends Seeder
             'included_students' => (int) config('quiz.subscription.included_students'),
             'trial_days' => (int) config('quiz.subscription.trial_days'),
             'includes_premium' => true,
+            // The trial is the whole product, so a family knows what it is buying.
+            'features' => $every,
             // Every new account lands here.
             'is_default' => true,
             'order' => 1,
@@ -46,6 +68,7 @@ final class PlanSeeder extends Seeder
             'included_students' => (int) config('quiz.subscription.included_students'),
             'trial_days' => 0,
             'includes_premium' => true,
+            'features' => $every,
             'is_default' => false,
             'order' => 2,
             'is_active' => true,

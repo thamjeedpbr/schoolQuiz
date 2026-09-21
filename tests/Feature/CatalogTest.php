@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Enums\ContentStatus;
+use App\Enums\Medium;
+use App\Enums\SubscriptionStatus;
 use App\Models\District;
+use App\Models\Question;
 use App\Models\School;
 use App\Models\SubDistrict;
-use App\Models\User;
+use App\Models\Subject;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GeographySeeder;
+use Database\Seeders\PlanSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
 
@@ -39,7 +44,10 @@ it('cascades states to districts to sub-districts', function () {
 });
 
 it('gives a student the subjects for their class and every class below it', function () {
-    // EVS stops after class 4; Basic Science starts at class 5.
+    // EVS is written for class 3; Basic Science for class 5.
+    questionIn('EVS', 3);
+    questionIn('BASIC_SCIENCE', 5);
+
     $classThree = makeStudent(3);
     $classSix = makeStudent(6);
 
@@ -56,6 +64,58 @@ it('gives a student the subjects for their class and every class below it', func
         // A class-6 student still gets the lower-class subjects for revision.
         ->and($forClassSix)->toContain('EVS')
         ->and($forClassSix)->toContain('BASIC_SCIENCE');
+});
+
+it('lists only subjects that have a question the student can be served', function () {
+    questionIn('MATHS', 4);
+    // Nothing a class-4 Malayalam child can be served: a class above, the
+    // other medium, a draft, a group-only question, and a premium one.
+    questionIn('EVS', 5);
+    Question::factory()->subject('ENGLISH')->inGrade(4)->withOptions()
+        ->create(['medium' => Medium::English]);
+    Question::factory()->subject('BASIC_SCIENCE')->inGrade(4)->withOptions()
+        ->create(['medium' => null, 'status' => ContentStatus::Draft]);
+    Question::factory()->subject('SOCIAL_SCIENCE')->inGrade(4)->withOptions()
+        ->create(['medium' => null, 'is_general' => false]);
+
+    $student = makeStudent(4, ['medium_preference' => 'ml']);
+
+    $codes = collect(actingAsStudent($student)->getJson('/api/v1/catalog/subjects')->json('data'))->pluck('code');
+
+    expect($codes->all())->toBe(['MATHS']);
+});
+
+it('shows a new subject as soon as it has a question, with no class linked to it', function () {
+    // Created the way the admin panel creates one: no grade_subject rows.
+    $subject = Subject::query()->create([
+        'code' => 'ROBOTICS', 'name' => ['ml' => 'റോബോട്ടിക്സ്', 'en' => 'Robotics'], 'is_active' => true,
+    ]);
+
+    $student = makeStudent(4);
+    $list = fn () => collect(actingAsStudent($student)->getJson('/api/v1/catalog/subjects')->json('data'))->pluck('code');
+
+    expect($list())->not->toContain('ROBOTICS');
+
+    questionIn('ROBOTICS', null);
+
+    expect($list())->toContain('ROBOTICS');
+});
+
+it('hides a subject whose only questions are premium from a plan without premium', function () {
+    $this->seed(PlanSeeder::class);
+    questionIn('MATHS', 4)->forceFill(['is_premium' => true])->save();
+
+    $student = makeStudent(4);
+    $codes = fn () => collect(actingAsStudent($student)->getJson('/api/v1/catalog/subjects')->json('data'))->pluck('code');
+
+    expect($codes())->toContain('MATHS');
+
+    $student->account->subscription->forceFill([
+        'status' => SubscriptionStatus::Expired,
+        'ends_at' => now()->subDay(),
+    ])->save();
+
+    expect($codes())->not->toContain('MATHS');
 });
 
 describe('school dropdown', function () {

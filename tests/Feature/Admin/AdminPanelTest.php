@@ -7,6 +7,7 @@ use App\Enums\Medium;
 use App\Models\AiModel;
 use App\Models\Badge;
 use App\Models\Banner;
+use App\Models\DailyUserStat;
 use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Level;
@@ -118,7 +119,7 @@ describe('every screen loads', function () {
     it('keeps the subject report up when a subject has been deleted', function () {
         // Subjects are hard-deleted but their daily stats stay behind, so the
         // report meets subject ids that no longer exist.
-        App\Models\DailyUserStat::query()->create([
+        DailyUserStat::query()->create([
             'student_id' => makeStudent(4)->id,
             'stat_date' => now()->toDateString(),
             'subject_id' => 999999,
@@ -786,6 +787,37 @@ describe('subscriptions in the panel', function () {
         // ambiguous, and StartTrial would pick arbitrarily.
         expect(Plan::query()->where('is_default', true)->count())->toBe(1)
             ->and(Plan::default()->code)->toBe('NEWDEFAULT');
+    });
+
+    it('saves the features ticked for a plan, and clears them when none are', function () {
+        $payload = [
+            'code' => 'BASIC',
+            'name' => ['ml' => 'ബേസിക്', 'en' => 'Basic'],
+            'included_students' => 2,
+            'is_active' => 1,
+            'features' => ['random_quiz', 'timed_quiz'],
+        ];
+
+        $this->actingAs($this->admin)->post(route('admin.plans.store'), $payload)->assertRedirect();
+
+        $plan = Plan::query()->where('code', 'BASIC')->firstOrFail();
+
+        expect($plan->features)->toBe(['random_quiz', 'timed_quiz']);
+
+        // Unticking every box posts no `features` key at all.
+        unset($payload['features']);
+        $this->actingAs($this->admin)->put(route('admin.plans.update', $plan), $payload)->assertRedirect();
+
+        expect($plan->fresh()->features)->toBe([]);
+    });
+
+    it('refuses a feature code that does not exist', function () {
+        $this->actingAs($this->admin)->post(route('admin.plans.store'), [
+            'code' => 'BAD',
+            'name' => ['ml' => 'ബാഡ്', 'en' => 'Bad'],
+            'included_students' => 2,
+            'features' => ['teleport'],
+        ])->assertSessionHasErrors('features.0');
     });
 });
 

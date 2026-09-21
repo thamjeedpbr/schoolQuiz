@@ -164,14 +164,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('answers', [FeedController::class, 'answer'])
             ->middleware('throttle:answers')->name('answers.store');
 
-        Route::get('me/review', [FeedController::class, 'review'])->name('me.review');
+        Route::get('me/review', [FeedController::class, 'review'])
+            ->middleware('feature:review')->name('me.review');
 
         // The daily quiz - one fixed set a day per class, each question answered
         // once, right answers worth double. See docs/daily-quiz.md.
         Route::get('daily-quiz', [DailyQuizController::class, 'show'])
-            ->middleware('throttle:feed')->name('daily-quiz.show');
+            ->middleware(['throttle:feed', 'feature:daily_quiz'])->name('daily-quiz.show');
         Route::post('daily-quiz/answers', [DailyQuizController::class, 'answer'])
-            ->middleware('throttle:answers')->name('daily-quiz.answers.store');
+            ->middleware(['throttle:answers', 'feature:daily_quiz'])->name('daily-quiz.answers.store');
 
         // Curated sets - a passage or a video, then its questions. Answering them
         // goes through POST /answers like anything else; these two endpoints only
@@ -181,18 +182,30 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('question-groups/{questionGroup}', [QuestionGroupController::class, 'show'])
             ->name('question-groups.show');
 
-        Route::get('me/progress', [ProgressController::class, 'progress'])->name('me.progress');
+        // Each route below is one feature a plan can include or leave out - see
+        // App\Enums\Feature. The feed and the question groups are several
+        // features behind one URL, so they check in their controllers.
+        Route::get('me/progress', [ProgressController::class, 'progress'])
+            ->middleware('feature:progress_stats')->name('me.progress');
         // The whole XP ladder plus where this child stands on it - the journey map.
-        Route::get('me/journey', [ProgressController::class, 'journey'])->name('me.journey');
-        Route::get('me/stats', [ProgressController::class, 'stats'])->name('me.stats');
-        Route::get('me/badges', [ProgressController::class, 'badges'])->name('me.badges');
+        Route::get('me/journey', [ProgressController::class, 'journey'])
+            ->middleware('feature:journey')->name('me.journey');
+        Route::get('me/stats', [ProgressController::class, 'stats'])
+            ->middleware('feature:progress_stats')->name('me.stats');
+        Route::get('me/badges', [ProgressController::class, 'badges'])
+            ->middleware('feature:badges')->name('me.badges');
 
-        Route::get('rewards', [RewardController::class, 'index'])->name('rewards.index');
-        Route::post('rewards/daily/claim', [RewardController::class, 'claimDaily'])->name('rewards.daily.claim');
+        Route::get('rewards', [RewardController::class, 'index'])
+            ->middleware('feature:daily_reward')->name('rewards.index');
+        Route::post('rewards/daily/claim', [RewardController::class, 'claimDaily'])
+            ->middleware('feature:daily_reward')->name('rewards.daily.claim');
 
-        Route::get('leaderboards', [LeaderboardController::class, 'index'])->name('leaderboards.index');
-        Route::get('toppers', [LeaderboardController::class, 'toppers'])->name('toppers.index');
-        Route::get('me/rank', [LeaderboardController::class, 'myRank'])->name('me.rank');
+        Route::get('leaderboards', [LeaderboardController::class, 'index'])
+            ->middleware('feature:leaderboards')->name('leaderboards.index');
+        Route::get('toppers', [LeaderboardController::class, 'toppers'])
+            ->middleware('feature:toppers')->name('toppers.index');
+        Route::get('me/rank', [LeaderboardController::class, 'myRank'])
+            ->middleware('feature:leaderboards')->name('me.rank');
     });
 
     // Administration is not part of this API - it is a Blade panel served under

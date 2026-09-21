@@ -139,6 +139,12 @@ final class Subject extends BaseModel implements HasMedia
         return $this->belongsToMany(Grade::class)->withPivot('order');
     }
 
+    /** @return HasMany<Question, $this> */
+    public function questions(): HasMany
+    {
+        return $this->hasMany(Question::class);
+    }
+
     /** @return HasMany<Topic, $this> */
     public function topics(): HasMany
     {

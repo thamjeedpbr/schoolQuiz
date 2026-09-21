@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * One question, written in one medium - or in none.
@@ -224,6 +223,35 @@ final class Question extends BaseModel implements HasMedia
         return $query->where(fn (Builder $q) => $q
             ->whereNull('medium')
             ->orWhere('medium', $medium));
+    }
+
+    /**
+     * Questions the feed could serve this student, ignoring what they have
+     * already answered.
+     *
+     * The same eligibility as ServeQuestions::pool() - live, their medium or
+     * none, their class or below or none, general rather than group-only, and
+     * premium only when the plan includes it. Used to decide which subjects a
+     * child is shown: a subject tile that opens onto "no questions" is a
+     * broken promise. Answer history is left out on purpose - a subject the
+     * child has finished still has revision to offer.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeAvailableTo(Builder $query, Student $student, bool $premium): Builder
+    {
+        // No class yet means class 0: only questions pitched at no class.
+        $gradeNumber = $student->grade_id === null ? 0 : $student->grade->number;
+
+        return $query
+            ->servable()
+            ->forMedium($student->medium_preference)
+            ->where(fn (Builder $q) => $q
+                ->whereNull('questions.grade_id')
+                ->orWhereIn('questions.grade_id', Grade::query()->where('number', '<=', $gradeNumber)->select('id')))
+            ->where('questions.is_general', true)
+            ->when(! $premium, fn (Builder $q) => $q->where('questions.is_premium', false));
     }
 
     /**

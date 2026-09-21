@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\DB;
  *
  * The answer is written to `question_responses` like any other, so points,
  * XP, streaks, progress, badges and every leaderboard include it, and it
- * spends the lapsed-family allowance and the daily scoring cap like any other.
+ * spends the daily scoring cap like any other. It does NOT spend the lapsed
+ * family's answer allowance - see AssertAnswerAllowance.
  *
  * What it deliberately leaves alone is `student_question_states`. A daily
  * question is shared by the whole class, so answering it must not retire the
@@ -40,7 +41,6 @@ final class RecordDailyQuizAnswer
         private readonly GraderFactory $graders,
         private readonly PointsCalculator $points,
         private readonly RecordAnswer $record,
-        private readonly AssertAnswerAllowance $assertAllowance,
         private readonly UpdateProgress $updateProgress,
         private readonly UpdateStreak $updateStreak,
         private readonly RecalculateLevel $recalculateLevel,
@@ -74,7 +74,6 @@ final class RecordDailyQuizAnswer
         try {
             $outcome = DB::transaction(function () use ($student, $quiz, $question, $grader, $answer, $timeTakenMs): array {
                 $this->assertNotAnswered($student, $quiz, $question);
-                ($this->assertAllowance)($student);
 
                 $result = $grader->grade($question, $answer);
                 $isScored = $result->isCorrect && $this->points->isScorable($student);

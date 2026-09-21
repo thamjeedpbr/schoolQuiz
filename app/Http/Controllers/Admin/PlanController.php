@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Feature;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Plan;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +61,8 @@ final class PlanController extends AdminController
             'included_students' => ['required', 'integer', 'min:1', 'max:20'],
             'trial_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'includes_premium' => ['boolean'],
+            'features' => ['nullable', 'array'],
+            'features.*' => ['string', Rule::in(array_map(fn (Feature $f): string => $f->value, Feature::storable()))],
             'is_default' => ['boolean'],
             'order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
@@ -77,6 +80,10 @@ final class PlanController extends AdminController
         if (! empty($validated['is_default'])) {
             Plan::query()->update(['is_default' => false]);
         }
+
+        // Every box unticked posts nothing at all, which must save as "no
+        // features" rather than leave the old list in place.
+        $validated['features'] = array_values(array_unique($validated['features'] ?? []));
 
         return $validated;
     }

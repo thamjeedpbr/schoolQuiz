@@ -58,8 +58,8 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/catalog/subjects` | **authenticated** — subjects across classes 1…the current student's class, in their medium |
-| GET | `/feed/next?subject_id=` | **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
+| GET | `/catalog/subjects` | **authenticated** — only subjects with at least one question the student could be served (their medium or none, classes 1…theirs or none, live, general, premium only on a plan with it). Not tied to `grade_subject`: a new subject appears once its first question is published |
+| GET | `/feed/next?subject_id=&type=&mode=` | `mode` is `random` (default) or `timed`. Each filter is a plan feature — `FEATURE_LOCKED` if the plan leaves one out; see docs/subscriptions.md rule 6. **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
 | GET | `/daily-quiz` | today's set for the student's class and medium — `total`, `answered`, `correct`, `points_earned`, `points_multiplier`, `is_complete`, `next_quiz_at`, and `questions` still to answer (feed shape, no answers). Builds the set on first request. `NO_DAILY_QUIZ` when there is nothing to build it from. See [daily-quiz.md](daily-quiz.md) |
 | POST | `/daily-quiz/answers` | `{question_id, answer, time_taken_ms}` — each question once; right answers × `points_multiplier`. Returns `{answer, daily_quiz}`: `answer` is the `POST /answers` verdict, `daily_quiz` the progress after it |
@@ -200,6 +200,7 @@ throttle the third child for the first two's activity. Exceeding one returns
 | `LAST_STUDENT` | 422 | cannot remove an account's only student |
 | `STUDENT_LIMIT_REACHED` | 409 | the plan's student slots are all used; carries `students_used` and `student_slots` |
 | `SUBSCRIPTION_REQUIRED` | 402 | a lapsed account has used its small daily allowance; carries `daily_limit` |
+| `FEATURE_LOCKED` | 402 | the account's plan does not include this feature; carries `feature` (a code from `App\Enums\Feature`) — send them to the plans page |
 | `SERVER_ERROR` | 500 | |
 
 ## Generated reference

@@ -169,6 +169,54 @@ moment a slot is free.
 
 This is the ugliest corner of the whole feature and it needs a test of its own.
 
+### 6. Features — what each plan opens
+
+*Added 2026-09-21.* Option B above was the whole story until plans had features: a
+lapsed family could still play every mode, just five answers a day. Now each plan lists
+the **features** it includes, and anything missing shows a 🔒 in the app and sends the
+child to the plans page.
+
+| | |
+|---|---|
+| The list | `App\Enums\Feature` — code, because every entry needs a server check to mean anything |
+| Per plan | `plans.features`, a JSON list of codes, ticked in the admin plan form |
+| Premium | still `plans.includes_premium`; `Plan::allows(Feature::PremiumQuestions)` reads it |
+| Free tier | the plan whose code is `config('quiz.subscription.free_plan_code')` (`FREE`) — no prices, never sold |
+
+**Who gets what** (`CurrentSubscription::featuresFor`):
+
+- **Entitled** (trial or paid) → the plan's features **plus** the free ones. A paid plan can
+  never offer less than paying nothing, whatever is ticked.
+- **Entitled with no plan row** (a trial started before plans were seeded) → every feature
+  but premium.
+- **Lapsed, or no subscription** → the FREE plan's features. If that row is missing,
+  `Feature::freeDefaults()`.
+
+**Defaults.** Free: Daily Quiz, progress, journey, badges, leaderboards, daily reward.
+Trial and Family: everything. All of it is editable in the admin panel.
+
+**The daily quiz is outside the lapsed allowance.** It neither spends nor is refused by
+`lapsed_daily_limit` — it is already one set a day, and a child allowed five of its ten
+questions would be shown a quiz they cannot finish. The allowance still applies to
+anything else an admin makes free.
+
+**Enforced on the server, drawn by the app.** `auth/me` returns `features`; the app draws
+locks from it. The server refuses a locked feature with `FEATURE_LOCKED` (402, carrying
+`feature`) whatever the app shows:
+
+| Where | Feature |
+|---|---|
+| `GET /feed/next` | every filter is its own feature and all must be included: `mode=timed` → `timed_quiz`, `type=image_identify` → `photo_quiz`, any other `type` → `type_quiz`, `subject_id` → `subject_practice`; no filter → `random_quiz` |
+| `GET /question-groups/{id}` | by type: `group_quiz`, `read_and_answer`, `watch_and_answer` (after the visibility 404) |
+| `GET /daily-quiz`, `POST /daily-quiz/answers` | `daily_quiz` |
+| `me/progress`, `me/stats` · `me/journey` · `me/badges` | `progress_stats` · `journey` · `badges` |
+| `leaderboards`, `me/rank` · `toppers` | `leaderboards` · `toppers` |
+| `rewards`, `rewards/daily/claim` · `me/review` | `daily_reward` · `review` |
+
+Fixed routes use the `feature:<code>` middleware (`EnsureFeature`); the feed and the
+groups check in their controllers. `POST /answers` is not gated: a feed answer needs a
+reservation, and only an allowed `feed/next` makes one.
+
 ---
 
 ## Where it is enforced
@@ -182,9 +230,10 @@ account's subscription once per request. Three enforcement points, and no others
 | `POST /answers` | Is this account within its daily allowance? |
 | `ServeQuestions` | May this student be served `is_premium` questions? |
 
-`GET /feed/next` deliberately does **not** gate — a lapsed family should see the
+`GET /feed/next` does not gate on the **allowance** — a lapsed family should see the
 question and be told they have run out after answering, not stare at a paywall where a
-question should be.
+question should be. It does gate on **features** (rule 6): a way to play the plan does
+not include is refused before anything is served.
 
 ---
 

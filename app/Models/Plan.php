@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Feature;
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasOrdering;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $included_students
  * @property int $trial_days
  * @property bool $includes_premium
+ * @property list<string>|null $features
  */
 final class Plan extends BaseModel
 {
@@ -23,7 +25,7 @@ final class Plan extends BaseModel
 
     protected $fillable = [
         'code', 'name', 'description', 'included_students', 'trial_days',
-        'includes_premium', 'is_default', 'order', 'is_active',
+        'includes_premium', 'features', 'is_default', 'order', 'is_active',
     ];
 
     /** @var list<string> */
@@ -35,6 +37,7 @@ final class Plan extends BaseModel
             'included_students' => 'integer',
             'trial_days' => 'integer',
             'includes_premium' => 'boolean',
+            'features' => 'array',
             'is_default' => 'boolean',
             'order' => 'integer',
             'is_active' => 'boolean',
@@ -59,8 +62,46 @@ final class Plan extends BaseModel
         return self::query()->where('is_default', true)->where('is_active', true)->first();
     }
 
+    /**
+     * What an account with no paid plan falls back to.
+     *
+     * Null when the row is missing; CurrentSubscription then uses
+     * Feature::freeDefaults() rather than locking everything.
+     */
+    public static function free(): ?self
+    {
+        return self::query()->where('code', config('quiz.subscription.free_plan_code'))->first();
+    }
+
     public function isTrial(): bool
     {
         return $this->trial_days > 0;
+    }
+
+    public function isFree(): bool
+    {
+        return $this->code === config('quiz.subscription.free_plan_code');
+    }
+
+    public function allows(Feature $feature): bool
+    {
+        if ($feature === Feature::PremiumQuestions) {
+            return $this->includes_premium;
+        }
+
+        return in_array($feature->value, $this->features ?? [], true);
+    }
+
+    /**
+     * Every feature this plan includes, premium among them when it applies.
+     *
+     * Unknown codes are dropped, so a feature removed from the enum does not
+     * break every plan that still lists it.
+     *
+     * @return list<Feature>
+     */
+    public function featureList(): array
+    {
+        return array_values(array_filter(Feature::cases(), fn (Feature $f): bool => $this->allows($f)));
     }
 }

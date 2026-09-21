@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\Feature;
+use App\Exceptions\FeatureLockedException;
+use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -56,6 +59,67 @@ final class CurrentSubscription
 
     public static function allowsPremium(User $account): bool
     {
-        return self::forAccount($account)?->allowsPremium() ?? false;
+        return self::allows($account, Feature::PremiumQuestions);
+    }
+
+    /**
+     * Every feature this account may use right now.
+     *
+     * An entitled account gets its plan's features - and the free ones too, so
+     * a paid plan can never offer less than paying nothing. Anyone else, lapsed
+     * or never subscribed, gets the FREE plan's.
+     *
+     * An entitled subscription with no plan row - a trial started before any
+     * plan was seeded, which StartTrial allows on purpose - gets everything but
+     * premium, which is what "entitled" meant before plans had features.
+     *
+     * @return list<Feature>
+     */
+    public static function featuresFor(User $account): array
+    {
+        $free = self::freeFeatures();
+        $subscription = self::forAccount($account);
+
+        if ($subscription === null || ! $subscription->isEntitled()) {
+            return $free;
+        }
+
+        $paid = $subscription->plan?->featureList() ?? Feature::storable();
+
+        return array_values(array_filter(
+            Feature::cases(),
+            fn (Feature $f): bool => in_array($f, $paid, true) || in_array($f, $free, true),
+        ));
+    }
+
+    public static function allows(User $account, Feature $feature): bool
+    {
+        return in_array($feature, self::featuresFor($account), true);
+    }
+
+    /**
+     * Refuses with FEATURE_LOCKED when the plan does not include it.
+     *
+     * @throws FeatureLockedException
+     */
+    public static function assert(User $account, Feature $feature): void
+    {
+        if (! self::allows($account, $feature)) {
+            throw new FeatureLockedException($feature);
+        }
+    }
+
+    /**
+     * The FREE plan's features, or the built-in defaults if that row is gone.
+     *
+     * A missing row falls back to the defaults rather than to nothing: the
+     * daily quiz vanishing for every unpaid family because a row was deleted
+     * is the worse failure.
+     *
+     * @return list<Feature>
+     */
+    public static function freeFeatures(): array
+    {
+        return Plan::free()?->featureList() ?? Feature::freeDefaults();
     }
 }
