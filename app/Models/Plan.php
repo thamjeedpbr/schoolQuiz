@@ -95,13 +95,19 @@ final class Plan extends BaseModel
         // out of what they paid for, so a sold plan gets everything and the
         // free tier gets its defaults. An empty ARRAY is a real choice made in
         // the admin form, and is honoured.
-        if ($this->features === null) {
+        //
+        // Checked against the raw attributes rather than read directly: when the
+        // column does not exist at all, reading `$this->features` under
+        // Model::shouldBeStrict() throws instead of returning null.
+        $features = array_key_exists('features', $this->getAttributes()) ? $this->features : null;
+
+        if ($features === null) {
             return $this->isFree()
                 ? in_array($feature, Feature::freeDefaults(), true)
                 : true;
         }
 
-        return in_array($feature->value, $this->features, true);
+        return in_array($feature->value, $features, true);
     }
 
     /**

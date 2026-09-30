@@ -234,6 +234,7 @@ php artisan quiz:rebuild-leaderboards --period=daily
 php artisan quiz:repair-daily-stats      # reconcile the rollup against the answers
 php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
+php artisan quiz:clear-questions --dry-run   # empty the bank + answer history; --scores resets what it earned
 php artisan backup:run                    # DB + uploads to every BACKUP_DESTINATION_DISKS
 php artisan db:seed --class=SchoolSeeder  # all 12,760 Kerala schools (in migrate:fresh --seed)
 php artisan schools:import file.xlsx      # corrections to the school master list

@@ -218,6 +218,15 @@ describe('where the free list comes from', function () {
             ->toEqualCanonicalizing(Feature::freeDefaults());
     });
 
+    it('survives a server where the features column does not exist yet', function () {
+        // Code deployed, migration not run: the row arrives with no `features`
+        // attribute at all, and strict mode throws on reading one.
+        $family = Plan::query()->select(['id', 'code', 'includes_premium'])->where('code', 'FAMILY')->firstOrFail();
+
+        expect($family->allows(Feature::TimedQuiz))->toBeTrue()
+            ->and($family->featureList())->toHaveCount(count(Feature::cases()));
+    });
+
     it('honours a plan an admin deliberately left with no features', function () {
         $student = makeStudent(4);
         $student->account->subscription()->firstOrFail()->plan->forceFill(['features' => []])->save();
