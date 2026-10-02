@@ -42,6 +42,12 @@ final class QuestionSeeder extends Seeder
             }
 
             $malayalam->linkTranslation($english);
+
+            // Hand-written and checked with the code, so verified on arrival -
+            // otherwise a fresh seed would serve nothing at all.
+            foreach ([$malayalam, $english] as $question) {
+                $question->forceFill(['verified_at' => now()])->save();
+            }
         }
     }
 

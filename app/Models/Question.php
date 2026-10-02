@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -216,6 +217,72 @@ final class Question extends BaseModel implements HasMedia
     public function isVerified(): bool
     {
         return $this->verified_at !== null;
+    }
+
+    /**
+     * What a student may be served: published AND verified.
+     *
+     * Overrides the HasContentStatus scope for questions only - a banner or a
+     * set has no answer key to check. Every student-facing path goes through
+     * this one scope (the feed, revision, sets, the daily quiz, the subject
+     * tiles), so the rule cannot be missed by one of them. Publishing and
+     * verifying are separate decisions by design: an admin can publish a batch
+     * and it still waits until somebody has checked each answer.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeServable(Builder $query): Builder
+    {
+        return $query
+            ->where('questions.status', ContentStatus::Active)
+            ->whereNotNull('questions.verified_at');
+    }
+
+    /**
+     * Whether this question may be removed for good rather than archived.
+     *
+     * Only one that has never mattered to anybody: not published, not verified,
+     * never answered by a student, and in no daily quiz. Every table pointing at
+     * a question cascades on delete, so this check is the only thing standing
+     * between a mis-click and a student's answer history losing rows - archive
+     * is the tool for anything that has been used.
+     */
+    public function isPermanentlyDeletable(): bool
+    {
+        if ($this->status === ContentStatus::Active || $this->verified_at !== null) {
+            return false;
+        }
+
+        // The listing preloads both flags (see withUsageFlags) so a page of two
+        // hundred rows is not four hundred extra queries; anywhere else asks.
+        $loaded = $this->getAttributes();
+
+        $answered = array_key_exists('has_answers', $loaded)
+            ? (bool) $loaded['has_answers']
+            : $this->responses()->exists();
+
+        $inDailyQuiz = array_key_exists('in_daily_quiz', $loaded)
+            ? (bool) $loaded['in_daily_quiz']
+            : DB::table('daily_quiz_question')->where('question_id', $this->id)->exists();
+
+        return ! $answered && ! $inDailyQuiz;
+    }
+
+    /**
+     * Adds `has_answers` and `in_daily_quiz` to each row, for
+     * isPermanentlyDeletable() on a listing.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeWithUsageFlags(Builder $query): Builder
+    {
+        return $query
+            ->withExists('responses as has_answers')
+            ->selectRaw(
+                'exists(select 1 from daily_quiz_question where daily_quiz_question.question_id = questions.id) as in_daily_quiz',
+            );
     }
 
     /**

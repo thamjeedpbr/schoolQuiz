@@ -70,6 +70,15 @@
                     class="rounded bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-500">
                 Unpublish
             </button>
+            <span class="h-5 w-px bg-slate-200" aria-hidden="true"></span>
+            <button type="button" data-bulk-verify="1"
+                    class="rounded bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-600">
+                ✓ Verify
+            </button>
+            <button type="button" data-bulk-verify="0"
+                    class="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                Unverify
+            </button>
             <button type="button" id="bulk-clear" class="text-sm text-slate-500 underline">Clear</button>
         </div>
     </div>
@@ -197,6 +206,20 @@
                             </form>
                             <a href="{{ route('admin.questions.edit', $question) }}"
                                class="ml-2 text-slate-700 hover:text-slate-900 underline">Edit</a>
+                            {{-- Only for a question nobody has used: not published,
+                                 not verified, never answered. Always in the page
+                                 for admins, shown or hidden, so un-ticking a row
+                                 can reveal it without a reload. --}}
+                            @if (auth()->user()->hasRole(['admin', 'super_admin']))
+                                <form method="POST" data-delete-form
+                                      action="{{ route('admin.questions.force-destroy', $question) }}"
+                                      class="ml-2 inline" @if (! $question->isPermanentlyDeletable()) hidden @endif
+                                      onsubmit="return confirm('Delete this question permanently? This cannot be undone.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="text-red-700 underline hover:text-red-900">Delete</button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -414,6 +437,8 @@
 
                 row.querySelector('[data-verified-line]')?.insertAdjacentHTML('afterend', result.html);
                 row.querySelector('[data-verified-line]')?.remove();
+                const deleteForm = row.querySelector('[data-delete-form]');
+                if (deleteForm) deleteForm.hidden = !result.deletable;
 
                 const label = result.verified ? 'Remove verification' : 'Mark as verified';
                 button.classList.remove(...TICK_ON, ...TICK_OFF);
@@ -427,6 +452,65 @@
             } finally {
                 button.disabled = false;
             }
+        });
+
+        /* ---- Bulk verify: the same repaint, for every ticked row. ---- */
+
+        const bulkVerifyUrl = @json(route('admin.questions.verify.bulk'));
+
+        bar?.querySelectorAll('[data-bulk-verify]').forEach((button) => {
+            button.addEventListener('click', async () => {
+                const ids = picks().map((box) => Number(box.dataset.pick));
+                if (ids.length === 0) return;
+
+                bar.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+                say('');
+
+                try {
+                    const response = await fetch(bulkVerifyUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ ids, verified: button.dataset.bulkVerify === '1' }),
+                    });
+
+                    if (!response.ok) {
+                        const problem = await response.json().catch(() => null);
+                        throw new Error(problem?.message ?? `Request failed (${response.status})`);
+                    }
+
+                    const result = await response.json();
+                    const label = result.verified ? 'Remove verification' : 'Mark as verified';
+
+                    result.rows.forEach(({ id, html, deletable }) => {
+                        const row = table.querySelector(`[data-row="${id}"]`);
+                        if (!row) return;
+
+                        row.querySelector('[data-verified-line]')?.insertAdjacentHTML('afterend', html);
+                        row.querySelector('[data-verified-line]')?.remove();
+                        const deleteForm = row.querySelector('[data-delete-form]');
+                        if (deleteForm) deleteForm.hidden = !deletable;
+
+                        const tick = row.querySelector('[data-verify-button]');
+                        if (tick) {
+                            tick.classList.remove(...TICK_ON, ...TICK_OFF);
+                            tick.classList.add(...(result.verified ? TICK_ON : TICK_OFF));
+                            tick.setAttribute('aria-pressed', String(result.verified));
+                            tick.title = label;
+                            tick.querySelector('.sr-only').textContent = label;
+                        }
+                    });
+
+                    if (result.refused > 0) say(`${result.refused} question(s) could not be changed.`);
+
+                    picks().forEach((box) => { box.checked = false; });
+                    refresh();
+                } catch (error) {
+                    say(error.message || 'That did not go through. Reload the page and try again.');
+                } finally {
+                    bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+                }
+            });
         });
 
         /* ---- Expand: one question's options, fetched when opened. ---- */

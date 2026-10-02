@@ -75,6 +75,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('questions/status', [QuestionController::class, 'updateStatus'])
             ->name('questions.status');
 
+        Route::post('questions/verify', [QuestionController::class, 'bulkVerify'])
+            ->name('questions.verify.bulk');
+        // Permanent - only for a question nobody has used (see the policy).
+        Route::delete('questions/{question}/permanent', [QuestionController::class, 'forceDestroy'])
+            ->name('questions.force-destroy');
         Route::post('questions/{question}/verify', [QuestionController::class, 'verify'])
             ->name('questions.verify');
         // The expanded row: options and the correct answer, fetched on demand.

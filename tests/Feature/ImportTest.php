@@ -3,10 +3,16 @@
 declare(strict_types=1);
 
 use App\Enums\ContentStatus;
+use App\Enums\Medium;
 use App\Models\District;
+use App\Models\Level;
 use App\Models\Question;
+use App\Models\QuestionGroup;
 use App\Models\School;
+use App\Services\Grading\OptionGrader;
+use App\Services\Import\QuestionImporter;
 use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\GamificationSeeder;
 use Database\Seeders\GeographySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
@@ -180,7 +186,7 @@ en,,GK,mcq,easy,How many days in a leap year?,366,365,1
 en,any,GK,mcq,easy,Which planet is closest to the Sun?,Mercury,Venus,1
 CSV);
 
-        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+        $result = app(QuestionImporter::class)->import($path);
 
         // A blank class is a deliberate answer - the row suits every child - not
         // a line somebody forgot to fill in.
@@ -195,7 +201,7 @@ medium,class,subject,type,question,option_1,option_2,correct
 en,99,GK,mcq,A question,Yes,No,1
 CSV);
 
-        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+        $result = app(QuestionImporter::class)->import($path);
 
         expect($result->created)->toBe(0)
             ->and(implode(' ', $result->errors))->toContain('blank for any class');
@@ -234,7 +240,7 @@ describe('questions with more than one right answer', function () {
         $right = $question->options->where('is_correct', true)->pluck('id')->all();
         $wrong = $question->options->where('is_correct', false)->pluck('id')->first();
 
-        $grader = app(App\Services\Grading\OptionGrader::class);
+        $grader = app(OptionGrader::class);
 
         expect($grader->grade($question, ['option_ids' => $right])->isCorrect)->toBeTrue()
             // One of the two right answers is not the answer.
@@ -245,7 +251,7 @@ describe('questions with more than one right answer', function () {
 });
 
 describe('pinning imported questions to an XP level', function () {
-    beforeEach(fn () => $this->seed(Database\Seeders\GamificationSeeder::class));
+    beforeEach(fn () => $this->seed(GamificationSeeder::class));
 
     it('pins a row to the level number it names, and leaves a blank one open', function () {
         $path = ($this->csv)(<<<'CSV'
@@ -258,7 +264,7 @@ describe('pinning imported questions to an XP level', function () {
             ->expectsOutputToContain('2 created')
             ->assertSuccessful();
 
-        $level = App\Models\Level::query()->where('level_number', 3)->firstOrFail();
+        $level = Level::query()->where('level_number', 3)->firstOrFail();
 
         expect(Question::query()->where('body', 'For level three only?')->value('level_id'))
             ->toBe($level->id)
@@ -285,8 +291,8 @@ describe('pinning imported questions to an XP level', function () {
 
 describe('filing imported questions under a set', function () {
     it('puts a row in a named set and keeps it out of the general feed', function () {
-        $group = App\Models\QuestionGroup::factory()->create([
-            'medium' => App\Enums\Medium::English,
+        $group = QuestionGroup::factory()->create([
+            'medium' => Medium::English,
             'name' => 'The Kingfisher',
         ]);
 
@@ -325,8 +331,8 @@ describe('filing imported questions under a set', function () {
     });
 
     it('refuses to file a row under a set in another medium', function () {
-        App\Models\QuestionGroup::factory()->create([
-            'medium' => App\Enums\Medium::Malayalam,
+        QuestionGroup::factory()->create([
+            'medium' => Medium::Malayalam,
             'name' => 'Malayalam Only',
         ]);
 
@@ -358,7 +364,7 @@ ml,4,GK,mcq,കേരളത്തിന്റെ തലസ്ഥാനം ഏത
 en,4,GK,mcq,What is the capital of Kerala?,Thiruvananthapuram,Kochi,1,KERALA-CAPITAL
 CSV);
 
-        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+        $result = app(QuestionImporter::class)->import($path);
 
         expect($result->errors)->toBeEmpty()->and($result->created)->toBe(2);
 
@@ -375,7 +381,7 @@ medium,class,subject,type,question,option_1,option_2,correct
 en,4,GK,mcq,A question with no twin,Yes,No,1
 CSV);
 
-        app(App\Services\Import\QuestionImporter::class)->import($path);
+        app(QuestionImporter::class)->import($path);
 
         expect(Question::query()->first()->translation_group_id)->toBeNull();
     });
@@ -387,7 +393,7 @@ en,4,GK,mcq,First English question,Yes,No,1,SAME
 en,4,GK,mcq,Second English question,Yes,No,1,SAME
 CSV);
 
-        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+        $result = app(QuestionImporter::class)->import($path);
 
         // Two rows in one language cannot be translations of each other, and
         // linking them would retire a question the student never saw.
@@ -403,7 +409,7 @@ en,4,MATHS,mcq,An unrelated question,Yes,No,1,
 en,4,GK,mcq,The first question,Yes,No,1,PAIR
 CSV);
 
-        $result = app(App\Services\Import\QuestionImporter::class)->import($path);
+        $result = app(QuestionImporter::class)->import($path);
 
         // Linking happens after the whole sheet is read, because the twin may be
         // anywhere - a sheet sorted by subject splits every pair.
@@ -418,7 +424,7 @@ CSV);
 });
 
 it('makes an imported pair behave as one question in the feed', function () {
-    $this->seed(Database\Seeders\ExamCategorySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
 
     $csv = storage_path('app/'.uniqid('import_').'.csv');
     file_put_contents($csv, <<<'CSV'
@@ -427,10 +433,11 @@ ml,4,GK,mcq,കേരളത്തിന്റെ തലസ്ഥാനം ഏത
 en,4,GK,mcq,What is the capital of Kerala?,Thiruvananthapuram,Kochi,1,CAPITAL
 CSV);
 
-    app(App\Services\Import\QuestionImporter::class)->import($csv);
+    app(QuestionImporter::class)->import($csv);
 
-    // Imported questions land as drafts; publish them the way an admin would.
-    Question::query()->update(['status' => App\Enums\ContentStatus::Active]);
+    // Imported questions land as unverified drafts; publish and verify them the
+    // way an admin would - students are only served questions with both.
+    Question::query()->update(['status' => ContentStatus::Active, 'verified_at' => now()]);
 
     $student = makeStudent(4, ['medium_preference' => 'ml']);
     $malayalam = Question::query()->where('medium', 'ml')->firstOrFail();

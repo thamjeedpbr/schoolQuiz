@@ -44,6 +44,9 @@ final class QuestionFactory extends Factory
             'created_by' => null,
             'approved_by' => null,
             'approved_at' => null,
+            // Verified by default, so a factory question is servable like the
+            // tests expect. `unverified()` for the ones that must not be.
+            'verified_at' => now(),
         ];
     }
 
@@ -69,6 +72,12 @@ final class QuestionFactory extends Factory
     public function difficulty(Difficulty $difficulty): static
     {
         return $this->state(fn (): array => ['difficulty' => $difficulty]);
+    }
+
+    /** Published or not, but nobody has checked it - never served. */
+    public function unverified(): static
+    {
+        return $this->state(fn (): array => ['verified_at' => null, 'verified_by' => null]);
     }
 
     public function draft(): static

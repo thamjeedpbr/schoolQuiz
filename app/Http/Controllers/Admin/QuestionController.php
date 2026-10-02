@@ -57,7 +57,10 @@ final class QuestionController extends AdminController
         // plain names - ?status=draft - and still reach it.
         $questions = $this->filtered(
             Question::query()
+                ->select('questions.*')
                 ->with(self::LIST_RELATIONS)
+                // For the Delete link: only never-used questions get one.
+                ->withUsageFlags()
                 // Not a declared filter: "verified" is a null check on a
                 // timestamp, which an exact-match filter cannot express.
                 ->when(
@@ -199,6 +202,78 @@ final class QuestionController extends AdminController
     }
 
     /**
+     * Gone for good - for a question nobody has ever used: not published, not
+     * verified, never answered, in no daily quiz. Anything else is archived
+     * instead, because answers and reports still point at it.
+     *
+     * The policy re-checks all of that, so a stale page or a hand-built request
+     * cannot delete a question that has since been published or answered.
+     */
+    public function forceDestroy(Question $question): RedirectResponse
+    {
+        $this->authorize('forceDelete', $question);
+
+        // Media goes with the model (InteractsWithMedia), options, set links and
+        // abandoned serves cascade in the database.
+        $question->delete();
+
+        return back()->with('status', 'Question deleted permanently.');
+    }
+
+    /**
+     * Verify or un-verify many questions at once - the bulk bar.
+     *
+     * Same rules as the single tick, and the same answer shape per row, so the
+     * listing repaints each one with the markup the page itself would draw.
+     * Validated by hand for the reason given on updateStatus().
+     */
+    public function bulkVerify(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+            'verified' => ['required', 'boolean'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $verifying = $request->boolean('verified');
+        $questions = Question::query()->whereIn('id', (array) $request->input('ids'))->get();
+        $rows = [];
+
+        foreach ($questions as $question) {
+            if ($request->user()->cannot('verify', $question)) {
+                continue;
+            }
+
+            // Re-ticking an already verified question would overwrite who did it
+            // first, which is the one fact this column exists to keep.
+            if ($verifying !== $question->isVerified()) {
+                $question->forceFill([
+                    'verified_at' => $verifying ? now() : null,
+                    'verified_by' => $verifying ? $request->user()->id : null,
+                ])->save();
+            }
+
+            $question->load('verifier:id,name');
+
+            $rows[] = [
+                'id' => $question->id,
+                'html' => view('admin.questions.partials.verified', ['question' => $question])->render(),
+                'deletable' => $request->user()->can('forceDelete', $question),
+            ];
+        }
+
+        return response()->json([
+            'verified' => $verifying,
+            'rows' => $rows,
+            'refused' => $questions->count() - count($rows),
+        ]);
+    }
+
+    /**
      * Tick or untick "verified" - somebody has read this question and checked
      * the answer key. A toggle, because a tick given by mistake has to be
      * takeable back without editing the question.
@@ -226,6 +301,9 @@ final class QuestionController extends AdminController
         return response()->json([
             'verified' => $verifying,
             'html' => view('admin.questions.partials.verified', ['question' => $question])->render(),
+            // Un-verifying can make a never-used question deletable, and
+            // verifying always stops it being so - the row's Delete link follows.
+            'deletable' => $request->user()->can('forceDelete', $question),
         ]);
     }
 

@@ -42,6 +42,16 @@ final class QuestionPolicy
         return $user->hasRole('admin');
     }
 
+    /**
+     * Removing a question for good. Admin-only like archiving, and further
+     * limited by Question::isPermanentlyDeletable() - never used, never
+     * published, never verified.
+     */
+    public function forceDelete(User $user, Question $question): bool
+    {
+        return $user->hasRole('admin') && $question->isPermanentlyDeletable();
+    }
+
     /** Putting a question in front of students, or pulling it back. */
     public function publish(User $user, Question $question): bool
     {

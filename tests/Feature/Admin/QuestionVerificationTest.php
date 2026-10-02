@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ContentStatus;
 use App\Models\Question;
 use App\Models\User;
 use Database\Seeders\ExamCategorySeeder;
@@ -19,7 +20,7 @@ beforeEach(function () {
 });
 
 it('ticks a question as verified, recording who and when, and unticks it', function () {
-    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
 
     $this->actingAs($this->admin)
         ->postJson(route('admin.questions.verify', $question))
@@ -42,7 +43,7 @@ it('ticks a question as verified, recording who and when, and unticks it', funct
 
 it('lets a content editor verify, and redirects a plain form post back', function () {
     $editor = tap(User::factory()->create(), fn (User $u) => $u->syncRoles(['content_editor']));
-    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
 
     $this->actingAs($editor)
         ->from(route('admin.questions.index'))
@@ -55,7 +56,7 @@ it('lets a content editor verify, and redirects a plain form post back', functio
 it('shows verification in the status column and filters by it', function () {
     $verified = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()
         ->create(['body' => 'Checked question', 'verified_at' => now(), 'verified_by' => $this->admin->id]);
-    Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['body' => 'Unchecked question']);
+    Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create(['body' => 'Unchecked question']);
 
     $this->actingAs($this->admin)->get(route('admin.questions.index'))
         ->assertOk()
@@ -107,4 +108,100 @@ it('keeps the verify and details routes behind the panel login', function () {
 
     $this->post(route('admin.questions.verify', $question))->assertRedirect(route('admin.login'));
     $this->get(route('admin.questions.details', $question))->assertRedirect(route('admin.login'));
+});
+
+describe('only verified questions reach students', function () {
+    it('never serves a published but unverified question', function () {
+        $student = makeStudent(4);
+        Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
+
+        actingAsStudent($student)->getJson('/api/v1/feed/next')->assertStatus(404);
+    });
+
+    it('serves it once somebody ticks it', function () {
+        $student = makeStudent(4);
+        $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
+
+        $this->actingAs($this->admin)->postJson(route('admin.questions.verify', $question))->assertOk();
+
+        actingAsStudent($student)->getJson('/api/v1/feed/next')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $question->id);
+    });
+});
+
+describe('deleting permanently', function () {
+    it('deletes a draft nobody has verified or answered', function () {
+        $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->unverified()->create();
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.questions.force-destroy', $question))
+            ->assertRedirect();
+
+        expect(Question::query()->find($question->id))->toBeNull();
+    });
+
+    it('refuses a question that is published, verified, or answered', function () {
+        $published = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
+        $verified = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->create();
+
+        // Answered while it was live, then taken down and un-ticked.
+        $student = makeStudent(4);
+        $answered = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+        actingAsStudent($student)->getJson('/api/v1/feed/next')->assertOk();
+        actingAsStudent($student)->postJson('/api/v1/answers', [
+            'question_id' => $answered->id,
+            'answer' => ['option_id' => $answered->options->first()->id],
+            'time_taken_ms' => 1000,
+        ])->assertOk();
+        $answered->forceFill(['status' => ContentStatus::Inactive, 'verified_at' => null])->save();
+
+        foreach ([$published, $verified, $answered] as $question) {
+            $this->actingAs($this->admin)
+                ->delete(route('admin.questions.force-destroy', $question))
+                ->assertForbidden();
+
+            expect(Question::query()->find($question->id))->not->toBeNull();
+        }
+    });
+
+    it('is an admin action, not an editor one', function () {
+        $editor = tap(User::factory()->create(), fn (User $u) => $u->syncRoles(['content_editor']));
+        $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->unverified()->create();
+
+        $this->actingAs($editor)
+            ->delete(route('admin.questions.force-destroy', $question))
+            ->assertForbidden();
+    });
+
+    it('offers Delete only on rows that qualify', function () {
+        Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->unverified()->create();
+        Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+
+        $html = $this->actingAs($this->admin)->get(route('admin.questions.index'))->assertOk()->getContent();
+
+        expect(substr_count($html, '<form method="POST" data-delete-form'))->toBe(2)
+            ->and(preg_match_all('/<form method="POST" data-delete-form[^>]*\shidden[\s>]/s', $html))->toBe(1);
+    });
+});
+
+it('verifies and unverifies in bulk without overwriting who verified first', function () {
+    $first = User::factory()->admin()->create(['name' => 'First Checker']);
+    $already = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()
+        ->create(['verified_by' => $first->id]);
+    $fresh = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
+
+    $this->actingAs($this->admin)
+        ->postJson(route('admin.questions.verify.bulk'), ['ids' => [$already->id, $fresh->id], 'verified' => true])
+        ->assertOk()
+        ->assertJsonCount(2, 'rows');
+
+    expect($already->refresh()->verified_by)->toBe($first->id)
+        ->and($fresh->refresh()->verified_by)->toBe($this->admin->id);
+
+    $this->actingAs($this->admin)
+        ->postJson(route('admin.questions.verify.bulk'), ['ids' => [$already->id, $fresh->id], 'verified' => false])
+        ->assertOk();
+
+    expect($already->refresh()->verified_at)->toBeNull()->and($fresh->refresh()->verified_at)->toBeNull();
 });

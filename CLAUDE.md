@@ -54,6 +54,12 @@ single question bank and a continuous feed:
 - The feed hands out **one question at a time**; the student answers, sees the result,
   then asks for the next. Questions come from the student's current difficulty band,
   easy → hard.
+- Only questions that are **published and verified** are ever served
+  (`Question::scopeServable`). Verifying (`verified_at`/`verified_by`, the tick in the
+  admin list) means a person checked the wording and answer key; it is separate from
+  publishing (`approved_*`). Imports and AI drafts arrive unverified. A question that is
+  unpublished, unverified, never answered and in no daily quiz may be deleted for good
+  (`isPermanentlyDeletable`, admin-only); anything else is archived.
 - Answered **correctly → retired**, and never served again *while unanswered
   questions remain*. Once the bank is exhausted, retired questions come back at
   random as **revision** (`is_revision`), recorded and scored like any other
