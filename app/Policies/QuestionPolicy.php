@@ -48,6 +48,16 @@ final class QuestionPolicy
         return $user->hasRole('admin');
     }
 
+    /**
+     * Marking a question checked - wording, options and answer key. An editor's
+     * job as much as an admin's: it is reviewing content, not deciding who
+     * sees it, which is what `publish` guards.
+     */
+    public function verify(User $user, Question $question): bool
+    {
+        return $this->isEditor($user);
+    }
+
     private function isEditor(User $user): bool
     {
         return $user->hasAnyRole(['admin', 'content_editor']);

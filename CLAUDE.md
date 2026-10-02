@@ -90,6 +90,13 @@ It is not the entity ruled out above, and the difference is the whole point:
   moment they level past it, including ones they never saw. That was a deliberate
   choice; content pinned to a level is content with a window. Filtered in the same two
   places as `is_general`.
+  Two deliberate ways back through that window, both in `ServeQuestions` and both
+  stateless (a query parameter, nothing stored): **level replay** (`feed/next?level=N`,
+  N ≤ the student's level, feature `journey`) serves only questions pinned to N -
+  never-answered, then wrong (due or not), then already-right as decayed revision -
+  and the **Fix-it Box** (`feed/next?fix_it=1`, counts at `me/fix-it`, feature
+  `review`) serves never-answered questions pinned to passed levels, then every wrong
+  question at any reached level. Neither ever un-retires a question.
 - **`questions.is_general`** (default **true**) decides whether a question also stands
   on its own in the feed. False means group-only, and those are filtered out in **both**
   `ServeQuestions::pool()` **and** `ServeQuestions::revision()` — the second is easy to

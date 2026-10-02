@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\Badge;
+use App\Models\Level;
+use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * The answer response - the only place a student ever sees the correct answer and
@@ -20,7 +24,7 @@ final class AnsweredQuestionResource extends BaseApiResource
      */
     /**
      * @param  array<string, mixed>  $correctAnswer
-     * @param  \Illuminate\Support\Collection<int, \App\Models\Badge>  $badgesEarned
+     * @param  Collection<int, Badge>  $badgesEarned
      */
     public function __construct(
         mixed $resource,
@@ -29,7 +33,7 @@ final class AnsweredQuestionResource extends BaseApiResource
         private readonly ?string $nextReviewAt,
         private readonly int $streak,
         private readonly bool $levelUp = false,
-        private readonly ?\Illuminate\Support\Collection $badgesEarned = null,
+        private readonly ?Collection $badgesEarned = null,
         private readonly bool $isRevision = false,
     ) {
         parent::__construct($resource);
@@ -66,7 +70,26 @@ final class AnsweredQuestionResource extends BaseApiResource
 
             // Things for the app to celebrate right away.
             'level_up' => $this->levelUp,
+            // The level just reached, so the app can say "Level 2 complete,
+            // welcome to Level 3" without a second request. Null unless
+            // `level_up` - the lookup only runs on the rare answer that needs it.
+            'level' => $this->levelUp ? $this->reachedLevel() : null,
             'badges_earned' => BadgeResource::collection($this->badgesEarned ?? collect()),
+        ];
+    }
+
+    /** @return array{number: int, title: string|null}|null */
+    private function reachedLevel(): ?array
+    {
+        $student = Student::query()->find($this->resource->student_id);
+
+        if ($student === null) {
+            return null;
+        }
+
+        return [
+            'number' => $student->level,
+            'title' => Level::forXp($student->xp_total)?->translate('title'),
         ];
     }
 }

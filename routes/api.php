@@ -166,6 +166,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         Route::get('me/review', [FeedController::class, 'review'])
             ->middleware('feature:review')->name('me.review');
+        Route::get('me/fix-it', [FeedController::class, 'fixIt'])
+            ->middleware('feature:review')->name('me.fix-it');
 
         // The daily quiz - one fixed set a day per class, each question answered
         // once, right answers worth double. See docs/daily-quiz.md.

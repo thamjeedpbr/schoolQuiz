@@ -43,6 +43,9 @@ final class FeedController extends BaseController
      */
     public function next(Request $request, ServeQuestions $serve): JsonResponse
     {
+        // Resolved once: it is a query, and the level rule below needs it too.
+        $student = CurrentStudent::from($request);
+
         // `type` narrows the pool to one kind of question, so "Fill in the blanks"
         // serves fill-in-the-blanks and nothing else. Validated against the enum
         // rather than passed through: an unknown value must be a 422, not a
@@ -54,16 +57,35 @@ final class FeedController extends BaseController
             // Timed runs are counted in the browser, but the server has to know
             // about them to lock them separately from the plain random feed.
             'mode' => ['nullable', Rule::in(['random', 'timed'])],
+            // Replaying a level already reached, from the journey map. Temporary:
+            // nothing is stored, so leaving the replay is just not sending it.
+            'level' => [
+                'nullable', 'integer', 'min:1',
+                'max:'.$student->level,
+                'prohibits:fix_it,subject_id,type',
+            ],
+            // The Fix-it Box: missed and wrong questions from every level.
+            'fix_it' => ['nullable', 'boolean', 'prohibits:subject_id,type'],
         ]);
 
         foreach (self::featuresFor($validated) as $feature) {
             CurrentSubscription::assert($request->user(), $feature);
         }
 
+        $limit = isset($validated['limit']) ? (int) $validated['limit'] : null;
+
+        if (isset($validated['level'])) {
+            return $this->ok(FeedQuestionResource::collection($serve->replay($student, (int) $validated['level'], $limit)));
+        }
+
+        if ($request->boolean('fix_it')) {
+            return $this->ok(FeedQuestionResource::collection($serve->fixIt($student, $limit)));
+        }
+
         $questions = $serve(
-            CurrentStudent::from($request),
+            $student,
             isset($validated['subject_id']) ? (int) $validated['subject_id'] : null,
-            isset($validated['limit']) ? (int) $validated['limit'] : null,
+            $limit,
             isset($validated['type']) ? QuestionType::from((string) $validated['type']) : null,
         );
 
@@ -82,6 +104,16 @@ final class FeedController extends BaseController
      */
     private static function featuresFor(array $validated): array
     {
+        // A replay is part of the journey map, and the Fix-it Box part of
+        // revision - each is its own feature, never the Random Quiz.
+        if (isset($validated['level'])) {
+            return [Feature::Journey];
+        }
+
+        if (! empty($validated['fix_it'])) {
+            return [Feature::Review];
+        }
+
         $features = [];
 
         if (($validated['mode'] ?? null) === 'timed') {
@@ -145,6 +177,15 @@ final class FeedController extends BaseController
             ),
             $response->is_correct ? 'Correct!' : 'Not quite - try again later.',
         );
+    }
+
+    /**
+     * How full the Fix-it Box is: questions from passed levels never answered,
+     * and questions answered wrongly at any level. Draws the floating button.
+     */
+    public function fixIt(Request $request, ServeQuestions $serve): JsonResponse
+    {
+        return $this->ok($serve->fixItCounts(CurrentStudent::from($request)));
     }
 
     /** How many previously wrong questions are waiting to come back. */

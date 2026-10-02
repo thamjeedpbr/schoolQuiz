@@ -15,6 +15,7 @@ use App\Models\Student;
 use App\Models\UserQuestionState;
 use App\Models\UserSubjectProgress;
 use App\Support\CurrentSubscription;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\JoinClause;
@@ -58,7 +59,7 @@ final class ServeQuestions
         ?int $limit = null,
         ?QuestionType $type = null,
     ): Collection {
-        $limit = min($limit ?? (int) config('quiz.feed.default_limit'), (int) config('quiz.feed.max_limit'));
+        $limit = $this->clampLimit($limit);
 
         $reviews = $this->dueReviews($student, $subjectId, $this->reviewSlots($student, $limit), $type);
         $fresh = $this->fresh($student, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all(), $type);
@@ -94,6 +95,202 @@ final class ServeQuestions
         return $questions
             ->sortBy(static fn (Question $q): int => $q->difficulty->level())
             ->values();
+    }
+
+    /**
+     * A level the student has already reached, played again from the journey map.
+     *
+     * Temporary by construction: nothing is stored, the app simply asks with
+     * `?level=` while the child is replaying, and the ordinary feed is back the
+     * moment it stops. Only questions PINNED to that level are in play - an
+     * unpinned question belongs to no level, and would make replaying Level 1
+     * and Level 3 the same thing.
+     *
+     * Priority, strictly in order:
+     *   1. pinned questions they never answered - usually ones they levelled past
+     *   2. ones they got wrong, whether or not the review ladder says they are due
+     *   3. ones they already got right, as revision (decayed points, stays retired)
+     *
+     * Tier 2 ignores `next_review_at` on purpose: the child chose to come back
+     * and work on this level, which is exactly what the waiting period is for.
+     *
+     * @return Collection<int, Question>
+     */
+    public function replay(Student $student, int $levelNumber, ?int $limit = null): Collection
+    {
+        $limit = $this->clampLimit($limit);
+        $levelId = Level::query()->where('level_number', $levelNumber)->value('id');
+
+        if ($levelId === null) {
+            throw new NoQuestionsAvailableException(null, 'Nothing has been added to this level yet.');
+        }
+
+        $levels = static fn (Builder $q) => $q->where('questions.level_id', $levelId);
+
+        $questions = $this->unseen($student, $levels, $limit);
+
+        if ($questions->count() < $limit) {
+            $questions = $questions->merge($this->wrongAnyTime($student, $levels, $limit - $questions->count()));
+        }
+
+        if ($questions->isEmpty()) {
+            // NOT reserved, for the same reason as the ordinary revision path.
+            $revision = $this->revision(
+                $student,
+                null,
+                $limit,
+                null,
+                static fn (Builder $q) => $q->where('level_id', $levelId),
+            );
+
+            if ($revision->isNotEmpty()) {
+                return $revision;
+            }
+
+            throw new NoQuestionsAvailableException(null, 'You have finished every question on this level.');
+        }
+
+        $this->reserve($student, $questions);
+
+        return $questions->values();
+    }
+
+    /**
+     * The Fix-it Box: everything this student still owes, from every level.
+     *
+     *   1. questions pinned to a level they have already PASSED and never
+     *      answered - the ones level pinning would otherwise hide for ever
+     *   2. every question they got wrong, at any level, due or not
+     *
+     * Questions they got right are never in the box: there is nothing to fix.
+     * Unpinned questions they have not met yet are not in it either - that is
+     * simply the rest of the bank, and the ordinary feed's job.
+     *
+     * @return Collection<int, Question>
+     */
+    public function fixIt(Student $student, ?int $limit = null): Collection
+    {
+        $limit = $this->clampLimit($limit);
+
+        $questions = $this->unseen($student, $this->passedLevels($student), $limit);
+
+        if ($questions->count() < $limit) {
+            $questions = $questions->merge(
+                $this->wrongAnyTime($student, $this->reachedOrUnpinned($student), $limit - $questions->count()),
+            );
+        }
+
+        if ($questions->isEmpty()) {
+            throw new NoQuestionsAvailableException(null, 'Your Fix-it Box is empty. Nice work!');
+        }
+
+        $this->reserve($student, $questions);
+
+        return $questions->values();
+    }
+
+    /**
+     * How full the Fix-it Box is, for the floating button on the journey map.
+     *
+     * Counted with the same windows `fixIt()` serves from, so the badge can never
+     * promise a question the box then cannot hand out.
+     *
+     * @return array{missed: int, wrong: int, total: int}
+     */
+    public function fixItCounts(Student $student): array
+    {
+        $missed = $this->pool($student, null, null, $this->passedLevels($student))
+            ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id))
+            ->count();
+
+        $wrong = $this->pool($student, null, null, $this->reachedOrUnpinned($student))
+            ->whereHas('studentStates', fn (Builder $q) => $q
+                ->where('student_id', $student->id)
+                ->where('status', QuestionStateStatus::Wrong))
+            ->count();
+
+        return ['missed' => $missed, 'wrong' => $wrong, 'total' => $missed + $wrong];
+    }
+
+    /**
+     * Never-answered questions inside a level window, at random.
+     *
+     * @return Collection<int, Question>
+     */
+    private function unseen(Student $student, Closure $levels, int $limit): Collection
+    {
+        if ($limit < 1) {
+            return new Collection;
+        }
+
+        return $this->pool($student, null, null, $levels)
+            ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id))
+            ->inRandomOrder()
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Questions answered wrongly inside a level window, oldest mistake first -
+     * whether or not their review is due yet.
+     *
+     * @return Collection<int, Question>
+     */
+    private function wrongAnyTime(Student $student, Closure $levels, int $limit): Collection
+    {
+        if ($limit < 1) {
+            return new Collection;
+        }
+
+        return $this->pool($student, null, null, $levels)
+            ->select('questions.*')
+            ->join('student_question_states as wrong', function (JoinClause $join) use ($student): void {
+                $join->on('wrong.question_id', '=', 'questions.id')
+                    ->where('wrong.student_id', '=', $student->id)
+                    ->where('wrong.status', '=', QuestionStateStatus::Wrong->value);
+            })
+            ->orderBy('wrong.last_answered_at')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * The ordinary window: unpinned questions plus those pinned to the level the
+     * student is on right now.
+     */
+    private function currentLevelWindow(Student $student): Closure
+    {
+        $levelId = $this->levelId($student);
+
+        return static fn (Builder $q) => $q
+            ->whereNull('questions.level_id')
+            ->orWhere('questions.level_id', $levelId);
+    }
+
+    /** Questions pinned to a level strictly below the student's own. */
+    private function passedLevels(Student $student): Closure
+    {
+        $levelIds = Level::query()->where('level_number', '<', $student->level)->pluck('id')->all();
+
+        return static fn (Builder $q) => $q->whereIn('questions.level_id', $levelIds);
+    }
+
+    /**
+     * Unpinned questions plus any pinned to a level the student has reached -
+     * never a level still ahead of them.
+     */
+    private function reachedOrUnpinned(Student $student): Closure
+    {
+        $levelIds = Level::query()->where('level_number', '<=', $student->level)->pluck('id')->all();
+
+        return static fn (Builder $q) => $q
+            ->whereNull('questions.level_id')
+            ->orWhereIn('questions.level_id', $levelIds);
+    }
+
+    private function clampLimit(?int $limit): int
+    {
+        return min($limit ?? (int) config('quiz.feed.default_limit'), (int) config('quiz.feed.max_limit'));
     }
 
     /**
@@ -233,8 +430,10 @@ final class ServeQuestions
      *
      * @return Builder<Question>
      */
-    private function pool(Student $student, ?int $subjectId, ?QuestionType $type = null): Builder
+    private function pool(Student $student, ?int $subjectId, ?QuestionType $type = null, ?Closure $levels = null): Builder
     {
+        $levels ??= $this->currentLevelWindow($student);
+
         $gradeIds = Grade::query()
             ->active()
             ->where('number', '<=', $student->grade_id === null ? 0 : $student->grade->number)
@@ -262,10 +461,9 @@ final class ServeQuestions
             // carrying?" is unanswerable served cold between two maths questions,
             // so it is absent from the feed rather than merely unlikely.
             ->where('questions.is_general', true)
-            // Questions pinned to an XP level, which only that level sees.
-            ->where(fn (Builder $q) => $q
-                ->whereNull('questions.level_id')
-                ->orWhere('questions.level_id', $this->levelId($student)))
+            // Questions pinned to an XP level, which only that level sees - unless
+            // a replay or the Fix-it Box asked for a different window.
+            ->where($levels)
             ->when($subjectId !== null, fn (Builder $q) => $q->where('questions.subject_id', $subjectId))
             ->when($type !== null, fn (Builder $q) => $q->where('questions.type', $type))
             // Never re-serve anything already retired for this student, including
@@ -290,8 +488,10 @@ final class ServeQuestions
      *
      * @return Collection<int, Question>
      */
-    private function revision(Student $student, ?int $subjectId, int $limit, ?QuestionType $type = null): Collection
+    private function revision(Student $student, ?int $subjectId, int $limit, ?QuestionType $type = null, ?Closure $levels = null): Collection
     {
+        $levels ??= $this->currentLevelWindow($student);
+
         $questions = Question::query()
             ->with('options')
             ->servable()
@@ -309,9 +509,7 @@ final class ServeQuestions
             // question a student HAS answered comes round again.
             ->where('is_general', true)
             // Questions pinned to an XP level, which only that level sees.
-            ->where(fn (Builder $q) => $q
-                ->whereNull('level_id')
-                ->orWhere('level_id', $this->levelId($student)))
+            ->where($levels)
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($type !== null, fn (Builder $q) => $q->where('type', $type))
             ->whereHas('studentStates', fn (Builder $q) => $q

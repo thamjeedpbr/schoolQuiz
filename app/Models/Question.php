@@ -87,6 +87,7 @@ final class Question extends BaseModel implements HasMedia
             'points' => 'integer',
             'year' => 'integer',
             'approved_at' => 'datetime',
+            'verified_at' => 'datetime',
             'served_count' => 'integer',
             'correct_count' => 'integer',
             'wrong_count' => 'integer',
@@ -199,6 +200,22 @@ final class Question extends BaseModel implements HasMedia
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Who checked the wording and the answer key. Not who published it - that
+     * is `approved_by`.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function isVerified(): bool
+    {
+        return $this->verified_at !== null;
     }
 
     /**

@@ -14,7 +14,6 @@ use App\Http\Controllers\Admin\GradeController;
 use App\Http\Controllers\Admin\LevelController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PlanPriceController;
-use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\QuestionGroupController;
 use App\Http\Controllers\Admin\QuestionImportController;
@@ -24,8 +23,10 @@ use App\Http\Controllers\Admin\SchoolController;
 use App\Http\Controllers\Admin\StateController;
 use App\Http\Controllers\Admin\SubDistrictController;
 use App\Http\Controllers\Admin\SubjectController;
+use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\Admin\UserController;
+use App\Models\AiModel;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -74,6 +75,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('questions/status', [QuestionController::class, 'updateStatus'])
             ->name('questions.status');
 
+        Route::post('questions/{question}/verify', [QuestionController::class, 'verify'])
+            ->name('questions.verify');
+        // The expanded row: options and the correct answer, fetched on demand.
+        Route::get('questions/{question}/details', [QuestionController::class, 'details'])
+            ->name('questions.details');
         Route::post('questions/{question}/activate', [QuestionController::class, 'activate'])
             ->name('questions.activate');
         Route::post('questions/{question}/deactivate', [QuestionController::class, 'deactivate'])
@@ -100,7 +106,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::delete('batches/{batch}', [AiGenerationController::class, 'destroy'])->name('batches.destroy');
         });
 
-        Route::middleware('can:viewAny,'.App\Models\AiModel::class)->group(function (): void {
+        Route::middleware('can:viewAny,'.AiModel::class)->group(function (): void {
             Route::resource('ai-models', AiModelController::class)->except('show');
             Route::post('ai-models/{ai_model}/test', [AiModelController::class, 'test'])->name('ai-models.test');
         });

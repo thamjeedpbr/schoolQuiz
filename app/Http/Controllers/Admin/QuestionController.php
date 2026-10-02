@@ -36,6 +36,14 @@ final class QuestionController extends AdminController
 {
     private const RELATIONS = ['grade', 'subject', 'topic', 'examCategory', 'options'];
 
+    /**
+     * What the listing draws, and no more. Options are NOT here: they are only
+     * shown when a row is expanded, and `details()` loads them for that one
+     * question - two hundred rows of options nobody opened is the expensive
+     * half of the page.
+     */
+    private const LIST_RELATIONS = ['grade', 'subject', 'verifier:id,name'];
+
     /** The row counts the listing offers, and the only ones it will honour. */
     public const PER_PAGE = [25, 50, 100, 200];
 
@@ -49,7 +57,17 @@ final class QuestionController extends AdminController
         // plain names - ?status=draft - and still reach it.
         $questions = $this->filtered(
             Question::query()
-                ->with(self::RELATIONS)
+                ->with(self::LIST_RELATIONS)
+                // Not a declared filter: "verified" is a null check on a
+                // timestamp, which an exact-match filter cannot express.
+                ->when(
+                    $request->string('verified')->value() === 'yes',
+                    fn ($q) => $q->whereNotNull('verified_at'),
+                )
+                ->when(
+                    $request->string('verified')->value() === 'no',
+                    fn ($q) => $q->whereNull('verified_at'),
+                )
                 // Handled here rather than as a declared filter: "no class" is a
                 // value the query builder cannot express as an exact match.
                 ->when(
@@ -178,6 +196,54 @@ final class QuestionController extends AdminController
         $question->archive();
 
         return $this->done('admin.questions.index', 'Question archived.');
+    }
+
+    /**
+     * Tick or untick "verified" - somebody has read this question and checked
+     * the answer key. A toggle, because a tick given by mistake has to be
+     * takeable back without editing the question.
+     *
+     * Answers JSON to the listing's script so the row repaints in place, and
+     * redirects back for the plain form, the same pattern as publishing.
+     */
+    public function verify(Request $request, Question $question): JsonResponse|RedirectResponse
+    {
+        $this->authorize('verify', $question);
+
+        $verifying = ! $question->isVerified();
+
+        $question->forceFill([
+            'verified_at' => $verifying ? now() : null,
+            'verified_by' => $verifying ? $request->user()->id : null,
+        ])->save();
+
+        if (! $request->expectsJson()) {
+            return back()->with('status', $verifying ? 'Question marked as verified.' : 'Verification removed.');
+        }
+
+        $question->load('verifier:id,name');
+
+        return response()->json([
+            'verified' => $verifying,
+            'html' => view('admin.questions.partials.verified', ['question' => $question])->render(),
+        ]);
+    }
+
+    /**
+     * One question's options and correct answer, for the row the editor just
+     * expanded. An HTML fragment rather than JSON, so the listing's script
+     * only has to drop it in and every type is drawn by Blade in one place.
+     *
+     * A panel route, not an API one: the admin is session-authenticated
+     * Blade, and there are no admin endpoints on `api/v1`.
+     */
+    public function details(Question $question): View
+    {
+        $this->authorize('viewAny', Question::class);
+
+        return view('admin.questions.partials.details', [
+            'question' => $question->load(['options', 'media']),
+        ]);
     }
 
     /** Publish - the only status the student feed will serve. */
@@ -374,6 +440,7 @@ final class QuestionController extends AdminController
             'types' => QuestionType::options(),
             'difficulties' => Difficulty::options(),
             'statuses' => ContentStatus::options(),
+            'verifiedOptions' => ['yes' => 'Verified', 'no' => 'Not verified'],
         ];
     }
 }
