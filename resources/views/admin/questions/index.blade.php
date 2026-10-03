@@ -79,6 +79,15 @@
                     class="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 Unverify
             </button>
+            {{-- Only the ticked rows that qualify are deleted - the server
+                 re-checks each one and skips the rest. --}}
+            @if (auth()->user()->hasRole(['admin', 'super_admin']))
+                <span class="h-5 w-px bg-slate-200" aria-hidden="true"></span>
+                <button type="button" id="bulk-delete"
+                        class="rounded bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-600">
+                    Delete
+                </button>
+            @endif
             <button type="button" id="bulk-clear" class="text-sm text-slate-500 underline">Clear</button>
         </div>
     </div>
@@ -288,6 +297,12 @@
             if (!form || !button) return;
 
             const live = status === 'active';
+
+            // A published question is never deletable. Unpublishing does not
+            // make it so on its own (it may be verified or answered), so only
+            // ever hide here - a reload shows it again if it qualifies.
+            const deleteForm = row.querySelector('[data-delete-form]');
+            if (deleteForm && live) deleteForm.hidden = true;
 
             form.dataset.next = live ? 'inactive' : 'active';
             form.action = form.action.replace(/\/(activate|deactivate)$/, live ? '/deactivate' : '/activate');
@@ -511,6 +526,68 @@
                     bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
                 }
             });
+        });
+
+        /* ---- Bulk delete: permanent, for the ticked rows that qualify. ---- */
+
+        const bulkDeleteUrl = @json(route('admin.questions.force-destroy.bulk'));
+
+        document.getElementById('bulk-delete')?.addEventListener('click', async () => {
+            const boxes = picks();
+            const ids = boxes.map((box) => Number(box.dataset.pick));
+            if (ids.length === 0) return;
+
+            // A row whose Delete link is hidden is published, verified or used,
+            // and the server will skip it - say so before asking.
+            const eligible = boxes.filter((box) => {
+                const form = box.closest('[data-row]')?.querySelector('[data-delete-form]');
+                return form && !form.hidden;
+            }).length;
+
+            if (eligible === 0) {
+                say('None of the selected questions can be deleted — only unpublished, unverified questions that were never answered or used in a daily quiz. Archive the others instead.');
+                return;
+            }
+
+            const skipped = ids.length - eligible;
+            const message = `Delete ${eligible} question(s) permanently? This cannot be undone.`
+                + (skipped > 0 ? `\n\n${skipped} selected question(s) cannot be deleted and will be skipped.` : '');
+            if (!confirm(message)) return;
+
+            bar.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+            say('');
+
+            try {
+                const response = await fetch(bulkDeleteUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ ids }),
+                });
+
+                if (!response.ok) {
+                    const problem = await response.json().catch(() => null);
+                    throw new Error(problem?.message ?? `Request failed (${response.status})`);
+                }
+
+                const result = await response.json();
+
+                result.deleted.forEach((id) => {
+                    document.getElementById(`details-${id}`)?.remove();
+                    table.querySelector(`[data-row="${id}"]`)?.remove();
+                });
+
+                const parts = [`${result.deleted.length} question(s) deleted.`];
+                if (result.refused > 0) parts.push(`${result.refused} could not be deleted — they are published, verified or already used.`);
+                say(parts.join(' '));
+
+                picks().forEach((box) => { box.checked = false; });
+                refresh();
+            } catch (error) {
+                say(error.message || 'That did not go through. Reload the page and try again.');
+            } finally {
+                bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+            }
         });
 
         /* ---- Expand: one question's options, fetched when opened. ---- */

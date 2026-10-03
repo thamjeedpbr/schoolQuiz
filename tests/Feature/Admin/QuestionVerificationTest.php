@@ -174,6 +174,37 @@ describe('deleting permanently', function () {
             ->assertForbidden();
     });
 
+    it('deletes in bulk only the ticked questions that qualify', function () {
+        $draftA = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->unverified()->create();
+        $draftB = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->unverified()->create();
+        $published = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
+        $verified = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->create();
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.questions.force-destroy.bulk'), [
+                'ids' => [$draftA->id, $draftB->id, $published->id, $verified->id],
+            ])
+            ->assertOk()
+            ->assertJsonPath('deleted', [$draftA->id, $draftB->id])
+            ->assertJsonPath('refused', 2);
+
+        expect(Question::query()->whereKey([$draftA->id, $draftB->id])->count())->toBe(0)
+            ->and(Question::query()->whereKey([$published->id, $verified->id])->count())->toBe(2);
+    });
+
+    it('deletes nothing in bulk for an editor', function () {
+        $editor = tap(User::factory()->create(), fn (User $u) => $u->syncRoles(['content_editor']));
+        $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->unverified()->create();
+
+        $this->actingAs($editor)
+            ->postJson(route('admin.questions.force-destroy.bulk'), ['ids' => [$question->id]])
+            ->assertOk()
+            ->assertJsonPath('deleted', [])
+            ->assertJsonPath('refused', 1);
+
+        expect(Question::query()->find($question->id))->not->toBeNull();
+    });
+
     it('offers Delete only on rows that qualify', function () {
         Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->draft()->unverified()->create();
         Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();

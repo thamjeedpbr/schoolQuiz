@@ -221,6 +221,49 @@ final class QuestionController extends AdminController
     }
 
     /**
+     * Permanent deletion for every ticked row - the bulk bar.
+     *
+     * The policy is asked per question, so ticking a published, verified or
+     * answered question alongside the drafts skips it rather than deleting it;
+     * the listing is told how many were left alone. Validated by hand for the
+     * reason given on updateStatus().
+     */
+    public function bulkForceDestroy(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $questions = Question::query()
+            ->withUsageFlags()
+            ->whereIn('id', (array) $request->input('ids'))
+            ->get();
+
+        $deleted = [];
+
+        foreach ($questions as $question) {
+            if ($request->user()->cannot('forceDelete', $question)) {
+                continue;
+            }
+
+            // One at a time rather than a whereIn()->delete(), so media goes
+            // with each model exactly as the single Delete does.
+            $question->delete();
+            $deleted[] = $question->id;
+        }
+
+        return response()->json([
+            'deleted' => $deleted,
+            'refused' => $questions->count() - count($deleted),
+        ]);
+    }
+
+    /**
      * Verify or un-verify many questions at once - the bulk bar.
      *
      * Same rules as the single tick, and the same answer shape per row, so the

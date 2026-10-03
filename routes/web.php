@@ -78,6 +78,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('questions/verify', [QuestionController::class, 'bulkVerify'])
             ->name('questions.verify.bulk');
         // Permanent - only for a question nobody has used (see the policy).
+        // POST, not DELETE: `DELETE questions/{question}` is the resource's archive.
+        Route::post('questions/delete', [QuestionController::class, 'bulkForceDestroy'])
+            ->name('questions.force-destroy.bulk');
         Route::delete('questions/{question}/permanent', [QuestionController::class, 'forceDestroy'])
             ->name('questions.force-destroy');
         Route::post('questions/{question}/verify', [QuestionController::class, 'verify'])
