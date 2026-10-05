@@ -5,7 +5,7 @@
 @section('subheading', 'Who is on what. Open an account to grant, extend or add child slots.')
 
 @section('content')
-    <form method="GET" class="mb-4 flex flex-wrap gap-3">
+    <form method="GET" data-filters class="mb-4 flex flex-wrap gap-3">
         <input type="search" name="search" value="{{ request('search') }}"
                placeholder="Name, email or phone"
                class="w-64 rounded border-slate-300 text-sm shadow-sm">

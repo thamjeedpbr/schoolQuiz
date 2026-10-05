@@ -33,7 +33,7 @@
                                 {{ $batch->created_at->format('d M Y H:i') }}
                             </a>
                         </td>
-                        <td class="px-4 py-3 text-slate-700">
+                        <td class="px-4 py-3 min-w-64 whitespace-normal text-slate-700">
                             {{ $batch->count }} × {{ str($batch->type)->replace('_', ' ') }} ·
                             {{ $batch->subject?->translate('name') ?? '—' }} ·
                             {{ $batch->grade ? 'Class '.$batch->grade->number : 'Any class' }} ·

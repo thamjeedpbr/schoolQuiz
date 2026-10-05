@@ -5,7 +5,7 @@
 @section('subheading', 'Built from the daily rollup on a schedule, never computed live.')
 
 @section('content')
-    <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <x-admin.field name="scope" label="Scope" type="select" required :options="$scopes" :value="$scope->value" />
         <x-admin.field name="period" label="Period" type="select" required :options="$periods" :value="$period->value" />
         <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjectOptions" :value="request('subject_id')" placeholder="All subjects" />
@@ -44,7 +44,7 @@
                         </a>
                     </td>
                     <td class="px-4 py-2.5">Class {{ $entry->student?->grade?->number }}</td>
-                    <td class="px-4 py-2.5">{{ $entry->student?->school?->name_en ?? '—' }}</td>
+                    <td class="px-4 py-2.5 min-w-48 whitespace-normal">{{ $entry->student?->school?->name_en ?? '—' }}</td>
                     <td class="px-4 py-2.5 text-right">{{ number_format($entry->points) }}</td>
                     <td class="px-4 py-2.5 text-right">{{ number_format($entry->answered) }}</td>
                     <td class="px-4 py-2.5 text-right">{{ $entry->accuracy }}%</td>

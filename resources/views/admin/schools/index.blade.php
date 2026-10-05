@@ -12,7 +12,7 @@
 @endsection
 
 @section('content')
-    <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-3">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-3">
         <x-admin.field name="search" label="Search name or code" :value="request('search')" />
         <x-admin.field name="district_id" label="District" type="select"
                        :options="$districts" :value="request('district_id')" placeholder="Any district" />

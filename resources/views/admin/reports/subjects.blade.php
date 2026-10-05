@@ -5,7 +5,7 @@
 @section('subheading', "Activity between {$from} and {$to}.")
 
 @section('content')
-    <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-4">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-4">
         <x-admin.field name="from" label="From" type="date" :value="$from" />
         <x-admin.field name="to" label="To" type="date" :value="$to" />
         <div class="flex items-end gap-2">

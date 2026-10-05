@@ -5,7 +5,7 @@
 @section('subheading', 'Questions almost nobody gets right are usually mis-tagged difficulty or a wrong answer key.')
 
 @section('content')
-    <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-3">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-3">
         <x-admin.field name="minimum" label="Minimum answers" type="number" :value="$minimum"
                        help="Ignore questions too few students have seen to judge." />
         <div class="flex items-end">
@@ -28,7 +28,7 @@
             @forelse ($questions as $question)
                 @php $rate = (float) $question->success_rate; @endphp
                 <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-2.5 max-w-md">
+                    <td class="px-4 py-2.5 min-w-64 max-w-md whitespace-normal">
                         <a href="{{ route('admin.questions.edit', $question) }}" class="text-slate-800 hover:underline">
                             {{ \Illuminate\Support\Str::limit($question->body, 80) }}
                         </a>

@@ -9,8 +9,11 @@
              reads as a bug. --}}
         @php $at = $question->verified_at->copy()->setTimezone('Asia/Kolkata'); @endphp
         <span class="block text-slate-500" title="{{ $at->toDayDateTimeString() }} IST">
-            {{ $at->format('d M Y, h:i A') }} IST{{ $question->verifier ? ' · '.$question->verifier->name : '' }}
+            {{ $at->format('d M Y, h:i A') }} IST
         </span>
+        @if ($question->verifier)
+            <span class="block max-w-40 truncate text-slate-500">{{ $question->verifier->name }}</span>
+        @endif
     @else
         <span class="text-slate-400">Not verified</span>
     @endif

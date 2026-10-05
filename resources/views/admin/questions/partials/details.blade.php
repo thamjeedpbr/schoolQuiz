@@ -37,8 +37,8 @@
                 <tbody class="divide-y divide-slate-100 bg-white">
                 @forelse ($payload['pairs'] ?? [] as $pair)
                     <tr>
-                        <td class="px-3 py-1.5">{{ $pair['left'] ?? '' }}</td>
-                        <td class="px-3 py-1.5 font-medium text-emerald-800">{{ $pair['right'] ?? '' }}</td>
+                        <td class="px-3 py-1.5 whitespace-normal">{{ $pair['left'] ?? '' }}</td>
+                        <td class="px-3 py-1.5 whitespace-normal font-medium text-emerald-800">{{ $pair['right'] ?? '' }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="2" class="px-3 py-1.5 text-amber-700">No pairs yet.</td></tr>

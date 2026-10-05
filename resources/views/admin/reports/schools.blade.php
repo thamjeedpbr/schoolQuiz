@@ -5,7 +5,7 @@
 @section('subheading', "Activity between {$from} and {$to}.")
 
 @section('content')
-    <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-4">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-4">
         <x-admin.field name="from" label="From" type="date" :value="$from" />
         <x-admin.field name="to" label="To" type="date" :value="$to" />
         <div class="flex items-end gap-2">
@@ -29,7 +29,7 @@
                 <tbody class="divide-y divide-slate-100">
                 @forelse ($schools as $row)
                     <tr>
-                        <td class="px-4 py-2">{{ $schoolNames[$row->school_id] ?? '—' }}</td>
+                        <td class="px-4 py-2 min-w-48 whitespace-normal">{{ $schoolNames[$row->school_id] ?? '—' }}</td>
                         <td class="px-4 py-2 text-right">{{ number_format($row->students) }}</td>
                         <td class="px-4 py-2 text-right">{{ number_format($row->answered) }}</td>
                         <td class="px-4 py-2 text-right">{{ number_format($row->points) }}</td>

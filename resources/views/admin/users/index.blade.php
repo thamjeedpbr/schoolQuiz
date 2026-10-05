@@ -5,7 +5,7 @@
 @section('subheading', 'Children on parent accounts. Look one up, see their activity, suspend them. Progress is derived from what they actually did and is not editable.')
 
 @section('content')
-    <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <x-admin.field name="search" label="Name, email or phone" :value="request('search')" />
         <x-admin.field name="grade_id" label="Class" type="select" :options="$grades" :value="request('grade_id')" placeholder="Any class" />
         <x-admin.field name="district_id" label="District" type="select" :options="$districts" :value="request('district_id')" placeholder="Any district" />
@@ -44,7 +44,7 @@
                         </td>
                         <td class="px-4 py-2.5">Class {{ $student->grade?->number }}</td>
                         <td class="px-4 py-2.5">{{ $student->examCategory?->code ?? '—' }}</td>
-                        <td class="px-4 py-2.5">{{ $student->schoolLabel() ?? '—' }}</td>
+                        <td class="px-4 py-2.5 min-w-48 whitespace-normal">{{ $student->schoolLabel() ?? '—' }}</td>
                         <td class="px-4 py-2.5 text-right">{{ number_format($student->points_total) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ number_format($student->total_answered) }}</td>
                         <td class="px-4 py-2.5">

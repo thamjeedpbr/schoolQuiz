@@ -16,6 +16,10 @@
        class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
         Import from Excel
     </a>
+    <a href="{{ route('admin.questions.bulk') }}"
+       class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        Bulk add
+    </a>
     <a href="{{ route('admin.questions.create') }}"
        class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
         Add question
@@ -23,7 +27,7 @@
 @endsection
 
 @section('content')
-    <form method="GET" class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-admin.field name="search" label="Search text" :value="request('search')" />
         <x-admin.field name="medium" label="Medium" type="select" :options="$mediums" :value="request('medium')" placeholder="Any medium" />
         <x-admin.field name="status" label="Status" type="select" :options="$statuses" :value="request('status')" placeholder="Any status" />
@@ -132,7 +136,7 @@
                                 <span class="sr-only">Show details for question {{ $question->id }}</span>
                             </button>
                         </td>
-                        <td class="px-4 py-2.5 max-w-md">
+                        <td class="px-4 py-2.5 min-w-56 max-w-md whitespace-normal">
                             <a href="{{ route('admin.questions.edit', $question) }}" class="text-slate-800 hover:underline">
                                 {{ \Illuminate\Support\Str::limit($question->body, 80) }}
                             </a>

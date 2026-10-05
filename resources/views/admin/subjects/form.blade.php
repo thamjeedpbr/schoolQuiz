@@ -11,14 +11,9 @@
         <div>
             <label for="icon_image" class="block text-sm font-medium text-slate-700">Icon</label>
             <p class="mt-0.5 text-xs text-slate-500">
-                Optional. A square picture on a transparent background — PNG, WebP or SVG,
-                up to 4&nbsp;MB. <strong>Upload it at whatever size you have;</strong> it is
-                resized to 256&nbsp;px and compressed automatically, so a 1&nbsp;MB export
-                straight off a design tool is fine and does not need shrinking first.
-                <br>
-                <strong>Leave it empty and nothing breaks:</strong> the app falls back to the
-                subject's first letter in a coloured tile, which is a deliberate design rather
-                than a placeholder. Upload icons one subject at a time if you like.
+                Optional. Square PNG, WebP or SVG on a transparent background, up to 4&nbsp;MB —
+                any size, it is resized automatically. Without one, the app shows the subject's
+                first letter in a coloured tile.
             </p>
 
             @if ($record->exists && $record->iconUrl())
