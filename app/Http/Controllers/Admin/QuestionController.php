@@ -47,6 +47,19 @@ final class QuestionController extends AdminController
     /** The row counts the listing offers, and the only ones it will honour. */
     public const PER_PAGE = [25, 50, 100, 200];
 
+    /**
+     * What bulk add asks for once and then carries from one question to the
+     * next: everything about where a question belongs, plus the type, which
+     * is only the next question's default and can be changed on each.
+     */
+    private const BATCH_FIELDS = [
+        'medium', 'grade_id', 'subject_id', 'topic_id', 'difficulty', 'exam_category_id',
+        'status', 'level_id', 'is_general', 'question_group_id', 'year', 'source', 'type',
+    ];
+
+    /** Session key holding the current bulk-add batch. */
+    private const BATCH = 'admin.questions.batch';
+
     /** The same relations plus the sets, for the form only - the listing has no column for them. */
     private const FORM_RELATIONS = [...self::RELATIONS, 'groups'];
 
@@ -127,6 +140,65 @@ final class QuestionController extends AdminController
         $this->syncGroups($request, $question);
 
         return $this->done('admin.questions.edit', 'Question created. Publish it when it is ready.', [$question]);
+    }
+
+    /**
+     * Bulk add: choose where the questions belong once, then write them one
+     * after another.
+     *
+     * Each question is saved the moment it is added - through the same request
+     * and SaveQuestion as the single form - rather than all at the end, so a
+     * slip on question twelve costs question twelve and not the eleven before
+     * it. The batch (those choices and the ids written) lives in the session,
+     * so a reload or a detour to the listing does not lose it; `?new=1` starts
+     * over.
+     */
+    public function bulkCreate(Request $request): View
+    {
+        if ($request->boolean('new')) {
+            $request->session()->forget(self::BATCH);
+        }
+
+        /** @var array{shared?: array<string, mixed>, ids?: list<int>} $batch */
+        $batch = $request->session()->get(self::BATCH, []);
+        $ids = $batch['ids'] ?? [];
+
+        return $this->view('questions.bulk', [
+            'question' => new Question,
+            'shared' => $batch['shared'] ?? [
+                'medium' => Medium::Malayalam->value,
+                'status' => ContentStatus::Draft->value,
+                'type' => QuestionType::Mcq->value,
+                'is_general' => true,
+            ],
+            // Newest first: the one just written is the one worth checking.
+            'added' => Question::query()
+                ->with('grade')
+                ->whereIn('id', $ids)
+                ->latest('id')
+                ->get(),
+            'addedCount' => count($ids),
+            ...$this->formData(),
+        ]);
+    }
+
+    public function bulkStore(StoreQuestionRequest $request, SaveQuestion $save): RedirectResponse
+    {
+        $question = $save->create($request->validated(), $request->user()->id);
+        $this->storeImage($request, $question);
+        $this->syncGroups($request, $question);
+
+        /** @var array{ids?: list<int>} $batch */
+        $batch = $request->session()->get(self::BATCH, []);
+
+        $request->session()->put(self::BATCH, [
+            // As posted, not as validated: these only pre-fill the next form,
+            // which is validated again in full when it is saved.
+            'shared' => $request->only(self::BATCH_FIELDS),
+            'ids' => [...$batch['ids'] ?? [], $question->id],
+        ]);
+
+        return $this->done('admin.questions.bulk', "Question #{$question->id} added. Write the next one below.");
     }
 
     public function edit(Question $question): View

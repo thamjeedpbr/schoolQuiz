@@ -70,6 +70,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('questions/import/prompt', [QuestionImportController::class, 'prompt'])
             ->name('questions.import.prompt');
 
+        Route::get('questions/bulk', [QuestionController::class, 'bulkCreate'])
+            ->name('questions.bulk');
+        Route::post('questions/bulk', [QuestionController::class, 'bulkStore'])
+            ->name('questions.bulk.store');
+
         Route::resource('questions', QuestionController::class)->except('show');
         // One route for the row buttons and the bulk bar - see updateStatus.
         Route::post('questions/status', [QuestionController::class, 'updateStatus'])

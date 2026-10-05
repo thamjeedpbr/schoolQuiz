@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\ContentStatus;
+use App\Enums\Feature;
 use App\Enums\Medium;
 use App\Models\AiModel;
 use App\Models\Badge;
@@ -135,6 +136,7 @@ describe('every screen loads', function () {
         $this->actingAs($this->admin)->get(route($route))->assertOk();
     })->with([
         'admin.questions.create',
+        'admin.questions.bulk',
         'admin.grades.create',
         'admin.subjects.create',
         'admin.topics.create',
@@ -502,6 +504,58 @@ describe('question management', function () {
             ->toBe(['180', 'one hundred eighty']);
     });
 
+    it('bulk adds questions one after another, carrying where they belong and the last type', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.questions.bulk.store'), [...$this->payload, 'groups_shown' => '1'])
+            ->assertRedirect(route('admin.questions.bulk'));
+
+        // The next form arrives with the tagging and the type already chosen,
+        // the question itself empty, and the first one listed below it.
+        $this->actingAs($this->admin)
+            ->get(route('admin.questions.bulk'))
+            ->assertOk()
+            ->assertSee('Question 2')
+            ->assertSee('Added in this batch (1)')
+            ->assertSee('രണ്ടും രണ്ടും എത്ര?')
+            ->assertSessionHas('admin.questions.batch.shared.type', 'mcq')
+            ->assertSessionHas('admin.questions.batch.shared.subject_id', $this->payload['subject_id']);
+
+        $this->actingAs($this->admin)->post(route('admin.questions.bulk.store'), [
+            ...$this->payload,
+            'type' => 'true_false',
+            'body' => 'Two is even.',
+            'options' => [
+                ['body' => 'True', 'is_correct' => '1', 'order' => 0],
+                ['body' => 'False', 'is_correct' => '0', 'order' => 1],
+            ],
+        ])->assertRedirect(route('admin.questions.bulk'));
+
+        $questions = Question::query()->latest('id')->take(2)->get();
+
+        expect($questions)->toHaveCount(2)
+            ->and($questions->pluck('subject_id')->unique()->all())->toBe([$this->payload['subject_id']])
+            ->and($questions->first()->type->value)->toBe('true_false');
+
+        $this->actingAs($this->admin)->get(route('admin.questions.bulk'))
+            ->assertSee('Added in this batch (2)')
+            ->assertSee('Question 3');
+
+        // A new batch forgets the list.
+        $this->actingAs($this->admin)->get(route('admin.questions.bulk', ['new' => 1]))
+            ->assertSee('Question 1')
+            ->assertDontSee('Added in this batch');
+    });
+
+    it('keeps a bulk question that fails validation on screen with its errors', function () {
+        $this->actingAs($this->admin)
+            ->from(route('admin.questions.bulk'))
+            ->post(route('admin.questions.bulk.store'), [...$this->payload, 'body' => ''])
+            ->assertRedirect(route('admin.questions.bulk'))
+            ->assertSessionHasErrors('body');
+
+        expect(Question::query()->count())->toBe(0);
+    });
+
     it('publishes and unpublishes', function () {
         $question = Question::factory()->draft()->withOptions()->create();
 
@@ -814,7 +868,7 @@ describe('subscriptions in the panel', function () {
     it('ticks every feature on a new plan by default', function () {
         $html = $this->actingAs($this->admin)->get(route('admin.plans.create'))->assertOk()->getContent();
 
-        foreach (App\Enums\Feature::storable() as $feature) {
+        foreach (Feature::storable() as $feature) {
             expect($html)->toMatch('/value="'.$feature->value.'"\s+checked/');
         }
     });
