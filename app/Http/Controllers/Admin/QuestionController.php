@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\BulkEditQuestions;
 use App\Actions\SaveQuestion;
 use App\Enums\ContentStatus;
 use App\Enums\Difficulty;
@@ -18,6 +19,7 @@ use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
+use App\Support\Sanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -104,6 +106,14 @@ final class QuestionController extends AdminController
                 self::PER_PAGE,
             )),
             'perPage' => $this->perPage($request),
+            // For "Edit selected…": which subject each topic belongs to, so the
+            // topic list follows the chosen subject, and every set with its
+            // language, since the panel edits questions of mixed mediums.
+            'topicSubjects' => Topic::query()->active()->pluck('subject_id', 'id')->all(),
+            'groupOptions' => QuestionGroup::query()->ordered()->get()
+                ->mapWithKeys(fn (QuestionGroup $g): array => [
+                    $g->id => "{$g->name} · ".strtoupper($g->medium->value),
+                ])->all(),
             ...$this->formData(),
         ]);
     }
@@ -332,6 +342,147 @@ final class QuestionController extends AdminController
         return response()->json([
             'deleted' => $deleted,
             'refused' => $questions->count() - count($deleted),
+        ]);
+    }
+
+    /**
+     * "Edit selected…" - set the same fields on every ticked question.
+     *
+     * Only the fields sent under `changes` are touched; a key that is present
+     * with null means "clear it" (any class, any level, no exam category), and
+     * a key that is absent means "leave it". The rules - who may, which
+     * questions are skipped and why, twins following - live in the Action.
+     *
+     * Answers JSON and flashes the same sentence, because the listing reloads
+     * afterwards: class, subject and difficulty all show in the row, and
+     * redrawing them in script would be a second copy of the Blade.
+     */
+    public function bulkUpdate(Request $request, BulkEditQuestions $edit): JsonResponse
+    {
+        $subjectId = $request->input('changes.subject_id');
+
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+            'changes' => ['nullable', 'array'],
+            'changes.grade_id' => ['nullable', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
+            'changes.subject_id' => ['sometimes', 'required', 'integer', Rule::exists('subjects', 'id')->where('is_active', true)],
+            // Only with a subject, and only one of that subject's topics: a topic
+            // set on its own would leave every question whose subject differs
+            // filed under a topic it does not belong to.
+            'changes.topic_id' => [
+                'nullable', 'integer',
+                Rule::prohibitedIf(! $request->has('changes.subject_id')),
+                Rule::exists('topics', 'id')->where('subject_id', is_numeric($subjectId) ? (int) $subjectId : 0),
+            ],
+            'changes.difficulty' => ['sometimes', 'required', Rule::enum(Difficulty::class)],
+            'changes.exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],
+            'changes.level_id' => ['nullable', 'integer', 'exists:levels,id'],
+            'changes.is_premium' => ['sometimes', 'required', 'boolean'],
+            'changes.is_general' => ['sometimes', 'required', 'boolean'],
+            'changes.year' => ['nullable', 'integer', 'min:1990', 'max:'.(date('Y') + 1)],
+            'changes.source' => ['nullable', 'string', 'max:150'],
+            'add_group_id' => ['nullable', 'integer', 'exists:question_groups,id'],
+            'remove_group_id' => ['nullable', 'integer', 'exists:question_groups,id', 'different:add_group_id'],
+        ], [
+            'changes.topic_id.prohibited' => 'Choose the subject too when changing the topic.',
+            'changes.topic_id.exists' => 'That topic does not belong to the chosen subject.',
+            'remove_group_id.different' => 'Adding to and removing from the same set cancels out.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        /** @var array<string, mixed> $changes */
+        $changes = array_intersect_key(
+            (array) $request->input('changes', []),
+            array_flip(BulkEditQuestions::FIELDS),
+        );
+
+        // A new subject without a topic clears the old topic, which belonged
+        // to the subject being replaced.
+        if (array_key_exists('subject_id', $changes) && ! array_key_exists('topic_id', $changes)) {
+            $changes['topic_id'] = null;
+        }
+
+        if (array_key_exists('source', $changes)) {
+            $changes['source'] = Sanitizer::text(is_string($changes['source']) ? $changes['source'] : null) ?: null;
+        }
+
+        $addTo = $request->filled('add_group_id') ? QuestionGroup::query()->find($request->integer('add_group_id')) : null;
+        $removeFrom = $request->filled('remove_group_id') ? QuestionGroup::query()->find($request->integer('remove_group_id')) : null;
+
+        if ($changes === [] && $addTo === null && $removeFrom === null) {
+            return response()->json(['message' => 'Tick at least one thing to change.'], 422);
+        }
+
+        /** @var list<int> $ids */
+        $ids = array_map('intval', (array) $request->input('ids'));
+
+        $result = $edit($request->user(), $ids, $changes, $addTo, $removeFrom);
+
+        $message = $this->bulkEditSummary($result);
+        session()->flash('status', $message);
+
+        return response()->json([...$result, 'message' => $message]);
+    }
+
+    /** @param  array{updated: list<int>, twins: int, skipped: array<string, int>}  $result */
+    private function bulkEditSummary(array $result): string
+    {
+        $parts = [count($result['updated']).' question(s) updated.'];
+
+        if ($result['twins'] > 0) {
+            $parts[] = "{$result['twins']} translation twin(s) moved with them.";
+        }
+
+        $reasons = [
+            BulkEditQuestions::SKIP_NOT_ALLOWED => 'you may not edit them',
+            BulkEditQuestions::SKIP_DAILY_QUIZ => 'they are in a daily quiz, which cannot hold premium or level-pinned questions',
+            BulkEditQuestions::SKIP_GROUP_MEDIUM => 'their medium does not match the set',
+        ];
+
+        foreach ($result['skipped'] as $reason => $count) {
+            $parts[] = "{$count} skipped: ".($reasons[$reason] ?? $reason).'.';
+        }
+
+        return implode(' ', $parts);
+    }
+
+    /**
+     * Archive every ticked question - the bulk version of the row's archive.
+     *
+     * Admin-only like the single one (the `delete` ability), asked per
+     * question. Archiving keeps answers and reports intact; it is the safe
+     * removal for anything already used.
+     */
+    public function bulkArchive(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $questions = Question::query()->whereIn('id', (array) $request->input('ids'))->get();
+        $archived = [];
+
+        foreach ($questions as $question) {
+            if ($request->user()->cannot('delete', $question)) {
+                continue;
+            }
+
+            $question->archive();
+            $archived[] = $question->id;
+        }
+
+        return response()->json([
+            'archived' => $archived,
+            'refused' => $questions->count() - count($archived),
         ]);
     }
 

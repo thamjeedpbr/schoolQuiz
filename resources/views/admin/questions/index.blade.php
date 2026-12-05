@@ -64,8 +64,13 @@
         {{-- Hidden until something is ticked: an always-visible bar of disabled
              buttons is noise on the 99% of visits that are just looking. --}}
         <div id="bulk-bar" hidden
-             class="flex items-center gap-3 rounded border border-slate-300 bg-white px-3 py-2 shadow-sm">
+             class="flex flex-wrap items-center gap-3 rounded border border-slate-300 bg-white px-3 py-2 shadow-sm">
             <span class="text-sm text-slate-600"><span id="bulk-count">0</span> selected</span>
+            <button type="button" id="bulk-edit-open"
+                    class="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                Edit selected…
+            </button>
+            <span class="h-5 w-px bg-slate-200" aria-hidden="true"></span>
             <button type="button" data-bulk="active"
                     class="rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500">
                 Publish
@@ -87,6 +92,11 @@
                  re-checks each one and skips the rest. --}}
             @if (auth()->user()->hasRole(['admin', 'super_admin']))
                 <span class="h-5 w-px bg-slate-200" aria-hidden="true"></span>
+                {{-- The safe removal: answers and reports keep pointing at it. --}}
+                <button type="button" id="bulk-archive"
+                        class="rounded border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                    Archive
+                </button>
                 <button type="button" id="bulk-delete"
                         class="rounded bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-600">
                     Delete
@@ -594,6 +604,54 @@
             }
         });
 
+        /* ---- Bulk archive: off the feed for good, history kept. ---- */
+
+        const bulkArchiveUrl = @json(route('admin.questions.archive.bulk'));
+
+        document.getElementById('bulk-archive')?.addEventListener('click', async () => {
+            const ids = picks().map((box) => Number(box.dataset.pick));
+            if (ids.length === 0) return;
+
+            if (!confirm(`Archive ${ids.length} question(s)? They stop being served, but past answers and reports keep them.`)) return;
+
+            bar.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+            say('');
+
+            try {
+                const response = await fetch(bulkArchiveUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ ids }),
+                });
+
+                if (!response.ok) {
+                    const problem = await response.json().catch(() => null);
+                    throw new Error(problem?.message ?? `Request failed (${response.status})`);
+                }
+
+                const result = await response.json();
+
+                result.archived.forEach((id) => {
+                    const chip = table.querySelector(`[data-row="${id}"] [data-status-chip]`);
+                    if (!chip) return;
+                    chip.className = 'rounded px-2 py-0.5 text-xs font-medium bg-slate-200 text-slate-700';
+                    chip.textContent = 'Archived';
+                });
+
+                const parts = [`${result.archived.length} question(s) archived.`];
+                if (result.refused > 0) parts.push(`${result.refused} could not be archived.`);
+                say(parts.join(' '));
+
+                picks().forEach((box) => { box.checked = false; });
+                refresh();
+            } catch (error) {
+                say(error.message || 'That did not go through. Reload the page and try again.');
+            } finally {
+                bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+            }
+        });
+
         /* ---- Expand: one question's options, fetched when opened. ---- */
 
         const COLUMNS = table.querySelectorAll('thead th').length;
@@ -647,5 +705,7 @@
         });
     })();
 </script>
+
+@include('admin.questions.partials.bulk-edit')
 
 @endsection

@@ -80,6 +80,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('questions/status', [QuestionController::class, 'updateStatus'])
             ->name('questions.status');
 
+        // "Edit selected…" - class, level, subject and the rest for every ticked row.
+        Route::post('questions/bulk-update', [QuestionController::class, 'bulkUpdate'])
+            ->name('questions.update.bulk');
+        Route::post('questions/archive', [QuestionController::class, 'bulkArchive'])
+            ->name('questions.archive.bulk');
+
         Route::post('questions/verify', [QuestionController::class, 'bulkVerify'])
             ->name('questions.verify.bulk');
         // Permanent - only for a question nobody has used (see the policy).
