@@ -188,3 +188,32 @@ it('shows the Edit selected panel on the listing', function () {
         ->assertSee('Edit selected…')
         ->assertSee('<dialog id="bulk-edit"', false);
 });
+
+it('shows level, difficulty, topic, exam category and flags in the listing row', function () {
+    $level = Level::query()->where('level_number', 3)->firstOrFail();
+    $maths = Subject::query()->where('code', 'MATHS')->value('id');
+    $topic = Topic::query()->create(['subject_id' => $maths, 'name' => ['en' => 'Fractions', 'ml' => 'ഭിന്നസംഖ്യ'], 'is_active' => true]);
+    $category = App\Models\ExamCategory::query()->firstOrFail();
+    $set = QuestionGroup::factory()->create(['name' => 'Monsoon reading set']);
+
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->difficulty(Difficulty::Hard)->create([
+        'level_id' => $level->id, 'topic_id' => $topic->id, 'exam_category_id' => $category->id,
+        'is_premium' => true, 'is_general' => false, 'year' => 2024, 'source' => 'LSS paper',
+    ]);
+    $set->questions()->attach($question->id, ['order' => 1]);
+
+    Question::factory()->create(['level_id' => null]);
+
+    $this->actingAs($this->admin)->get(route('admin.questions.index'))
+        ->assertOk()
+        ->assertSee('Type / Level')
+        ->assertSee('Level 3')
+        ->assertSee('Any level')
+        ->assertSee('Hard')
+        ->assertSee('Fractions')
+        ->assertSee($category->code)
+        ->assertSee('Premium')
+        ->assertSee('Only in sets')
+        ->assertSee('Monsoon reading set')
+        ->assertSee('LSS paper · 2024');
+});

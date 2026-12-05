@@ -44,7 +44,11 @@ final class QuestionController extends AdminController
      * question - two hundred rows of options nobody opened is the expensive
      * half of the page.
      */
-    private const LIST_RELATIONS = ['grade', 'subject', 'verifier:id,name'];
+    private const LIST_RELATIONS = [
+        'grade', 'subject', 'topic', 'examCategory', 'level', 'verifier:id,name',
+        // Named in the row, so an editor sees which set a question sits in.
+        'groups:question_groups.id,question_groups.name',
+    ];
 
     /** The row counts the listing offers, and the only ones it will honour. */
     public const PER_PAGE = [25, 50, 100, 200];

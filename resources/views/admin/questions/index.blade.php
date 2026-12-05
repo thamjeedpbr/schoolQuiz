@@ -120,7 +120,7 @@
                     <th class="w-8 py-2.5"><span class="sr-only">Show details</span></th>
                     <th class="px-4 py-2.5 font-medium">Question</th>
                     <th class="px-4 py-2.5 font-medium">Class / Subject</th>
-                    <th class="px-4 py-2.5 font-medium">Type</th>
+                    <th class="px-4 py-2.5 font-medium">Type / Level</th>
                     <th class="px-4 py-2.5 font-medium">Medium</th>
                     <th class="px-4 py-2.5 font-medium">Status</th>
                     <th class="px-4 py-2.5 font-medium text-right">Actions</th>
@@ -153,6 +153,29 @@
                             @if ($question->translation_group_id)
                                 <span class="ml-1 text-xs text-slate-400">linked</span>
                             @endif
+                            {{-- What decides who is served it, at a glance: only the
+                                 flags that differ from the default are drawn. --}}
+                            @php $inSets = $question->groups; @endphp
+                            @if ($question->is_premium || ! $question->is_general || $inSets->isNotEmpty() || $question->year || $question->source)
+                                <div class="mt-1 flex flex-wrap items-center gap-1 text-xs">
+                                    @if ($question->is_premium)
+                                        <span class="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">Premium</span>
+                                    @endif
+                                    @if (! $question->is_general)
+                                        <span class="rounded bg-violet-100 px-1.5 py-0.5 font-medium text-violet-800"
+                                              title="Not served in the feed on its own">Only in sets</span>
+                                    @endif
+                                    @foreach ($inSets->take(2) as $set)
+                                        <span class="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700" title="In this set">{{ \Illuminate\Support\Str::limit($set->name, 30) }}</span>
+                                    @endforeach
+                                    @if ($inSets->count() > 2)
+                                        <span class="text-slate-500">+{{ $inSets->count() - 2 }} more</span>
+                                    @endif
+                                    @if ($question->year || $question->source)
+                                        <span class="text-slate-500">{{ collect([$question->source, $question->year])->filter()->implode(' · ') }}</span>
+                                    @endif
+                                </div>
+                            @endif
                         </td>
                         <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
                             {{-- A question with no class is served to every student,
@@ -163,12 +186,35 @@
                             @else
                                 <span class="font-medium text-indigo-700">Any class</span>
                             @endif
+                            @if ($question->examCategory)
+                                <span class="ml-1 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">{{ $question->examCategory->code }}</span>
+                            @endif
                             <br>
                             <span class="text-xs">{{ $question->subject?->translate('name') }}</span>
+                            @if ($question->topic)
+                                <br><span class="text-xs text-slate-500">{{ $question->topic->translate('name') }}</span>
+                            @endif
                         </td>
                         <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
-                            {{ $question->type->label() }}<br>
-                            <span class="text-xs">{{ $question->difficulty->label() }}</span>
+                            {{ $question->type->label() }}
+                            <div class="mt-1 flex items-center gap-1 text-xs">
+                                @php
+                                    $difficultyTone = match ($question->difficulty->value) {
+                                        'easy' => 'bg-emerald-50 text-emerald-800',
+                                        'medium' => 'bg-amber-50 text-amber-800',
+                                        default => 'bg-rose-50 text-rose-800',
+                                    };
+                                @endphp
+                                <span class="rounded px-1.5 py-0.5 font-medium {{ $difficultyTone }}">{{ $question->difficulty->label() }}</span>
+                                {{-- A set level is an exact match, so it is worth seeing:
+                                     the question disappears once a child levels past it. --}}
+                                @if ($question->level)
+                                    <span class="rounded bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-800"
+                                          title="Only served at this XP level">Level {{ $question->level->level_number }}</span>
+                                @else
+                                    <span class="text-slate-400">Any level</span>
+                                @endif
+                            </div>
                         </td>
                         <td class="px-4 py-2.5 uppercase text-slate-600">
                             {{-- A question with no language in it is served to both. --}}
