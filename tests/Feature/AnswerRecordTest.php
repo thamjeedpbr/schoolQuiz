@@ -234,6 +234,8 @@ it('stops awarding points once the daily cap is reached', function () {
 });
 
 it('scores a revision answer, but by less than the first time', function () {
+    // Explanations are off by default; on here so revision is seen to carry one.
+    config()->set('quiz.settings.show_answer_explanations', true);
     config()->set('quiz.scoring.points', ['easy' => 5, 'medium' => 10, 'hard' => 15]);
     config()->set('quiz.scoring.attempt_decay', [1.0, 0.6, 0.4, 0.25]);
     config()->set('quiz.scoring.speed_bonus.enabled', false);

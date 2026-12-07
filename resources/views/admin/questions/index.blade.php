@@ -41,6 +41,7 @@
         <x-admin.field name="difficulty" label="Difficulty" type="select" :options="$difficulties" :value="request('difficulty')" placeholder="Any difficulty" />
         <x-admin.field name="level_id" label="XP level" type="select" :options="$levels" :value="request('level_id')" placeholder="Any level" />
         <x-admin.field name="verified" label="Verified" type="select" :options="$verifiedOptions" :value="request('verified')" placeholder="Verified or not" />
+        <x-admin.field name="explanation" label="Explanation" type="select" :options="$explanationOptions" :value="request('explanation')" placeholder="Any" />
 
         {{-- Part of the filter form, so changing it keeps every other filter -
              a separate control would have had to re-post them all by hand. --}}
@@ -52,6 +53,17 @@
             <a href="{{ route('admin.questions.index') }}" class="text-sm text-slate-600 underline">Reset</a>
         </div>
     </form>
+
+    @unless ($explanationsOn)
+        <div class="rounded border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            Explanations are switched <strong>off</strong> for every student. They are kept here and
+            can still be edited; each question's shown/hidden choice applies again once they are
+            switched on.
+            @can('manage-settings')
+                Switch them on under <a href="{{ route('admin.settings.index') }}" class="underline">Settings</a>.
+            @endcan
+        </div>
+    @endunless
 
     <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-slate-500">
@@ -152,6 +164,24 @@
                             </a>
                             @if ($question->translation_group_id)
                                 <span class="ml-1 text-xs text-slate-400">linked</span>
+                            @endif
+                            @if (filled($question->explanation))
+                                {{-- The explanation and its own switch, so an editor can
+                                     read it and hide or restore it from the list. --}}
+                                <div class="mt-1 flex items-start gap-2 text-xs">
+                                    <span class="{{ $question->show_explanation ? 'text-slate-500' : 'text-slate-400 line-through' }}"
+                                          title="{{ $question->explanation }}">
+                                        {{ \Illuminate\Support\Str::limit($question->explanation, 90) }}
+                                    </span>
+                                    <form method="POST" action="{{ route('admin.questions.explanation.toggle', $question) }}" class="shrink-0">
+                                        @csrf
+                                        <button type="submit"
+                                                class="rounded px-1.5 py-0.5 font-medium {{ $question->show_explanation ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                                                title="{{ $question->show_explanation ? 'Click to hide this explanation from students' : 'Click to show this explanation again' }}">
+                                            {{ $question->show_explanation ? 'Shown' : 'Hidden' }}
+                                        </button>
+                                    </form>
+                                </div>
                             @endif
                             {{-- What decides who is served it, at a glance: only the
                                  flags that differ from the default are drawn. --}}

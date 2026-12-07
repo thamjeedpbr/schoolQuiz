@@ -287,6 +287,17 @@ it. The tests that must never be deleted or weakened:
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")
 
+## Help desk and the answer explanation switches
+
+- **Help desk** (`support_tickets` / `support_messages`) is a student ↔ admin chat with
+  screenshots, tied to a question when there is one. Screenshots are on the private disk
+  and only ever handed out as signed, expiring URLs. Full design:
+  [`docs/help-desk.md`](docs/help-desk.md).
+- **Explanations** (the "instruction" shown under a question after answering) need two
+  switches on: the site-wide one under System → Settings (`AppSettings`, off until an
+  admin turns it on) and the question's own `show_explanation` (on by default). The
+  answer endpoints read `Question::explanationForStudent()`, never `explanation`.
+
 ## Not built yet
 
 Do not assume these exist because `docs/` mentions them:

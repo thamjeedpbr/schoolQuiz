@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Contracts\PaymentGateway;
 use App\Models\Question;
 use App\Models\Student;
+use App\Models\User;
 use App\Policies\QuestionPolicy;
 use App\Policies\StudentPolicy;
 use App\Services\Payments\FakeGateway;
@@ -72,5 +73,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Student::class, StudentPolicy::class);
         Gate::policy(Question::class, QuestionPolicy::class);
+
+        // System -> Settings: switches that change what every student sees.
+        Gate::define('manage-settings', fn (User $user): bool => $user->hasAnyRole(['super_admin', 'admin']));
     }
 }

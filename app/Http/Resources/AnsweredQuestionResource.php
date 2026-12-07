@@ -47,6 +47,8 @@ final class AnsweredQuestionResource extends BaseApiResource
             'is_correct' => $this->resource->is_correct,
             'your_answer' => $this->resource->answer,
             'correct_answer' => $this->correctAnswer,
+            // Null when there is none, when the question hides it, or when
+            // explanations are switched off under Settings.
             'explanation' => $this->explanation,
 
             'points_awarded' => $this->resource->points_awarded,

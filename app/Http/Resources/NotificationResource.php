@@ -34,6 +34,9 @@ final class NotificationResource extends BaseApiResource
             'student_id' => $data['student_id'] ?? null,
             'student_name' => $data['student_name'] ?? null,
 
+            // Set on help desk notifications, so tapping one opens the thread.
+            'support_ticket_id' => $data['support_ticket_id'] ?? null,
+
             'is_read' => $this->resource->read_at !== null,
             'read_at' => $this->date('read_at'),
             'created_at' => $this->date('created_at'),

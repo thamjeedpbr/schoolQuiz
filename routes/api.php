@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\RazorpayWebhookController;
 use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\StudentController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
+use App\Http\Controllers\Api\V1\SupportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -208,6 +209,18 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->middleware('feature:toppers')->name('toppers.index');
         Route::get('me/rank', [LeaderboardController::class, 'myRank'])
             ->middleware('feature:leaderboards')->name('me.rank');
+
+        // The help desk - a conversation with an administrator, screenshots
+        // included. Not a plan feature: anyone can report a wrong question.
+        // See docs/help-desk.md.
+        Route::get('support/tickets', [SupportController::class, 'index'])->name('support.tickets.index');
+        Route::get('support/unread-count', [SupportController::class, 'unreadCount'])->name('support.unread-count');
+        Route::post('support/tickets', [SupportController::class, 'store'])
+            ->middleware('throttle:support')->name('support.tickets.store');
+        Route::get('support/tickets/{ticket}', [SupportController::class, 'show'])
+            ->whereNumber('ticket')->name('support.tickets.show');
+        Route::post('support/tickets/{ticket}/messages', [SupportController::class, 'reply'])
+            ->whereNumber('ticket')->middleware('throttle:support')->name('support.tickets.reply');
     });
 
     // Administration is not part of this API - it is a Blade panel served under

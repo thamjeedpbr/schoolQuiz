@@ -38,6 +38,11 @@ final class RateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('feed', fn (Request $request): Limit => Limit::perMinute(90)
             ->by($this->actorKey($request)));
 
+        // Help desk messages, each of which may carry screenshots. Enough for a
+        // real conversation; not enough to fill the disk.
+        RateLimiter::for('support', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by($this->actorKey($request)));
+
         // Everything else a signed-in student does.
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(120)
             ->by($this->actorKey($request)));
