@@ -84,7 +84,7 @@ one child's history must never shrink another's pool.
 POST /api/v1/auth/register
 {
   "name": "Rajan",              // the account holder
-  "student_name": "Anjali",     // optional: the child, when it differs
+  "student_name": "Anjali",     // required: the first student
   "phone": "9847012345",        // or email
   "password": "…", "password_confirmation": "…",
   "grade_id": 4,
@@ -93,5 +93,6 @@ POST /api/v1/auth/register
 }
 ```
 
-Omit `student_name` and the first student takes the account holder's name — the
-right behaviour when an older student registers for themselves.
+`student_name` is required. It used to fall back to the account holder's name,
+which on a parent's sign-up put the parent's name on the leaderboards in place of
+the child's.

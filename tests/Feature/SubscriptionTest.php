@@ -33,6 +33,7 @@ function registerAccount(array $overrides = []): array
 
     $response = test()->postJson('/api/v1/auth/register', [
         'name' => 'Reshma',
+        'student_name' => 'Ammu',
         'email' => 'reshma@example.com',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',

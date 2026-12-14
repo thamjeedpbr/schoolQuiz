@@ -49,9 +49,8 @@ final class RegisterStudent
 
             $student = $this->addStudent($user, [
                 ...$data,
-                // The first student takes the account holder's name unless a
-                // separate child's name was given.
-                'name' => $data['student_name'] ?? $data['name'],
+                // The first student's own name - required at registration.
+                'name' => $data['student_name'],
             ], isDefault: true);
 
             return [

@@ -34,6 +34,7 @@ it('offers both mediums for the registration dropdown', function () {
 it('registers a student in the medium they picked', function (string $medium) {
     $response = $this->postJson('/api/v1/auth/register', [
         'name' => 'Anjali',
+        'student_name' => 'Ammu',
         'email' => "anjali.{$medium}@example.com",
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
@@ -48,6 +49,7 @@ it('registers a student in the medium they picked', function (string $medium) {
 it('defaults to Malayalam when no medium is chosen', function () {
     $this->postJson('/api/v1/auth/register', [
         'name' => 'Default',
+        'student_name' => 'Ammu',
         'email' => 'default@example.com',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
@@ -61,6 +63,7 @@ it('defaults to Malayalam when no medium is chosen', function () {
 it('rejects a medium that is not offered', function () {
     $response = $this->postJson('/api/v1/auth/register', [
         'name' => 'Bad',
+        'student_name' => 'Ammu',
         'email' => 'bad@example.com',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',

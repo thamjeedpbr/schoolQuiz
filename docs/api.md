@@ -21,7 +21,7 @@ where no student is known (the public catalog), falling back to `ml`.
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/auth/register` | creates the account **and its first student**: name, password, grade_id, optional email/phone, optional `student_name` (the child, when it differs), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
+| POST | `/auth/register` | creates the account **and its first student**: name, password, grade_id, optional email/phone, `student_name` (required: the first student), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
 | POST | `/auth/login` | email or phone + password → token |
 | POST | `/auth/forgot-password` | `{login}` — email or phone. **Always the same reply**, so it cannot be used to discover which accounts exist |
 | POST | `/auth/reset-password` | `{email, code, password, password_confirmation}` → a fresh token; every other device is signed out |

@@ -26,9 +26,10 @@ final class RegisterRequest extends BaseFormRequest
         return [
             // The account holder's name.
             'name' => ['required', 'string', 'max:150'],
-            // The first child's name, when it differs - a parent registering for
-            // their daughter rather than an older student registering themselves.
-            'student_name' => ['nullable', 'string', 'max:150'],
+            // The first student's name. Required: the account holder is usually
+            // a parent, and defaulting the student to the parent's name put the
+            // parent on the leaderboards in their child's place.
+            'student_name' => ['required', 'string', 'max:150'],
 
             // Either identifier is enough - a young student may only have a parent's
             // phone number.

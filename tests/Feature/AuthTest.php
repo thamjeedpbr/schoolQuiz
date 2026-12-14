@@ -23,6 +23,7 @@ it('creates an account and its first student in one step', function () {
 
     $response = $this->postJson('/api/v1/auth/register', [
         'name' => 'Meera',
+        'student_name' => 'Meera',
         'email' => 'meera@example.com',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
@@ -65,9 +66,25 @@ it('names the first student separately when a parent registers for a child', fun
         ->and($account->students()->value('name'))->toBe('Anjali');
 });
 
+it('refuses a registration with no student name', function () {
+    $response = $this->postJson('/api/v1/auth/register', [
+        'name' => 'Rajan',
+        'phone' => '9847012346',
+        'password' => 'secret123',
+        'password_confirmation' => 'secret123',
+        'grade_id' => $this->classFour,
+    ]);
+
+    $response->assertStatus(422);
+    expect($response)->toBeErrorEnvelope('VALIDATION_ERROR')
+        ->and($response->json('errors'))->toHaveKey('student_name')
+        ->and(User::query()->where('phone', '9847012346')->exists())->toBeFalse();
+});
+
 it('registers with no school at all', function () {
     $this->postJson('/api/v1/auth/register', [
         'name' => 'Arjun',
+        'student_name' => 'Arjun',
         'phone' => '9847011111',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
@@ -280,6 +297,7 @@ it('treats +91, 0091, a leading zero and bare digits as the same number', functi
 
     $register = fn (string $phone) => test()->postJson('/api/v1/auth/register', [
         'name' => 'Parent',
+        'student_name' => 'Ammu',
         'phone' => $phone,
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
@@ -301,6 +319,7 @@ it('refuses a number that is not an Indian mobile', function (): void {
     foreach (['1234567890', '12345', '+1 555 0100'] as $bad) {
         test()->postJson('/api/v1/auth/register', [
             'name' => 'Parent',
+            'student_name' => 'Ammu',
             'phone' => $bad,
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
