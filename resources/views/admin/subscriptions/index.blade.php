@@ -2,7 +2,7 @@
 
 @section('title', 'Subscriptions')
 @section('heading', 'Subscriptions')
-@section('subheading', 'Who is on what. Open an account to grant, extend or add child slots.')
+@section('subheading', 'Who is on what. Open an account to grant or extend access.')
 
 @section('content')
     <form method="GET" data-filters class="mb-4 flex flex-wrap gap-3">

@@ -10,6 +10,7 @@ use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\User;
 use App\Services\Payments\FakeGateway;
+use App\Support\AppSettings;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\PlanSeeder;
 use Database\Seeders\RoleSeeder;
@@ -73,6 +74,8 @@ describe('checkout', function () {
     });
 
     it('prices extra children into the order', function () {
+        AppSettings::set(AppSettings::EXTRA_STUDENTS_ENABLED, true);
+
         $payment = startCheckout($this->yearly, 2);
 
         expect($payment->amount)->toBe($this->yearly->amount + ($this->yearly->extra_student_amount * 2))

@@ -6,6 +6,7 @@ namespace App\Http\Resources;
 
 use App\Enums\Feature;
 use App\Models\PlanPrice;
+use App\Support\AppSettings;
 use Illuminate\Http\Request;
 
 /**
@@ -20,6 +21,10 @@ final class PlanResource extends BaseApiResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        // Off under System -> Settings: no extra-child price is shown, because
+        // checkout would refuse it.
+        $extras = AppSettings::extraStudentsEnabled();
+
         return [
             'id' => $this->resource->id,
             'code' => $this->resource->code,
@@ -32,6 +37,7 @@ final class PlanResource extends BaseApiResource
             // What nobody pays for. Listed so the pricing page can show what
             // the free tier includes beside what a plan adds.
             'is_free' => $this->resource->isFree(),
+            'extra_students_available' => $extras,
             'features' => array_map(
                 fn (Feature $feature): string => $feature->value,
                 $this->resource->featureList(),
@@ -56,10 +62,11 @@ final class PlanResource extends BaseApiResource
                     'discount_percent' => $price->discountPercent(),
                     'savings_display' => $price->hasDiscount() ? self::rupees($price->savings()) : null,
 
-                    'extra_student_amount' => $price->extra_student_amount,
-                    'extra_student_display' => self::rupees($price->extra_student_amount),
-                    'base_extra_student_amount' => $price->base_extra_student_amount,
-                    'base_extra_student_display' => $price->base_extra_student_amount === null
+                    // Null while extra children are switched off.
+                    'extra_student_amount' => $extras ? $price->extra_student_amount : null,
+                    'extra_student_display' => $extras ? self::rupees($price->extra_student_amount) : null,
+                    'base_extra_student_amount' => $extras ? $price->base_extra_student_amount : null,
+                    'base_extra_student_display' => ! $extras || $price->base_extra_student_amount === null
                         ? null
                         : self::rupees($price->base_extra_student_amount),
 

@@ -75,6 +75,8 @@
                             </select>
                         </label>
 
+                        {{-- Only while extra children are on under System -> Settings. --}}
+                        @if (App\Support\AppSettings::extraStudentsEnabled())
                         <label class="block">
                             <span class="mb-1 block text-sm font-medium text-slate-700">Extra child slots</span>
                             <input type="number" name="extra_students" min="0" max="20"
@@ -84,6 +86,7 @@
                                 On top of the plan's included children.
                             </span>
                         </label>
+                        @endif
 
                         {{-- A year out when there is nothing to pre-fill from. The
                              field is required, and an account with no subscription

@@ -12,6 +12,7 @@ use App\Http\Resources\PlanResource;
 use App\Http\Resources\SubscriptionResource;
 use App\Models\Payment;
 use App\Models\PlanPrice;
+use App\Support\AppSettings;
 use App\Support\CurrentSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,10 +58,18 @@ final class CheckoutController extends BaseController
             return $this->fail('That plan cannot be bought.', 422, [], 'PLAN_NOT_PURCHASABLE');
         }
 
+        $extraStudents = (int) ($validated['extra_students'] ?? 0);
+
+        // Switched off under System -> Settings: refused rather than silently
+        // dropped, so a family is never charged for less than they asked for.
+        if ($extraStudents > 0 && ! AppSettings::extraStudentsEnabled()) {
+            return $this->fail('Extra children cannot be added to a plan.', 422, [], 'EXTRA_STUDENTS_UNAVAILABLE');
+        }
+
         $payment = $start(
             $request->user(),
             $price,
-            (int) ($validated['extra_students'] ?? 0),
+            $extraStudents,
         );
 
         return $this->ok([

@@ -19,12 +19,24 @@ final class AppSettings
 {
     public const SHOW_ANSWER_EXPLANATIONS = 'show_answer_explanations';
 
+    public const EXTRA_STUDENTS_ENABLED = 'extra_students_enabled';
+
     private const CACHE_KEY = 'app_settings';
 
     /** Whether students see a question's explanation after answering it. */
     public static function showAnswerExplanations(): bool
     {
         return (bool) self::get(self::SHOW_ANSWER_EXPLANATIONS);
+    }
+
+    /**
+     * Whether families may buy, and administrators grant, child slots beyond
+     * what a plan includes. Off: no extra-child price is shown or charged, and
+     * checkout refuses one. Slots already on a subscription are honoured.
+     */
+    public static function extraStudentsEnabled(): bool
+    {
+        return (bool) self::get(self::EXTRA_STUDENTS_ENABLED);
     }
 
     public static function get(string $key): mixed

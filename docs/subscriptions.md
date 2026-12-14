@@ -10,7 +10,12 @@ children study under it — which is the only shape that makes sense given that 
 account already holds one or more students.
 
 Every plan includes **two student slots**. A family with a third child buys extra slots
-on the same billing cycle.
+on the same billing cycle - **only while "Let families add extra children" is on under
+System → Settings** (`AppSettings::extraStudentsEnabled()`, default off). Off, a family
+has exactly the plan's children: `GET /plans` returns `extra_students_available: false`
+and null extra-child prices, checkout refuses `extra_students > 0` with
+`EXTRA_STUDENTS_UNAVAILABLE` (422), and the extra-child fields are hidden on the price
+and subscription screens. Slots a subscription already holds are still honoured.
 
 Every new registration starts a **7-day free trial** with no payment details, so a
 parent can watch their child use it for a week before deciding.
@@ -130,8 +135,9 @@ scattered around — is how this kind of feature rots.
 slots = subscription.included_students + subscription.extra_students
 ```
 
-Over the limit returns **`STUDENT_LIMIT_REACHED`** (409) with the current count and the
-price of one more slot, so the app can offer the upgrade rather than just refusing.
+Over the limit returns **`STUDENT_LIMIT_REACHED`** (409) with the current count and
+`can_add_slot`, so the app can offer the upgrade rather than just refusing - or, when
+extra children are switched off, show that the plan is full without a dead-end button.
 
 `StudentPolicy` already guards ownership and refuses deleting the last child; this is a
 second, separate question and belongs beside it.

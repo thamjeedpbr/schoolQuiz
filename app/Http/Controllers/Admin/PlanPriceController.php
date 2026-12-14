@@ -8,6 +8,7 @@ use App\Enums\BillingPeriod;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Plan;
 use App\Models\PlanPrice;
+use App\Support\AppSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -59,6 +60,8 @@ final class PlanPriceController extends AdminController
     /** @return array<string, mixed> */
     protected function rules(Request $request, ?Model $record = null): array
     {
+        $extras = AppSettings::extraStudentsEnabled();
+
         return [
             'plan_id' => ['required', 'integer', 'exists:plans,id'],
             'period' => [
@@ -73,8 +76,14 @@ final class PlanPriceController extends AdminController
             // A base at or below what is charged is not a discount, and showing
             // one would be a lie told in the shop window.
             'base_amount_rupees' => ['nullable', 'numeric', 'min:0', 'max:1000000', 'gt:amount_rupees'],
-            'extra_student_rupees' => ['required', 'numeric', 'min:0', 'max:1000000'],
-            'base_extra_student_rupees' => ['nullable', 'numeric', 'min:0', 'max:1000000', 'gt:extra_student_rupees'],
+            // Hidden from the form while extra children are switched off under
+            // System -> Settings; whatever is stored is then left as it is.
+            'extra_student_rupees' => $extras
+                ? ['required', 'numeric', 'min:0', 'max:1000000']
+                : ['exclude'],
+            'base_extra_student_rupees' => $extras
+                ? ['nullable', 'numeric', 'min:0', 'max:1000000', 'gt:extra_student_rupees']
+                : ['exclude'],
             'is_active' => ['boolean'],
         ];
     }
@@ -91,8 +100,14 @@ final class PlanPriceController extends AdminController
 
         $amount = $paise($validated['amount_rupees']);
         $base = $paise($validated['base_amount_rupees'] ?? null);
-        $extra = $paise($validated['extra_student_rupees']);
-        $baseExtra = $paise($validated['base_extra_student_rupees'] ?? null);
+
+        // Absent while extra children are switched off: keep what is stored.
+        $extra = array_key_exists('extra_student_rupees', $validated)
+            ? [
+                'extra_student_amount' => $paise($validated['extra_student_rupees']),
+                'base_extra_student_amount' => $paise($validated['base_extra_student_rupees'] ?? null),
+            ]
+            : [];
 
         unset(
             $validated['amount_rupees'], $validated['base_amount_rupees'],
@@ -103,8 +118,7 @@ final class PlanPriceController extends AdminController
             ...$validated,
             'amount' => $amount,
             'base_amount' => $base,
-            'extra_student_amount' => $extra,
-            'base_extra_student_amount' => $baseExtra,
+            ...$extra,
             'currency' => config('quiz.subscription.currency'),
         ];
     }
@@ -117,6 +131,7 @@ final class PlanPriceController extends AdminController
                 ->mapWithKeys(fn (Plan $p): array => [$p->id => $p->translate('name').' ('.$p->code.')'])->all(),
             'periods' => collect(BillingPeriod::cases())
                 ->mapWithKeys(fn (BillingPeriod $p): array => [$p->value => $p->label()])->all(),
+            'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
         ];
     }
 }

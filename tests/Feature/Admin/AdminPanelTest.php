@@ -717,6 +717,7 @@ describe('subscriptions in the panel', function () {
     });
 
     it('grants a paid plan with extra slots, and records who did it and why', function () {
+        App\Support\AppSettings::set(App\Support\AppSettings::EXTRA_STUDENTS_ENABLED, true);
         $family = Plan::query()->where('code', 'FAMILY')->firstOrFail();
 
         $this->actingAs($this->admin)
@@ -816,6 +817,8 @@ describe('subscriptions in the panel', function () {
 
         $plan = Plan::query()->where('code', 'SCHOOL')->firstOrFail();
 
+        App\Support\AppSettings::set(App\Support\AppSettings::EXTRA_STUDENTS_ENABLED, true);
+
         // Rupees in the form, paise in the database.
         $this->actingAs($this->admin)->post(route('admin.plan-prices.store'), [
             'plan_id' => $plan->id,
@@ -886,6 +889,8 @@ describe('subscriptions in the panel', function () {
 
 describe('offer pricing in the panel', function () {
     beforeEach(function () {
+        App\Support\AppSettings::set(App\Support\AppSettings::EXTRA_STUDENTS_ENABLED, true);
+
         $this->seed(PlanSeeder::class);
 
         // A plan of its own: FAMILY already has a price for every cycle, and one
