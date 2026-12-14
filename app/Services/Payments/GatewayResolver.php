@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payments;
 
 use App\Contracts\PaymentGateway;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -31,7 +32,12 @@ final class GatewayResolver
             return new FakeGateway;
         }
 
-        Log::error('Razorpay is not configured; online payment is switched off.', ['environment' => $environment]);
+        // Once an hour per server, not on every request that touches payments:
+        // a deliberately keyless server (staging, a demo) must not bury real
+        // errors under this one.
+        if (Cache::add('payments.unavailable-logged', true, now()->addHour())) {
+            Log::error('Razorpay is not configured; online payment is switched off.', ['environment' => $environment]);
+        }
 
         return new UnavailableGateway;
     }
