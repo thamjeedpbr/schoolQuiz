@@ -118,6 +118,24 @@ describe('student slots', function () {
             ->and($account->students()->count())->toBe(2);
     });
 
+    it('tells the app how many student slots are free, so it can hide Add student', function () {
+        [, $account] = registerAccount();
+
+        $me = actingAsAccount($account)->getJson('/api/v1/auth/me');
+
+        expect($me->json('data.student_slots'))->toBe(2)
+            ->and($me->json('data.student_slots_free'))->toBe(1);
+
+        // A plan that covers one student leaves no room after registration.
+        $account->subscription->plan->forceFill(['included_students' => 1])->save();
+        $account->subscription->forceFill(['included_students' => 1])->save();
+
+        $me = actingAsAccount($account->fresh())->getJson('/api/v1/auth/me');
+
+        expect($me->json('data.student_slots'))->toBe(1)
+            ->and($me->json('data.student_slots_free'))->toBe(0);
+    });
+
     it('allows a third once a slot is bought', function () {
         [, $account] = registerAccount();
         Student::factory()->forAccount($account)->inGrade(6)->create();

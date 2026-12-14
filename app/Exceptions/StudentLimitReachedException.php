@@ -18,8 +18,8 @@ final class StudentLimitReachedException extends DomainException
     ) {
         parent::__construct(
             $slots === 1
-                ? 'Your plan covers one child. Add a slot to include another.'
-                : "Your plan covers {$slots} children. Add a slot to include another.",
+                ? 'Your plan covers one student. Add a slot to include another.'
+                : "Your plan covers {$slots} students. Add a slot to include another.",
         );
     }
 

@@ -31,6 +31,19 @@ final class UserResource extends BaseApiResource
                 fn (Feature $feature): string => $feature->value,
                 CurrentSubscription::featuresFor($this->resource),
             ),
+            // How many students the plan allows and how many are free, so the
+            // app can hide "Add student" on a plan with no room left. The same
+            // numbers RegisterStudent checks; the server still refuses with
+            // STUDENT_LIMIT_REACHED whatever the app shows.
+            'student_slots' => $slots = CurrentSubscription::slotsFor($this->resource),
+            'student_slots_free' => max(0, $slots - $this->studentCount()),
         ];
+    }
+
+    private function studentCount(): int
+    {
+        return $this->resource->relationLoaded('students')
+            ? $this->resource->students->count()
+            : $this->resource->students()->count();
     }
 }
