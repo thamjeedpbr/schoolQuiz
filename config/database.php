@@ -59,6 +59,12 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // Must match config('app.timezone'). Every column is a TIMESTAMP,
+            // which MySQL stores as UTC and converts through this offset, so
+            // NOW(), DATE(answered_at) and whereDate() agree with PHP's
+            // "today". India has no daylight saving, so a fixed offset is
+            // exact and needs no MySQL timezone tables. See docs/timezone.md.
+            'timezone' => '+05:30',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

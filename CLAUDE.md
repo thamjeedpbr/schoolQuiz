@@ -191,7 +191,11 @@ questions from classes 1–6.
      students the first time somebody forgot the column.
 7. **Sentinel `0`, never `NULL`**, in ranking tables for "all subjects" / "all grades" /
    "not applicable" — MySQL unique indexes do not dedupe NULLs.
-8. **Nothing is hard-coded.** Points, caps, review ladder, difficulty thresholds, feed
+8. **"Today" is India time.** The app (`Asia/Kolkata`) and its MySQL connection
+   (`+05:30`) must stay on the same clock, so the day turns over at midnight IST
+   in PHP and in SQL alike. Read the day through `PeriodKey`; never put a time zone
+   in `.env` or convert to UTC for a day boundary. See [`docs/timezone.md`](docs/timezone.md).
+9. **Nothing is hard-coded.** Points, caps, review ladder, difficulty thresholds, feed
    size and grace windows all live in `config/quiz.php`.
 
 ## Subscriptions belong to the account
@@ -255,6 +259,7 @@ php artisan quiz:rebuild-leaderboards --period=daily
 php artisan quiz:repair-daily-stats      # reconcile the rollup against the answers
 php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
+php artisan quiz:shift-timestamps --dry-run   # one-off UTC -> IST repair, see docs/timezone.md
 php artisan quiz:clear-questions --dry-run   # empty the bank + answer history; --scores resets what it earned
 php artisan backup:run                    # DB + uploads to every BACKUP_DESTINATION_DISKS
 php artisan db:seed --class=SchoolSeeder  # all 12,760 Kerala schools (in migrate:fresh --seed)
