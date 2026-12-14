@@ -118,7 +118,7 @@ return [
     */
 
     'daily_quiz' => [
-        'size' => 10,
+        'size' => 5,
         'points_multiplier' => 2,
     ],
 

@@ -67,7 +67,7 @@ A student with no class, or a class with nothing in the bank, gets
 
 ```php
 'daily_quiz' => [
-    'size' => 10,
+    'size' => 5,
     'points_multiplier' => 2,
 ],
 ```
