@@ -14,8 +14,10 @@ use App\Support\Payments\GatewayOrder;
  * It takes no money and, more importantly, verifies nothing. The fake gateway
  * signs with a secret that is in this repository, so letting it stand in on a
  * real server would let anyone forge a "paid" callback or webhook and be given a
- * plan for free. Here every signature is refused and every checkout is turned
- * away with PAYMENTS_UNAVAILABLE before a payment row is written.
+ * plan for free. Here every checkout is turned away with PAYMENTS_UNAVAILABLE
+ * before a payment row is written, a browser confirmation gets the same answer
+ * (the payment is left as it was - the family may well have paid, and the
+ * webhook settles it once the gateway is back), and every webhook is refused.
  */
 final class UnavailableGateway implements PaymentGateway
 {
@@ -37,7 +39,7 @@ final class UnavailableGateway implements PaymentGateway
 
     public function verifyCheckoutSignature(string $orderId, string $paymentId, string $signature): bool
     {
-        return false;
+        throw new PaymentsUnavailableException;
     }
 
     public function verifyWebhookSignature(string $payload, string $signature): bool

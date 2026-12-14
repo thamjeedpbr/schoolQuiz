@@ -80,7 +80,7 @@ describe('with payments switched off', function () {
         expect(Payment::query()->count())->toBe(0);
     });
 
-    it('refuses a confirmation signed with the fake secret', function () {
+    it('refuses a confirmation signed with the fake secret, as unavailable', function () {
         $payment = Payment::query()->create([
             'user_id' => $this->account->id,
             'gateway' => 'fake',
@@ -98,10 +98,11 @@ describe('with payments switched off', function () {
                 'razorpay_payment_id' => 'pay_forged',
                 'razorpay_signature' => FakeGateway::sign('order_fake1|pay_forged'),
             ])
-            ->assertStatus(422)
-            ->assertJsonPath('error_code', 'PAYMENT_NOT_VERIFIED');
+            ->assertStatus(503)
+            ->assertJsonPath('error_code', 'PAYMENTS_UNAVAILABLE');
 
-        expect($payment->fresh()->status)->toBe(PaymentStatus::Failed)
+        // Left as it was: the family may have paid, and the webhook settles it.
+        expect($payment->fresh()->status)->toBe(PaymentStatus::Created)
             ->and($this->account->fresh()->subscription->status)->toBe(SubscriptionStatus::Trialing);
     });
 

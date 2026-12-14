@@ -324,9 +324,11 @@ honest for the app and the admin filter.
 **The fake gateway must never run on a real server.** It signs with
 `FakeGateway::SECRET`, which is in this repository, so anyone could forge a "paid"
 callback or webhook and be given a plan for free. `UnavailableGateway` refuses every
-checkout with `PAYMENTS_UNAVAILABLE` (503, before a payment row is written) and every
-signature. Half a configuration counts as none: it would otherwise fail in front of a
-parent mid-payment.
+checkout with `PAYMENTS_UNAVAILABLE` (503, before a payment row is written), answers
+a browser confirmation the same way while leaving the payment as it was (the family may
+have paid; the webhook settles it once the gateway is back), and refuses every webhook.
+The "switched off" error is logged at most once an hour. Half a configuration counts as
+none: it would otherwise fail in front of a parent mid-payment.
 
 `RAZORPAY_WEBHOOK_SECRET` is the secret set on the webhook in Razorpay's dashboard, and
 is separate from the API secret.

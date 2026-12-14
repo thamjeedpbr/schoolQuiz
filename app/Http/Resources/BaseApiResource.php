@@ -43,7 +43,10 @@ abstract class BaseApiResource extends JsonResource
             : $this->tr($field);
     }
 
-    /** One ISO-8601 UTC format across the whole API. */
+    /**
+     * One ISO-8601 format across the whole API, with its offset - India time
+     * (+05:30), the app's zone. Clients must parse the offset, never slice it.
+     */
     protected function date(string $field): ?string
     {
         $value = $this->resource->{$field} ?? null;
