@@ -15,14 +15,16 @@
     <x-admin.table
         :records="$records"
         route-name="admin.plan-prices"
-        :columns="[
+        :columns="array_merge([
             'Plan' => fn ($r) => $r->plan?->translate('name') ?? '—',
             'Cycle' => fn ($r) => $r->period->label(),
             'Price' => fn ($r) => App\Http\Resources\PlanResource::rupees($r->amount),
             'Was' => fn ($r) => $r->hasDiscount()
                 ? App\Http\Resources\PlanResource::rupees($r->base_amount).' ('.$r->discountPercent().'% off)'
                 : '—',
+        ], App\Support\AppSettings::extraStudentsEnabled() ? [
             'Extra child' => fn ($r) => App\Http\Resources\PlanResource::rupees($r->extra_student_amount),
+        ] : [], [
             'Active' => fn ($r) => $r->is_active ? 'Yes' : 'No',
-        ]" />
+        ])" />
 @endsection

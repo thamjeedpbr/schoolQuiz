@@ -201,7 +201,9 @@ questions from classes 1–6.
 ## Subscriptions belong to the account
 
 One subscription per **account**, never per child. Every plan includes two student
-slots; a third child needs one bought. Registration puts every new account on a
+slots; a third child needs one bought - and buying (or granting) extra slots is a
+switch under System → Settings (`AppSettings::extraStudentsEnabled()`, **off by
+default**). Off, nothing prices or sells one; slots already held are honoured. Registration puts every new account on a
 **7-day trial**, and the trial is an ordinary `subscriptions` row rather than a flag -
 so one code path answers "what may this family do".
 

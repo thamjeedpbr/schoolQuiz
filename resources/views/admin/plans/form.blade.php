@@ -14,7 +14,7 @@
 
         <x-admin.field name="included_students" label="Children included" type="number"
                        :value="$record->included_students ?? 2" required
-                       hint="A family with more than this buys extra slots." />
+                       hint="How many children one subscription covers. Extra slots on top are sold only when switched on under System → Settings." />
 
         <x-admin.field name="trial_days" label="Trial days" type="number"
                        :value="$record->trial_days ?? 0"

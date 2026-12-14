@@ -9,6 +9,7 @@ use App\Enums\SubscriptionStatus;
 use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\User;
+use App\Support\AppSettings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -94,7 +95,11 @@ final class SubscriptionController extends AdminController
             // school given a term has no price behind it.
             'plan_price_id' => ['nullable', 'integer', 'exists:plan_prices,id'],
             'status' => ['required', Rule::enum(SubscriptionStatus::class)],
-            'extra_students' => ['required', 'integer', 'min:0', 'max:20'],
+            // Hidden while extra children are off under System -> Settings;
+            // GrantSubscription then keeps whatever the subscription has.
+            'extra_students' => AppSettings::extraStudentsEnabled()
+                ? ['required', 'integer', 'min:0', 'max:20']
+                : ['exclude'],
             'ends_at' => ['required', 'date'],
             'reason' => ['required', 'string', 'max:500'],
         ]);

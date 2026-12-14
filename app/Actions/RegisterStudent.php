@@ -123,7 +123,7 @@ final class RegisterStudent
         $used = $user->students()->count();
 
         if ($used >= $slots) {
-            throw new StudentLimitReachedException($used, $slots);
+            throw StudentLimitReachedException::for($used, $slots);
         }
     }
 

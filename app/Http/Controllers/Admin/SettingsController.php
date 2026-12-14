@@ -22,6 +22,7 @@ final class SettingsController extends AdminController
     {
         return $this->view('settings.edit', [
             'showAnswerExplanations' => AppSettings::showAnswerExplanations(),
+            'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
         ]);
     }
 
@@ -29,6 +30,7 @@ final class SettingsController extends AdminController
     {
         $data = $request->validate([
             'show_answer_explanations' => ['required', 'boolean'],
+            'extra_students_enabled' => ['sometimes', 'boolean'],
         ]);
 
         AppSettings::set(
@@ -36,6 +38,14 @@ final class SettingsController extends AdminController
             (bool) $data['show_answer_explanations'],
             $request->user()?->id,
         );
+
+        if (array_key_exists('extra_students_enabled', $data)) {
+            AppSettings::set(
+                AppSettings::EXTRA_STUDENTS_ENABLED,
+                (bool) $data['extra_students_enabled'],
+                $request->user()?->id,
+            );
+        }
 
         return $this->done('admin.settings.index', 'Settings saved.');
     }

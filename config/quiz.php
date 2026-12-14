@@ -133,10 +133,15 @@ return [
     | show_answer_explanations: whether the answer response carries the
     | question's explanation at all. A question must also have its own
     | `show_explanation` ticked (the default) for it to be shown.
+    |
+    | extra_students_enabled: whether a family can buy (and an administrator
+    | grant) child slots beyond what the plan includes. Off, a family has
+    | exactly the plan's children; slots already granted are still honoured.
     */
 
     'settings' => [
         'show_answer_explanations' => false,
+        'extra_students_enabled' => false,
     ],
 
     /*
@@ -189,7 +194,8 @@ return [
     | Subscriptions
     |--------------------------------------------------------------------------
     | One subscription per account. Every plan includes a number of student
-    | slots; a family with more children buys extra ones.
+    | slots; a family with more children buys extra ones - only while
+    | `settings.extra_students_enabled` is on (System -> Settings).
     |
     | A lapsed family is capped, not locked out. The product's mechanic is a
     | daily habit, and a habit you are locked out of for a week is a habit you
