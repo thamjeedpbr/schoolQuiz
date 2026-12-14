@@ -31,7 +31,7 @@ final class UpdateStudentRequest extends BaseFormRequest
 
             'medium_preference' => ['sometimes', Rule::enum(Medium::class)],
             'dob' => ['sometimes', 'nullable', 'date', 'before:today'],
-            'gender' => ['sometimes', 'nullable', Rule::in(['male', 'female', 'other'])],
+            'gender' => ['sometimes', 'nullable', Rule::in(['male', 'female'])],
         ];
     }
 }

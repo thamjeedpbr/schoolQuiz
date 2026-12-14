@@ -29,7 +29,7 @@ final class StoreStudentRequest extends BaseFormRequest
             'sub_district_id' => ['nullable', 'integer', Rule::exists('sub_districts', 'id')],
             'medium_preference' => ['nullable', Rule::enum(Medium::class)],
             'dob' => ['nullable', 'date', 'before:today'],
-            'gender' => ['nullable', Rule::in(['male', 'female', 'other'])],
+            'gender' => ['nullable', Rule::in(['male', 'female'])],
         ];
     }
 

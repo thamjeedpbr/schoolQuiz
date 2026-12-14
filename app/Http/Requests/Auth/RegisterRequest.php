@@ -62,7 +62,7 @@ final class RegisterRequest extends BaseFormRequest
 
             'medium_preference' => ['nullable', Rule::enum(Medium::class)],
             'dob' => ['nullable', 'date', 'before:today'],
-            'gender' => ['nullable', Rule::in(['male', 'female', 'other'])],
+            'gender' => ['nullable', Rule::in(['male', 'female'])],
             'device_name' => ['nullable', 'string', 'max:100'],
         ];
     }

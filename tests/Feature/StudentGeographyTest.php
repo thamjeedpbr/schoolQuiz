@@ -129,3 +129,19 @@ it('rejects a district that does not exist', function (): void {
         ])
         ->assertStatus(422);
 });
+
+it('accepts only male or female as a gender', function (): void {
+    $account = User::factory()->create();
+    $account->assignRole('student');
+    $grade = App\Models\Grade::query()->where('number', 4)->firstOrFail();
+
+    actingAsAccount($account)
+        ->postJson('/api/v1/students', [
+            'name' => 'Kiran',
+            'grade_id' => $grade->id,
+            'gender' => 'other',
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['errors' => ['gender']]);
+});

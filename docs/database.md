@@ -123,7 +123,7 @@ Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
 | `exam_category_id` | FK nullable | **derived from the class** |
 | `exam_category_locked` | boolean | true when the child deliberately chose another exam |
 | `medium_preference` | enum | `ml, en` — per child, not per account |
-| `dob`, `gender`, `avatar` | | nullable |
+| `dob`, `gender`, `avatar` | | nullable; `gender` is `male` or `female` |
 | `status` | enum | `active, suspended, deleted` |
 | `is_default` | boolean | exactly one per account — the one the app opens on |
 | `points_total`, `xp_total`, `level`, `stars`, `coins` | unsigned int | cached counters |
