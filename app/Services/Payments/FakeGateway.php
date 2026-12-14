@@ -16,8 +16,9 @@ use App\Support\Payments\GatewayOrder;
  * check rather than a stub that returns true. A test that always verifies would
  * not notice the day the signature scheme is wrong.
  *
- * It is never selected in production: see the binding in AppServiceProvider,
- * which requires the real credentials before it will hand this over.
+ * It is only ever selected on a local or testing environment (GatewayResolver).
+ * SECRET is public, so anywhere else it would accept forged payments; a real
+ * server without credentials gets UnavailableGateway instead.
  */
 final class FakeGateway implements PaymentGateway
 {

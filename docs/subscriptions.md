@@ -1,6 +1,6 @@
 # Subscriptions — design
 
-**Status: S1 built, plus the admin screens and the family's own plan page. Taking money online (S2) is not built.** Written before any code so the schema and
+**Status: S1 built, plus the admin screens, the family's own plan page, and paying online through Razorpay (S2, see "Paying online" below). Automatic renewal, cancelling, refunds and an admin payments ledger are not built.** Written before any code so the schema and
 the rules could be argued with cheaply; the decisions taken are recorded at the foot.
 
 ## What we are selling
@@ -250,9 +250,12 @@ Signed in:
 ```
 GET  /subscription              plan, status, days left, slots used and free
 POST /subscription/checkout     { plan_price_id, extra_students } -> a gateway order
-POST /subscription/verify       client-side confirmation, best effort
-POST /subscription/cancel       auto-renew off; access continues to ends_at
+POST /subscription/confirm      the browser's signed callback, best effort
+GET  /subscription/payments     what this account has paid, newest first
 ```
+
+`POST /subscription/cancel` (auto-renew off) is **not built**: nothing renews on its
+own yet, so there is nothing to switch off.
 
 Server to server:
 
@@ -265,8 +268,10 @@ back from the payment page must still end up subscribed, and a client that claim
 payment it never made must not. `verify` is a convenience so the app can react
 immediately; the webhook is what actually grants access.
 
-New error codes: `STUDENT_LIMIT_REACHED`, `SUBSCRIPTION_REQUIRED`,
-`SUBSCRIPTION_LIMIT_REACHED`, `PAYMENT_FAILED`.
+Error codes: `STUDENT_LIMIT_REACHED`, `SUBSCRIPTION_REQUIRED`, `FEATURE_LOCKED`,
+`PLAN_NOT_PURCHASABLE` (the trial), `PAYMENT_NOT_VERIFIED` (a callback whose signature
+does not match), `PAYMENTS_UNAVAILABLE` (503, online payment is switched off - see
+below) and `WEBHOOK_NOT_VERIFIED`.
 
 ---
 
@@ -276,9 +281,57 @@ New error codes: `STUDENT_LIMIT_REACHED`, `SUBSCRIPTION_REQUIRED`,
   in the client. `₹199.00` is `19900`.
 - Amounts are **snapshotted** onto the payment and the subscription. A price change
   never rewrites what somebody was charged.
-- A `PaymentGateway` contract with a `Razorpay` implementation, so the gateway is one
-  class and a fake one serves the tests. **No gateway credentials are needed to build
-  everything up to checkout**, which is why the milestones below split there.
+- A `PaymentGateway` contract (`App\Contracts`) with `RazorpayGateway` and
+  `FakeGateway` implementations, so the gateway is one class.
+
+---
+
+## Paying online — built
+
+1. `POST /subscription/checkout` (`StartCheckout`) writes a `payments` row with status
+   `created` and asks the gateway for an order, in one transaction. The amount is the
+   price's `totalFor(extra_students)` for a **whole cycle**; extra slots are not
+   pro-rated yet.
+2. The app opens Razorpay's hosted checkout with the order id and the **public** key
+   (`useRazorpay` in the Nuxt app). The secret never leaves the server.
+3. `POST /subscription/confirm` checks the browser's signature so the screen can say
+   "you are subscribed" at once. A bad signature marks the payment `failed` and returns
+   `PAYMENT_NOT_VERIFIED`.
+4. `POST /webhooks/razorpay` is the source of truth. It checks the signature against the
+   **raw** body, applies `payment.captured` / `order.paid`, and marks `payment.failed`.
+   It answers 200 to anything it understood, so Razorpay does not retry for hours.
+
+Steps 3 and 4 both run `ApplyPayment`, which is **idempotent**: it locks the payment
+row, and whichever arrives second finds it already `paid` and stops. A renewal is added
+on the end - the new cycle starts at the later of today and the current `ends_at`, so
+nobody loses the time they have left. Every grant writes a `subscription_events` row.
+
+`subscriptions:expire` runs daily at 00:20 and marks rows past `ends_at` as `expired`.
+Access never depended on it - `isEntitled()` checks the date - it keeps the status
+honest for the app and the admin filter.
+
+### Which gateway a server uses
+
+`GatewayResolver`, bound in `AppServiceProvider`:
+
+| | Gateway |
+|---|---|
+| Running the test suite | `FakeGateway`, always - tests never reach Razorpay |
+| `RAZORPAY_KEY` **and** `RAZORPAY_SECRET` set | `RazorpayGateway` |
+| Neither, on `local` or `testing` | `FakeGateway` |
+| Neither (or only one) anywhere else | `UnavailableGateway` - payments off, an error logged |
+
+**The fake gateway must never run on a real server.** It signs with
+`FakeGateway::SECRET`, which is in this repository, so anyone could forge a "paid"
+callback or webhook and be given a plan for free. `UnavailableGateway` refuses every
+checkout with `PAYMENTS_UNAVAILABLE` (503, before a payment row is written) and every
+signature. Half a configuration counts as none: it would otherwise fail in front of a
+parent mid-payment.
+
+`RAZORPAY_WEBHOOK_SECRET` is the secret set on the webhook in Razorpay's dashboard, and
+is separate from the API secret.
+
+---
 
 Indicative prices, for argument — the real numbers are a business decision and live in
 the database:
@@ -322,8 +375,9 @@ Append-only, one row per change, shown newest-first on the account page.
 The name is stored as well as the id deliberately: `performed_by` nulls out if the
 administrator is removed, and an audit trail that forgets who acted is not one.
 
-A **payments** ledger screen belongs here too, and arrives with S2 — there is nothing
-to list until money moves.
+A **payments** ledger screen is **not built** yet. Payments are visible to the family
+(`GET /subscription/payments`) and each one that succeeds leaves a `subscription_events`
+row, but an administrator cannot list or search them in the panel.
 
 ---
 
@@ -345,8 +399,10 @@ to list until money moves.
   switch all the cards at once, and an offer shows as `₹1,699` beside a struck-through
   `₹2,388` with "Save 28%" and "You save ₹689".
 
-**Not built:** the trial-countdown banner in the app shell, and any Subscribe button. The page says paying online is not switched on rather
-than showing a button that does nothing.
+- **Buying a plan** from `/app/subscription`: a checkout sheet for the cycle and extra
+  children, then Razorpay's hosted checkout (`useRazorpay`).
+
+**Not built:** the trial-countdown banner in the app shell.
 
 ---
 
@@ -357,8 +413,10 @@ than showing a button that does nothing.
 `POST /students`, the lapsed cap, `GET /plans` and `GET /subscription`. A backfill
 migration giving every existing account a subscription. Fully testable with no gateway.
 
-**S2 — taking money.** The `PaymentGateway` contract, Razorpay, checkout, webhook,
-renewal, the scheduled expiry sweep, the admin grant/extend screen.
+**S2 — taking money.** *Built:* the `PaymentGateway` contract, Razorpay, checkout,
+confirm, webhook, the scheduled expiry sweep, the admin grant/extend screen. *Not
+built:* automatic renewal (each cycle is paid by hand), cancel, refunds, pro-rated
+extra slots, the admin payments ledger.
 
 **S3 — the app.** Pricing on the landing page, the trial banner, `/app/subscription`,
 the upgrade prompt where the child limit bites.
@@ -372,18 +430,16 @@ Razorpay account are needed.
 
 1. **Lapsed behaviour: B, the small daily cap.** `config('quiz.subscription.lapsed_daily_limit')`,
    default 5. Setting it to `0` makes it option A (read-only) with no code change.
-2. **Gateway: deferred.** S1 is built behind a `PaymentGateway` contract with a fake
-   implementation, so nothing in the model, the trial or the enforcement depends on
-   which gateway is eventually chosen.
+2. **Gateway: Razorpay**, behind the `PaymentGateway` contract, so a second gateway
+   would be a new class rather than a new code path.
 
 ## Decisions still open
 
 1. **Prices** — the table above is illustrative and seeded as such.
-2. **Gateway** — Razorpay, Cashfree or PhonePe, decided at S2.
-4. **Does the trial need an account at all?** Today registration creates an account and
+2. **Does the trial need an account at all?** Today registration creates an account and
    a child before anything can be practised. The public taster already lets a visitor
    answer two questions with no account, so the trial is deliberately *after*
    registration — but it is worth confirming that is the funnel you want.
-5. **GST.** Prices above are what a parent pays. Whether the platform is registered and
+3. **GST.** Prices above are what a parent pays. Whether the platform is registered and
    must show tax separately changes the invoice, not the schema — but it changes it
    early or expensively.

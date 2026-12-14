@@ -14,9 +14,8 @@ use Illuminate\Http\Request;
 /**
  * Plans and what this account is on.
  *
- * Taking money is S2 - there is deliberately no checkout here yet. Everything
- * below works, and works without a payment gateway existing, which is why the
- * milestone was split there.
+ * Read-only: nothing here touches money. Buying a plan is CheckoutController,
+ * and the gateway's own report is RazorpayWebhookController.
  *
  * @group Subscription
  */
