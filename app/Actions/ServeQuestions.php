@@ -181,7 +181,7 @@ final class ServeQuestions
         }
 
         if ($questions->isEmpty()) {
-            throw new NoQuestionsAvailableException(null, 'Your Fix-it Box is empty. Nice work!');
+            throw new NoQuestionsAvailableException(null, 'Your Smart Revision is all done. Nice work!');
         }
 
         $this->reserve($student, $questions);
