@@ -212,7 +212,15 @@ be served?). Read them through `Support\CurrentSubscription`, which mirrors
 
 Administrators create plans and prices under **Selling**, and grant or extend access
 by hand from the subscriptions screen — every change writes a `subscription_events` row
-naming who did it and why. Taking money online is not built.
+naming who did it and why.
+
+Families pay online through **Razorpay**: `checkout` reserves an order, the browser's
+`confirm` and the signed webhook both run the idempotent `ApplyPayment`, and **the
+webhook is the source of truth**. The gateway is chosen by `GatewayResolver`, and
+**`FakeGateway` must never run on a real server** — its signing secret is in this repo,
+so it would accept forged payments. Without Razorpay keys outside `local`/`testing`,
+`UnavailableGateway` switches payments off (`PAYMENTS_UNAVAILABLE`). Automatic renewal,
+cancel, refunds and an admin payments ledger are not built.
 
 Design and the decisions behind it: [`docs/subscriptions.md`](docs/subscriptions.md).
 

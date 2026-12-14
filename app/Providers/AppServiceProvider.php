@@ -12,7 +12,7 @@ use App\Models\User;
 use App\Policies\QuestionPolicy;
 use App\Policies\StudentPolicy;
 use App\Services\Payments\FakeGateway;
-use App\Services\Payments\RazorpayGateway;
+use App\Services\Payments\GatewayResolver;
 use App\Services\WhatsApp\WhatsAppManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -33,12 +33,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(WhatsAppManager::class, fn ($app) => new WhatsAppManager($app));
 
         /*
-         * Taking money. Razorpay when it is configured, the fake gateway when it
-         * is not - which is every test and any machine without credentials.
-         *
-         * Both key and secret are required before the real one is used: a half
-         * configured gateway would fail at the worst moment, in front of a
-         * parent with a card in their hand, rather than at boot.
+         * Taking money. GatewayResolver picks Razorpay when it is configured,
+         * the fake gateway only on local/testing, and otherwise switches online
+         * payment off - never the fake, whose signing secret is in the source.
          */
         $this->app->singleton(PaymentGateway::class, function (): PaymentGateway {
             /*
@@ -54,14 +51,12 @@ class AppServiceProvider extends ServiceProvider
                 return new FakeGateway;
             }
 
-            $key = config('services.razorpay.key');
-            $secret = config('services.razorpay.secret');
-
-            if (! is_string($key) || $key === '' || ! is_string($secret) || $secret === '') {
-                return new FakeGateway;
-            }
-
-            return new RazorpayGateway($key, $secret, config('services.razorpay.webhook_secret'));
+            return GatewayResolver::resolve(
+                (string) $this->app->environment(),
+                config('services.razorpay.key'),
+                config('services.razorpay.secret'),
+                config('services.razorpay.webhook_secret'),
+            );
         });
     }
 
