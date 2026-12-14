@@ -411,7 +411,8 @@ worth repeating here:
 `created_at`. Index `(student_id, created_at)`. `students.xp_total` is the cached sum.
 
 ### `levels`
-`level_number` smallint unique · `xp_required` unsigned int · `title` **json¹** ·
+`level_number` smallint unique · `xp_required` unsigned int (effective, derived) ·
+`xp_manual` unsigned int · `xp_auto` bool · `title` **json¹** ·
 `reward` json nullable · `icon`
 
 ### `badges`

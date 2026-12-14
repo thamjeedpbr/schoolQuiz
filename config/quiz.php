@@ -171,6 +171,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Levels
+    |--------------------------------------------------------------------------
+    | auto_xp_per_question: for a level switched to "Auto" in the panel, the XP
+    | needed to climb to it from the level below is the number of questions
+    | pinned to that lower level x this. Counted per medium (the larger of
+    | Malayalam and English, plus any-medium questions), published and verified
+    | only. With xp.correct at 10, 5 means answering half of them right.
+    */
+
+    'levels' => [
+        'auto_xp_per_question' => 5,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Subscriptions
     |--------------------------------------------------------------------------
     | One subscription per account. Every plan includes a number of student

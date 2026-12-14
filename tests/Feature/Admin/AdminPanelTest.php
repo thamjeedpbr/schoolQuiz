@@ -205,7 +205,7 @@ describe('every screen loads', function () {
         $this->actingAs($this->admin)
             ->put(route('admin.levels.update', $level), [
                 'level_number' => $level->level_number,
-                'xp_required' => 4321,
+                'xp_manual' => 4321,
                 'title' => ['ml' => 'പുതിയ പേര്', 'en' => 'Renamed'],
             ])
             ->assertRedirect(route('admin.levels.index'));

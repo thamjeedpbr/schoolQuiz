@@ -2,7 +2,7 @@
 
 @section('title', 'Levels')
 @section('heading', 'Levels')
-@section('subheading', 'A student level is the highest one whose XP they have reached, so re-costing the curve recalculates everybody.')
+@section('subheading', 'A student level is the highest one whose XP they have reached, so re-costing the curve recalculates everybody. An Auto level needs ' . $xpPerQuestion . ' XP for every question pinned to the level below it.')
 
 @section('actions')
     <a href="{{ route('admin.levels.create') }}"
@@ -18,6 +18,19 @@
         :columns="[
             'Level' => fn ($r) => $r->level_number,
             'XP required' => fn ($r) => number_format($r->xp_required),
+            'Mode' => function ($r) use ($levelsByNumber, $questionCounts) {
+                if (! $r->xp_auto) {
+                    return 'Manual';
+                }
+                $below = $levelsByNumber->get($r->level_number - 1);
+                $count = $below ? ($questionCounts[$below->id] ?? 0) : 0;
+
+                return $count > 0
+                    ? 'Auto - ' . number_format($count) . ' questions below'
+                    : 'Auto - no questions below, using manual';
+            },
+            'Manual XP' => fn ($r) => number_format($r->xp_manual),
+            'Questions pinned' => fn ($r) => number_format($questionCounts[$r->id] ?? 0),
             'Title' => fn ($r) => $r->translate('title'),
         ]" />
 @endsection
