@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sign in &middot; {{ config('app.name') }}</title>
-    <link rel="icon" type="image/png" href="{{ asset('logo/logo-mark.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('logo/favicon.png') }}">
     @fonts
     @vite(['resources/css/app.css'])
 </head>

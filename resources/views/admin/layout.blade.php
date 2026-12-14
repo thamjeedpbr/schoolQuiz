@@ -8,7 +8,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Admin') &middot; {{ config('app.name') }}</title>
-    <link rel="icon" type="image/png" href="{{ asset('logo/logo-mark.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('logo/favicon.png') }}">
     @fonts
     @vite(['resources/css/app.css'])
 </head>
@@ -25,7 +25,7 @@
         <span class="sr-only">Open menu</span>
     </button>
     <a href="{{ route('admin.dashboard') }}">
-        <img src="{{ asset('logo/logo-mark.png') }}" alt="{{ config('app.name') }}" class="h-6 w-auto">
+        <img src="{{ asset('logo/logo-mark-dark.png') }}" alt="{{ config('app.name') }}" class="h-6 w-auto">
     </a>
 </div>
 
@@ -42,10 +42,10 @@
         <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800">
             <div>
             {{-- The mark, not the full lockup: "LEARNING" under it is unreadable
-                 at sidebar size, and the wordmark file carries its own purple
-                 background, which would sit on this dark panel as a coloured box. --}}
+                 at sidebar size. The dark-background artwork, whose white cap
+                 shows on this panel where the purple one would vanish. --}}
             <a href="{{ route('admin.dashboard') }}" class="block">
-                <img src="{{ asset('logo/logo-mark.png') }}" alt="{{ config('app.name') }}"
+                <img src="{{ asset('logo/logo-mark-dark.png') }}" alt="{{ config('app.name') }}"
                      class="h-7 w-auto">
             </a>
             <p class="text-xs text-slate-500 mt-1.5">Admin panel</p>
