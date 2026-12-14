@@ -29,8 +29,8 @@
 @section('content')
     <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-admin.field name="search" label="Search text" :value="request('search')" />
-        <x-admin.field name="medium" label="Medium" type="select" :options="$mediums" :value="request('medium')" placeholder="Any medium" />
-        <x-admin.field name="status" label="Status" type="select" :options="$statuses" :value="request('status')" placeholder="Any status" />
+        <x-admin.field name="medium" label="Medium" type="select" :options="$mediums + ['none' => 'No language (both)']" :value="request('medium')" placeholder="Any medium" />
+        <x-admin.field name="status" label="Status" type="select" :options="['current' => 'All but archived'] + $statuses" :value="request('status')" placeholder="Any status" />
         {{-- "none" finds the class-less ones, which is otherwise impossible: an
              empty filter means "do not filter", not "has no class". --}}
         <x-admin.field name="grade_id" label="Class" type="select"
@@ -39,7 +39,7 @@
         <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjects" :value="request('subject_id')" placeholder="Any subject" />
         <x-admin.field name="type" label="Type" type="select" :options="$types" :value="request('type')" placeholder="Any type" />
         <x-admin.field name="difficulty" label="Difficulty" type="select" :options="$difficulties" :value="request('difficulty')" placeholder="Any difficulty" />
-        <x-admin.field name="level_id" label="XP level" type="select" :options="$levels" :value="request('level_id')" placeholder="Any level" />
+        <x-admin.field name="level_id" label="XP level" type="select" :options="['none' => 'No level (every level)'] + $levels" :value="request('level_id')" placeholder="Any level" />
         <x-admin.field name="verified" label="Verified" type="select" :options="$verifiedOptions" :value="request('verified')" placeholder="Verified or not" />
         <x-admin.field name="explanation" label="Explanation" type="select" :options="$explanationOptions" :value="request('explanation')" placeholder="Any" />
 

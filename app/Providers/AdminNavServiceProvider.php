@@ -49,6 +49,7 @@ final class AdminNavServiceProvider extends ServiceProvider
                     ['label' => 'Help desk', 'route' => 'admin.support.index', 'active' => 'admin.support.*', 'badge' => fn (): int => SupportTicket::query()->where('unread_by_admin', true)->whereIn('status', ['new', 'in_progress'])->count()],
                 ],
                 'Reports' => [
+                    ['label' => 'Question bank counts', 'route' => 'admin.reports.question-bank', 'active' => 'admin.reports.question-bank'],
                     ['label' => 'Leaderboards', 'route' => 'admin.reports.leaderboards', 'active' => 'admin.reports.leaderboards'],
                     ['label' => 'Subjects', 'route' => 'admin.reports.subjects', 'active' => 'admin.reports.subjects'],
                     ['label' => 'Schools & districts', 'route' => 'admin.reports.schools', 'active' => 'admin.reports.schools'],

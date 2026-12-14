@@ -221,6 +221,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('subjects', [ReportController::class, 'subjects'])->name('subjects');
             Route::get('schools', [ReportController::class, 'schools'])->name('schools');
             Route::get('question-quality', [ReportController::class, 'questionQuality'])->name('question-quality');
+            Route::get('question-bank', [ReportController::class, 'questionBank'])->name('question-bank');
         });
 
         /*

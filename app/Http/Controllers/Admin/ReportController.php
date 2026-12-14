@@ -13,6 +13,7 @@ use App\Models\LeaderboardEntry;
 use App\Models\Question;
 use App\Models\School;
 use App\Models\Subject;
+use App\Services\Reports\QuestionBankCounts;
 use App\Support\PeriodKey;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -20,9 +21,9 @@ use Illuminate\Http\Request;
 /**
  * Reporting.
  *
- * Everything here reads daily_student_stats or the cached counters on questions -
- * never question_responses, which grows without bound and is the audit trail
- * rather than a reporting table.
+ * Everything here reads daily_student_stats, the questions table or its cached
+ * counters - never question_responses, which grows without bound and is the
+ * audit trail rather than a reporting table.
  */
 final class ReportController extends AdminController
 {
@@ -118,6 +119,32 @@ final class ReportController extends AdminController
             'from' => $from,
             'to' => $to,
             ...$this->filterOptions(),
+        ]);
+    }
+
+    /**
+     * How many questions there are, by level, subject, class, medium and the
+     * rest - the whole bank by default, narrowed by whatever is picked.
+     */
+    public function questionBank(Request $request): View
+    {
+        $counts = QuestionBankCounts::fromInput($request->query());
+
+        $breakdowns = [];
+        foreach (QuestionBankCounts::DIMENSIONS as $dimension => $label) {
+            $breakdowns[$dimension] = ['label' => $label, 'rows' => $counts->breakdown($dimension)];
+        }
+
+        return $this->view('reports.question-bank', [
+            'counts' => $counts,
+            'filters' => $counts->filters(),
+            'summary' => $counts->summary(),
+            'breakdowns' => $breakdowns,
+            'matrix' => $counts->matrix(),
+            'options' => array_map(
+                fn (string $dimension): array => $counts->options($dimension),
+                array_combine(array_keys(QuestionBankCounts::DIMENSIONS), array_keys(QuestionBankCounts::DIMENSIONS)),
+            ),
         ]);
     }
 
