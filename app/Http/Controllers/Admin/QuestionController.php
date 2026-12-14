@@ -64,6 +64,12 @@ final class QuestionController extends AdminController
         'status', 'level_id', 'is_general', 'question_group_id', 'year', 'source', 'type',
     ];
 
+    /** Listing filters where `none` means "this column is empty". */
+    private const NULLABLE_FILTERS = ['grade_id', 'level_id', 'exam_category_id', 'medium'];
+
+    /** Listing status value meaning "anything but archived". */
+    private const STATUS_CURRENT = 'current';
+
     /** Session key holding the current bulk-add batch. */
     private const BATCH = 'admin.questions.batch';
 
@@ -75,6 +81,11 @@ final class QuestionController extends AdminController
         // Which filters exist is declared on the Question model, so the panel and
         // any future list endpoint cannot drift apart. The form fields keep their
         // plain names - ?status=draft - and still reach it.
+        $nullFilters = array_values(array_filter(
+            self::NULLABLE_FILTERS,
+            fn (string $column): bool => $request->string($column)->value() === 'none',
+        ));
+
         $questions = $this->filtered(
             Question::query()
                 ->select('questions.*')
@@ -105,15 +116,24 @@ final class QuestionController extends AdminController
                     $request->string('explanation')->value() === 'none',
                     fn ($q) => $q->where(fn ($w) => $w->whereNull('explanation')->orWhere('explanation', '')),
                 )
-                // Handled here rather than as a declared filter: "no class" is a
-                // value the query builder cannot express as an exact match.
+                // Handled here rather than as declared filters: "no class", "no
+                // level" and the like are values an exact match cannot express.
+                // The question bank counts report links here with them.
+                ->when($nullFilters !== [], function ($q) use ($nullFilters): void {
+                    foreach ($nullFilters as $column) {
+                        $q->whereNull("questions.{$column}");
+                    }
+                })
+                // "Everything still in use" - what the counts report counts.
                 ->when(
-                    $request->string('grade_id')->value() === 'none',
-                    fn ($q) => $q->whereNull('grade_id'),
+                    $request->string('status')->value() === self::STATUS_CURRENT,
+                    fn ($q) => $q->where('questions.status', '!=', ContentStatus::Archived),
                 ),
-            $request->string('grade_id')->value() === 'none'
-                ? $request->duplicate(array_diff_key($request->query(), ['grade_id' => '']))
-                : $request,
+            $request->duplicate(array_diff_key(
+                $request->query(),
+                array_flip($nullFilters),
+                $request->string('status')->value() === self::STATUS_CURRENT ? ['status' => ''] : [],
+            )),
         )
             ->paginate($this->perPage($request))
             ->withQueryString();
