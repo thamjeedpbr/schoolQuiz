@@ -115,6 +115,7 @@ describe('every screen loads', function () {
         'admin.reports.subjects',
         'admin.reports.schools',
         'admin.reports.question-quality',
+        'admin.settings.index',
     ]);
 
     it('keeps the subject report up when a subject has been deleted', function () {

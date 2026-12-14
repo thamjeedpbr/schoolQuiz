@@ -123,6 +123,10 @@
                            :value="$question->explanation" :rows="3"
                            help="Shown only after the student has answered." />
 
+            <x-admin.field name="show_explanation" label="Show the explanation after answering" type="checkbox"
+                           :value="$question->exists ? $question->show_explanation : true"
+                           help="Untick to keep this question's explanation from students. Explanations are only shown at all while they are switched on under Settings{{ \App\Support\AppSettings::showAnswerExplanations() ? '' : ' — currently off for everyone' }}." />
+
             <div>
                 <label for="image" class="block text-sm font-medium text-slate-700">Picture</label>
                 <p class="text-xs text-slate-500">

@@ -9,6 +9,7 @@ use App\Enums\Difficulty;
 use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Models\Concerns\HasContentStatus;
+use App\Support\AppSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -38,6 +39,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property ContentStatus $status
  * @property string $body
  * @property string|null $explanation
+ * @property bool $show_explanation
  * @property array<string, mixed>|null $payload
  * @property int|null $points
  */
@@ -52,7 +54,7 @@ final class Question extends BaseModel implements HasMedia
     protected $fillable = [
         'medium', 'translation_group_id',
         'grade_id', 'subject_id', 'topic_id', 'exam_category_id', 'level_id',
-        'type', 'difficulty', 'body', 'payload', 'explanation',
+        'type', 'difficulty', 'body', 'payload', 'explanation', 'show_explanation',
         'points', 'status', 'is_premium', 'is_general', 'year', 'source', 'tags',
         'created_by', 'approved_by', 'approved_at',
     ];
@@ -85,6 +87,7 @@ final class Question extends BaseModel implements HasMedia
             'tags' => 'array',
             'is_premium' => 'boolean',
             'is_general' => 'boolean',
+            'show_explanation' => 'boolean',
             'points' => 'integer',
             'year' => 'integer',
             'approved_at' => 'datetime',
@@ -94,6 +97,23 @@ final class Question extends BaseModel implements HasMedia
             'wrong_count' => 'integer',
             'avg_time_ms' => 'integer',
         ];
+    }
+
+    /**
+     * The explanation a student may see after answering, or null.
+     *
+     * Two switches, both required: the site-wide one under Settings (off until
+     * an administrator turns it on) and this question's own `show_explanation`
+     * (on unless an editor unticks it). The answer endpoints use this and never
+     * read `explanation` directly.
+     */
+    public function explanationForStudent(): ?string
+    {
+        if (! $this->show_explanation || ! AppSettings::showAnswerExplanations()) {
+            return null;
+        }
+
+        return $this->explanation;
     }
 
     /**

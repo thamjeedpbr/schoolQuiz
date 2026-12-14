@@ -31,7 +31,7 @@ final class BulkEditQuestions
     /** The fields a bulk edit may set. Medium, type, points and answers are deliberately absent. */
     public const FIELDS = [
         'grade_id', 'subject_id', 'topic_id', 'difficulty', 'exam_category_id',
-        'level_id', 'is_premium', 'is_general', 'year', 'source',
+        'level_id', 'is_premium', 'is_general', 'show_explanation', 'year', 'source',
     ];
 
     /** The subset a translation twin takes along with the question it mirrors. */

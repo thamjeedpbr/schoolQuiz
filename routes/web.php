@@ -20,6 +20,9 @@ use App\Http\Controllers\Admin\QuestionImportController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RewardController;
 use App\Http\Controllers\Admin\SchoolController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SupportTicketController;
+use App\Http\Controllers\SupportAttachmentController;
 use App\Http\Controllers\Admin\StateController;
 use App\Http\Controllers\Admin\SubDistrictController;
 use App\Http\Controllers\Admin\SubjectController;
@@ -37,6 +40,11 @@ use Illuminate\Support\Facades\Route;
 | API in routes/api.php, which uses Sanctum tokens and never touches these
 | routes.
 */
+
+// Help desk screenshots, private and served only through signed, expiring
+// links - see SupportAttachmentController.
+Route::get('support/attachments/{media}', SupportAttachmentController::class)
+    ->middleware('signed')->name('support.attachments.show');
 
 Route::redirect('/', '/admin');
 
@@ -96,6 +104,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('questions.force-destroy');
         Route::post('questions/{question}/verify', [QuestionController::class, 'verify'])
             ->name('questions.verify');
+        Route::post('questions/{question}/explanation', [QuestionController::class, 'toggleExplanation'])
+            ->name('questions.explanation.toggle');
         // The expanded row: options and the correct answer, fetched on demand.
         Route::get('questions/{question}/details', [QuestionController::class, 'details'])
             ->name('questions.details');
@@ -196,6 +206,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::patch('users/{student}/status', [UserController::class, 'updateStatus'])->name('users.status');
 
         /*
+        | The help desk: students' reports, answered as a conversation.
+        */
+        Route::get('support', [SupportTicketController::class, 'index'])->name('support.index');
+        Route::get('support/{ticket}', [SupportTicketController::class, 'show'])->name('support.show');
+        Route::post('support/{ticket}/messages', [SupportTicketController::class, 'reply'])->name('support.reply');
+        Route::patch('support/{ticket}/status', [SupportTicketController::class, 'updateStatus'])->name('support.status');
+
+        /*
         | Reporting, all read from the daily rollup rather than the answer records.
         */
         Route::prefix('reports')->name('reports.')->group(function (): void {
@@ -203,6 +221,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('subjects', [ReportController::class, 'subjects'])->name('subjects');
             Route::get('schools', [ReportController::class, 'schools'])->name('schools');
             Route::get('question-quality', [ReportController::class, 'questionQuality'])->name('question-quality');
+        });
+
+        /*
+        | Site-wide switches. Administrators only.
+        */
+        Route::middleware('can:manage-settings')->group(function (): void {
+            Route::get('settings', [SettingsController::class, 'edit'])->name('settings.index');
+            Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
         });
     });
 });

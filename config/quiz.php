@@ -124,6 +124,40 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Panel settings - defaults
+    |--------------------------------------------------------------------------
+    | Switches an administrator flips under System -> Settings. These are only
+    | the values used until somebody saves the screen; after that the
+    | `settings` table wins. Read through Support\AppSettings.
+    |
+    | show_answer_explanations: whether the answer response carries the
+    | question's explanation at all. A question must also have its own
+    | `show_explanation` ticked (the default) for it to be shown.
+    */
+
+    'settings' => [
+        'show_answer_explanations' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Help desk
+    |--------------------------------------------------------------------------
+    | Student support threads - see docs/help-desk.md. Screenshots are kept on
+    | the private disk and handed out as signed links that expire after
+    | `attachment_url_minutes`.
+    */
+
+    'support' => [
+        'max_attachments' => 4,
+        'max_attachment_kb' => 5120,
+        'message_max_length' => 2000,
+        'attachment_url_minutes' => 60,
+        'per_page' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | XP
     |--------------------------------------------------------------------------
     | XP is the progression currency (levels), separate from ranking points.

@@ -21,6 +21,8 @@
         'is_premium' => ['Premium', ['1' => 'Premium (subscribers only)', '0' => 'Free'],
             'Making a question premium skips any that are in a daily quiz.'],
         'is_general' => ['Shown in the feed', ['1' => 'Yes — in the feed and in its sets', '0' => 'No — only inside its sets'], null],
+        'show_explanation' => ['Explanation after answering', ['1' => 'Show it', '0' => 'Hide it'],
+            'Only shown at all while explanations are switched on under Settings.'],
     ];
 @endphp
 
@@ -212,7 +214,7 @@
                     changes.source = raw === '' ? null : raw;
                 } else if (NULLABLE.includes(field)) {
                     changes[field] = raw === '' ? null : Number(raw);
-                } else if (field === 'is_premium' || field === 'is_general') {
+                } else if (field === 'is_premium' || field === 'is_general' || field === 'show_explanation') {
                     changes[field] = raw === '1';
                 } else {
                     changes[field] = raw;

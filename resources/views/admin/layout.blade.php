@@ -61,6 +61,12 @@
 
         <nav class="flex-1 p-3 space-y-6 text-sm">
             @foreach ($adminNav as $section => $links)
+                @php
+                    // A link may name an ability; hide it from anyone without it,
+                    // and the whole section when nothing in it is left.
+                    $links = array_filter($links, fn (array $link): bool => ! isset($link['can']) || (bool) auth()->user()?->can($link['can']));
+                @endphp
+                @continue($links === [])
                 <div>
                     <p class="px-2 pb-1 text-[11px] uppercase tracking-wide text-slate-500">{{ $section }}</p>
                     @foreach ($links as $link)
@@ -68,6 +74,9 @@
                         <a href="{{ route($link['route']) }}" @if ($active) aria-current="page" @endif
                            class="block rounded px-2 py-1.5 {{ $active ? 'bg-slate-700 text-white' : 'hover:bg-slate-800 hover:text-white' }}">
                             {{ $link['label'] }}
+                            @if (isset($link['badge']) && ($badge = ($link['badge'])()) > 0)
+                                <span class="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[11px] font-semibold text-white">{{ $badge }}</span>
+                            @endif
                         </a>
                     @endforeach
                 </div>

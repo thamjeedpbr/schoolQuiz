@@ -19,6 +19,7 @@ use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
+use App\Support\AppSettings;
 use App\Support\Sanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -89,6 +90,20 @@ final class QuestionController extends AdminController
                 ->when(
                     $request->string('verified')->value() === 'no',
                     fn ($q) => $q->whereNull('verified_at'),
+                )
+                // The explanation (the "instruction" under a question): written
+                // and shown, written but hidden, or not written at all.
+                ->when(
+                    $request->string('explanation')->value() === 'shown',
+                    fn ($q) => $q->whereNotNull('explanation')->where('explanation', '!=', '')->where('show_explanation', true),
+                )
+                ->when(
+                    $request->string('explanation')->value() === 'hidden',
+                    fn ($q) => $q->whereNotNull('explanation')->where('explanation', '!=', '')->where('show_explanation', false),
+                )
+                ->when(
+                    $request->string('explanation')->value() === 'none',
+                    fn ($q) => $q->where(fn ($w) => $w->whereNull('explanation')->orWhere('explanation', '')),
                 )
                 // Handled here rather than as a declared filter: "no class" is a
                 // value the query builder cannot express as an exact match.
@@ -384,6 +399,7 @@ final class QuestionController extends AdminController
             'changes.level_id' => ['nullable', 'integer', 'exists:levels,id'],
             'changes.is_premium' => ['sometimes', 'required', 'boolean'],
             'changes.is_general' => ['sometimes', 'required', 'boolean'],
+            'changes.show_explanation' => ['sometimes', 'required', 'boolean'],
             'changes.year' => ['nullable', 'integer', 'min:1990', 'max:'.(date('Y') + 1)],
             'changes.source' => ['nullable', 'string', 'max:150'],
             'add_group_id' => ['nullable', 'integer', 'exists:question_groups,id'],
@@ -551,6 +567,21 @@ final class QuestionController extends AdminController
      * Answers JSON to the listing's script so the row repaints in place, and
      * redirects back for the plain form, the same pattern as publishing.
      */
+    /**
+     * The row's "shown / hidden" switch for one question's explanation. The text
+     * is kept either way; this only decides whether students are given it.
+     */
+    public function toggleExplanation(Question $question): RedirectResponse
+    {
+        $this->authorize('update', $question);
+
+        $question->forceFill(['show_explanation' => ! $question->show_explanation])->save();
+
+        return back()->with('status', $question->show_explanation
+            ? "Explanation for question #{$question->id} will be shown."
+            : "Explanation for question #{$question->id} is now hidden from students.");
+    }
+
     public function verify(Request $request, Question $question): JsonResponse|RedirectResponse
     {
         $this->authorize('verify', $question);
@@ -789,6 +820,8 @@ final class QuestionController extends AdminController
             'difficulties' => Difficulty::options(),
             'statuses' => ContentStatus::options(),
             'verifiedOptions' => ['yes' => 'Verified', 'no' => 'Not verified'],
+            'explanationOptions' => ['shown' => 'Written, shown', 'hidden' => 'Written, hidden', 'none' => 'Not written'],
+            'explanationsOn' => AppSettings::showAnswerExplanations(),
         ];
     }
 }

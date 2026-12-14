@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\SupportTicket;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -45,6 +46,7 @@ final class AdminNavServiceProvider extends ServiceProvider
                 ],
                 'Students' => [
                     ['label' => 'Students', 'route' => 'admin.users.index', 'active' => 'admin.users.*'],
+                    ['label' => 'Help desk', 'route' => 'admin.support.index', 'active' => 'admin.support.*', 'badge' => fn (): int => SupportTicket::query()->where('unread_by_admin', true)->whereIn('status', ['new', 'in_progress'])->count()],
                 ],
                 'Reports' => [
                     ['label' => 'Leaderboards', 'route' => 'admin.reports.leaderboards', 'active' => 'admin.reports.leaderboards'],
@@ -61,6 +63,9 @@ final class AdminNavServiceProvider extends ServiceProvider
                     ['label' => 'Levels', 'route' => 'admin.levels.index', 'active' => 'admin.levels.*'],
                     ['label' => 'Badges', 'route' => 'admin.badges.index', 'active' => 'admin.badges.*'],
                     ['label' => 'Rewards', 'route' => 'admin.rewards.index', 'active' => 'admin.rewards.*'],
+                ],
+                'System' => [
+                    ['label' => 'Settings', 'route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'can' => 'manage-settings'],
                 ],
             ]);
         });

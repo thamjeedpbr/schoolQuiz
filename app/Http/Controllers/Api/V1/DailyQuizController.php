@@ -76,7 +76,7 @@ final class DailyQuizController extends BaseController
                 'answer' => new AnsweredQuestionResource(
                     $response,
                     $correctAnswer,
-                    $question->explanation,
+                    $question->explanationForStudent(),
                     null,
                     (int) $streak,
                     $levelUp,

@@ -143,6 +143,8 @@ class StoreQuestionRequest extends BaseFormRequest
 
             'body' => ['required', 'string', 'max:2000'],
             'explanation' => ['nullable', 'string', 'max:2000'],
+            // Per question; the site-wide switch under Settings must be on too.
+            'show_explanation' => ['nullable', 'boolean'],
             'payload' => ['nullable', 'array', new ValidQuestionPayload($this->questionType())],
 
             'points' => ['nullable', 'integer', 'min:1', 'max:1000'],

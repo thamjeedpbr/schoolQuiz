@@ -168,7 +168,7 @@ final class FeedController extends BaseController
             new AnsweredQuestionResource(
                 $response,
                 $correctAnswer,
-                $question->explanation,
+                $question->explanationForStudent(),
                 $nextReviewAt?->toIso8601String(),
                 (int) $streak,
                 $levelUp,
