@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\RecalculateLevelCurve;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Level;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -43,10 +45,34 @@ final class LevelController extends AdminController
     {
         return [
             'level_number' => ['required', 'integer', 'min:1', Rule::unique('levels', 'level_number')->ignore($record)],
-            'xp_required' => ['required', 'integer', 'min:0'],
+            // The typed value. The effective target is derived from it, and
+            // from the question bank for a level switched to auto.
+            'xp_manual' => ['required', 'integer', 'min:0'],
+            'xp_auto' => ['boolean'],
             'title' => ['required', 'array'],
             'title.ml' => ['required', 'string', 'max:100'],
             'title.en' => ['nullable', 'string', 'max:100'],
+        ];
+    }
+
+    /** @return Builder<Level> */
+    protected function query(Request $request): Builder
+    {
+        return Level::query()->orderBy('level_number');
+    }
+
+    /**
+     * Pinned-question counts and the XP each one is worth, for the listing and
+     * the form's explanation of what Auto will do.
+     *
+     * @return array<string, mixed>
+     */
+    protected function formData(): array
+    {
+        return [
+            'questionCounts' => app(RecalculateLevelCurve::class)->questionCounts(),
+            'xpPerQuestion' => (int) config('quiz.levels.auto_xp_per_question'),
+            'levelsByNumber' => Level::query()->orderBy('level_number')->get()->keyBy('level_number'),
         ];
     }
 }

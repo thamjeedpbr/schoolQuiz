@@ -94,6 +94,27 @@ time and everybody's level simply recalculates from their existing XP, with no m
 and no drift. `RecalculateLevel` runs on every XP award and returns a `level_up` flag in
 the answer response so the app can celebrate immediately.
 
+### Auto targets
+
+A level can be switched to **Auto** in the panel (`levels.xp_auto`). The climb to an auto
+level then costs `quiz.levels.auto_xp_per_question` (default 5) XP for every question
+pinned to the level **below** it, so a level's target grows as content is added to the
+level before it. `RecalculateLevelCurve` works the curve out:
+
+- Only servable questions count (published and verified). A child sees one medium, so
+  the count is the larger of the Malayalam and English rows, plus any-medium ones.
+- `xp_manual` is what an admin typed. A manual level uses it; an auto level falls back
+  to it while the level below has no questions, so an empty level is never free.
+- Whatever an auto level adds or removes is carried up to every level above it: a
+  manual level keeps its **gap** to the level below rather than its absolute number, or
+  a growing auto level would overtake it. With no auto level, every level is exactly
+  its manual value.
+- `xp_required` stays the effective value and the only column the student path reads.
+  It is rewritten when a pinned question's level, status, verification or medium
+  changes (`QuestionObserver`) and when a level is saved or deleted - once per
+  transaction, after commit, so a bulk edit or an import recalculates once.
+- A target that rises does not take a level away: levels only go up.
+
 `GET /me/progress` returns `xp_into_level`, `xp_for_next` and `xp_to_next`, so the app
 draws the progress bar without doing the arithmetic itself.
 

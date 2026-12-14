@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Actions\RecalculateLevelCurve;
 use App\Contracts\PaymentGateway;
 use App\Models\Question;
 use App\Models\Student;
@@ -23,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Scoped so its "already queued" flag resets per request and per job.
+        $this->app->scoped(RecalculateLevelCurve::class);
+
         // WhatsApp sending. Which provider actually sends is config('whatsapp.default'),
         // so swapping providers is an env change, not a code change. Every call site
         // goes through the App\Facades\WhatsApp facade, which resolves this.
