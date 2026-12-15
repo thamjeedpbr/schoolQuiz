@@ -38,7 +38,7 @@ final class Subject extends BaseModel implements HasMedia
     /** The downscaled copy the app is actually served. See registerMediaConversions. */
     public const ICON_THUMB = 'thumb';
 
-    protected $fillable = ['code', 'name', 'icon', 'order', 'is_active'];
+    protected $fillable = ['code', 'name', 'icon', 'order', 'is_active', 'in_timed_quiz'];
 
     /** @var list<string> */
     protected array $translatable = ['name'];
@@ -48,6 +48,7 @@ final class Subject extends BaseModel implements HasMedia
         return [
             'order' => 'integer',
             'is_active' => 'boolean',
+            'in_timed_quiz' => 'boolean',
         ];
     }
 

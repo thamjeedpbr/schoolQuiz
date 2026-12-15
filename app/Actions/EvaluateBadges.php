@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Badge;
+use App\Models\Level;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\UserSubjectProgress;
@@ -24,7 +25,11 @@ use Illuminate\Support\Facades\DB;
  *   {"type": "daily_streak",    "value": 7}
  *   {"type": "correct_streak",  "value": 25}
  *   {"type": "level",           "value": 5}
+ *   {"type": "total_points",    "value": 20000}
  *   {"type": "subject_mastery", "value": 80, "subject_code": "MATHS"}
+ *
+ * Any of them may add `"after_level": 15`: the badge then cannot be earned until
+ * that level is finished, however far along the count is.
  */
 final class EvaluateBadges
 {
@@ -68,7 +73,8 @@ final class EvaluateBadges
 
             $progress = $this->progress($student, $badge);
             $target = $badge->target();
-            $isEarned = $target > 0 && $progress >= $target;
+            $isEarned = $target > 0 && $progress >= $target
+                && ($badge->afterLevel() === null || $badge->isOpenTo($student, $this->topLevel()));
 
             $pivots[$badge->id] = [
                 'progress' => $progress,
@@ -129,6 +135,7 @@ final class EvaluateBadges
             'total_answered' => $student->total_answered,
             'daily_streak' => $student->streak_current,
             'level' => $student->level,
+            'total_points' => $student->points_total,
 
             // The best unbroken run of correct answers in any single subject.
             'correct_streak' => $this->once('correct_streak', fn (): int => (int) UserSubjectProgress::query()
@@ -163,6 +170,11 @@ final class EvaluateBadges
                 ->where('subject_id', $subjectId)
                 ->value('mastery');
         });
+    }
+
+    private function topLevel(): int
+    {
+        return $this->once('top_level', fn (): int => (int) Level::query()->max('level_number'));
     }
 
     /** @param callable(): int $answer */

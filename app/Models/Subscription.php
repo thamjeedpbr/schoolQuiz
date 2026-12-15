@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\SubscriptionStatus;
+use App\Support\CurrentSubscription;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -101,7 +102,7 @@ final class Subscription extends BaseModel
     /** How many children this account may have active at once. */
     public function studentSlots(): int
     {
-        return $this->included_students + $this->extra_students;
+        return CurrentSubscription::capSlots($this->included_students + $this->extra_students);
     }
 
     /**

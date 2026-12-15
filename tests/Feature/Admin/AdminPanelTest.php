@@ -20,6 +20,7 @@ use App\Models\SubDistrict;
 use App\Models\Subject;
 use App\Models\Topic;
 use App\Models\User;
+use App\Support\AppSettings;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GamificationSeeder;
 use Database\Seeders\GeographySeeder;
@@ -33,6 +34,10 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
+    // One account is one student today (`max_students` = 1). These cover what
+    // happens when that cap is lifted; OneStudentPerAccountTest covers the cap.
+    config(['quiz.subscription.max_students' => null]);
+
     $this->seed(RoleSeeder::class);
     $this->seed(GeographySeeder::class);
     $this->seed(TaxonomySeeder::class);
@@ -717,7 +722,7 @@ describe('subscriptions in the panel', function () {
     });
 
     it('grants a paid plan with extra slots, and records who did it and why', function () {
-        App\Support\AppSettings::set(App\Support\AppSettings::EXTRA_STUDENTS_ENABLED, true);
+        AppSettings::set(AppSettings::EXTRA_STUDENTS_ENABLED, true);
         $family = Plan::query()->where('code', 'FAMILY')->firstOrFail();
 
         $this->actingAs($this->admin)
@@ -817,7 +822,7 @@ describe('subscriptions in the panel', function () {
 
         $plan = Plan::query()->where('code', 'SCHOOL')->firstOrFail();
 
-        App\Support\AppSettings::set(App\Support\AppSettings::EXTRA_STUDENTS_ENABLED, true);
+        AppSettings::set(AppSettings::EXTRA_STUDENTS_ENABLED, true);
 
         // Rupees in the form, paise in the database.
         $this->actingAs($this->admin)->post(route('admin.plan-prices.store'), [
@@ -889,7 +894,7 @@ describe('subscriptions in the panel', function () {
 
 describe('offer pricing in the panel', function () {
     beforeEach(function () {
-        App\Support\AppSettings::set(App\Support\AppSettings::EXTRA_STUDENTS_ENABLED, true);
+        AppSettings::set(AppSettings::EXTRA_STUDENTS_ENABLED, true);
 
         $this->seed(PlanSeeder::class);
 

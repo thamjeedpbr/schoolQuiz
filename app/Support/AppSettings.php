@@ -36,7 +36,9 @@ final class AppSettings
      */
     public static function extraStudentsEnabled(): bool
     {
-        return (bool) self::get(self::EXTRA_STUDENTS_ENABLED);
+        // A capped account has no room for an extra child, so none may be sold.
+        return config('quiz.subscription.max_students') === null
+            && (bool) self::get(self::EXTRA_STUDENTS_ENABLED);
     }
 
     public static function get(string $key): mixed

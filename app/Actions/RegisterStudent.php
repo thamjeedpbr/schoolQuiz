@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Exceptions\StudentLimitReachedException;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\CurrentSubscription;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Registration always produces exactly one student, so a parent signing up for one
  * child - or an older student signing up for themselves - can start answering
- * immediately. Further children are added afterwards through POST /students.
+ * immediately. One account is one student (`quiz.subscription.max_students`), so
+ * POST /students is refused unless that cap is lifted.
  *
  * The exam category and geography columns are not set here: StudentObserver derives
  * both on save, so registration, an admin edit and a seeder all produce the same
@@ -119,7 +121,7 @@ final class RegisterStudent
         $subscription = $user->subscription()->lockForUpdate()->first();
 
         $slots = $subscription?->studentSlots()
-            ?? (int) config('quiz.subscription.included_students');
+            ?? CurrentSubscription::capSlots((int) config('quiz.subscription.included_students'));
         $used = $user->students()->count();
 
         if ($used >= $slots) {

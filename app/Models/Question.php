@@ -359,6 +359,24 @@ final class Question extends BaseModel implements HasMedia
     }
 
     /**
+     * Questions that practise one exam: tagged with it, or untagged and written
+     * for one of its classes.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeForExamCategory(Builder $query, int $categoryId): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where('questions.exam_category_id', $categoryId)
+            ->orWhere(fn (Builder $untagged) => $untagged
+                ->whereNull('questions.exam_category_id')
+                ->whereIn('questions.grade_id', DB::table('exam_category_grade')
+                    ->where('exam_category_id', $categoryId)
+                    ->select('grade_id'))));
+    }
+
+    /**
      * Free-text search across the bank, for the admin listing.
      *
      * Matches the question text and its explanation - an editor looking for "കടൽ"

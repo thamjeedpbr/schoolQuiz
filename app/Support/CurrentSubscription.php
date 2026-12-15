@@ -41,7 +41,15 @@ final class CurrentSubscription
     public static function slotsFor(User $account): int
     {
         return self::forAccount($account)?->studentSlots()
-            ?? (int) config('quiz.subscription.included_students');
+            ?? self::capSlots((int) config('quiz.subscription.included_students'));
+    }
+
+    /** A plan's slots, held to `quiz.subscription.max_students` when that is set. */
+    public static function capSlots(int $slots): int
+    {
+        $max = config('quiz.subscription.max_students');
+
+        return $max === null ? $slots : min($slots, (int) $max);
     }
 
     /**

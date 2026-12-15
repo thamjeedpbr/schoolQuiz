@@ -193,9 +193,12 @@ return [
     |--------------------------------------------------------------------------
     | Subscriptions
     |--------------------------------------------------------------------------
-    | One subscription per account. Every plan includes a number of student
-    | slots; a family with more children buys extra ones - only while
-    | `settings.extra_students_enabled` is on (System -> Settings).
+    | One subscription per account.
+    |
+    | max_students caps every account, whatever its plan says: one app account is
+    | one student. An account that already had more keeps them - the cap refuses
+    | new ones, it removes nobody. Set it to null to go back to the number of
+    | slots on each plan (and, with `settings.extra_students_enabled`, extras).
     |
     | A lapsed family is capped, not locked out. The product's mechanic is a
     | daily habit, and a habit you are locked out of for a week is a habit you
@@ -205,6 +208,7 @@ return [
 
     'subscription' => [
         'trial_days' => 7,
+        'max_students' => 1,
         'included_students' => 2,
         'lapsed_daily_limit' => 5,
         'currency' => 'INR',

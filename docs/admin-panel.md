@@ -135,6 +135,13 @@ rule** — a student's category follows from their class, so someone moving from
 class 5 moves from LSS to USS on their own. Where a class is ticked against more than one
 category, the lowest order wins.
 
+## Timed Quiz lists
+
+Subjects and exam categories each have a **Show in Timed Quiz** tick (on by default).
+It decides what a student can filter a Timed Quiz by, and an unticked subject is left
+out of timed runs altogether. It changes nothing in the other quizzes. An option with
+no question behind it for that student is hidden on its own.
+
 ## Students
 
 Deliberately read-mostly: look a student up, see their subject bands and recent answers,

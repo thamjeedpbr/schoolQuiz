@@ -54,19 +54,23 @@ client in the house palette; a banner that could carry its own styling is a bann
 can make the home screen look like a different product. `link_url` is either an in-app
 path (`/app/play`) or a full external URL, and the client decides how to open each.
 
+`GET /tutorial` (public) returns the how-to-use topics in both languages at once:
+`{key, emoji, title: {ml, en}, steps: {ml: [], en: []}}`. The text is in `config/tutorial.php`.
+
 ## Student — `auth:sanctum` + role `student`
 
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/catalog/subjects` | **authenticated** — only subjects with at least one question the student could be served (their medium or none, classes 1…theirs or none, live, general, premium only on a plan with it). Not tied to `grade_subject`: a new subject appears once its first question is published |
-| GET | `/feed/next?subject_id=&type=&mode=` | `mode` is `random` (default) or `timed`. Each filter is a plan feature — `FEATURE_LOCKED` if the plan leaves one out; see docs/subscriptions.md rule 6. **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted |
+| GET | `/feed/next?subject_id=&type=&mode=` | `mode` is `random` (default) or `timed`. Each filter is a plan feature — `FEATURE_LOCKED` if the plan leaves one out; see docs/subscriptions.md rule 6. **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted. With `mode=timed` also `exam_category_id=` and `difficulty=`; only subjects and categories listed for Timed Quiz are accepted |
+| GET | `/feed/timed-options` | what a Timed Quiz can be filtered by for this student: `subjects`, `exam_categories`, `types` and `difficulties` (`{value, label}`). Admin-listed, and only options with a question behind them. Locked with `timed_quiz` |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
 | GET | `/daily-quiz` | today's set for the student's class and medium — `total`, `answered`, `correct`, `points_earned`, `points_multiplier`, `is_complete`, `next_quiz_at`, and `questions` still to answer (feed shape, no answers). Builds the set on first request. `NO_DAILY_QUIZ` when there is nothing to build it from. See [daily-quiz.md](daily-quiz.md) |
 | POST | `/daily-quiz/answers` | `{question_id, answer, time_taken_ms}` — each question once; right answers × `points_multiplier`. Returns `{answer, daily_quiz}`: `answer` is the `POST /answers` verdict, `daily_quiz` the progress after it |
-| GET | `/me/progress` | points, XP, level (with `xp_to_next` for the bar), streak, totals, per-subject mastery |
+| GET | `/me/progress` | points, XP, level (with `xp_to_next` for the bar), streak, totals, and per subject `answered`, `correct`, `accuracy`, `points` and mastery |
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
 | GET | `/me/review` | wrong questions due for re-practice |
-| GET | `/me/badges` | every badge with `progress` / `target` / `percent`, earned or not |
+| GET | `/me/badges` | every active badge (plus retired ones already earned) with `progress` / `target` / `percent`, `after_level` and `locked` |
 | GET | `/me/rank?period=&subject_id=&exam_category_id=` | rank, points and `out_of` for **every** scope in one call; `null` for scopes the student is not part of |
 | — | *profile edits moved* | use `PATCH /students/{id}` — class, school, medium and exam category belong to the child |
 

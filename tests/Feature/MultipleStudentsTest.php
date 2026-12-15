@@ -14,6 +14,10 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
 
 beforeEach(function () {
+    // One account is one student today (`max_students` = 1). Families that already
+    // have more keep them, so everything here still holds; adding needs the cap off.
+    config(['quiz.subscription.max_students' => null]);
+
     $this->seed(RoleSeeder::class);
     $this->seed(TaxonomySeeder::class);
     $this->seed(ExamCategorySeeder::class);

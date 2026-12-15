@@ -15,6 +15,12 @@ and nothing else. Administrators are accounts too — they simply have no studen
 Registration always creates **exactly one student**, so a single-child account can
 start answering immediately.
 
+> **One account, one student.** `quiz.subscription.max_students` is `1`, so
+> `POST /students` answers `STUDENT_LIMIT_REACHED` on every plan and the apps show no
+> "Add student". Families that already had more keep them all and can still switch;
+> nothing was deleted. Setting it to `null` goes back to slots per plan. The model
+> below is unchanged either way.
+
 ## Which student is a request acting as?
 
 **The token carries it.** `personal_access_tokens.student_id` binds a token to one
@@ -79,6 +85,10 @@ A question retired for one child is still served to a sibling who has not seen i
 one child's history must never shrink another's pool.
 
 ## Registration
+
+Names (`name`, `student_name`, `school_name_other`) are **English capitals only**:
+`RegisterRequest` uppercases them and refuses any other script. The apps do the same as
+the child types. Email and password are never re-cased.
 
 ```jsonc
 POST /api/v1/auth/register

@@ -32,6 +32,10 @@ final class BadgeResource extends BaseApiResource
             'progress' => min($progress, $target ?: $progress),
             // Lets the app draw the bar without doing the arithmetic itself.
             'percent' => $target > 0 ? min(100, (int) round($progress / $target * 100)) : 0,
+            // The level to finish before this badge can be earned, or null.
+            'after_level' => $this->resource->afterLevel(),
+            // Still behind that level. Never true of a badge already earned.
+            'locked' => $earnedAt === null && (bool) ($this->resource->getAttributes()['locked'] ?? false),
             'earned' => $earnedAt !== null,
             'earned_at' => $earnedAt?->toIso8601String(),
         ];

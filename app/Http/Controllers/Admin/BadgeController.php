@@ -23,6 +23,7 @@ final class BadgeController extends AdminController
     public const CRITERIA_TYPES = [
         'total_correct' => 'Total correct answers',
         'total_answered' => 'Total questions answered',
+        'total_points' => 'Total points scored',
         'daily_streak' => 'Days practised in a row',
         'correct_streak' => 'Correct answers in a row (one subject)',
         'level' => 'Level reached',
@@ -63,6 +64,8 @@ final class BadgeController extends AdminController
             'criteria_type' => ['required', Rule::in(array_keys(self::CRITERIA_TYPES))],
             'criteria_value' => ['required', 'integer', 'min:1'],
             'criteria_subject_code' => ['nullable', 'string', 'exists:subjects,code'],
+            'criteria_after_level' => ['nullable', 'integer', 'min:1'],
+            'icon' => ['nullable', 'string', 'max:16'],
             'order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
         ];
@@ -83,7 +86,16 @@ final class BadgeController extends AdminController
             $criteria['subject_code'] = $validated['criteria_subject_code'];
         }
 
-        unset($validated['criteria_type'], $validated['criteria_value'], $validated['criteria_subject_code']);
+        if (! empty($validated['criteria_after_level'])) {
+            $criteria['after_level'] = (int) $validated['criteria_after_level'];
+        }
+
+        unset(
+            $validated['criteria_type'],
+            $validated['criteria_value'],
+            $validated['criteria_subject_code'],
+            $validated['criteria_after_level'],
+        );
 
         return [...$validated, 'criteria' => $criteria];
     }

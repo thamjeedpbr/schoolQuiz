@@ -54,6 +54,7 @@ final class SubjectController extends AdminController
             'name.en' => ['nullable', 'string', 'max:100'],
             'order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
+            'in_timed_quiz' => ['boolean'],
 
             /*
              * Optional, always. A subject without a picture is not broken - the

@@ -62,8 +62,8 @@ final class PlanSeeder extends Seeder
         $family = Plan::query()->updateOrCreate(['code' => 'FAMILY'], [
             'name' => ['ml' => 'ഫാമിലി പ്ലാൻ', 'en' => 'Family plan'],
             'description' => [
-                'ml' => 'രണ്ട് കുട്ടികൾ വരെ. കൂടുതൽ കുട്ടികളെ ചേർക്കാം.',
-                'en' => 'Up to two children. Add more whenever you need to.',
+                'ml' => 'എല്ലാ ക്വിസുകളും, ഒരു വിദ്യാർത്ഥിക്ക്.',
+                'en' => 'Every quiz, for one student.',
             ],
             'included_students' => (int) config('quiz.subscription.included_students'),
             'trial_days' => 0,

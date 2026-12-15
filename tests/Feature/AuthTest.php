@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Actions\IssueStudentToken;
+use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\School;
 use App\Models\Student;
@@ -42,7 +44,7 @@ it('creates an account and its first student in one step', function () {
         // Exactly one student, and it is the default.
         ->and($account->students()->count())->toBe(1)
         ->and($student->is_default)->toBeTrue()
-        ->and($student->name)->toBe('Meera')
+        ->and($student->name)->toBe('MEERA')
         // Geography is copied off the school so ranking never has to join.
         ->and($student->district_id)->toBe($school->district_id)
         ->and($student->state_id)->toBe($school->state_id)
@@ -62,8 +64,8 @@ it('names the first student separately when a parent registers for a child', fun
 
     $account = User::query()->where('phone', '9847012345')->firstOrFail();
 
-    expect($account->name)->toBe('Rajan')
-        ->and($account->students()->value('name'))->toBe('Anjali');
+    expect($account->name)->toBe('RAJAN')
+        ->and($account->students()->value('name'))->toBe('ANJALI');
 });
 
 it('refuses a registration with no student name', function () {
@@ -181,7 +183,7 @@ it('returns the account with its children', function () {
 
 it('revokes the token on logout', function () {
     $student = makeStudent(4);
-    $token = app(App\Actions\IssueStudentToken::class)($student->account, $student);
+    $token = app(IssueStudentToken::class)($student->account, $student);
 
     $this->withHeader('Authorization', "Bearer {$token}")
         ->postJson('/api/v1/auth/logout')
@@ -209,7 +211,7 @@ it('re-derives the exam category when a student moves up a class', function () {
 
 it('lets a student switch exam category and switch back to automatic', function () {
     $student = makeStudent(4);
-    $nmms = App\Models\ExamCategory::query()->where('code', 'NMMS')->value('id');
+    $nmms = ExamCategory::query()->where('code', 'NMMS')->value('id');
 
     $switched = actingAsStudent($student)->patchJson("/api/v1/students/{$student->id}", [
         'exam_category_id' => $nmms,
@@ -243,7 +245,7 @@ it('refuses to act for a student without choosing one', function () {
     $account = makeStudent(4)->account;
 
     // An account-level token can list children, but not answer as one.
-    $token = app(App\Actions\IssueStudentToken::class)($account);
+    $token = app(IssueStudentToken::class)($account);
 
     $response = $this->withHeader('Authorization', "Bearer {$token}")
         ->getJson('/api/v1/feed/next');
@@ -293,7 +295,7 @@ describe('the student in an auth response is complete', function () {
  * rule compares strings, so normalisation is what actually enforces it.
  */
 it('treats +91, 0091, a leading zero and bare digits as the same number', function (): void {
-    $grade = App\Models\Grade::query()->value('id');
+    $grade = Grade::query()->value('id');
 
     $register = fn (string $phone) => test()->postJson('/api/v1/auth/register', [
         'name' => 'Parent',
@@ -306,7 +308,7 @@ it('treats +91, 0091, a leading zero and bare digits as the same number', functi
 
     $register('+91 98470-12345')->assertCreated();
 
-    expect(App\Models\User::query()->where('phone', '9847012345')->count())->toBe(1);
+    expect(User::query()->where('phone', '9847012345')->count())->toBe(1);
 
     foreach (['0091 9847012345', '09847012345', '9847012345'] as $variant) {
         $register($variant)->assertStatus(422);
@@ -314,7 +316,7 @@ it('treats +91, 0091, a leading zero and bare digits as the same number', functi
 });
 
 it('refuses a number that is not an Indian mobile', function (): void {
-    $grade = App\Models\Grade::query()->value('id');
+    $grade = Grade::query()->value('id');
 
     foreach (['1234567890', '12345', '+1 555 0100'] as $bad) {
         test()->postJson('/api/v1/auth/register', [

@@ -3,15 +3,17 @@
 declare(strict_types=1);
 
 use App\Models\Badge;
+use App\Models\Level;
 use App\Models\Question;
 use App\Models\Reward;
 use App\Models\RewardClaim;
-use App\Models\User;
+use App\Models\Student;
 use App\Models\XpTransaction;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GamificationSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -23,7 +25,7 @@ beforeEach(function () {
 });
 
 /** Answer one question from the feed, correctly or not. */
-function answerNext(App\Models\Student $user, bool $correct = true): ?Illuminate\Testing\TestResponse
+function answerNext(Student $user, bool $correct = true): ?TestResponse
 {
     $served = actingAsStudent($user)->getJson('/api/v1/feed/next');
 
@@ -76,7 +78,7 @@ describe('levels', function () {
         expect($this->student->fresh()->level)->toBe(1);
 
         // Make level 2 cheap; the next answer picks it up with no migration.
-        App\Models\Level::query()->where('level_number', 2)->update(['xp_required' => 5]);
+        Level::query()->where('level_number', 2)->update(['xp_required' => 5]);
 
         answerNext($this->student);
 
@@ -108,7 +110,7 @@ describe('the journey map', function () {
 
         // The seeded curve is ten levels; the endpoint reads rows, so it must
         // report however many there are rather than a hard-coded ten.
-        expect($levels)->toHaveCount(App\Models\Level::query()->count())
+        expect($levels)->toHaveCount(Level::query()->count())
             ->and($levels->pluck('number')->all())->toBe(range(1, $levels->count()))
             ->and($levels->pluck('state')->unique()->diff(['done', 'current', 'locked']))->toBeEmpty();
 
@@ -317,7 +319,10 @@ describe('progress and stats', function () {
             ->and($response->json('data.totals.correct'))->toBe(1)
             ->and((float) $response->json('data.totals.accuracy'))->toBe(50.0)
             ->and($response->json('data.subjects.0.subject.code'))->toBe('MATHS')
-            ->and((float) $response->json('data.subjects.0.accuracy'))->toBe(50.0);
+            ->and((float) $response->json('data.subjects.0.accuracy'))->toBe(50.0)
+            // One subject so far, so its points are all of the student's.
+            ->and($response->json('data.subjects.0.points'))->toBeGreaterThan(0)
+            ->toBe($this->student->fresh()->points_total);
     });
 
     it('reports activity for a period', function () {
