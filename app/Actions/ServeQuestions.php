@@ -37,6 +37,10 @@ use Illuminate\Support\Facades\DB;
  * everywhere or nowhere: a filter the review path ignored would answer "Fill in
  * the blanks" with a multiple-choice question the moment a review fell due,
  * which is exactly the sort of thing nobody notices until a child does.
+ *
+ * `$narrow` is the same promise for anything else a caller filters on (the Timed
+ * Quiz's exam and difficulty). It is folded into the level window, which every
+ * path below already applies, so no path can forget it.
  */
 final class ServeQuestions
 {
@@ -58,24 +62,30 @@ final class ServeQuestions
         ?int $subjectId = null,
         ?int $limit = null,
         ?QuestionType $type = null,
+        ?Closure $narrow = null,
     ): Collection {
         $limit = $this->clampLimit($limit);
 
-        $reviews = $this->dueReviews($student, $subjectId, $this->reviewSlots($student, $limit), $type);
-        $fresh = $this->fresh($student, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all(), $type);
+        $levels = $this->currentLevelWindow($student);
+        $window = $narrow === null
+            ? $levels
+            : static fn (Builder $q) => $q->where($levels)->where($narrow);
+
+        $reviews = $this->dueReviews($student, $subjectId, $this->reviewSlots($student, $limit), $type, $window);
+        $fresh = $this->fresh($student, $subjectId, $limit - $reviews->count(), $reviews->pluck('id')->all(), $type, $window);
 
         $questions = $reviews->merge($fresh);
 
         // Nothing new left, and it was not this turn's review slot: fall back to a
         // due review rather than telling a student with a backlog they are done.
         if ($questions->isEmpty()) {
-            $questions = $this->dueReviews($student, $subjectId, $limit, $type);
+            $questions = $this->dueReviews($student, $subjectId, $limit, $type, $window);
         }
 
         // Everything answered. Rather than a dead end, hand back questions they
         // have already retired, at random - practice a child can keep doing.
         if ($questions->isEmpty() && config('quiz.feed.revise_when_exhausted')) {
-            $revision = $this->revision($student, $subjectId, $limit, $type);
+            $revision = $this->revision($student, $subjectId, $limit, $type, $window);
 
             if ($revision->isNotEmpty()) {
                 // NOT reserved: a revision serve must not touch the state row, or
@@ -321,7 +331,7 @@ final class ServeQuestions
      *
      * @return Collection<int, Question>
      */
-    private function dueReviews(Student $student, ?int $subjectId, int $limit, ?QuestionType $type = null): Collection
+    private function dueReviews(Student $student, ?int $subjectId, int $limit, ?QuestionType $type, Closure $levels): Collection
     {
         if ($limit < 1) {
             return new Collection;
@@ -342,7 +352,7 @@ final class ServeQuestions
          * select('questions.*') because the join makes a bare `id` ambiguous, and
          * it would otherwise resolve to the state row's id.
          */
-        return $this->pool($student, $subjectId, $type)
+        return $this->pool($student, $subjectId, $type, $levels)
             ->select('questions.*')
             ->join('student_question_states as due', function (JoinClause $join) use ($student): void {
                 $join->on('due.question_id', '=', 'questions.id')
@@ -363,7 +373,7 @@ final class ServeQuestions
      * @param  list<int>  $exclude
      * @return Collection<int, Question>
      */
-    private function fresh(Student $student, ?int $subjectId, int $limit, array $exclude, ?QuestionType $type = null): Collection
+    private function fresh(Student $student, ?int $subjectId, int $limit, array $exclude, ?QuestionType $type, Closure $levels): Collection
     {
         if ($limit < 1) {
             return new Collection;
@@ -380,7 +390,7 @@ final class ServeQuestions
             }
 
             $picked = $picked->merge(
-                $this->pool($student, $subjectId, $type)
+                $this->pool($student, $subjectId, $type, $levels)
                     ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id))
                     ->whereNotIn('questions.id', [...$exclude, ...$picked->pluck('id')->all()])
                     ->where('questions.difficulty', $band)

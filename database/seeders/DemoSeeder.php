@@ -457,8 +457,8 @@ final class DemoSeeder extends Seeder
             'tag' => ['en' => 'Daily challenge', 'ml' => 'ദിവസേനയുള്ള വെല്ലുവിളി'],
             'title' => ['en' => 'Challenge your brain!', 'ml' => 'ബുദ്ധി പരീക്ഷിക്കൂ!'],
             'subtitle' => [
-                'en' => 'Answer today and keep your streak alive',
-                'ml' => 'ഇന്ന് ഉത്തരം നൽകി സ്ട്രീക്ക് നിലനിർത്തൂ',
+                'en' => 'Five new questions every day',
+                'ml' => 'എല്ലാ ദിവസവും അഞ്ച് പുതിയ ചോദ്യങ്ങൾ',
             ],
             'cta_label' => ['en' => 'Start now', 'ml' => 'തുടങ്ങൂ'],
             'link_url' => '/app/play',

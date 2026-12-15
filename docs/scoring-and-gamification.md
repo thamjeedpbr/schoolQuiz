@@ -137,6 +137,7 @@ remembers the high-water mark.
 { "type": "subject_mastery",    "subject_code": "MATHS", "value": 80 }
 { "type": "total_correct",      "value": 500 }
 { "type": "daily_streak",       "value": 7 }
+{ "type": "total_points",       "value": 20000, "after_level": 15 }
 { "type": "topper",             "scope": "school", "period": "monthly" }
 ```
 
@@ -146,6 +147,15 @@ earned. Unique `(student_id, badge_id)` makes awarding idempotent, and a badge i
 in `badges_earned` on exactly one answer — the one that earned it.
 
 Adding an achievement is a row, not a deploy.
+
+`after_level` can be added to any badge: it cannot be earned until that level is
+**finished** (the student is above it, or on it when the curve ends there). The eight
+seeded score badges - Super Hero, the vehicles, Quiz Legend - open after level 15, so
+they need a curve of at least 15 levels. `GET /me/badges` sends `after_level` and
+`locked` for the app to draw the padlock.
+
+Streaks are still counted, because the daily reward and older app versions read them,
+but no screen shows one and the two streak badges are switched off.
 
 ## Rewards
 

@@ -29,7 +29,8 @@ home screen look like somebody else's product.
 
 ## An account is not a student
 
-One login (`users`) holds one or more `students`. **Everything about learning belongs
+One login (`users`) holds one or more `students` - **new accounts are capped at one**
+(`quiz.subscription.max_students`); families that already had more keep them. **Everything about learning belongs
 to the student** — class, school, medium, exam category, answers, points, streaks,
 badges and every ranking. The account holds credentials and nothing else.
 
@@ -200,7 +201,8 @@ questions from classes 1–6.
 
 ## Subscriptions belong to the account
 
-One subscription per **account**, never per child. Every plan includes two student
+One subscription per **account**, never per child. **`max_students` = 1 currently caps every plan at one
+student**, overriding the rest of this paragraph; set it to `null` to bring slots back. Every plan includes two student
 slots; a third child needs one bought - and buying (or granting) extra slots is a
 switch under System → Settings (`AppSettings::extraStudentsEnabled()`, **off by
 default**). Off, nothing prices or sells one; slots already held are honoured. Registration puts every new account on a

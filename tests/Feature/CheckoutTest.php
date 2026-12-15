@@ -25,6 +25,10 @@ use Illuminate\Testing\TestResponse;
  * would not notice the day the scheme is wrong.
  */
 beforeEach(function () {
+    // One account is one student today (`max_students` = 1). These cover what
+    // happens when that cap is lifted; OneStudentPerAccountTest covers the cap.
+    config(['quiz.subscription.max_students' => null]);
+
     $this->seed(RoleSeeder::class);
     $this->seed(TaxonomySeeder::class);
     $this->seed(ExamCategorySeeder::class);

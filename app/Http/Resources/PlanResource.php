@@ -7,6 +7,7 @@ namespace App\Http\Resources;
 use App\Enums\Feature;
 use App\Models\PlanPrice;
 use App\Support\AppSettings;
+use App\Support\CurrentSubscription;
 use Illuminate\Http\Request;
 
 /**
@@ -30,7 +31,7 @@ final class PlanResource extends BaseApiResource
             'code' => $this->resource->code,
             'name' => $this->tr('name'),
             'description' => $this->tr('description'),
-            'included_students' => $this->resource->included_students,
+            'included_students' => CurrentSubscription::capSlots($this->resource->included_students),
             'includes_premium' => $this->resource->includes_premium,
             'trial_days' => $this->resource->trial_days,
             'is_trial' => $this->resource->isTrial(),

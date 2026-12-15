@@ -9,6 +9,10 @@ One subscription per **account**, not per child. A family buys access once and t
 children study under it — which is the only shape that makes sense given that an
 account already holds one or more students.
 
+> **Now one student per account.** `quiz.subscription.max_students` (= 1) caps every
+> plan at one student and switches extra slots off whatever the setting says. The slot
+> design below is what applies again if that is set to `null`.
+
 Every plan includes **two student slots**. A family with a third child buys extra slots
 on the same billing cycle - **only while "Let families add extra children" is on under
 System → Settings** (`AppSettings::extraStudentsEnabled()`, default off). Off, a family

@@ -13,12 +13,13 @@ use App\Models\QuestionResponse;
 use App\Models\UserSubjectProgress;
 use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * The profile screen: level, XP, points, streak and per-subject mastery.
+ * The profile screen: level, XP, points and how each subject is going.
  *
  * @group Progress and rewards
  */
@@ -45,7 +46,19 @@ final class ProgressController extends BaseController
          * progress screen both want the breakdown, and a default that silently
          * stopped sending it would break them quietly.
          */
-        $subjects = $request->boolean('subjects', true)
+        $withSubjects = $request->boolean('subjects', true);
+
+        // What each subject has scored. Summed from the answers themselves, the
+        // same rows the leaderboards are built from.
+        $points = $withSubjects
+            ? QuestionResponse::query()
+                ->where('student_id', $student->id)
+                ->groupBy('subject_id')
+                ->selectRaw('subject_id, SUM(points_awarded) as points')
+                ->pluck('points', 'subject_id')
+            : collect();
+
+        $subjects = $withSubjects
             ? UserSubjectProgress::query()
                 ->where('student_id', $student->id)
                 ->with('subject')
@@ -58,6 +71,7 @@ final class ProgressController extends BaseController
                     'wrong' => $p->wrong,
                     'accuracy' => (float) $p->accuracy,
                     'mastery' => (float) $p->mastery,
+                    'points' => (int) ($points[$p->subject_id] ?? 0),
                     'streak_correct' => $p->streak_correct,
                 ])
             : [];
@@ -204,12 +218,18 @@ final class ProgressController extends BaseController
         // strict mode exists to catch.
         $held = $student->badges()->get()->keyBy('id');
 
+        $earnedIds = $held->filter(fn (Badge $badge): bool => $badge->pivot?->getAttribute('earned_at') !== null)->keys()->all();
+        $topLevel = (int) Level::query()->max('level_number');
+
+        // A badge switched off in the panel stops being offered, but a child who
+        // already earned it keeps it.
         $badges = Badge::query()
-            ->active()
+            ->where(fn (Builder $q) => $q->where('is_active', true)->orWhereIn('id', $earnedIds))
             ->ordered()
             ->get()
-            ->each(function (Badge $badge) use ($held): void {
+            ->each(function (Badge $badge) use ($held, $student, $topLevel): void {
                 $badge->setRelation('pivot', $held->get($badge->id)?->pivot);
+                $badge->setAttribute('locked', ! $badge->isOpenTo($student, $topLevel));
             });
 
         return $this->ok(BadgeResource::collection($badges));

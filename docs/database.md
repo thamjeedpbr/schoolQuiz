@@ -174,7 +174,7 @@ may be read by a child in Malayalam and their parent in English.
 
 ### `subjects` — global, not per grade
 `code` varchar(30) unique · `name` **json¹** · `icon` nullable · `order` smallint ·
-`is_active`
+`is_active` · `in_timed_quiz` boolean, default true - listed in the Timed Quiz filters
 *(Malayalam, English, Maths, EVS, Basic Science, Social Science, GK …)*
 
 ### `grade_subject` — pivot
@@ -196,6 +196,7 @@ sub-topic) · `name` **json¹** · `order` · `is_active`. Index `(subject_id, g
 | `order` | unsigned smallint | **priority** — lowest wins when a class belongs to several categories |
 | `is_active` | boolean | usable at all: tagging, derivation, rankings |
 | `is_published` | boolean | offered on the registration form; unpublished renders as a "Coming soon" card |
+| `in_timed_quiz` | boolean | default true — listed in the Timed Quiz filters |
 
 `is_published` is deliberately separate from `is_active`. An unpublished category is
 still a real category — questions can be tagged against it, and a student whose class

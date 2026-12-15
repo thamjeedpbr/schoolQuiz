@@ -58,7 +58,10 @@ function curve(): array
 it('leaves a curve with no auto level exactly as typed', function () {
     pinToLevel(1, 40);
 
-    expect(curve())->toBe([0, 100, 300, 600, 1000, 1600, 2400, 3400, 4600, 6000]);
+    expect(curve())->toBe([
+        0, 100, 300, 600, 1000, 1600, 2400, 3400, 4600, 6000,
+        7600, 9400, 11400, 13600, 16000, 18600,
+    ]);
 });
 
 it('sets an auto level from the questions pinned to the level below', function () {

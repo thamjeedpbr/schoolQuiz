@@ -32,6 +32,8 @@
 
         <x-admin.field name="order" label="Display order" type="number" :value="$record->order" />
         <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
+        <x-admin.field name="in_timed_quiz" label="Show in Timed Quiz" type="checkbox" :value="$record->in_timed_quiz ?? true"
+                       help="Off: students cannot pick this subject in the Timed Quiz, and the mixed Timed Quiz leaves its questions out. Everywhere else is unchanged." />
     </x-admin.form-shell>
 
     {{-- Outside the form above: a form cannot be nested inside another form. --}}

@@ -55,6 +55,7 @@ final class ExamCategoryController extends AdminController
             'description.en' => ['nullable', 'string', 'max:500'],
             'order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
+            'in_timed_quiz' => ['boolean'],
             'is_published' => ['boolean'],
             'grades' => ['nullable', 'array'],
             'grades.*' => ['integer', 'exists:grades,id'],

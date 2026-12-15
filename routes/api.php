@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\StudentController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\SupportController;
+use App\Http\Controllers\Api\V1\TutorialController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -75,6 +76,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     // app can draw the home screen's furniture before the child's own data lands.
     Route::get('banners', [BannerController::class, 'index'])
         ->middleware('throttle:public')->name('banners.index');
+
+    // How the app works, in both languages. Public: it is help, not data.
+    Route::get('tutorial', [TutorialController::class, 'index'])
+        ->middleware('throttle:public')->name('tutorial.index');
 
     Route::middleware('throttle:public')->prefix('catalog')->name('catalog.')->group(function (): void {
         Route::get('grades', [CatalogController::class, 'grades'])->name('grades');
@@ -162,6 +167,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // The two hot paths get their own budgets.
         Route::get('feed/next', [FeedController::class, 'next'])
             ->middleware('throttle:feed')->name('feed.next');
+        Route::get('feed/timed-options', [FeedController::class, 'timedOptions'])->name('feed.timed-options');
         Route::post('answers', [FeedController::class, 'answer'])
             ->middleware('throttle:answers')->name('answers.store');
 

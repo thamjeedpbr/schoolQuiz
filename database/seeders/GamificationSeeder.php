@@ -32,9 +32,22 @@ final class GamificationSeeder extends Seeder
         8 => [3400, 'പണ്ഡിതൻ', 'Expert'],
         9 => [4600, 'ഗുരു', 'Master'],
         10 => [6000, 'ചാമ്പ്യൻ', 'Champion'],
+        11 => [7600, 'സൂപ്പർ ചാമ്പ്യൻ', 'Super Champion'],
+        12 => [9400, 'നായകൻ', 'Hero'],
+        13 => [11400, 'മഹാരഥൻ', 'Titan'],
+        14 => [13600, 'ഇതിഹാസം', 'Legend'],
+        15 => [16000, 'മഹാഗുരു', 'Grand Master'],
+        // Past 15, so that "finished level 15" is something a child can do -
+        // it is what opens the score badges below.
+        16 => [18600, 'സൂപ്പർ സ്റ്റാർ', 'Superstar'],
     ];
 
-    /** code => [ml, en, description ml, description en, criteria, order] */
+    /**
+     * code => [ml, en, description ml, description en, criteria, order]
+     *
+     * The badges earned by score after level 15 are not here: they are added by
+     * the 2026_12_15_110000 migration, so installed sites get them too.
+     */
     private const BADGES = [
         'FIRST_STEPS' => [
             'ആദ്യ ചുവട്', 'First Steps',
@@ -50,17 +63,6 @@ final class GamificationSeeder extends Seeder
             'സെഞ്ചുറി', 'Century',
             '100 ചോദ്യങ്ങൾക്ക് ശരിയായ ഉത്തരം', 'Answer 100 questions correctly',
             ['type' => 'total_correct', 'value' => 100], 3,
-        ],
-        'WEEK_STREAK' => [
-            'ഒരാഴ്ച തുടർച്ച', 'Week Streak',
-            '7 ദിവസം തുടർച്ചയായി പഠിക്കുക', 'Practise seven days in a row',
-            ['type' => 'daily_streak', 'value' => 7], 4,
-        ],
-        'HOT_STREAK' => [
-            'തുടർ വിജയം', 'Hot Streak',
-            'ഒരു വിഷയത്തിൽ 25 ചോദ്യങ്ങൾ തുടർച്ചയായി ശരിയാക്കുക',
-            'Get 25 in a row right in one subject',
-            ['type' => 'correct_streak', 'value' => 25], 5,
         ],
         'MATHS_MASTER' => [
             'ഗണിത വിദഗ്ധൻ', 'Maths Master',

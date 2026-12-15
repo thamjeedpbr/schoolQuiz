@@ -6,17 +6,21 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\RecordAnswer;
 use App\Actions\ServeQuestions;
+use App\Enums\Difficulty;
 use App\Enums\Feature;
 use App\Enums\QuestionStateStatus;
 use App\Enums\QuestionType;
 use App\Http\Requests\AnswerRequest;
 use App\Http\Resources\AnsweredQuestionResource;
+use App\Http\Resources\ExamCategoryResource;
 use App\Http\Resources\FeedQuestionResource;
+use App\Http\Resources\SubjectResource;
 use App\Models\Question;
 use App\Models\UserQuestionState;
 use App\Models\UserSubjectProgress;
 use App\Support\CurrentStudent;
 use App\Support\CurrentSubscription;
+use App\Support\TimedQuizFilters;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -50,13 +54,25 @@ final class FeedController extends BaseController
         // serves fill-in-the-blanks and nothing else. Validated against the enum
         // rather than passed through: an unknown value must be a 422, not a
         // silently empty feed that reads as "you have finished the bank".
+        $timed = $request->input('mode') === 'timed';
+
         $validated = $request->validate([
-            'subject_id' => ['nullable', 'integer'],
+            // A timed run may only name a subject the panel lists for it.
+            'subject_id' => [
+                'nullable', 'integer',
+                ...($timed ? [Rule::exists('subjects', 'id')->where('in_timed_quiz', true)] : []),
+            ],
             'limit' => ['nullable', 'integer', 'min:1'],
             'type' => ['nullable', Rule::enum(QuestionType::class)],
             // Timed runs are counted in the browser, but the server has to know
             // about them to lock them separately from the plain random feed.
             'mode' => ['nullable', Rule::in(['random', 'timed'])],
+            // Timed Quiz only - see timedOptions() for what may be sent.
+            'exam_category_id' => [
+                'nullable', 'integer', 'prohibited_unless:mode,timed',
+                Rule::exists('exam_categories', 'id')->where('is_active', true)->where('in_timed_quiz', true),
+            ],
+            'difficulty' => ['nullable', 'prohibited_unless:mode,timed', Rule::enum(Difficulty::class)],
             // Replaying a level already reached, from the journey map. Temporary:
             // nothing is stored, so leaving the replay is just not sending it.
             'level' => [
@@ -87,9 +103,41 @@ final class FeedController extends BaseController
             isset($validated['subject_id']) ? (int) $validated['subject_id'] : null,
             $limit,
             isset($validated['type']) ? QuestionType::from((string) $validated['type']) : null,
+            $timed ? TimedQuizFilters::narrow(
+                isset($validated['exam_category_id']) ? (int) $validated['exam_category_id'] : null,
+                isset($validated['difficulty']) ? Difficulty::from((string) $validated['difficulty']) : null,
+            ) : null,
         );
 
         return $this->ok(FeedQuestionResource::collection($questions));
+    }
+
+    /**
+     * What this student can choose from before starting a Timed Quiz.
+     *
+     * Subjects and exam categories are the ones an administrator has ticked
+     * "Show in Timed Quiz"; types and difficulties are those the bank has. Send
+     * the choices back to `GET /feed/next?mode=timed` as `subject_id`,
+     * `exam_category_id`, `type` and `difficulty`. All are optional.
+     */
+    public function timedOptions(Request $request): JsonResponse
+    {
+        CurrentSubscription::assert($request->user(), Feature::TimedQuiz);
+
+        $options = TimedQuizFilters::optionsFor(CurrentStudent::from($request));
+
+        return $this->ok([
+            'subjects' => SubjectResource::collection($options['subjects']),
+            'exam_categories' => ExamCategoryResource::collection($options['exam_categories']),
+            'types' => array_map(
+                static fn (QuestionType $type): array => ['value' => $type->value, 'label' => $type->label()],
+                $options['types'],
+            ),
+            'difficulties' => array_map(
+                static fn (Difficulty $difficulty): array => ['value' => $difficulty->value, 'label' => $difficulty->label()],
+                $options['difficulties'],
+            ),
+        ]);
     }
 
     /**
