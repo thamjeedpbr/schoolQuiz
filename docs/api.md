@@ -61,7 +61,7 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/catalog/subjects` | **authenticated** — only subjects with at least one question the student could be served (their medium or none, classes 1…theirs or none, live, general, premium only on a plan with it). Not tied to `grade_subject`: a new subject appears once its first question is published |
+| GET | `/catalog/subjects` | **authenticated** — only subjects with at least one question the student could be served (their medium or none, classes 1…theirs or none, live, general, pinned to no level or the student's current one, premium only on a plan with it). Not tied to `grade_subject`: a new subject appears once its first question is published |
 | GET | `/feed/next?subject_id=&type=&mode=` | `mode` is `random` (default) or `timed`. Each filter is a plan feature — `FEATURE_LOCKED` if the plan leaves one out; see docs/subscriptions.md rule 6. **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted. With `mode=timed` also `exam_category_id=` and `difficulty=`; only subjects and categories listed for Timed Quiz are accepted |
 | GET | `/feed/timed-options` | what a Timed Quiz can be filtered by for this student: `subjects`, `exam_categories`, `types` and `difficulties` (`{value, label}`). Admin-listed, and only options with a question behind them. Locked with `timed_quiz` |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |

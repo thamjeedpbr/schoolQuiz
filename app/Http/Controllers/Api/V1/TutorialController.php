@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The Tutorial tab: what each part of the app does, in simple words.
+ * The Tutorial screen: what each part of the app does, in simple words.
  *
  * @group Catalogue
  */
