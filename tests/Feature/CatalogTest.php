@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 use App\Enums\ContentStatus;
 use App\Enums\Medium;
+use App\Enums\QuestionStateStatus;
 use App\Enums\SubscriptionStatus;
 use App\Models\District;
+use App\Models\Level;
 use App\Models\Question;
 use App\Models\School;
 use App\Models\SubDistrict;
 use App\Models\Subject;
+use App\Models\UserQuestionState;
 use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\GamificationSeeder;
 use Database\Seeders\GeographySeeder;
 use Database\Seeders\PlanSeeder;
 use Database\Seeders\RoleSeeder;
@@ -99,6 +103,54 @@ it('shows a new subject as soon as it has a question, with no class linked to it
     questionIn('ROBOTICS', null);
 
     expect($list())->toContain('ROBOTICS');
+});
+
+it('keeps listing a subject once every question in it is answered correctly', function () {
+    $question = questionIn('MATHS', 4);
+    $student = makeStudent(4);
+
+    UserQuestionState::query()->create([
+        'student_id' => $student->id,
+        'question_id' => $question->id,
+        'status' => QuestionStateStatus::Correct,
+    ]);
+
+    $codes = collect(actingAsStudent($student)->getJson('/api/v1/catalog/subjects')->json('data'))->pluck('code');
+
+    expect($codes)->toContain('MATHS');
+});
+
+it('lists a subject pinned to one level only while the student is on that level', function () {
+    $this->seed(GamificationSeeder::class);
+    $levelTwo = Level::query()->where('level_number', 2)->firstOrFail();
+
+    questionIn('MATHS', 4);
+    $pinned = questionIn('EVS', 4);
+    $pinned->update(['level_id' => $levelTwo->id]);
+    Subject::query()->whereIn('code', ['MATHS', 'EVS'])->update(['in_timed_quiz' => true]);
+
+    $student = makeStudent(4);
+    $codes = function (int $level, string $path, string $key) use ($student): array {
+        $student->forceFill(['level' => $level])->save();
+
+        return collect(actingAsStudent($student->fresh())->getJson("/api/v1/{$path}")->assertOk()->json($key))
+            ->pluck('code')->sort()->values()->all();
+    };
+
+    foreach ([['catalog/subjects', 'data'], ['feed/timed-options', 'data.subjects']] as [$path, $key]) {
+        expect($codes(1, $path, $key))->toBe(['MATHS'])
+            ->and($codes(2, $path, $key))->toBe(['EVS', 'MATHS'])
+            ->and($codes(3, $path, $key))->toBe(['MATHS']);
+    }
+
+    // Answered already, but still theirs to revise on this level: stays listed.
+    UserQuestionState::query()->create([
+        'student_id' => $student->id,
+        'question_id' => $pinned->id,
+        'status' => QuestionStateStatus::Correct,
+    ]);
+
+    expect($codes(2, 'catalog/subjects', 'data'))->toBe(['EVS', 'MATHS']);
 });
 
 it('hides a subject whose only questions are premium from a plan without premium', function () {

@@ -335,7 +335,8 @@ final class Question extends BaseModel implements HasMedia
      *
      * The same eligibility as ServeQuestions::pool() - live, their medium or
      * none, their class or below or none, general rather than group-only, and
-     * premium only when the plan includes it. Used to decide which subjects a
+     * premium only when the plan includes it, and pinned to no level or to the
+     * one they are on. Used to decide which subjects a
      * child is shown: a subject tile that opens onto "no questions" is a
      * broken promise. Answer history is left out on purpose - a subject the
      * child has finished still has revision to offer.
@@ -355,6 +356,9 @@ final class Question extends BaseModel implements HasMedia
                 ->whereNull('questions.grade_id')
                 ->orWhereIn('questions.grade_id', Grade::query()->where('number', '<=', $gradeNumber)->select('id')))
             ->where('questions.is_general', true)
+            ->where(fn (Builder $q) => $q
+                ->whereNull('questions.level_id')
+                ->orWhereIn('questions.level_id', Level::query()->where('level_number', $student->level)->select('id')))
             ->when(! $premium, fn (Builder $q) => $q->where('questions.is_premium', false));
     }
 

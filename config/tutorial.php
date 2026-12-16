@@ -6,11 +6,12 @@ declare(strict_types=1);
 |--------------------------------------------------------------------------
 | Tutorial
 |--------------------------------------------------------------------------
-| The Tutorial tab, served by GET /api/v1/tutorial and drawn by both apps.
+| The Tutorial screen, served by GET /api/v1/tutorial and drawn by both apps.
 | Written for children: short sentences, one idea in each. When a feature
 | changes, change its words here - neither app needs a release.
 |
-| `key` is stable: the apps use it to link a topic to its screen.
+| `key` is stable: the apps use it to pick the icon the feature already wears in
+| the app. `emoji` is the fallback for a topic they have no icon for.
 */
 
 return [
