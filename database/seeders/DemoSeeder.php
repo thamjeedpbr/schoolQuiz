@@ -454,14 +454,15 @@ final class DemoSeeder extends Seeder
     private function banners(): void
     {
         Banner::query()->create([
-            'tag' => ['en' => 'Daily challenge', 'ml' => 'ദിവസേനയുള്ള വെല്ലുവിളി'],
+            'tag' => ['en' => 'Daily Quiz', 'ml' => 'ദിവസേനയുള്ള ക്വിസ്'],
             'title' => ['en' => 'Challenge your brain!', 'ml' => 'ബുദ്ധി പരീക്ഷിക്കൂ!'],
             'subtitle' => [
                 'en' => 'Five new questions every day',
                 'ml' => 'എല്ലാ ദിവസവും അഞ്ച് പുതിയ ചോദ്യങ്ങൾ',
             ],
             'cta_label' => ['en' => 'Start now', 'ml' => 'തുടങ്ങൂ'],
-            'link_url' => '/app/play',
+            // ?daily=1 is the once-a-day set; /app/play alone is the endless feed.
+            'link_url' => '/app/play?daily=1',
             'order' => 0,
         ]);
 
