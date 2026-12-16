@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Medium;
+use App\Models\Banner;
 use App\Models\DailyQuiz;
 use App\Models\Grade;
 use App\Models\Question;
@@ -258,4 +259,53 @@ it('starts a new set the next day', function () {
 
     expect($tomorrow)->not->toBe($today)
         ->and(DailyQuiz::query()->count())->toBe(2);
+});
+
+it('gives no second set the same day when the class or medium changes', function (array $change) {
+    Question::factory()->count(3)->inGrade(3)->withOptions()->create();
+    Question::factory()->count(3)->inGrade(4)->withOptions()->create();
+    Question::factory()->count(3)->inGrade(3)->medium(Medium::English)->withOptions()->create();
+
+    $student = makeStudent(3);
+    $today = actingAsStudent($student)->getJson('/api/v1/daily-quiz')->json('data.id');
+
+    foreach (Question::query()->whereIn('id', dailyQuestionIds($student))->get() as $question) {
+        answerDaily($student, $question)->assertOk();
+    }
+
+    if (isset($change['grade'])) {
+        $change = ['grade_id' => Grade::query()->where('number', $change['grade'])->value('id')];
+    }
+
+    $student->refresh()->update($change);
+
+    actingAsStudent($student->refresh())->getJson('/api/v1/daily-quiz')
+        ->assertOk()
+        ->assertJsonPath('data.id', $today)
+        ->assertJsonPath('data.is_complete', true)
+        ->assertJsonCount(0, 'data.questions');
+
+    // Tomorrow's set follows the new class or medium.
+    CarbonImmutable::setTestNow(now()->addDay());
+
+    actingAsStudent($student)->getJson('/api/v1/daily-quiz')
+        ->assertOk()
+        ->assertJsonPath('data.is_complete', false)
+        ->assertJsonCount(3, 'data.questions');
+
+    CarbonImmutable::setTestNow();
+})->with([
+    'class' => [['grade' => 4]],
+    'medium' => [['medium_preference' => Medium::English]],
+]);
+
+it('repoints only the old daily challenge banner at the daily quiz', function () {
+    $daily = Banner::factory()->create(['link_url' => '/app/play']);
+    $other = Banner::factory()->create(['tag' => ['en' => 'Practise'], 'link_url' => '/app/play']);
+
+    (require database_path('migrations/2026_12_16_100000_point_daily_banner_at_daily_quiz.php'))->up();
+
+    expect($daily->refresh()->link_url)->toBe('/app/play?daily=1')
+        ->and($daily->tag['en'])->toBe('Daily Quiz')
+        ->and($other->refresh()->link_url)->toBe('/app/play');
 });

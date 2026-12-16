@@ -41,6 +41,14 @@ final class ResolveDailyQuiz
     /** @throws NoDailyQuizException */
     public function __invoke(Student $student): DailyQuiz
     {
+        // One set a day, whatever else changes: a child who has started today's
+        // quiz keeps it, so switching class or medium does not open a second.
+        $started = $this->startedToday($student);
+
+        if ($started !== null) {
+            return $started;
+        }
+
         if ($student->grade_id === null) {
             throw new NoDailyQuizException;
         }
@@ -79,6 +87,16 @@ final class ResolveDailyQuiz
             // Somebody else in the class built it a moment ago. Theirs is the set.
             return $this->find($key) ?? throw new NoDailyQuizException;
         }
+    }
+
+    /** The set this student has already answered from today, if any. */
+    private function startedToday(Student $student): ?DailyQuiz
+    {
+        return DailyQuiz::query()
+            ->whereDate('date', PeriodKey::day())
+            ->whereHas('answers', fn (Builder $q) => $q->where('student_id', $student->id))
+            ->oldest('id')
+            ->first();
     }
 
     /** @param  array<string, mixed>  $key */

@@ -44,6 +44,10 @@ differ between children. The student's own class first; if it has fewer than
 `quiz.daily_quiz.size` questions, topped up from lower classes and class-less
 questions. Subjects are taken in turn, then the set is ordered easy → hard.
 
+A student who has answered anything today **keeps that set** until midnight, even
+if their class or medium changes - otherwise switching would open a second quiz
+on the same day.
+
 A student with no class, or a class with nothing in the bank, gets
 `NO_DAILY_QUIZ`.
 
@@ -71,6 +75,11 @@ A student with no class, or a class with nothing in the bank, gets
     'points_multiplier' => 2,
 ],
 ```
+
+## Linking to it
+
+In the app the daily quiz is `/app/play?daily=1`. Plain `/app/play` is the endless
+feed, so a home-screen banner that promises the daily quiz must carry `?daily=1`.
 
 ## API
 

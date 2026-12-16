@@ -33,7 +33,7 @@
 
         <x-admin.field name="link_url" label="Link" :value="$record->link_url"
                        placeholder="/app/play"
-                       help="Somewhere in the app, starting with a slash (/app/leaderboards), or a full https:// address. Leave blank and the banner is not tappable — no button is shown either." />
+                       help="Somewhere in the app, starting with a slash (/app/leaderboards), or a full https:// address. Leave blank and the banner is not tappable — no button is shown either. For the Daily Quiz use /app/play?daily=1 — /app/play on its own is endless practice." />
 
         <div>
             <label for="image" class="block text-sm font-medium text-slate-700">Picture</label>
