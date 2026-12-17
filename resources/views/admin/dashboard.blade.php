@@ -66,7 +66,7 @@
                         <p class="text-xs text-slate-500">
                             {{ $question->subject?->translate('name') }} &middot;
                             Class {{ $question->grade?->number }} &middot;
-                            {{ strtoupper($question->medium->value) }}
+                            {{ strtoupper($question->medium?->value ?? 'Any') }}
                         </p>
                     </li>
                 @empty
