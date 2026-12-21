@@ -247,6 +247,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // banner and certificate. Best (widest scope, longest period) first.
         Route::get('me/top-ranks', [LeaderboardController::class, 'topRanks'])
             ->middleware('feature:leaderboards')->name('me.top-ranks');
+        // The child's own place on one board as a certificate, at any rank - the
+        // leaderboard screen's button. Null title when not on the board.
+        Route::get('me/certificate', [LeaderboardController::class, 'certificate'])
+            ->middleware('feature:leaderboards')->name('me.certificate');
 
         // The help desk - a conversation with an administrator, screenshots
         // included. Not a plan feature: anyone can report a wrong question.

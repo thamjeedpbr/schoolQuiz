@@ -149,6 +149,9 @@ return [
         // adds its WhatsApp number, gender and school. Off until every app build
         // in use can show the "Complete your profile" screen.
         'require_complete_profile' => false,
+        // On: the home screen congratulates a top-ten child with their best
+        // certificate, and the leaderboard offers one at any rank.
+        'certificates_enabled' => true,
     ],
 
     /*

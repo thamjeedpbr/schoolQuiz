@@ -27,6 +27,7 @@ final class SettingsController extends AdminController
             'showAnswerExplanations' => AppSettings::showAnswerExplanations(),
             'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
+            'certificatesEnabled' => AppSettings::certificatesEnabled(),
             'phoneVerificationMethod' => AppSettings::chosenPhoneVerificationMethod()->value,
             'phoneVerificationOptions' => collect(PhoneVerificationMethod::cases())
                 ->mapWithKeys(fn (PhoneVerificationMethod $m): array => [$m->value => $m->label()])
@@ -44,6 +45,7 @@ final class SettingsController extends AdminController
             'show_answer_explanations' => ['required', 'boolean'],
             'extra_students_enabled' => ['sometimes', 'boolean'],
             'require_complete_profile' => ['sometimes', 'boolean'],
+            'certificates_enabled' => ['sometimes', 'boolean'],
             'phone_verification_method' => [
                 'sometimes',
                 Rule::enum(PhoneVerificationMethod::class),
@@ -84,6 +86,14 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::REQUIRE_COMPLETE_PROFILE,
                 (bool) $data['require_complete_profile'],
+                $request->user()?->id,
+            );
+        }
+
+        if (array_key_exists('certificates_enabled', $data)) {
+            AppSettings::set(
+                AppSettings::CERTIFICATES_ENABLED,
+                (bool) $data['certificates_enabled'],
                 $request->user()?->id,
             );
         }

@@ -18,6 +18,15 @@
                            help="Off: no student sees any explanation. On: each question's explanation is shown, except on questions where “Show the explanation after answering” has been unticked." />
         </div>
 
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">Certificates</h2>
+
+            <x-admin.field name="certificates_enabled" type="checkbox"
+                           label="Let students download ranking certificates"
+                           :value="$certificatesEnabled"
+                           help="On: a student in the top 10 of a board sees “Congratulations” on the home screen with their best certificate, and the leaderboard offers a certificate for their own place at any rank. Off: neither is shown in the app." />
+        </div>
+
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-3">
             <h2 class="font-medium text-slate-900">Phone verification</h2>
             <p class="text-sm text-slate-500">

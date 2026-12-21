@@ -79,29 +79,14 @@ final class FindTopperTitles
             // left earlier this week is not something to print their new school on.
             ->filter(fn (LeaderboardEntry $e): bool => ($scopeIds[$e->scope->value] ?? null) === (int) $e->scope_id);
 
-        $min = max(1, (int) config('quiz.ranking.title_min_board'));
         $titles = [];
 
         foreach ($entries as $entry) {
-            $outOf = LeaderboardEntry::query()
-                ->board($entry->scope, $entry->period, (string) $entry->period_key, (int) $entry->scope_id)
-                ->count();
+            $title = $this->titleFor($student, $entry);
 
-            if ($outOf < $min) {
-                continue;
+            if ($title !== null) {
+                $titles[] = $title;
             }
-
-            $titles[] = [
-                'scope' => $entry->scope->value,
-                'scope_id' => (int) $entry->scope_id,
-                'place' => $this->placeName($student, $entry->scope),
-                'period' => $entry->period->value,
-                'period_key' => (string) $entry->period_key,
-                'rank' => $entry->rank,
-                'points' => $entry->points,
-                'out_of' => $outOf,
-                'as_of' => $entry->computed_at?->toIso8601String(),
-            ];
         }
 
         usort($titles, fn (array $a, array $b): int => [
@@ -117,6 +102,65 @@ final class FindTopperTitles
         ]);
 
         return $titles;
+    }
+
+    /**
+     * The certificate for the student's place on ONE live board, at any rank -
+     * the leaderboard screen's "get your certificate", where 57th of 300 is
+     * still worth printing. Null when they are not on that board, or it holds
+     * fewer than `quiz.ranking.title_min_board` students.
+     *
+     * The board is the one the leaderboard shows: scope and period, filtered
+     * by exam category (0 = every category), never by subject or class.
+     *
+     * @return array{scope: string, scope_id: int, place: string|null, period: string, period_key: string, rank: int, points: int, out_of: int, as_of: string|null}|null
+     */
+    public function forBoard(Student $student, RankScope $scope, RankPeriod $period, int $examCategoryId = 0): ?array
+    {
+        $student->loadMissing(['grade', 'school', 'subDistrict', 'district', 'state']);
+
+        $scopeId = $this->scopeIdFor($student, $scope);
+
+        if ($scope !== RankScope::Overall && $scopeId === 0) {
+            return null;
+        }
+
+        $entry = LeaderboardEntry::query()
+            ->board($scope, $period, PeriodKey::for($period), $scopeId, $examCategoryId)
+            ->where('student_id', $student->id)
+            ->first();
+
+        return $entry === null ? null : $this->titleFor($student, $entry);
+    }
+
+    /**
+     * @return array{scope: string, scope_id: int, place: string|null, period: string, period_key: string, rank: int, points: int, out_of: int, as_of: string|null}|null
+     */
+    private function titleFor(Student $student, LeaderboardEntry $entry): ?array
+    {
+        $outOf = LeaderboardEntry::query()
+            ->board(
+                $entry->scope, $entry->period, (string) $entry->period_key, (int) $entry->scope_id,
+                (int) $entry->exam_category_id, (int) $entry->subject_id, (int) $entry->grade_id,
+            )
+            ->count();
+
+        // Being first of one is not winning anything.
+        if ($outOf < max(1, (int) config('quiz.ranking.title_min_board'))) {
+            return null;
+        }
+
+        return [
+            'scope' => $entry->scope->value,
+            'scope_id' => (int) $entry->scope_id,
+            'place' => $this->placeName($student, $entry->scope),
+            'period' => $entry->period->value,
+            'period_key' => (string) $entry->period_key,
+            'rank' => $entry->rank,
+            'points' => $entry->points,
+            'out_of' => $outOf,
+            'as_of' => $entry->computed_at?->toIso8601String(),
+        ];
     }
 
     /** @param  list<RankScope>|list<RankPeriod>  $order */

@@ -12,6 +12,7 @@ use App\Http\Resources\StudentSummaryResource;
 use App\Models\LeaderboardEntry;
 use App\Models\Student;
 use App\Models\TopperAward;
+use App\Support\AppSettings;
 use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
@@ -154,6 +155,8 @@ final class LeaderboardController extends BaseController
     public function topRanks(Request $request, FindTopperTitles $titles): JsonResponse
     {
         $student = CurrentStudent::from($request);
+        // Switched off under System -> Settings: nothing to congratulate.
+        $enabled = AppSettings::certificatesEnabled();
 
         return $this->ok([
             'student' => [
@@ -161,7 +164,38 @@ final class LeaderboardController extends BaseController
                 'grade' => $student->grade?->number,
                 'school' => $student->schoolLabel(),
             ],
-            'titles' => $titles($student),
+            'certificates_enabled' => $enabled,
+            'titles' => $enabled ? $titles($student) : [],
+        ]);
+    }
+
+    /**
+     * The certificate for the student's own place on one board, at ANY rank -
+     * the leaderboard's "get your certificate". The home screen only celebrates
+     * the top ten; here 57th is worth a certificate too.
+     *
+     * Same board as `GET /leaderboards` with the same scope, period and exam
+     * category. `title` is null when the student is not on that board (or it is
+     * too small to count), and always null while certificates are switched off.
+     */
+    public function certificate(Request $request, FindTopperTitles $titles): JsonResponse
+    {
+        $request->validate([
+            'scope' => ['nullable', Rule::enum(RankScope::class)],
+            'period' => ['nullable', Rule::enum(RankPeriod::class)],
+            'exam_category_id' => ['nullable', 'integer'],
+        ]);
+
+        $student = CurrentStudent::from($request);
+        $enabled = AppSettings::certificatesEnabled();
+        $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::Overall;
+        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
+
+        return $this->ok([
+            'certificates_enabled' => $enabled,
+            'title' => $enabled
+                ? $titles->forBoard($student, $scope, $period, $request->integer('exam_category_id'))
+                : null,
         ]);
     }
 
