@@ -309,6 +309,10 @@ return [
         // count a board with at least this many students on it - first of one
         // is not winning anything.
         'title_min_board' => 2,
+
+        // Every place from 1st down to this one on any live board - school,
+        // district, state and the rest, today to all-time - earns a certificate.
+        'certificate_max_rank' => 10,
     ],
 
     /*

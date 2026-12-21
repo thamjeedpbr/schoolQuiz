@@ -12,8 +12,9 @@ use App\Support\PeriodKey;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Every live board this student is top of right now - "today's topper in my
- * school", "this month's topper in Kozhikode" - best first.
+ * Every live board this student is in the top places of right now - "today's
+ * topper in my school", "4th in Kozhikode this month" - best first. The top
+ * `quiz.ranking.certificate_max_rank` places (10) each earn a certificate.
  *
  * Read from the materialised boards, never computed per request, and only the
  * main boards (all subjects, all exam categories, all classes): a certificate
@@ -22,10 +23,11 @@ use Illuminate\Database\Eloquent\Builder;
  * Only the CURRENT period of each kind counts, read through PeriodKey, so last
  * week's win stops showing on Monday - closed periods live on in topper_awards.
  * A board must hold `quiz.ranking.title_min_board` students or more: being
- * first of one is not winning anything. A tie for first is still first.
+ * first of one is not winning anything. Ties keep the shared rank RANK() gave.
  *
- * Best = widest scope, then longest period. The order is a display choice for
- * the home screen and nothing else.
+ * Best = first places before the rest of the top ten, then widest scope, then
+ * longest period, then the better place. The order is a display choice for the
+ * home screen and nothing else.
  */
 final class FindTopperTitles
 {
@@ -61,7 +63,7 @@ final class FindTopperTitles
 
         $entries = LeaderboardEntry::query()
             ->where('student_id', $student->id)
-            ->where('rank', 1)
+            ->where('rank', '<=', max(1, (int) config('quiz.ranking.certificate_max_rank')))
             ->where('exam_category_id', 0)
             ->where('subject_id', 0)
             ->where('grade_id', 0)
@@ -103,11 +105,15 @@ final class FindTopperTitles
         }
 
         usort($titles, fn (array $a, array $b): int => [
+            $a['rank'] === 1 ? 0 : 1,
             $this->position(self::SCOPE_ORDER, $a['scope']),
             $this->position(self::PERIOD_ORDER, $a['period']),
+            $a['rank'],
         ] <=> [
+            $b['rank'] === 1 ? 0 : 1,
             $this->position(self::SCOPE_ORDER, $b['scope']),
             $this->position(self::PERIOD_ORDER, $b['period']),
+            $b['rank'],
         ]);
 
         return $titles;
