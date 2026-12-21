@@ -11,6 +11,12 @@ use Illuminate\Support\Facades\Route;
 | session, no CSRF; the signature is the authentication.
 */
 
+// The certificate picture the assistant sends: QuikPair fetches it from a
+// short-lived signed link, so it needs no login.
+Route::get('whatsapp/certificate/{student}', App\Http\Controllers\Whatsapp\CertificateController::class)
+    ->middleware(['signed', 'throttle:60,1', Illuminate\Routing\Middleware\SubstituteBindings::class])
+    ->name('whatsapp.certificate');
+
 Route::middleware('throttle:240,1')->group(function (): void {
     Route::post('whatsapp/flows/register', [FlowController::class, 'register'])->name('whatsapp.flows.register');
     Route::post('whatsapp/flows/quiz', [FlowController::class, 'quiz'])->name('whatsapp.flows.quiz');

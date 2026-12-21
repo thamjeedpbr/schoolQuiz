@@ -194,9 +194,9 @@ return [
     */
 
     'whatsapp_assistant' => [
-        // The website the menu's buttons open. Must be set in production, or the
-        // buttons point at localhost.
-        'site_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/'),
+        // The website the menu's buttons open. Local development sets
+        // FRONTEND_URL to its own address; with none set, the live site.
+        'site_url' => rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/'),
         // How long a sign-in link behind a button works. Short on purpose: it
         // signs somebody in without a password.
         'link_minutes' => 2,
@@ -319,7 +319,7 @@ return [
         // Where the emailed reset link points. The Nuxt app owns that screen, so
         // this is the frontend origin, not this API's. Must be set in production
         // or the link in the email goes to localhost.
-        'link_base' => env('FRONTEND_URL', 'http://localhost:3000').'/auth/reset-password',
+        'link_base' => rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/auth/reset-password',
 
         // WhatsApp delivery, for accounts that registered with a phone number
         // and no email address. Both limits exist because the endpoint is

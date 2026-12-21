@@ -224,6 +224,36 @@ describe('the links', function () {
             ->and(PhoneVerification::query()->count())->toBe($before);
     });
 
+    it('sends a child who tops a board their certificate as a picture, behind a signed link', function () {
+        AppSettings::set(AppSettings::CERTIFICATES_ENABLED, true);
+        config(['quiz.ranking.title_min_board' => 1]);
+        $student = $this->account->students()->firstOrFail();
+
+        App\Models\LeaderboardEntry::query()->create([
+            'scope' => App\Enums\RankScope::Overall, 'scope_id' => 0, 'exam_category_id' => 0, 'subject_id' => 0, 'grade_id' => 0,
+            'period' => App\Enums\RankPeriod::AllTime, 'period_key' => App\Support\PeriodKey::for(App\Enums\RankPeriod::AllTime),
+            'student_id' => $student->id, 'points' => 12450, 'answered' => 100, 'correct' => 90, 'accuracy' => 90, 'rank' => 1, 'computed_at' => now(),
+        ]);
+
+        says('919847000501', tap: 'certificate');
+        $image = collect(sent())->last();
+
+        expect($image['type'])->toBe('image')
+            ->and($image['image']['caption'])->toContain('Congratulations')
+            ->and($image['image']['link'])->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=');
+
+        // QuikPair fetches it: a PNG, named for the child.
+        $path = parse_url($image['image']['link'], PHP_URL_PATH).'?'.parse_url($image['image']['link'], PHP_URL_QUERY);
+        $png = test()->get($path)->assertOk()->assertHeader('Content-Type', 'image/png');
+        expect(substr((string) $png->getContent(), 0, 8))->toBe("\x89PNG\r\n\x1a\n")
+            ->and($png->headers->get('Content-Disposition'))->toContain('hywill-certificate-ammu.png');
+
+        // Without the signature, or once it has expired, nothing.
+        test()->get('/whatsapp/certificate/'.$student->id)->assertForbidden();
+        $this->travel(16)->minutes();
+        test()->get($path)->assertForbidden();
+    });
+
     it('lets the family choose a new password without a code', function () {
         says('919847000501', tap: 'reset');
         $q = query(lastLink());
@@ -382,21 +412,18 @@ describe('a number with no account', function () {
             ->and(collect($offer['action']['buttons'])->pluck('reply.id')->all())->toBe(['demo', 'register']);
     });
 
-    it('plays five questions from the class chosen, grades them here, and records nothing', function () {
-        $grade4 = App\Models\Grade::query()->where('number', 4)->value('id');
-        $good = App\Models\Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()->create();
-        // Never in a class-4 demo: a later class, premium, unchecked, group-only, the other medium.
-        App\Models\Question::factory()->inGrade(7)->subject('MATHS')->withOptions()->create();
+    it('plays five random questions at once, from any class and medium, grades them here, and records nothing', function () {
+        // Any class, either medium; never premium, unchecked, group-only or pinned.
+        $good = collect([
+            ...App\Models\Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions()->create(),
+            App\Models\Question::factory()->inGrade(9)->subject('MATHS')->withOptions()->create(),
+            App\Models\Question::factory()->inGrade(2)->subject('MATHS')->withOptions()->medium(App\Enums\Medium::English)->create(),
+        ]);
         App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['is_premium' => true]);
         App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
         App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['is_general' => false]);
-        App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->medium(App\Enums\Medium::English)->create();
 
         says('919847000999', tap: 'demo');
-        expect(collect(sent())->last()['interactive']['action']['sections'][0]['rows'][3]['id'])->toBe("demo:grade:{$grade4}");
-
-        says('919847000999', tap: "demo:grade:{$grade4}");
-        says('919847000999', tap: 'demo:medium:ml');
 
         $right = 0;
 
@@ -453,8 +480,15 @@ describe('a number with no account', function () {
         says('919847000999', 'Ammu');
         expect($last()['interactive']['type'])->toBe('button');
         says('919847000999', tap: 'reg:gender:female');
+
+        // Date of birth: typed, checked like the website's, or skipped.
+        expect($last()['interactive']['body']['text'])->toContain('date of birth');
+        says('919847000999', '31-02-2016');
+        expect(collect(sent())->slice(-2)->first()['text']['body'])->not->toBeEmpty();
+        says('919847000999', '14-06-2016');
+
+        // No medium asked: every sign-up is Malayalam medium, as on the website.
         says('919847000999', tap: "reg:grade:{$grade}");
-        says('919847000999', tap: 'reg:medium:en');
 
         $districts = collect($last()['interactive']['action']['sections'][0]['rows'])->pluck('id');
         expect($districts)->toContain("reg:district:{$school->district_id}");
@@ -471,7 +505,8 @@ describe('a number with no account', function () {
         $user = User::query()->where('phone', '9847000999')->firstOrFail();
         expect($user->name)->toBe('RESHMA')
             ->and($user->phone_verified_at)->not->toBeNull()
-            ->and($user->students()->first())->school_id->toBe($school->id)->medium_preference->value->toBe('en');
+            ->and($user->students()->first())->school_id->toBe($school->id)->medium_preference->value->toBe('ml')
+            ->and($user->students()->first()->dob?->toDateString())->toBe('2016-06-14');
 
         // "Choose a password" (a reset link for this account), then the menu.
         $choose = collect(sent())->slice(-2)->first();
@@ -537,25 +572,40 @@ describe('the registration form', function () {
             ->and(collect($init['data']['grades'])->pluck('title'))->toContain('Class 4');
 
         // Malayalam letters in a name are refused here as on the website.
-        $bad = step('CHILD', ['parent_name' => 'രേഷ്മ', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'medium' => 'ml']);
+        $bad = step('CHILD', ['parent_name' => 'രേഷ്മ', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'dob' => '2016-06-14']);
         expect($bad['screen'])->toBe('CHILD')
             ->and($bad['data']['has_error'])->toBeTrue()
             ->and($bad['data']['error'])->toBe('Please type the name in English letters.');
 
-        $district = step('CHILD', ['parent_name' => 'Reshma', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'medium' => 'ml']);
-        expect($district['screen'])->toBe('DISTRICT')
-            ->and(collect($district['data']['districts'])->pluck('id'))->toContain((string) $this->school->district_id);
+        $school = step('CHILD', ['parent_name' => 'Reshma', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'dob' => '2016-06-14']);
+        expect($school['screen'])->toBe('SCHOOL')
+            ->and(collect($school['data']['districts'])->pluck('id'))->toContain((string) $this->school->district_id)
+            ->and($school['data']['has_sub_districts'])->toBeFalse()
+            ->and($school['data']['has_schools'])->toBeFalse();
 
-        $sub = step('DISTRICT', ['district_id' => (string) $this->school->district_id]);
-        expect($sub['screen'])->toBe('SUB_DISTRICT')
+        // Choosing a district fills in its sub-districts on the same screen - no Next.
+        $sub = step('SCHOOL', ['trigger' => 'district', 'district_id' => (string) $this->school->district_id]);
+        expect($sub['screen'])->toBe('SCHOOL')
+            ->and($sub['data']['has_sub_districts'])->toBeTrue()
             ->and(collect($sub['data']['sub_districts'])->pluck('id'))->toContain((string) $this->school->sub_district_id);
 
-        $schools = step('SUB_DISTRICT', ['sub_district_id' => (string) $this->school->sub_district_id]);
+        // And a sub-district its schools.
+        $schools = step('SCHOOL', ['trigger' => 'sub_district', 'district_id' => (string) $this->school->district_id, 'sub_district_id' => (string) $this->school->sub_district_id]);
         expect($schools['screen'])->toBe('SCHOOL')
+            ->and($schools['data']['has_schools'])->toBeTrue()
             ->and(collect($schools['data']['schools'])->pluck('id'))->toContain((string) $this->school->id)
             ->and(collect($schools['data']['schools'])->last()['id'])->toBe('other');
 
-        expect(step('SCHOOL', ['school_id' => (string) $this->school->id, 'school_name_other' => ''])['screen'])->toBe('PASSWORD');
+        // A sub-district from another district is refused.
+        $elsewhere = App\Models\District::query()->create(['state_id' => $this->school->state_id, 'code' => 'ELS', 'name_en' => 'Elsewhere', 'name_ml' => 'മറ്റൊരിടം']);
+        $other = App\Models\SubDistrict::query()->create(['district_id' => $elsewhere->id, 'code' => 'ELS-01', 'name_en' => 'Elsewhere One', 'name_ml' => 'മറ്റൊരിടം']);
+        $wrong = step('SCHOOL', ['trigger' => 'sub_district', 'district_id' => (string) $this->school->district_id, 'sub_district_id' => (string) $other->id]);
+        expect($wrong['data']['has_error'])->toBeTrue();
+
+        expect(step('SCHOOL', [
+            'district_id' => (string) $this->school->district_id, 'sub_district_id' => (string) $this->school->sub_district_id,
+            'school_id' => (string) $this->school->id, 'school_name_other' => '',
+        ])['screen'])->toBe('PASSWORD');
 
         $mismatch = step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret999']);
         expect($mismatch['screen'])->toBe('PASSWORD')->and($mismatch['data']['has_error'])->toBeTrue();
@@ -588,20 +638,20 @@ describe('the registration form', function () {
     });
 
     it('takes a school typed in when it is not in the list', function () {
-        step('CHILD', ['parent_name' => 'Reshma', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'medium' => 'en']);
-        step('DISTRICT', ['district_id' => (string) $this->school->district_id]);
-        step('SUB_DISTRICT', ['sub_district_id' => (string) $this->school->sub_district_id]);
+        step('CHILD', ['parent_name' => 'Reshma', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'dob' => '']);
+        $where = ['district_id' => (string) $this->school->district_id, 'sub_district_id' => (string) $this->school->sub_district_id];
 
-        $missing = step('SCHOOL', ['school_id' => 'other', 'school_name_other' => '']);
+        $missing = step('SCHOOL', [...$where, 'school_id' => 'other', 'school_name_other' => '']);
         expect($missing['screen'])->toBe('SCHOOL')->and($missing['data']['has_error'])->toBeTrue();
 
-        expect(step('SCHOOL', ['school_id' => 'other', 'school_name_other' => 'St Marys LP'])['screen'])->toBe('PASSWORD');
+        expect(step('SCHOOL', [...$where, 'school_id' => 'other', 'school_name_other' => 'St Marys LP'])['screen'])->toBe('PASSWORD');
         step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret123']);
 
         expect(User::query()->where('phone', '9847000999')->firstOrFail()->students()->first())
             ->school_id->toBeNull()
             ->school_name_other->toBe('ST MARYS LP')
-            ->medium_preference->value->toBe('en');
+            ->dob->toBeNull()
+            ->medium_preference->value->toBe('ml');
     });
 
     it('ignores the completed form arriving in the chat', function () {
@@ -784,7 +834,19 @@ describe('questions in the chat', function () {
 });
 
 describe('the questions form', function () {
-    it('serves a registered child a set through the form, scored like the app', function () {
+    it('shows an option too long for its list row in full underneath', function () {
+        $question = App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+        $long = 'The water evaporates and later falls back as rain';
+        $question->options()->first()->update(['body' => $long]);
+
+        $rows = App\Services\WhatsappAssistant\QuizQuestions::forChat($question->fresh(), 'q')['rows'];
+
+        expect(mb_strlen($rows[0]['title']))->toBeLessThanOrEqual(24)
+            ->and($rows[0]['description'])->toBe($long)
+            ->and($rows[1])->not->toHaveKey('description');
+    });
+
+    it('loads a registered child\'s whole set at once, and records the answers like the app', function () {
         publishQuizForm();
         bank();
 
@@ -793,50 +855,89 @@ describe('the questions form', function () {
         expect($flow['type'])->toBe('flow')->and($flow['action']['parameters']['flow_id'])->toBe('555');
         $token = $flow['action']['parameters']['flow_token'];
 
-        $screen = quizScreen($token, ['action' => 'INIT']);
-        expect($screen['screen'])->toBe('Q1')->and($screen['data']['has_feedback'])->toBeFalse();
+        // All five questions arrive with the first screen - and no answer key.
+        $set = quizScreen($token, ['action' => 'INIT']);
+        expect($set['screen'])->toBe('QUESTION_ONE')
+            ->and(array_keys($set['data']))->toContain('q1', 'o1', 'q5', 'o5', 'e5')
+            ->and($set['data']['e5'])->toBeTrue()
+            ->and($set['data']['e4'])->toBeFalse()
+            ->and(json_encode($set))->not->toContain('is_correct');
 
-        foreach (range(1, 5) as $i) {
-            $right = $i !== 3;
-            $option = $screen['data']['options'][$right ? 0 : 1]['id'];
-            $screen = quizScreen($token, ['action' => 'data_exchange', 'screen' => "Q{$i}", 'data' => ['answer' => $option]]);
+        // Opening it again shows the same set, not five more.
+        expect(quizScreen($token, ['action' => 'INIT'])['data']['q1'])->toBe($set['data']['q1']);
 
-            expect($screen['data']['feedback'])->toContain($right ? 'Right!' : 'Not quite');
+        // The answers come back together from the last screen.
+        $answers = [];
+        foreach (range(1, 5) as $n) {
+            $answers["a{$n}"] = $set['data']["o{$n}"][$n === 3 ? 1 : 0]['id'];
         }
+        $summary = quizScreen($token, ['action' => 'data_exchange', 'screen' => 'QUESTION_FIVE', 'data' => $answers]);
 
-        expect($screen['screen'])->toBe('SUMMARY')
-            ->and($screen['data']['score'])->toBe('4 of 5 right')
+        expect($summary['screen'])->toBe('SUMMARY')
+            ->and($summary['data']['score'])->toBe('4 of 5 right')
+            ->and($summary['data']['summary'])->toContain('3. ❌ Answer: A)')
             ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
 
-        // What next, in the chat: free questions used up, so Subscribe.
+        // A trial's five free questions are used up: Subscribe, not another set.
         expect(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['subscribe', 'menu']);
 
         // Finished: the same form counts for nothing more.
-        expect(quizScreen($token, ['action' => 'data_exchange', 'screen' => 'Q1', 'data' => ['answer' => $option]])['data']['summary'])
-            ->toContain('expired');
+        expect(quizScreen($token, ['action' => 'data_exchange', 'screen' => 'QUESTION_FIVE', 'data' => $answers])['data']['summary'])
+            ->toContain('expired')
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
     });
 
-    it('plays the demo through the form, recording nothing', function () {
+    it('sends a paid child the next set\'s form as soon as a set ends', function () {
+        payYearly($this->account);
+        publishQuizForm();
+        bank(12);
+
+        says('919847000501', tap: 'quiz');
+        $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+        $set = quizScreen($token, ['action' => 'INIT']);
+
+        quizScreen($token, ['action' => 'data_exchange', 'screen' => 'QUESTION_FIVE', 'data' => collect(range(1, 5))
+            ->mapWithKeys(fn ($n) => ["a{$n}" => $set['data']["o{$n}"][0]['id']])->all()]);
+
+        $next = collect(sent())->last()['interactive'];
+        expect($next['type'])->toBe('flow')
+            ->and($next['body']['text'])->toContain('5 of 5 right')->toContain('Ready for the next 5')
+            ->and($next['action']['parameters']['flow_token'])->not->toBe($token);
+    });
+
+    it('shortens a set to the free questions left, ending on Finish', function () {
+        publishQuizForm();
+        bank();
+
+        // Three answered on WhatsApp already today: two free questions left.
+        foreach (range(1, 3) as $i) {
+            App\Services\WhatsappAssistant\QuizQuestions::spendFree($this->account);
+        }
+
+        says('919847000501', tap: 'quiz');
+        $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+        $set = quizScreen($token, ['action' => 'INIT']);
+
+        expect($set['data'])->toHaveKey('q2')->not->toHaveKey('q3')
+            ->and($set['data']['p1'])->toBe('Question 1 of 2')
+            ->and($set['data']['e2'])->toBeTrue();
+    });
+
+    it('plays the demo through the form - five at once, recording nothing', function () {
         publishQuizForm();
         bank();
 
         says('919847000999', tap: 'demo');
         $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
 
-        $start = quizScreen($token, ['action' => 'INIT']);
-        expect($start['screen'])->toBe('START');
+        $set = quizScreen($token, ['action' => 'INIT']);
+        expect($set['screen'])->toBe('QUESTION_ONE');
 
-        $screen = quizScreen($token, ['action' => 'data_exchange', 'screen' => 'START', 'data' => [
-            'grade_id' => (string) Grade::query()->where('number', 4)->value('id'), 'medium' => 'ml',
-        ]]);
+        $summary = quizScreen($token, ['action' => 'data_exchange', 'screen' => 'QUESTION_FIVE', 'data' => collect(range(1, 5))
+            ->mapWithKeys(fn ($n) => ["a{$n}" => $set['data']["o{$n}"][0]['id']])->all()]);
 
-        foreach (range(1, 5) as $i) {
-            expect($screen['screen'])->toBe("Q{$i}");
-            $screen = quizScreen($token, ['action' => 'data_exchange', 'screen' => "Q{$i}", 'data' => ['answer' => $screen['data']['options'][0]['id']]]);
-        }
-
-        expect($screen['screen'])->toBe('SUMMARY')
-            ->and($screen['data']['score'])->toBe('5 of 5 right')
+        expect($summary['screen'])->toBe('SUMMARY')
+            ->and($summary['data']['score'])->toBe('5 of 5 right')
             ->and(App\Models\QuestionResponse::query()->count())->toBe(0)
             ->and(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['register', 'demo']);
     });
@@ -865,7 +966,12 @@ describe('the questions form', function () {
         $form = App\Services\WhatsappAssistant\QuizForm::definition();
         $ids = collect($form['screens'])->pluck('id');
 
-        expect($ids->all())->toBe(['START', 'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'SUMMARY']);
+        expect($ids->all())->toBe(['QUESTION_ONE', 'QUESTION_TWO', 'QUESTION_THREE', 'QUESTION_FOUR', 'QUESTION_FIVE', 'SUMMARY']);
+
+        // What Meta refused before: ids and routing names of letters and underscores only.
+        foreach ([...$ids, ...collect($form['routing_model'])->flatten()] as $id) {
+            expect($id)->toMatch('/^[A-Za-z_]+$/');
+        }
 
         foreach ($form['routing_model'] as $from => $to) {
             foreach ([$from, ...$to] as $id) {

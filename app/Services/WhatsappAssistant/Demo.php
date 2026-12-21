@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsappAssistant;
 
-use App\Enums\Medium;
-use App\Models\Grade;
 use App\Models\Question;
 use App\Models\WhatsappChat;
 use App\Services\WhatsApp\Drivers\QuikpairWhatsappService;
@@ -15,12 +13,12 @@ use Illuminate\Support\Facades\RateLimiter;
  * Five free questions for a number with no account - docs/whatsapp-assistant.md.
  *
  * Nothing is recorded: there is no student to record it against. Where the
- * family is - the class and medium they chose, the five questions, which one is
+ * family is - the five questions, which one is
  * out and how many were right - lives in `whatsapp_chats.state['demo']`, and the
  * answer key never leaves the server: a tap carries the option id, and it is
  * graded here.
  *
- * Choice ids: `demo` (start), `demo:grade:<id>`, `demo:medium:<ml|en>`,
+ * Choice ids: `demo` (start: five random questions at once),
  * `demo:answer:<question>:<option>`.
  */
 final class Demo
@@ -39,12 +37,11 @@ final class Demo
     {
         $parts = explode(':', $choice);
 
-        match ($parts[1] ?? null) {
-            'grade' => $this->chooseMedium($chat, (int) ($parts[2] ?? 0)),
-            'medium' => $this->begin($chat, Medium::tryFrom($parts[2] ?? '')),
-            'answer' => $this->answer($chat, (int) ($parts[2] ?? 0), (int) ($parts[3] ?? 0)),
-            default => $this->chooseGrade($chat),
-        };
+        // Anything else - "demo", or a class/medium row from an older message -
+        // starts five random questions at once.
+        ($parts[1] ?? null) === 'answer'
+            ? $this->answer($chat, (int) ($parts[2] ?? 0), (int) ($parts[3] ?? 0))
+            : $this->begin($chat);
     }
 
     /**
@@ -68,52 +65,13 @@ final class Demo
         return true;
     }
 
-    private function chooseGrade(WhatsappChat $chat, bool $spend = true): void
+    private function begin(WhatsappChat $chat): void
     {
-        if ($spend && ! self::spend($this->send, $chat)) {
+        if (! self::spend($this->send, $chat)) {
             return;
         }
 
-        $rows = Grade::query()->where('is_active', true)->orderBy('number')->limit(10)->get()
-            ->map(fn (Grade $g): array => ['id' => 'demo:grade:'.$g->id, 'title' => 'Class '.$g->number])
-            ->all();
-
-        $this->send->sendList(
-            $chat->wa_id,
-            AssistantMessages::demoChooseGrade(),
-            [['title' => 'Classes', 'rows' => $rows]],
-            ['button' => 'Choose class'],
-        );
-    }
-
-    private function chooseMedium(WhatsappChat $chat, int $gradeId): void
-    {
-        if (! Grade::query()->whereKey($gradeId)->where('is_active', true)->exists()) {
-            $this->chooseGrade($chat, spend: false);
-
-            return;
-        }
-
-        $this->remember($chat, ['grade_id' => $gradeId]);
-
-        $this->send->sendButtons($chat->wa_id, AssistantMessages::demoChooseMedium(), [
-            ['id' => 'demo:medium:'.Medium::Malayalam->value, 'title' => 'മലയാളം'],
-            ['id' => 'demo:medium:'.Medium::English->value, 'title' => 'English'],
-        ]);
-    }
-
-    private function begin(WhatsappChat $chat, ?Medium $medium): void
-    {
-        $gradeId = (int) ($chat->state['demo']['grade_id'] ?? 0);
-        $grade = Grade::query()->find($gradeId);
-
-        if ($medium === null || $grade === null) {
-            $this->chooseGrade($chat, spend: false);
-
-            return;
-        }
-
-        $ids = QuizQuestions::demoPool($grade, $medium)->inRandomOrder()->limit(QuizQuestions::setSize())->pluck('questions.id')->all();
+        $ids = QuizQuestions::demoIds();
 
         if ($ids === []) {
             $this->send->sendButtons($chat->wa_id, AssistantMessages::demoEmpty(), [
@@ -123,7 +81,7 @@ final class Demo
             return;
         }
 
-        $this->remember($chat, ['grade_id' => $gradeId, 'ids' => $ids, 'at' => 0, 'right' => 0]);
+        $this->remember($chat, ['ids' => $ids, 'at' => 0, 'right' => 0]);
         $this->ask($chat);
     }
 

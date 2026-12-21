@@ -6,12 +6,10 @@ namespace App\Services\WhatsappAssistant;
 
 use App\Actions\RecordAnswer;
 use App\Actions\ServeQuestions;
-use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Exceptions\NoQuestionsAvailableException;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
-use App\Models\Grade;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Student;
@@ -59,23 +57,68 @@ final class QuizQuestions
     }
 
     /**
-     * What the feed would serve a new child in this class: live and checked,
-     * this medium or none, this class or below or none, general, free, unpinned.
+     * Anything the free demo may show, from any class and either medium - the
+     * random mix the app offers: live and checked, general, free, unpinned.
      *
      * @return Builder<Question>
      */
-    public static function demoPool(Grade $grade, Medium $medium): Builder
+    public static function demoPool(): Builder
     {
         return Question::query()
             ->servable()
-            ->forMedium($medium)
-            ->where(fn (Builder $q) => $q
-                ->whereNull('questions.grade_id')
-                ->orWhereIn('questions.grade_id', Grade::query()->where('number', '<=', $grade->number)->select('id')))
             ->where('questions.is_general', true)
             ->whereNull('questions.level_id')
             ->where('questions.is_premium', false)
             ->where(self::showable());
+    }
+
+    /**
+     * A demo's questions, at random - never a question and its translation
+     * twin in the same five.
+     *
+     * @return list<int>
+     */
+    public static function demoIds(): array
+    {
+        return self::demoPool()->inRandomOrder()->limit(self::setSize() * 4)
+            ->get(['questions.id', 'questions.translation_group_id'])
+            ->unique(fn (Question $q): string => $q->translation_group_id !== null ? 'g'.$q->translation_group_id : 'q'.$q->id)
+            ->take(self::setSize())
+            ->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+    }
+
+    /**
+     * The child's next questions from the feed, up to $limit, served (and so
+     * reserved) together - a whole set for the questions form.
+     *
+     * @return list<Question>
+     */
+    public function nextSet(Student $student, int $limit): array
+    {
+        if ($limit < 1) {
+            return [];
+        }
+
+        // The feed hands out one at a time (quiz.feed.max_limit), each served
+        // question reserved, so asking again gives the next one.
+        $set = [];
+
+        while (count($set) < $limit) {
+            try {
+                $question = ($this->serve)($student, null, 1, null, self::showable())->first();
+            } catch (NoQuestionsAvailableException) {
+                break;
+            }
+
+            // Nothing new: revision handing back one already in this set.
+            if ($question === null || isset($set[$question->id])) {
+                break;
+            }
+
+            $set[$question->id] = $question->load('options');
+        }
+
+        return array_values($set);
     }
 
     /** The child's next question from the feed, or null when there is none. */
@@ -153,7 +196,7 @@ final class QuizQuestions
      * A question for the chat: "*A)* option" lines for the message, and list
      * rows whose ids are `<prefix>:<question>:<option>`.
      *
-     * @return array{lines: list<string>, rows: list<array{id: string, title: string}>}
+     * @return array{lines: list<string>, rows: list<array{id: string, title: string, description?: string}>}
      */
     public static function forChat(Question $question, string $prefix): array
     {
@@ -163,10 +206,19 @@ final class QuizQuestions
         foreach ($question->loadMissing('options')->options as $option) {
             $letter = self::letter($question, $option);
             $lines[] = "*{$letter})* {$option->body}";
-            $rows[] = [
+            $title = "{$letter}) {$option->body}";
+            $row = [
                 'id' => "{$prefix}:{$question->id}:{$option->id}",
-                'title' => AssistantMessages::limit("{$letter}) {$option->body}", 24),
+                'title' => AssistantMessages::limit($title, 24),
             ];
+
+            // Too long for a row's title (24): the whole option underneath, in
+            // the description (72) - and in the question text above, always.
+            if (mb_strlen($title) > 24) {
+                $row['description'] = AssistantMessages::limit((string) $option->body, 72);
+            }
+
+            $rows[] = $row;
         }
 
         return ['lines' => $lines, 'rows' => $rows];

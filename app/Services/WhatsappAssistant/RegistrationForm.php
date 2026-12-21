@@ -7,6 +7,7 @@ namespace App\Services\WhatsappAssistant;
 use App\Actions\RegisterStudent;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\District;
+use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\QuikpairConnection;
 use App\Models\School;
@@ -39,18 +40,23 @@ final class RegistrationForm
 
     /** Screen => the RegisterRequest fields it collects. */
     private const FIELDS = [
-        'CHILD' => ['name', 'student_name', 'gender', 'grade_id', 'medium_preference'],
-        'DISTRICT' => ['district_id'],
-        'SUB_DISTRICT' => ['district_id', 'sub_district_id'],
+        'CHILD' => ['name', 'student_name', 'gender', 'dob', 'grade_id'],
         'SCHOOL' => ['district_id', 'sub_district_id', 'school_id', 'school_name_other'],
         'PASSWORD' => ['password'],
     ];
 
     private const NEXT = [
-        'CHILD' => 'DISTRICT',
-        'DISTRICT' => 'SUB_DISTRICT',
-        'SUB_DISTRICT' => 'SCHOOL',
+        'CHILD' => 'SCHOOL',
         'SCHOOL' => 'PASSWORD',
+    ];
+
+    /**
+     * Choosing a district or a sub-district on the SCHOOL screen asks us for
+     * the next list at once (`on-select-action`): the fields each one settles.
+     */
+    private const PICKS = [
+        'district' => ['district_id'],
+        'sub_district' => ['district_id', 'sub_district_id'],
     ];
 
     /** The school dropdown's "not in the list" entry. */
@@ -105,7 +111,14 @@ final class RegistrationForm
             return $this->screen('CHILD', (array) $session->answers);
         }
 
-        $answers = [...(array) $session->answers, ...$this->incoming($screen, (array) ($request['data'] ?? []))];
+        $data = (array) ($request['data'] ?? []);
+        $pick = $screen === 'SCHOOL' ? (string) ($data['trigger'] ?? '') : '';
+
+        if (array_key_exists($pick, self::PICKS)) {
+            return $this->picked($session, $pick, $data);
+        }
+
+        $answers = [...(array) $session->answers, ...$this->incoming($screen, $data)];
 
         if ($screen === 'PASSWORD') {
             return $this->finish($session, $answers, (string) $request['flow_token']);
@@ -121,6 +134,33 @@ final class RegistrationForm
         $session->forceFill(['answers' => Arr::except($answers, ['password', 'password_confirmation'])])->save();
 
         return $this->screen(self::NEXT[$screen], $answers);
+    }
+
+    /**
+     * A district or sub-district chosen: the same screen again, with the next
+     * list filled in - and anything chosen under the old one cleared.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{screen: string, data: array<string, mixed>}
+     */
+    private function picked(WhatsappFlowSession $session, string $pick, array $data): array
+    {
+        $answers = [
+            ...(array) $session->answers,
+            'district_id' => is_scalar($data['district_id'] ?? null) ? (string) $data['district_id'] : null,
+            'sub_district_id' => $pick === 'sub_district' && is_scalar($data['sub_district_id'] ?? null) ? (string) $data['sub_district_id'] : null,
+            'school_id' => null,
+        ];
+
+        $error = $this->check($answers, self::PICKS[$pick]);
+
+        if ($error !== null) {
+            return $this->screen('SCHOOL', [...$answers, 'sub_district_id' => null], $error);
+        }
+
+        $session->forceFill(['answers' => $answers])->save();
+
+        return $this->screen('SCHOOL', $answers);
     }
 
     /**
@@ -154,7 +194,8 @@ final class RegistrationForm
      */
     public function createAccount(string $phone, array $answers): User|string
     {
-        $data = [...$answers, 'phone' => $phone];
+        // Not asked, as on the website: every sign-up studies in Malayalam medium.
+        $data = ['medium_preference' => 'ml', ...$answers, 'phone' => $phone];
 
         if (User::query()->where('phone', $phone)->exists()) {
             return AssistantMessages::alreadyRegistered();
@@ -189,7 +230,7 @@ final class RegistrationForm
     {
         $map = [
             'parent_name' => 'name', 'student_name' => 'student_name', 'gender' => 'gender',
-            'grade_id' => 'grade_id', 'medium' => 'medium_preference',
+            'dob' => 'dob', 'grade_id' => 'grade_id',
             'district_id' => 'district_id', 'sub_district_id' => 'sub_district_id',
             'school_id' => 'school_id', 'school_name_other' => 'school_name_other',
             'password' => 'password', 'password_confirmation' => 'password_confirmation',
@@ -212,11 +253,6 @@ final class RegistrationForm
             }
         }
 
-        // A new district clears what was chosen under the old one.
-        if ($screen === 'DISTRICT') {
-            $out += ['sub_district_id' => null, 'school_id' => null];
-        }
-
         return $out;
     }
 
@@ -233,7 +269,48 @@ final class RegistrationForm
 
         $validator = Validator::make($prepared, $rules, (new RegisterRequest)->messages());
 
-        return $validator->fails() ? (string) $validator->errors()->first() : null;
+        if ($validator->fails()) {
+            return (string) $validator->errors()->first();
+        }
+
+        // The website's date-of-birth range: no older than 25.
+        $dob = $prepared['dob'] ?? null;
+        if (in_array('dob', $fields, true) && is_string($dob) && $dob !== '' && $dob < self::dobRange()['min']) {
+            return 'Please check the date of birth.';
+        }
+
+        // Only the classes the website's sign-up offers.
+        if (in_array('grade_id', $fields, true) && ! self::signUpGrades()->contains('id', (int) ($prepared['grade_id'] ?? 0))) {
+            return 'Choose a class from the list.';
+        }
+
+        return null;
+    }
+
+    /**
+     * The classes sign-up offers - those of the exam open for sign-up, as on the
+     * website (LSS, while the others are "coming soon"); every active class if
+     * that exam is not there.
+     *
+     * @return \Illuminate\Support\Collection<int, Grade>
+     */
+    public static function signUpGrades(): \Illuminate\Support\Collection
+    {
+        $exam = ExamCategory::query()->where('code', 'LSS')->where('is_published', true)->first();
+        $grades = $exam?->grades()->where('grades.is_active', true)->orderBy('number')->get();
+
+        return ($grades !== null && $grades->isNotEmpty() ? $grades : Grade::query()->where('is_active', true)->orderBy('number')->get())
+            ->values()->toBase();
+    }
+
+    /**
+     * The website's date-of-birth range: from 1 January 25 years ago to today.
+     *
+     * @return array{min: string, max: string}
+     */
+    public static function dobRange(): array
+    {
+        return ['min' => (now()->year - 25).'-01-01', 'max' => now()->toDateString()];
     }
 
     /**
@@ -285,34 +362,52 @@ final class RegistrationForm
 
         $data += match ($screen) {
             'CHILD' => [
-                'grades' => Grade::query()->where('is_active', true)->orderBy('number')->get()
-                    ->map(fn (Grade $g): array => ['id' => (string) $g->id, 'title' => 'Class '.$g->number])->all(),
+                'grades' => self::signUpGrades()
+                    ->map(fn (Grade $g): array => ['id' => (string) $g->id, 'title' => 'Class '.$g->number])->values()->all(),
+                'dob_min' => self::dobRange()['min'],
+                'dob_max' => self::dobRange()['max'],
                 'parent_name' => (string) ($answers['name'] ?? ''),
                 'student_name' => (string) ($answers['student_name'] ?? ''),
             ],
-            'DISTRICT' => [
-                'districts' => District::query()->where('is_active', true)->orderBy('name_en')->get()
-                    ->map(fn (District $d): array => ['id' => (string) $d->id, 'title' => $this->title($d->name_en)])->all(),
-            ],
-            'SUB_DISTRICT' => [
-                'sub_districts' => SubDistrict::query()->where('is_active', true)
-                    ->where('district_id', (int) ($answers['district_id'] ?? 0))->orderBy('name_en')->get()
-                    ->map(fn (SubDistrict $s): array => ['id' => (string) $s->id, 'title' => $this->title($s->name_en)])->all(),
-            ],
-            'SCHOOL' => [
-                'schools' => [
-                    ...School::query()->where('is_active', true)
-                        ->where('sub_district_id', (int) ($answers['sub_district_id'] ?? 0))->orderBy('name_en')->limit(199)->get()
-                        ->map(fn (School $s): array => ['id' => (string) $s->id, 'title' => $this->title($s->name_en)])->all(),
-                    ['id' => self::OTHER_SCHOOL, 'title' => "My school isn't listed"],
-                ],
-            ],
+            'SCHOOL' => $this->schoolLists($answers),
             default => [
                 'login_hint' => 'You will log in with this WhatsApp number and this password.',
             ],
         };
 
         return ['screen' => $screen, 'data' => $data];
+    }
+
+    /**
+     * The SCHOOL screen's three lists. A list not reachable yet is hidden, and
+     * holds one placeholder entry because a dropdown may not be empty.
+     *
+     * @param  array<string, mixed>  $answers
+     * @return array<string, mixed>
+     */
+    private function schoolLists(array $answers): array
+    {
+        $district = (int) ($answers['district_id'] ?? 0);
+        $sub = (int) ($answers['sub_district_id'] ?? 0);
+
+        $subs = $district === 0 ? [] : SubDistrict::query()->where('is_active', true)->where('district_id', $district)
+            ->orderBy('name_en')->get()
+            ->map(fn (SubDistrict $s): array => ['id' => (string) $s->id, 'title' => $this->title($s->name_en)])->all();
+
+        $schools = $sub === 0 ? [] : [
+            ...School::query()->where('is_active', true)->where('sub_district_id', $sub)->orderBy('name_en')->limit(199)->get()
+                ->map(fn (School $s): array => ['id' => (string) $s->id, 'title' => $this->title($s->name_en)])->all(),
+            ['id' => self::OTHER_SCHOOL, 'title' => "My school isn't listed"],
+        ];
+
+        return [
+            'districts' => District::query()->where('is_active', true)->orderBy('name_en')->get()
+                ->map(fn (District $d): array => ['id' => (string) $d->id, 'title' => $this->title($d->name_en)])->all(),
+            'sub_districts' => $subs ?: [['id' => '0', 'title' => 'Choose a district first']],
+            'has_sub_districts' => $subs !== [],
+            'schools' => $schools ?: [['id' => '0', 'title' => 'Choose a sub-district first']],
+            'has_schools' => $schools !== [],
+        ];
     }
 
     /** A dropdown entry's title is at most 30 characters. */
@@ -352,9 +447,7 @@ final class RegistrationForm
             'version' => '7.3',
             'data_api_version' => '3.0',
             'routing_model' => [
-                'CHILD' => ['DISTRICT'],
-                'DISTRICT' => ['SUB_DISTRICT'],
-                'SUB_DISTRICT' => ['SCHOOL'],
+                'CHILD' => ['SCHOOL'],
                 'SCHOOL' => ['PASSWORD'],
                 'PASSWORD' => [],
             ],
@@ -366,6 +459,8 @@ final class RegistrationForm
                         'grades' => $list('4', 'Class 4'),
                         'parent_name' => ['type' => 'string', '__example__' => ''],
                         'student_name' => ['type' => 'string', '__example__' => ''],
+                        'dob_min' => ['type' => 'string', '__example__' => '2001-01-01'],
+                        'dob_max' => ['type' => 'string', '__example__' => '2026-12-21'],
                         ...$error,
                     ],
                     'layout' => ['type' => 'SingleColumnLayout', 'children' => [
@@ -376,42 +471,42 @@ final class RegistrationForm
                             'required' => true, 'init-value' => '${data.student_name}', 'helper-text' => 'As it should appear on certificates'],
                         ['type' => 'RadioButtonsGroup', 'name' => 'gender', 'label' => 'Your child is', 'required' => true,
                             'data-source' => [['id' => 'female', 'title' => 'A girl'], ['id' => 'male', 'title' => 'A boy']]],
+                        ['type' => 'DatePicker', 'name' => 'dob', 'label' => 'Date of birth', 'required' => false,
+                            'min-date' => '${data.dob_min}', 'max-date' => '${data.dob_max}', 'helper-text' => 'Optional'],
                         ['type' => 'Dropdown', 'name' => 'grade_id', 'label' => 'Class', 'required' => true, 'data-source' => '${data.grades}'],
-                        ['type' => 'RadioButtonsGroup', 'name' => 'medium', 'label' => 'Medium', 'required' => true,
-                            'data-source' => [['id' => 'ml', 'title' => 'Malayalam'], ['id' => 'en', 'title' => 'English']]],
-                        $next(['parent_name', 'student_name', 'gender', 'grade_id', 'medium']),
+                        $next(['parent_name', 'student_name', 'gender', 'dob', 'grade_id']),
                     ]],
                 ],
                 [
-                    'id' => 'DISTRICT',
-                    'title' => 'Your school',
-                    'data' => ['districts' => $list('1', 'Kozhikode'), ...$error],
-                    'layout' => ['type' => 'SingleColumnLayout', 'children' => [
-                        $errorLine,
-                        ['type' => 'Dropdown', 'name' => 'district_id', 'label' => 'District', 'required' => true, 'data-source' => '${data.districts}'],
-                        $next(['district_id']),
-                    ]],
-                ],
-                [
-                    'id' => 'SUB_DISTRICT',
-                    'title' => 'Your school',
-                    'data' => ['sub_districts' => $list('1', 'Kozhikode City'), ...$error],
-                    'layout' => ['type' => 'SingleColumnLayout', 'children' => [
-                        $errorLine,
-                        ['type' => 'Dropdown', 'name' => 'sub_district_id', 'label' => 'Sub-district', 'required' => true, 'data-source' => '${data.sub_districts}'],
-                        $next(['sub_district_id']),
-                    ]],
-                ],
-                [
+                    // District, sub-district and school together: picking one
+                    // fills in the next list at once, with no Next in between.
                     'id' => 'SCHOOL',
                     'title' => 'Your school',
-                    'data' => ['schools' => $list('1', 'GUPS Kottooli'), ...$error],
+                    'data' => [
+                        'districts' => $list('1', 'Kozhikode'),
+                        'sub_districts' => $list('1', 'Kozhikode City'),
+                        'has_sub_districts' => ['type' => 'boolean', '__example__' => true],
+                        'schools' => $list('1', 'GUPS Kottooli'),
+                        'has_schools' => ['type' => 'boolean', '__example__' => true],
+                        ...$error,
+                    ],
                     'layout' => ['type' => 'SingleColumnLayout', 'children' => [
                         $errorLine,
-                        ['type' => 'Dropdown', 'name' => 'school_id', 'label' => 'School', 'required' => true, 'data-source' => '${data.schools}'],
+                        ['type' => 'Dropdown', 'name' => 'district_id', 'label' => 'District', 'required' => true,
+                            'data-source' => '${data.districts}',
+                            'on-select-action' => ['name' => 'data_exchange', 'payload' => [
+                                'trigger' => 'district', 'district_id' => '${form.district_id}',
+                            ]]],
+                        ['type' => 'Dropdown', 'name' => 'sub_district_id', 'label' => 'Sub-district', 'required' => true,
+                            'data-source' => '${data.sub_districts}', 'visible' => '${data.has_sub_districts}',
+                            'on-select-action' => ['name' => 'data_exchange', 'payload' => [
+                                'trigger' => 'sub_district', 'district_id' => '${form.district_id}', 'sub_district_id' => '${form.sub_district_id}',
+                            ]]],
+                        ['type' => 'Dropdown', 'name' => 'school_id', 'label' => 'School', 'required' => true,
+                            'data-source' => '${data.schools}', 'visible' => '${data.has_schools}'],
                         ['type' => 'TextInput', 'name' => 'school_name_other', 'label' => 'School name', 'input-type' => 'text',
-                            'required' => false, 'helper-text' => "Only if your school isn't in the list"],
-                        $next(['school_id', 'school_name_other']),
+                            'required' => false, 'helper-text' => "Only if your school isn't in the list", 'visible' => '${data.has_schools}'],
+                        $next(['district_id', 'sub_district_id', 'school_id', 'school_name_other']),
                     ]],
                 ],
                 [

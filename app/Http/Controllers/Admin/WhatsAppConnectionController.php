@@ -41,6 +41,7 @@ final class WhatsAppConnectionController extends AdminController
             'method' => AppSettings::phoneVerificationMethod(),
             'webhookUrl' => (string) (config('whatsapp.drivers.quikpair.webhook_url') ?: route('api.v1.webhooks.quikpair')),
             'assistantOn' => AppSettings::whatsappAssistantChosen(),
+            'siteUrl' => (string) config('quiz.whatsapp_assistant.site_url'),
             'assistantWorking' => AppSettings::whatsappAssistantEnabled(),
             'forms' => collect(SetUpWhatsappForms::FORMS)->keys()->mapWithKeys(fn (string $form): array => [$form => [
                 'url' => SetUpWhatsappForms::dataUrl($form),

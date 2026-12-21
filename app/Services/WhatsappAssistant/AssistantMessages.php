@@ -65,17 +65,7 @@ final class AssistantMessages
         ]);
     }
 
-    public static function demoChooseGrade(): string
-    {
-        return "Let's try 5 questions! 🎯\n\nWhich class is your child in?";
-    }
-
-    public static function demoChooseMedium(): string
-    {
-        return 'Malayalam or English?';
-    }
-
-    /** @param  list<string>  $options  "*A)* …" lines */
+    /** @param  list<string>  $options */
     public static function demoQuestion(int $number, int $of, string $body, array $options): string
     {
         return self::limit(implode("\n", ["*Question {$number} of {$of}*", '', $body, '', ...$options]), 4096);
@@ -153,7 +143,7 @@ final class AssistantMessages
 
     public static function demoForm(): string
     {
-        return 'Try '.QuizQuestions::setSize().' questions free - choose your class and start.';
+        return 'Try '.QuizQuestions::setSize().' questions free - tap below to start.';
     }
 
     public static function noChild(): string
@@ -183,9 +173,9 @@ final class AssistantMessages
         return 'Which *class* is your child in?';
     }
 
-    public static function askMedium(): string
+    public static function askDob(): string
     {
-        return 'Which *medium* does your child study in?';
+        return "Your child's *date of birth*? Type it like 14-06-2016, or tap Skip.";
     }
 
     public static function askDistrict(): string
@@ -276,7 +266,7 @@ final class AssistantMessages
             '🏆 Congratulations, '.self::name($name).'!',
             '',
             "You're {$title}.",
-            'Tap below to see your certificate - download it or share it with family.',
+            'Here is your certificate - save it, or forward it to family. 🎉',
         ]);
     }
 
