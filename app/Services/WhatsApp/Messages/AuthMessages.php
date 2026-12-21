@@ -29,4 +29,18 @@ final class AuthMessages
             'If you did not ask for this, ignore this message - your password has not changed.',
         ]);
     }
+
+    public static function verificationOtp(string $code): string
+    {
+        $minutes = (int) config('quiz.phone_verification.expires_minutes');
+
+        return implode("\n", [
+            '*SchoolQuiz verification*',
+            '',
+            "Your code is *{$code}*",
+            '',
+            "It expires in {$minutes} minutes and can be used once.",
+            'If you did not ask for this, ignore this message.',
+        ]);
+    }
 }

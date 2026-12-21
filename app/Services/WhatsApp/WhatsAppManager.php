@@ -3,12 +3,14 @@
 namespace App\Services\WhatsApp;
 
 use App\Jobs\SendWhatsAppMessage;
+use App\Models\QuikpairConnection;
 use App\Services\WhatsApp\Contracts\WhatsAppDriverContract;
 use App\Services\WhatsApp\Drivers\AdamWhatsappService;
 use App\Services\WhatsApp\Drivers\InfobipWhatsappService;
 use App\Services\WhatsApp\Drivers\LogWhatsappService;
 use App\Services\WhatsApp\Drivers\MetaWhatsappService;
 use App\Services\WhatsApp\Drivers\Msg91WhatsappService;
+use App\Services\WhatsApp\Drivers\QuikpairWhatsappService;
 use Illuminate\Support\Manager;
 
 /**
@@ -41,6 +43,12 @@ class WhatsAppManager extends Manager
         // so notification code paths stay identical on local/staging.
         if (! $this->config->get('whatsapp.enabled', true)) {
             return 'log';
+        }
+
+        // A connection made with "Connect with QuikPair" in the panel wins over
+        // WHATSAPP_DRIVER: connecting is the administrator choosing the sender.
+        if (QuikpairConnection::current() !== null) {
+            return 'quikpair';
         }
 
         return (string) $this->config->get('whatsapp.default', 'adam');
@@ -145,6 +153,16 @@ class WhatsAppManager extends Manager
     protected function createInfobipDriver(): InfobipWhatsappService
     {
         return new InfobipWhatsappService($this->driverConfig('infobip'));
+    }
+
+    protected function createQuikpairDriver(): QuikpairWhatsappService
+    {
+        $connection = QuikpairConnection::current();
+
+        return new QuikpairWhatsappService([
+            'api_key' => $connection?->api_key,
+            'base_url' => $connection->base_url ?? $this->config->get('whatsapp.drivers.quikpair.base_url'),
+        ]);
     }
 
     protected function createLogDriver(): LogWhatsappService

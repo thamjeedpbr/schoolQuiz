@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\PhoneVerificationPurpose;
 use App\Exceptions\InvalidResetCodeException;
+use App\Exceptions\PhoneNotVerifiedException;
 use App\Models\PasswordResetOtp;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -24,12 +26,15 @@ use Illuminate\Support\Facades\Hash;
  */
 final class ResetPassword
 {
-    public function __construct(private readonly IssueStudentToken $issueToken) {}
+    public function __construct(
+        private readonly IssueStudentToken $issueToken,
+        private readonly SpendPhoneVerification $spendVerification,
+    ) {}
 
     /**
      * @return array{user: User, token: string}
      */
-    public function __invoke(string $login, string $code, string $password): array
+    public function __invoke(string $login, string $code, string $password, ?string $verification = null): array
     {
         $user = User::findByLogin($login);
 
@@ -37,15 +42,30 @@ final class ResetPassword
             throw new InvalidResetCodeException;
         }
 
-        // Which store to check follows the same rule that decided delivery: an
-        // account with an email address was mailed its code, never messaged it.
-        if ($user->email !== null) {
-            $this->consumeMailedCode($user, $code);
-        } else {
-            $this->consumeWhatsAppCode($user, $code);
+        // Typed codes are checked OUTSIDE the transaction: a wrong guess bumps the
+        // attempt counter, and that must survive the exception that follows it.
+        if ($verification === null) {
+            // Which store to check follows the same rule that decided delivery: an
+            // account with an email address was mailed its code, never messaged it.
+            if ($user->email !== null) {
+                $this->consumeMailedCode($user, $code);
+            } else {
+                $this->consumeWhatsAppCode($user, $code);
+            }
         }
 
-        return DB::transaction(function () use ($user, $password): array {
+        return DB::transaction(function () use ($user, $password, $verification): array {
+            if ($verification !== null) {
+                // Completed in WhatsApp: the proof must be for THIS account's number.
+                try {
+                    ($this->spendVerification)($verification, PhoneVerificationPurpose::Reset, (string) $user->phone);
+                } catch (PhoneNotVerifiedException) {
+                    throw new InvalidResetCodeException;
+                }
+
+                $user->forceFill(['phone_verified_at' => $user->phone_verified_at ?? now()]);
+            }
+
             $user->forceFill(['password' => $password])->save();
 
             // A password reset is what somebody does when they think their account

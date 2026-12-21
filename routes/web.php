@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RewardController;
 use App\Http\Controllers\Admin\SchoolController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\WhatsAppConnectionController;
 use App\Http\Controllers\Admin\SupportTicketController;
 use App\Http\Controllers\SupportAttachmentController;
 use App\Http\Controllers\Admin\StateController;
@@ -230,6 +231,15 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::middleware('can:manage-settings')->group(function (): void {
             Route::get('settings', [SettingsController::class, 'edit'])->name('settings.index');
             Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+
+            // Connect with QuikPair (WhatsApp sender + inbound verification).
+            Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
+            Route::post('whatsapp/connect', [WhatsAppConnectionController::class, 'connect'])->name('whatsapp.connect');
+            Route::get('whatsapp/callback', [WhatsAppConnectionController::class, 'callback'])->name('whatsapp.callback');
+            Route::post('whatsapp/refresh', [WhatsAppConnectionController::class, 'refresh'])->name('whatsapp.refresh');
+            Route::post('whatsapp/retry', [WhatsAppConnectionController::class, 'retrySetup'])->name('whatsapp.retry');
+            Route::post('whatsapp/test', [WhatsAppConnectionController::class, 'testWebhook'])->name('whatsapp.test');
+            Route::delete('whatsapp', [WhatsAppConnectionController::class, 'disconnect'])->name('whatsapp.disconnect');
         });
     });
 });

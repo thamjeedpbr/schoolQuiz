@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\PhoneVerificationMethod;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
 
@@ -20,6 +21,8 @@ final class AppSettings
     public const SHOW_ANSWER_EXPLANATIONS = 'show_answer_explanations';
 
     public const EXTRA_STUDENTS_ENABLED = 'extra_students_enabled';
+
+    public const PHONE_VERIFICATION_METHOD = 'phone_verification_method';
 
     private const CACHE_KEY = 'app_settings';
 
@@ -39,6 +42,13 @@ final class AppSettings
         // A capped account has no room for an extra child, so none may be sold.
         return config('quiz.subscription.max_students') === null
             && (bool) self::get(self::EXTRA_STUDENTS_ENABLED);
+    }
+
+    /** How phone numbers are proven at registration, login and reset. */
+    public static function phoneVerificationMethod(): PhoneVerificationMethod
+    {
+        return PhoneVerificationMethod::tryFrom((string) self::get(self::PHONE_VERIFICATION_METHOD))
+            ?? PhoneVerificationMethod::Off;
     }
 
     public static function get(string $key): mixed

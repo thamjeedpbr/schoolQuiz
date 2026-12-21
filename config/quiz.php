@@ -142,6 +142,33 @@ return [
     'settings' => [
         'show_answer_explanations' => false,
         'extra_students_enabled' => false,
+        // off | otp | whatsapp - see Enums\PhoneVerificationMethod. Off until an
+        // administrator chooses, so existing app builds keep working.
+        'phone_verification_method' => 'off',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Phone verification
+    |--------------------------------------------------------------------------
+    | Used by registration, phone login and password reset when the method under
+    | System -> Settings is not "off". Both methods share these limits.
+    |
+    | A six-digit OTP is guessable, so the attempt counter is what makes it safe.
+    | The WhatsApp method's code is a long random string and is only ever
+    | accepted from a signed webhook naming the matching sender number.
+    */
+
+    'phone_verification' => [
+        'expires_minutes' => 10,
+        'max_attempts' => 5,
+        'otp_length' => 6,
+        // How long a proven number may wait before registration/login/reset spends it.
+        'spend_within_minutes' => 30,
+        'resend_cooldown_seconds' => 60,
+        'max_per_day' => 10,
+        // The word the student's message starts with: "VERIFY ABCD2345".
+        'keyword' => 'VERIFY',
     ],
 
     /*

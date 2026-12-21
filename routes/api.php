@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PingController;
 use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\QuestionGroupController;
+use App\Http\Controllers\Api\V1\Auth\PhoneVerificationController;
+use App\Http\Controllers\Api\V1\QuikpairWebhookController;
 use App\Http\Controllers\Api\V1\RazorpayWebhookController;
 use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\StudentController;
@@ -52,7 +54,29 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->name('auth.forgot-password');
         Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])
             ->name('auth.reset-password');
+
+        // Phone verification (method chosen under System -> Settings).
+        Route::post('auth/phone/start', [PhoneVerificationController::class, 'start'])
+            ->name('auth.phone.start');
+        Route::post('auth/phone/verify', [PhoneVerificationController::class, 'verify'])
+            ->name('auth.phone.verify');
+        Route::post('auth/phone/login', [PhoneVerificationController::class, 'login'])
+            ->name('auth.phone.login');
     });
+
+    // Polled every couple of seconds while the student is in WhatsApp, so it sits
+    // behind the generous public limiter, not the 10-a-minute auth one.
+    Route::middleware('throttle:public')->group(function (): void {
+        Route::get('auth/phone-method', [PhoneVerificationController::class, 'method'])
+            ->name('auth.phone.method');
+        Route::get('auth/phone/{reference}', [PhoneVerificationController::class, 'status'])
+            ->where('reference', '[A-Za-z0-9]{48}')->name('auth.phone.status');
+    });
+
+    // Quikpair's report of an inbound WhatsApp message. Signature-checked, and
+    // deliberately not IP-throttled, like the Razorpay webhook above.
+    Route::post('webhooks/quikpair', [QuikpairWebhookController::class, 'handle'])
+        ->name('webhooks.quikpair');
 
     // The price list is public: a parent asks what it costs before anything else,
     // and the pricing page has to be crawlable.

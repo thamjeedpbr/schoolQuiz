@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\PhoneVerificationMethod;
+use App\Models\QuikpairConnection;
 use App\Support\AppSettings;
+use Illuminate\Validation\Rule;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +26,12 @@ final class SettingsController extends AdminController
         return $this->view('settings.edit', [
             'showAnswerExplanations' => AppSettings::showAnswerExplanations(),
             'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
+            'phoneVerificationMethod' => AppSettings::phoneVerificationMethod()->value,
+            'phoneVerificationOptions' => collect(PhoneVerificationMethod::cases())
+                ->mapWithKeys(fn (PhoneVerificationMethod $m): array => [$m->value => $m->label()])
+                ->all(),
+            'whatsappInboundReady' => QuikpairConnection::current()?->webhook_secret !== null
+                || (filled(config('whatsapp.inbound.secret')) && filled(config('whatsapp.inbound.number'))),
         ]);
     }
 
@@ -31,7 +40,16 @@ final class SettingsController extends AdminController
         $data = $request->validate([
             'show_answer_explanations' => ['required', 'boolean'],
             'extra_students_enabled' => ['sometimes', 'boolean'],
+            'phone_verification_method' => ['sometimes', Rule::enum(PhoneVerificationMethod::class)],
         ]);
+
+        if (array_key_exists('phone_verification_method', $data)) {
+            AppSettings::set(
+                AppSettings::PHONE_VERIFICATION_METHOD,
+                $data['phone_verification_method'],
+                $request->user()?->id,
+            );
+        }
 
         AppSettings::set(
             AppSettings::SHOW_ANSWER_EXPLANATIONS,
