@@ -89,13 +89,30 @@ final class QuestionGroupController extends AdminController
             // PNG and WebP only: the app draws this against its own background,
             // so the artwork needs an alpha channel. A JPEG arrives in a white box.
             'icon' => ['nullable', 'image', 'mimes:png,webp', 'max:1024'],
+
+            // Read-and-answer only; refused rather than silently dropped on any
+            // other type, so nobody uploads ten pictures that never appear.
+            'photos' => [
+                'nullable', 'array',
+                Rule::prohibitedIf(fn (): bool => $request->input('type') !== QuestionGroupType::ReadAndAnswer->value),
+                function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                    $existing = $record instanceof QuestionGroup ? $record->getMedia(QuestionGroup::PHOTOS)->count() : 0;
+
+                    if (is_array($value) && $existing + count($value) > QuestionGroup::MAX_PHOTOS) {
+                        $fail('A set can carry at most '.QuestionGroup::MAX_PHOTOS.' photos.');
+                    }
+                },
+            ],
+            'photos.*' => ['image', 'mimes:jpeg,jpg,png,webp', 'max:4096'],
         ];
     }
 
     /** @return Builder<QuestionGroup> */
     protected function query(Request $request): Builder
     {
-        return QuestionGroup::query()->withCount('questions')->ordered();
+        // Filters (`subject_id`, `type`, `medium`) come from the model's own
+        // `$filterable` through the CRUD listing - this only sets the base.
+        return QuestionGroup::query()->withCount('questions')->with(['grade', 'subject']);
     }
 
     /** @return array<string, mixed> */
@@ -123,6 +140,7 @@ final class QuestionGroupController extends AdminController
         ]);
 
         $this->storeIcon($request, $group);
+        $this->storePhotos($request, $group);
 
         // Straight to the edit screen rather than the listing: a group with no
         // questions in it is not finished, and picking them is the next thing
@@ -136,6 +154,7 @@ final class QuestionGroupController extends AdminController
 
         $questionGroup->update($this->attributes($validated, $request));
         $this->storeIcon($request, $questionGroup);
+        $this->storePhotos($request, $questionGroup);
 
         return $this->done('admin.question-groups.index', 'Group updated.');
     }
@@ -257,13 +276,26 @@ final class QuestionGroupController extends AdminController
     }
 
     /**
+     * Removes one photo. Scoped to this group's own collection, so a media id
+     * from another record cannot be deleted through this route.
+     */
+    public function deletePhoto(QuestionGroup $questionGroup, int $media): RedirectResponse
+    {
+        $questionGroup->getMedia(QuestionGroup::PHOTOS)
+            ->firstWhere('id', $media)
+            ?->delete();
+
+        return back()->with('status', 'Photo removed.');
+    }
+
+    /**
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
     protected function attributes(array $validated, Request $request): array
     {
-        // `icon` is a file, not a column.
-        unset($validated['icon']);
+        // `icon` and `photos` are files, not columns.
+        unset($validated['icon'], $validated['photos']);
 
         // Clear the content field the chosen type does not use, so switching a
         // group from "read and answer" to "quiz" does not leave a passage behind
@@ -279,6 +311,18 @@ final class QuestionGroupController extends AdminController
         }
 
         return $validated;
+    }
+
+    /**
+     * Appends uploaded photos to the carousel. Photos left on a set that has
+     * since changed type are kept but not served (`QuestionGroup::photos()`), so
+     * switching back does not lose them.
+     */
+    private function storePhotos(Request $request, QuestionGroup $group): void
+    {
+        foreach ((array) $request->file('photos', []) as $file) {
+            $group->addMedia($file)->toMediaCollection(QuestionGroup::PHOTOS);
+        }
     }
 
     private function storeIcon(Request $request, QuestionGroup $group): void

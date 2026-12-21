@@ -23,6 +23,20 @@
         </span>
     </div>
 
+    {{-- Flat `?subject_id=` etc. - the model's `$filterable` declares them. --}}
+    <form method="GET" class="mt-4 flex flex-wrap items-end gap-3">
+        <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjects"
+                       :value="request('subject_id')" placeholder="Any subject" />
+        <x-admin.field name="type" label="Type" type="select" :options="$types"
+                       :value="request('type')" placeholder="Any type" />
+        <x-admin.field name="medium" label="Medium" type="select" :options="$mediums"
+                       :value="request('medium')" placeholder="Any medium" />
+        <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Filter</button>
+        @if (request()->hasAny(['subject_id', 'type', 'medium']))
+            <a href="{{ route('admin.question-groups.index') }}" class="text-sm text-slate-600 underline">Reset</a>
+        @endif
+    </form>
+
     <x-admin.table
         :records="$records"
         route-name="admin.question-groups"
@@ -30,6 +44,7 @@
             'Name' => fn ($r) => $r->name,
             'Type' => fn ($r) => $r->type->label(),
             'Medium' => fn ($r) => $r->medium->label(),
+            'Subject' => fn ($r) => $r->subject?->translate('name') ?? '—',
             'Class' => fn ($r) => $r->grade_id ? 'Class ' . $r->grade->number : 'Any class',
             'Questions' => fn ($r) => $r->questions_count,
             'Live' => fn ($r) => $r->isLive() ? 'Yes' : 'No',

@@ -37,6 +37,12 @@ final class QuestionGroupResource extends BaseApiResource
             'is_featured' => $this->resource->is_featured,
             'grade_id' => $this->resource->grade_id,
             'subject_id' => $this->resource->subject_id,
+            // Name included so the app can group and filter sets subject-wise
+            // without a second lookup. Interface label: resolved by Accept-Language.
+            'subject' => $this->resource->subject === null ? null : [
+                'id' => $this->resource->subject->id,
+                'name' => $this->resource->subject->translate('name'),
+            ],
             // How many questions it holds, so a tile can say "8 questions" without
             // the app fetching the group to count them.
             'question_count' => $this->resource->questions_count ?? $this->resource->questions()->count(),

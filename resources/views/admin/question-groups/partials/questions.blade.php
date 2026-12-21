@@ -12,12 +12,19 @@
                 Questions in this group ({{ $attached->count() }})
             </h2>
 
+            <div class="flex items-center gap-4">
+            <a href="{{ route('admin.questions.create', ['group' => $record->id]) }}"
+               class="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                New question for this group
+            </a>
+
             @if ($attached->isNotEmpty())
                 <button form="reorder-questions" type="submit"
                         class="text-sm text-slate-700 underline hover:text-slate-900">
                     Save order
                 </button>
             @endif
+            </div>
         </div>
 
         @if ($attached->isEmpty())
@@ -70,7 +77,7 @@
             </p>
         </div>
 
-        <form method="GET" class="grid gap-3 border-b border-slate-100 px-5 py-4 sm:grid-cols-4">
+        <form method="GET" class="grid gap-3 border-b border-slate-100 px-5 py-4 sm:grid-cols-5">
             <x-admin.field name="search" label="Search text" :value="request('search')" />
 
             <x-admin.field name="subject_id_filter" label="Subject" type="select"
@@ -80,6 +87,10 @@
             <x-admin.field name="grade_id_filter" label="Class" type="select"
                            :options="$grades" :value="request('grade_id_filter')"
                            placeholder="Any class" />
+
+            <x-admin.field name="is_general" label="Served in" type="select"
+                           :options="['0' => 'Groups only', '1' => 'Also the feed']"
+                           :value="request('is_general')" placeholder="Anywhere" />
 
             <div class="flex items-end gap-2">
                 <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">

@@ -14,6 +14,15 @@
         @csrf
         @if ($isEdit) @method('PUT') @endif
 
+        @if (! $isEdit && ($forGroup ?? null))
+            <input type="hidden" name="return_to_group" value="{{ $forGroup->id }}">
+            <div class="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Writing a question for <strong>{{ $forGroup->name }}</strong>. It is filed in that set and
+                kept out of the general feed, so it is only ever asked inside the set. Medium, class and
+                subject are copied from the set. Saving brings you back to it.
+            </div>
+        @endif
+
         {{-- Tagging: what decides who is served this question --}}
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Where it belongs</h2>
@@ -57,7 +66,7 @@
             </div>
 
             <x-admin.field name="is_general" label="Also serve in the general feed" type="checkbox"
-                           :value="$question->exists ? $question->is_general : true"
+                           :value="$question->is_general ?? true"
                            help="Leave ticked for an ordinary question. Untick only when it makes no sense on its own — “what did the passage say?” needs its set, so it is kept out of the feed entirely." />
 
             @php
@@ -72,7 +81,7 @@
                     ? 'any medium'
                     : \App\Enums\Medium::from($questionMedium)->label();
                 $currentGroups = $question->exists ? $question->groups->pluck('id')->all() : [];
-                $selectedGroup = old('question_group_id', $currentGroups[0] ?? null);
+                $selectedGroup = old('question_group_id', $currentGroups[0] ?? ($forGroup ?? null)?->id);
             @endphp
 
             <div>

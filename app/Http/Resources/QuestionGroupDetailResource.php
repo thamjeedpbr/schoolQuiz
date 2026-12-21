@@ -49,8 +49,18 @@ final class QuestionGroupDetailResource extends BaseApiResource
             'reference_text' => $this->resource->reference_text,
             'video_url' => $this->resource->video_url,
 
+            // Read-and-answer only; empty otherwise. More than one is drawn as a
+            // carousel above the passage, in this order.
+            'photos' => $this->resource->photos(),
+
             'grade_id' => $this->resource->grade_id,
             'subject_id' => $this->resource->subject_id,
+            // Name included so the app can group and filter sets subject-wise
+            // without a second lookup. Interface label: resolved by Accept-Language.
+            'subject' => $this->resource->subject === null ? null : [
+                'id' => $this->resource->subject->id,
+                'name' => $this->resource->subject->translate('name'),
+            ],
 
             // Answered questions are absent rather than flagged: a question this
             // student has retired is finished with, and handing it back - even
