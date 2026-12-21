@@ -270,6 +270,29 @@ describe('the links', function () {
         test()->get($path)->assertForbidden();
     });
 
+    it('sends the same top certificate the app shows first, when the child holds several', function () {
+        AppSettings::set(AppSettings::CERTIFICATES_ENABLED, true);
+        config(['quiz.ranking.title_min_board' => 1]);
+        $student = $this->account->students()->firstOrFail();
+        $entry = fn (App\Enums\RankScope $scope, int $scopeId, App\Enums\RankPeriod $period, int $rank) => App\Models\LeaderboardEntry::query()->create([
+            'scope' => $scope, 'scope_id' => $scopeId, 'exam_category_id' => 0, 'subject_id' => 0, 'grade_id' => 0,
+            'period' => $period, 'period_key' => App\Support\PeriodKey::for($period),
+            'student_id' => $student->id, 'points' => 500, 'answered' => 50, 'correct' => 40, 'accuracy' => 80, 'rank' => $rank, 'computed_at' => now(),
+        ]);
+
+        // 3rd on all of Hywill this month, but first in the school today: first places come first.
+        $entry(App\Enums\RankScope::Overall, 0, App\Enums\RankPeriod::Monthly, 3);
+        $entry(App\Enums\RankScope::School, (int) $student->school_id, App\Enums\RankPeriod::Daily, 1);
+
+        $first = actingAsStudent($student)->getJson('/api/v1/me/top-ranks')->json('data.titles.0');
+        expect($first)->not->toBeNull();
+
+        says('919847000501', tap: 'certificate');
+
+        expect(bodyOf(collect(sent())->last()))->toContain("You're ".TopperTitleText::inSentence($first).'.')
+            ->and(bodyOf(collect(sent())->last()))->toContain("today's topper");
+    });
+
     it('lets the family choose a new password without a code', function () {
         says('919847000501', tap: 'reset');
         $q = query(lastLink());
