@@ -32,6 +32,15 @@ use Illuminate\Support\Facades\Cache;
  * @property string|null $otp_template_language
  * @property string|null $otp_template_status
  * @property string|null $otp_template_error
+ * @property string|null $register_flow_id
+ * @property string|null $register_meta_flow_id
+ * @property string|null $register_flow_status
+ * @property list<mixed>|null $register_flow_errors
+ * @property string|null $quiz_flow_id
+ * @property string|null $quiz_meta_flow_id
+ * @property string|null $quiz_flow_status
+ * @property list<mixed>|null $quiz_flow_errors
+ * @property string|null $flow_data_secret
  * @property int|null $connected_by
  * @property Carbon|null $synced_at
  * @property Carbon|null $created_at
@@ -43,7 +52,7 @@ final class QuikpairConnection extends BaseModel
     protected $guarded = ['id'];
 
     /** @var list<string> */
-    protected $hidden = ['api_key', 'webhook_secret'];
+    protected $hidden = ['api_key', 'webhook_secret', 'flow_data_secret'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -51,6 +60,9 @@ final class QuikpairConnection extends BaseModel
         return [
             'api_key' => 'encrypted',
             'webhook_secret' => 'encrypted',
+            'flow_data_secret' => 'encrypted',
+            'register_flow_errors' => 'array',
+            'quiz_flow_errors' => 'array',
             'abilities' => 'array',
             'allow_paid' => 'boolean',
             'synced_at' => 'datetime',
@@ -70,6 +82,18 @@ final class QuikpairConnection extends BaseModel
         $id = Cache::rememberForever(self::CACHE_KEY, fn (): int => (int) self::query()->latest('id')->value('id'));
 
         return $id === 0 ? null : self::query()->find($id);
+    }
+
+    /** Whether Meta has published the registration form, so it can be sent. */
+    public function registerFormReady(): bool
+    {
+        return $this->formReady('register');
+    }
+
+    /** Whether Meta has published this form ('register' or 'quiz'), so it can be sent. */
+    public function formReady(string $form): bool
+    {
+        return $this->getAttribute($form.'_flow_status') === 'published' && filled($this->getAttribute($form.'_meta_flow_id'));
     }
 
     /** E.164 digits of the business number, for wa.me links. */

@@ -95,6 +95,10 @@ return [
             // Where QuikPair should post events. Defaults to this app's route;
             // set it when APP_URL is not the public https address.
             'webhook_url' => env('QUIKPAIR_WEBHOOK_URL'),
+            // The public https address QuikPair forwards the WhatsApp forms'
+            // screens to (…/whatsapp/flows/<form>). Defaults to APP_URL; set it
+            // when that is not public https.
+            'flow_base_url' => env('QUIKPAIR_FLOW_BASE_URL'),
             'webhook_events' => ['message.received', 'template.status'],
             // The AUTHENTICATION template created on connect, for OTP sends.
             'otp_template' => env('QUIKPAIR_OTP_TEMPLATE', 'schoolquiz_login_code'),

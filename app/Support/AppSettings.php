@@ -30,6 +30,10 @@ final class AppSettings
 
     public const WHATSAPP_ASSISTANT = 'whatsapp_assistant';
 
+    public const WHATSAPP_QUIZ_STYLE = 'whatsapp_quiz_style';
+
+    public const WHATSAPP_REGISTER_STYLE = 'whatsapp_register_style';
+
     private const CACHE_KEY = 'app_settings';
 
     /** Whether students see a question's explanation after answering it. */
@@ -86,6 +90,16 @@ final class AppSettings
     public static function whatsappAssistantChosen(): bool
     {
         return (bool) self::get(self::WHATSAPP_ASSISTANT);
+    }
+
+    /**
+     * Whether the assistant uses a WhatsApp form for this ('quiz' or
+     * 'register') - the admin's choice. Whether the form is published is the
+     * caller's question: until it is, the chat is used anyway.
+     */
+    public static function whatsappPrefersForm(string $what): bool
+    {
+        return self::get($what === 'quiz' ? self::WHATSAPP_QUIZ_STYLE : self::WHATSAPP_REGISTER_STYLE) !== 'chat';
     }
 
     /**

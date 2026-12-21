@@ -2,10 +2,11 @@
 
 Families can do the everyday things from WhatsApp itself: say "hi" to our number,
 get a menu, and act on it - open the app already signed in, reset a password, get
-a certificate, subscribe - without typing a password or a code. Later steps add
-answering questions in the chat and WhatsApp Flow forms (see "Roadmap").
+a certificate, subscribe - without typing a password or a code. A number with no
+account can try five questions free and sign up with a form inside WhatsApp.
 
-Switched on under **System → Settings → WhatsApp assistant** (off by default), and
+Switched on under **System → WhatsApp → WhatsApp assistant** (or System →
+Settings; one setting, off by default), and
 only works while QuikPair is connected (System → WhatsApp): it needs QuikPair's
 interactive messages and its signed webhook. Off, or not connected, the webhook
 behaves exactly as before - verification codes only, no replies.
@@ -64,6 +65,110 @@ Any text that is not a verification code, and any tap on one of our buttons:
 "Get my password" is deliberately not an option: passwords are stored hashed, so
 nobody - us included - can send one.
 
+## Form or chat
+
+Questions and sign-up each work two ways, chosen under System → WhatsApp → *Form
+or chat* (`AppSettings::whatsappPrefersForm()`, `form` by default):
+
+- **Form** - a WhatsApp Flow, a screen at a time inside WhatsApp.
+- **Chat** - the same steps as messages with buttons and lists.
+
+A form is used only once Meta has published it. Until then, or if Meta ever blocks
+it, the chat does the same job, so choosing "form" never leaves a family stuck.
+Both forms are created at Meta when QuikPair is connected (`SetUpWhatsappForms`,
+called from `ConnectQuikpair`); each failure is recorded against its own form and
+shown on the page with a button to set it up again. **Refresh** re-reads their
+review status (`GET /flows`). One signing secret serves both forms' endpoints,
+`POST /whatsapp/flows/{register|quiz}` - outside `api/v1`, because they answer in
+Meta's `{screen, data}`, not our envelope. `QUIKPAIR_FLOW_BASE_URL` sets the public
+https address when `APP_URL` is not one.
+
+## Questions for a registered child
+
+"Answer questions" in the menu serves a set of `set_size` (5) questions from the
+child's **own feed**: `ServeQuestions` serves and `RecordAnswer` records, exactly
+as in the app (`QuizQuestions`). The same pool, retirement, decaying points,
+lapsed allowance, streaks and leaderboards - a set is pacing for a chat, not a
+stored quiz, and nothing about it is kept beyond where the child is in it. Only
+questions WhatsApp can show are served (`QuizQuestions::showable()`: multiple
+choice or true/false, no picture, two to ten options).
+
+- In the chat: the question with its options, a list to tap, right or wrong with
+  the points, then the next; a summary after the set with *Next 5* and *Menu*.
+- In the form: one question per screen (`Q1`…`Qn`) with the last answer's result
+  at the top, then a `SUMMARY` screen; the chat gets the same summary and buttons.
+  A set can end early (free questions spent, nothing left), so every question
+  screen may also go to `SUMMARY`.
+- **Not paid** (a trial, or no plan): `free_questions_per_day` (5) a day, counted
+  per account on India's day; after that the summary offers *Subscribe*, which
+  opens the payment page signed in. Paid families are not counted. A lapsed
+  account is also held to `lapsed_daily_limit` by `RecordAnswer` itself, as
+  everywhere else.
+- A tap on an old question, or a second tap, counts for nothing.
+
+## A number with no account
+
+"hi" from a number with no account gets two buttons: **Try 5 questions** and
+**Register**. The demo and sign-up each run as a form or in the chat (above).
+
+### The free demo
+
+Class (a list of the active classes), then Malayalam or English, then five
+questions, one at a time, as chat messages - the question and its options in the
+text, the options again as list rows to tap. Right or wrong after each (with the
+explanation when both explanation switches allow it), a score after five, then
+*Register* or *Try again*.
+
+- Only what the feed would serve a new child in that class: published and
+  verified, that medium or none, that class or below or none, general (not
+  group-only), not premium, not pinned to a level, multiple choice or true/false,
+  no picture.
+- **Nothing is recorded.** There is no student to record it against, so no
+  `question_responses`, no points, no leaderboard. The demo's state - which five,
+  which one is out, how many right - is `whatsapp_chats.state`, and the answer key
+  never leaves the server: a tap carries the option id, and the server grades it.
+- A tap on an old question's row is ignored, so tapping twice cannot score twice.
+- `demos_per_day` per number, so the demo cannot be used to read the bank out.
+- As a form: class and medium on a `START` screen, then the questions form's
+  question screens - graded the same way, recorded nowhere.
+
+### Sign-up in the chat
+
+The form's fields as messages: parent's name and child's name typed, girl/boy and
+medium as buttons, class as a list, district and sub-district as lists a page at a
+time ("More…"), and the school found by typing part of its name (or "Not listed"
+and its full name). Every answer is checked with the same `RegisterRequest` rules
+as it is given (`RegistrationForm::check()`), and the account is made by the same
+`RegistrationForm::createAccount()`. "cancel" stops it.
+
+**No password is asked in the chat** - it would sit in the chat history. The
+account gets a random one, and the welcome starts with a *Choose a password*
+button (the reset link). "Open the app" from the menu signs in without one anyway.
+
+### The registration form (WhatsApp Flow)
+
+The same fields as the website's sign-up, in five screens: about the child (parent's
+name, child's name, girl/boy, class, medium) → district → sub-district → school (or
+"my school isn't listed" and its name) → password. Lists are filled live from our
+tables; every sub-district has well under the 200 entries a dropdown can hold.
+
+- **The number is the one we sent the form to.** QuikPair forwards each screen to
+  `POST /whatsapp/flows/register` (outside `api/v1`: it answers in Meta's
+  `{screen, data}`, not our envelope) signed with the form's own secret. A form we
+  send carries our own one-time `flow_token`; its row in `whatsapp_flow_sessions`
+  holds the number, the answers so far, and an expiry. Nothing in the form's data
+  can change the number.
+- **Same rules as the website.** Each screen is checked against `RegisterRequest`'s
+  own rules for its fields, and the last one against all of them; the account is
+  made by `RegisterStudent`, trial included. The number counts as verified -
+  WhatsApp proved it.
+- Errors show on the screen they belong to. The number already having an account by
+  the time the form is sent back is refused on the last screen.
+- On success the form closes and the chat says welcome, with the menu.
+- The form is created when QuikPair is connected (or from System → WhatsApp): our
+  Flow JSON goes to QuikPair (`POST /flows`), which creates it at Meta. Until Meta
+  publishes it, *Register* signs up in the chat instead.
+
 ## After a payment
 
 When a payment is applied for the first time (`ApplyPayment`), and the family's
@@ -92,13 +197,6 @@ keeping message content.
 
 ## Roadmap
 
-2. **Questions in the chat.** "Answer questions" serves the feed one question at
-   a time (`ServeQuestions`, `RecordAnswer` - nothing new about grading, scoring,
-   allowance or leaderboards), options as list rows, the result after each, a
-   summary after five, then *Continue* or *Menu*. The five is pacing for a chat,
-   not a stored quiz: there is no set row, no score of its own. State per number in
-   `whatsapp_chats.state`.
-3. **Flow forms.** Our own WhatsApp Flows created through QuikPair (`POST /flows`
-   with a `data_url`): registration (with the school picker served live) and a
-   question screen per question. Until Meta publishes a form, step 2's chat
-   messages stand in.
+- Pictures in questions (a form's `Image` component, or a media message in the
+  chat) - such questions are left out today.
+- A template for "Payment received" outside the 24-hour window.

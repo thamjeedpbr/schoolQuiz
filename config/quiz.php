@@ -155,6 +155,10 @@ return [
         // On: the WhatsApp assistant answers families who message our number -
         // docs/whatsapp-assistant.md. Off until an administrator turns it on.
         'whatsapp_assistant' => false,
+        // How the assistant asks questions and signs families up: 'form' (a
+        // WhatsApp Flow, once Meta has published it - chat until then) or 'chat'.
+        'whatsapp_quiz_style' => 'form',
+        'whatsapp_register_style' => 'form',
     ],
 
     /*
@@ -203,6 +207,18 @@ return [
         // many sign-in proofs one number can mint.
         'replies_per_hour' => 30,
         'links_per_hour' => 10,
+        // Free demos (five questions each) one number with no account may start a day.
+        'demos_per_day' => 3,
+        // How long a registration form sent to a number stays usable.
+        'form_hours' => 24,
+        // Questions in one set, in the chat or the form, before a summary.
+        'set_size' => 5,
+        // Questions a day a child on a trial or with no plan may answer here.
+        // Paid families are not counted. A lapsed account is also held to
+        // subscription.lapsed_daily_limit, like everywhere else.
+        'free_questions_per_day' => 5,
+        // Registration in the chat: rows per page of districts / sub-districts.
+        'list_page' => 9,
         // WhatsApp lets us send free-form messages this long after the family's
         // own last message - the payment confirmation needs it open.
         'window_hours' => 24,

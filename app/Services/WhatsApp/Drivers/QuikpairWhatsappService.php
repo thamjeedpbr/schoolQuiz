@@ -194,6 +194,32 @@ final class QuikpairWhatsappService extends AbstractWhatsAppDriver
     }
 
     /**
+     * A WhatsApp Flow (form) of our own, opened on its first screen by asking our
+     * endpoint (`data_exchange`). `$token` is ours, and is how the endpoint knows
+     * which number it was sent to.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function sendFlow(string $to, string $body, string $metaFlowId, string $token, string $cta, array $options = []): WhatsAppResponse
+    {
+        return $this->send([
+            'to' => $this->normalise($to),
+            'type' => 'interactive',
+            'interactive' => [
+                'type' => 'flow',
+                'body' => ['text' => $body],
+                'action' => ['name' => 'flow', 'parameters' => [
+                    'flow_message_version' => '3',
+                    'flow_token' => $token,
+                    'flow_id' => $metaFlowId,
+                    'flow_cta' => $cta,
+                    'flow_action' => 'data_exchange',
+                ]],
+            ],
+        ], $options);
+    }
+
+    /**
      * @param  list<string>  $values
      * @return list<array{type: string, text: string}>
      */

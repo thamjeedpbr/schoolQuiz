@@ -9,12 +9,15 @@ use App\Services\Quikpair\QuikpairClient;
 use App\Services\Quikpair\QuikpairException;
 
 /**
- * Re-reads the number's details and the OTP template's review status. The
+ * Re-reads the number's details, the WhatsApp forms' and the OTP template's
+ * review status. The
  * `template.status` webhook usually keeps the latter current; this is the
  * panel's Refresh button.
  */
 final class SyncQuikpairConnection
 {
+    public function __construct(private readonly SetUpWhatsappForms $forms) {}
+
     public function __invoke(QuikpairConnection $connection): void
     {
         $client = QuikpairClient::fromConfig($connection->api_key, $connection->base_url);
@@ -32,6 +35,10 @@ final class SyncQuikpairConnection
             ])->save();
         } catch (QuikpairException $e) {
             $connection->forceFill(['account_status' => $e->errorCode, 'synced_at' => now()])->save();
+        }
+
+        if (filled($connection->register_flow_id) || filled($connection->quiz_flow_id)) {
+            $this->forms->refresh($connection);
         }
 
         if ($connection->otp_template_name === null) {

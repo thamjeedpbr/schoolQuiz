@@ -25,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // /.well-known/*). Bearer tokens, no session - see routes/mcp.php.
         then: function (): void {
             Route::middleware(SubstituteBindings::class)->group(base_path('routes/mcp.php'));
+
+            // WhatsApp forms, forwarded by QuikPair - see routes/whatsapp.php.
+            Route::group([], base_path('routes/whatsapp.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

@@ -27,6 +27,7 @@ final class ConnectQuikpair
     public function __construct(
         private readonly SyncQuikpairConnection $sync,
         private readonly DisconnectQuikpair $disconnect,
+        private readonly SetUpWhatsappForms $forms,
     ) {}
 
     public function __invoke(string $code, string $returnUrl, ?int $userId = null): QuikpairConnection
@@ -50,6 +51,9 @@ final class ConnectQuikpair
         ($this->sync)($connection);
         $this->registerWebhook($connection);
         $this->ensureOtpTemplate($connection);
+        // The WhatsApp assistant's registration and questions forms. Meta
+        // reviews them; until published the assistant uses the chat instead.
+        $this->forms->all($connection);
 
         return $connection->refresh();
     }

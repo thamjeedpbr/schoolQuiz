@@ -6,11 +6,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Quikpair\ConnectQuikpair;
 use App\Actions\Quikpair\DisconnectQuikpair;
+use App\Actions\Quikpair\SetUpWhatsappForms;
 use App\Actions\Quikpair\SyncQuikpairConnection;
 use App\Models\QuikpairConnection;
 use App\Services\Quikpair\QuikpairClient;
 use App\Services\Quikpair\QuikpairException;
 use App\Support\AppSettings;
+use App\Support\WhatsappInbound;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +40,12 @@ final class WhatsAppConnectionController extends AdminController
             'enabled' => (bool) config('whatsapp.enabled', true),
             'method' => AppSettings::phoneVerificationMethod(),
             'webhookUrl' => (string) (config('whatsapp.drivers.quikpair.webhook_url') ?: route('api.v1.webhooks.quikpair')),
+            'assistantOn' => AppSettings::whatsappAssistantChosen(),
+            'assistantWorking' => AppSettings::whatsappAssistantEnabled(),
+            'forms' => collect(SetUpWhatsappForms::FORMS)->keys()->mapWithKeys(fn (string $form): array => [$form => [
+                'url' => SetUpWhatsappForms::dataUrl($form),
+                'byForm' => AppSettings::whatsappPrefersForm($form),
+            ]])->all(),
         ]);
     }
 
@@ -124,6 +132,50 @@ final class WhatsAppConnectionController extends AdminController
         return ($result['delivered'] ?? false)
             ? $this->done('admin.whatsapp.show', 'Test event delivered: QuikPair can reach this app.')
             : $this->failed('QuikPair could not reach this app (HTTP '.($result['response_status'] ?? '?').'). Check the webhook URL is public https.');
+    }
+
+    /** The WhatsApp assistant's switch - the same setting as System -> Settings. */
+    public function assistant(Request $request): RedirectResponse
+    {
+        $on = $request->boolean('on');
+
+        if ($on && ! WhatsappInbound::canConverse()) {
+            return $this->failed('Connect WhatsApp first - the assistant answers through QuikPair.');
+        }
+
+        AppSettings::set(AppSettings::WHATSAPP_ASSISTANT, $on, $request->user()?->id);
+
+        return $this->done('admin.whatsapp.show', $on ? 'The WhatsApp assistant is on.' : 'The WhatsApp assistant is off.');
+    }
+
+    /** Form or chat, for questions and for sign-up. */
+    public function assistantStyle(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'quiz' => ['required', 'in:form,chat'],
+            'register' => ['required', 'in:form,chat'],
+        ]);
+
+        AppSettings::set(AppSettings::WHATSAPP_QUIZ_STYLE, $validated['quiz'], $request->user()?->id);
+        AppSettings::set(AppSettings::WHATSAPP_REGISTER_STYLE, $validated['register'], $request->user()?->id);
+
+        return $this->done('admin.whatsapp.show', 'Saved.');
+    }
+
+    /** Create (or re-create) one WhatsApp form at Meta. */
+    public function setUpForm(string $form, SetUpWhatsappForms $setUp): RedirectResponse
+    {
+        abort_unless(array_key_exists($form, SetUpWhatsappForms::FORMS), 404);
+
+        try {
+            $connection = $setUp($this->connection(), $form);
+        } catch (QuikpairException $e) {
+            return $this->failed("QuikPair could not create the form ({$e->errorCode}): {$e->getMessage()}");
+        }
+
+        return $connection->formReady($form)
+            ? $this->done('admin.whatsapp.show', 'Form published - WhatsApp now uses it.')
+            : $this->failed('Meta has not published the form yet - see the problems below, or press Refresh later.');
     }
 
     public function disconnect(DisconnectQuikpair $disconnect): RedirectResponse

@@ -121,18 +121,17 @@ describe('the menu', function () {
             ->and($menu['interactive']['body']['text'])->toContain('Hi Ammu!')
             ->and($menu['interactive']['body']['text'])->toContain('free trial ends')
             // On a trial: offered the plans. No titles yet: no certificate.
-            ->and($rows)->toBe(['subscribe', 'login', 'reset']);
+            ->and($rows)->toBe(['quiz', 'subscribe', 'login', 'reset']);
 
         expect(WhatsappChat::query()->where('phone', '9847000501')->first())
             ->user_id->toBe($this->account->id)
             ->windowOpen()->toBeTrue();
     });
 
-    it('sends a number with no account to sign-up, and mints nothing', function () {
+    it('offers a number with no account the demo or sign-up, and mints nothing', function () {
         says('919847000999', 'hello');
 
-        expect(lastLink())->toBe('https://hywill.test/auth/register')
-            ->and(collect(sent())->last()['interactive']['body']['text'])->toContain("isn't registered")
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain("isn't registered")
             ->and(PhoneVerification::query()->count())->toBe(0);
     });
 
@@ -263,7 +262,7 @@ describe('the links', function () {
         says('919847000999', '9847000777', tap: 'login');
 
         expect(PhoneVerification::query()->count())->toBe(0)
-            ->and(lastLink())->toBe('https://hywill.test/auth/register');
+            ->and(collect(sent())->last()['interactive']['type'])->toBe('button');
     });
 });
 
@@ -348,4 +347,569 @@ it('describes a title in the same words as the app and the website', function ()
         ->toBe('The all-time topper on Hywill')
         ->and(array_map(TopperTitleText::ordinal(...), [1, 2, 3, 11, 12, 13, 21, 22, 111]))
         ->toBe(['1st', '2nd', '3rd', '11th', '12th', '13th', '21st', '22nd', '111th']);
+});
+
+/** The message QuikPair's form endpoint would forward, signed with the form's secret. */
+function formScreen(array $payload, string $secret = 'flow_secret_flow_secret_flow_secret_48')
+{
+    $body = json_encode($payload);
+    $t = time();
+
+    return test()->call('POST', '/whatsapp/flows/register', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+        'HTTP_X_QUIKPAIR_SIGNATURE' => "t={$t},v1=".hash_hmac('sha256', $t.'.'.$body, $secret),
+    ], $body);
+}
+
+function publishForm(): void
+{
+    QuikpairConnection::current()->forceFill([
+        'register_flow_id' => 'flw_1',
+        'register_meta_flow_id' => '1234567890',
+        'register_flow_status' => 'published',
+        'flow_data_secret' => 'flow_secret_flow_secret_flow_secret_48',
+    ])->save();
+}
+
+describe('a number with no account', function () {
+    it('is offered five free questions, or to register', function () {
+        says('919847000999');
+
+        $offer = sent()[0]['interactive'];
+
+        expect($offer['type'])->toBe('button')
+            ->and(collect($offer['action']['buttons'])->pluck('reply.id')->all())->toBe(['demo', 'register']);
+    });
+
+    it('plays five questions from the class chosen, grades them here, and records nothing', function () {
+        $grade4 = App\Models\Grade::query()->where('number', 4)->value('id');
+        $good = App\Models\Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()->create();
+        // Never in a class-4 demo: a later class, premium, unchecked, group-only, the other medium.
+        App\Models\Question::factory()->inGrade(7)->subject('MATHS')->withOptions()->create();
+        App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['is_premium' => true]);
+        App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->unverified()->create();
+        App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['is_general' => false]);
+        App\Models\Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->medium(App\Enums\Medium::English)->create();
+
+        says('919847000999', tap: 'demo');
+        expect(collect(sent())->last()['interactive']['action']['sections'][0]['rows'][3]['id'])->toBe("demo:grade:{$grade4}");
+
+        says('919847000999', tap: "demo:grade:{$grade4}");
+        says('919847000999', tap: 'demo:medium:ml');
+
+        $right = 0;
+
+        foreach (range(1, 5) as $i) {
+            $ask = collect(sent())->last()['interactive'];
+            expect($ask['body']['text'])->toContain("Question {$i} of 5");
+
+            [, , $questionId] = explode(':', $ask['action']['sections'][0]['rows'][0]['id']);
+            expect($good->pluck('id'))->toContain((int) $questionId);
+
+            // withOptions() makes the first option the right one: answer right, then wrong, in turn.
+            $row = $ask['action']['sections'][0]['rows'][$i % 2 === 1 ? 0 : 1]['id'];
+            $right += $i % 2;
+
+            says('919847000999', tap: $row);
+            // Tapping the same row again counts for nothing.
+            says('919847000999', tap: $row);
+        }
+
+        $texts = collect(sent())->where('type', 'text')->pluck('text.body');
+        expect($texts->filter(fn ($t) => str_contains($t, 'Right!')))->toHaveCount(3)
+            ->and($texts->filter(fn ($t) => str_contains($t, 'Not quite')))->toHaveCount(2);
+
+        $summary = collect(sent())->last()['interactive'];
+        expect($summary['body']['text'])->toContain("You got {$right} of 5 right")
+            ->and(collect($summary['action']['buttons'])->pluck('reply.id')->all())->toBe(['register', 'demo']);
+
+        expect(App\Models\QuestionResponse::query()->count())->toBe(0);
+    });
+
+    it('allows a few demos a day per number', function () {
+        config(['quiz.whatsapp_assistant.demos_per_day' => 2]);
+
+        foreach (range(1, 3) as $i) {
+            says('919847000999', tap: 'demo');
+        }
+
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('all the free tries for today');
+    });
+
+    it('signs a family up in the chat until the form is published - no password asked', function () {
+        $school = App\Models\School::factory()->create(['name_en' => 'GUPS KOTTOOLI']);
+        $grade = App\Models\Grade::query()->where('number', 4)->value('id');
+        $last = fn () => collect(sent())->last();
+
+        says('919847000999', tap: 'register');
+        expect($last()['text']['body'])->toContain("parent's name");
+
+        // The website's rules: English letters only.
+        says('919847000999', 'രേഷ്മ');
+        expect(collect(sent())->slice(-2)->first()['text']['body'])->toBe('Please type the name in English letters.');
+
+        says('919847000999', 'Reshma');
+        says('919847000999', 'Ammu');
+        expect($last()['interactive']['type'])->toBe('button');
+        says('919847000999', tap: 'reg:gender:female');
+        says('919847000999', tap: "reg:grade:{$grade}");
+        says('919847000999', tap: 'reg:medium:en');
+
+        $districts = collect($last()['interactive']['action']['sections'][0]['rows'])->pluck('id');
+        expect($districts)->toContain("reg:district:{$school->district_id}");
+        says('919847000999', tap: "reg:district:{$school->district_id}");
+        says('919847000999', tap: "reg:sub:{$school->sub_district_id}");
+        expect($last()['text']['body'])->toContain("school's name");
+
+        says('919847000999', 'kottooli');
+        $rows = collect($last()['interactive']['action']['sections'][0]['rows'])->pluck('id');
+        expect($rows->all())->toBe(["reg:school:{$school->id}", 'reg:school:other']);
+
+        says('919847000999', tap: "reg:school:{$school->id}");
+
+        $user = User::query()->where('phone', '9847000999')->firstOrFail();
+        expect($user->name)->toBe('RESHMA')
+            ->and($user->phone_verified_at)->not->toBeNull()
+            ->and($user->students()->first())->school_id->toBe($school->id)->medium_preference->value->toBe('en');
+
+        // "Choose a password" (a reset link for this account), then the menu.
+        $choose = collect(sent())->slice(-2)->first();
+        expect($choose['interactive']['type'])->toBe('cta_url')
+            ->and($choose['interactive']['action']['parameters']['url'])->toContain('/auth/reset-password')
+            ->and($last()['interactive']['body']['text'])->toContain('Welcome to');
+    });
+
+    it('lets a family stop signing up in the chat', function () {
+        says('919847000999', tap: 'register');
+        says('919847000999', 'cancel');
+
+        expect(collect(sent())->last()['text']['body'])->toContain('Sign-up stopped')
+            ->and(WhatsappChat::query()->where('phone', '9847000999')->first()->state)->not->toHaveKey('register');
+    });
+
+    it('uses the chat when the admin chose it, even with the form published', function () {
+        publishForm();
+        AppSettings::set(AppSettings::WHATSAPP_REGISTER_STYLE, 'chat');
+
+        says('919847000999', tap: 'register');
+
+        expect(collect(sent())->last()['type'])->toBe('text');
+    });
+
+    it('sends the form, with a token of ours bound to this number', function () {
+        publishForm();
+
+        says('919847000999', tap: 'register');
+
+        $flow = collect(sent())->last()['interactive'];
+        $token = $flow['action']['parameters']['flow_token'];
+
+        expect($flow['type'])->toBe('flow')
+            ->and($flow['action']['parameters']['flow_id'])->toBe('1234567890')
+            ->and($flow['action']['parameters']['flow_action'])->toBe('data_exchange')
+            ->and(App\Models\WhatsappFlowSession::open($token, 'register'))->phone->toBe('9847000999');
+    });
+});
+
+describe('the registration form', function () {
+    beforeEach(function () {
+        publishForm();
+        says('919847000999', tap: 'register');
+        $this->token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+        $this->school = App\Models\School::factory()->create();
+        $this->grade = App\Models\Grade::query()->where('number', 4)->value('id');
+    });
+
+    function step(string $screen, array $data, ?string $token = null): array
+    {
+        return formScreen(['action' => 'data_exchange', 'screen' => $screen, 'data' => $data, 'flow_token' => $token ?? test()->token])
+            ->assertOk()->json();
+    }
+
+    it('refuses anything not signed with the form\'s secret', function () {
+        formScreen(['action' => 'INIT', 'flow_token' => $this->token], 'wrong')->assertStatus(401);
+    });
+
+    it('signs a family up, screen by screen, under the website\'s rules', function () {
+        $init = formScreen(['action' => 'INIT', 'flow_token' => $this->token])->assertOk()->json();
+        expect($init['screen'])->toBe('CHILD')
+            ->and(collect($init['data']['grades'])->pluck('title'))->toContain('Class 4');
+
+        // Malayalam letters in a name are refused here as on the website.
+        $bad = step('CHILD', ['parent_name' => 'രേഷ്മ', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'medium' => 'ml']);
+        expect($bad['screen'])->toBe('CHILD')
+            ->and($bad['data']['has_error'])->toBeTrue()
+            ->and($bad['data']['error'])->toBe('Please type the name in English letters.');
+
+        $district = step('CHILD', ['parent_name' => 'Reshma', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'medium' => 'ml']);
+        expect($district['screen'])->toBe('DISTRICT')
+            ->and(collect($district['data']['districts'])->pluck('id'))->toContain((string) $this->school->district_id);
+
+        $sub = step('DISTRICT', ['district_id' => (string) $this->school->district_id]);
+        expect($sub['screen'])->toBe('SUB_DISTRICT')
+            ->and(collect($sub['data']['sub_districts'])->pluck('id'))->toContain((string) $this->school->sub_district_id);
+
+        $schools = step('SUB_DISTRICT', ['sub_district_id' => (string) $this->school->sub_district_id]);
+        expect($schools['screen'])->toBe('SCHOOL')
+            ->and(collect($schools['data']['schools'])->pluck('id'))->toContain((string) $this->school->id)
+            ->and(collect($schools['data']['schools'])->last()['id'])->toBe('other');
+
+        expect(step('SCHOOL', ['school_id' => (string) $this->school->id, 'school_name_other' => ''])['screen'])->toBe('PASSWORD');
+
+        $mismatch = step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret999']);
+        expect($mismatch['screen'])->toBe('PASSWORD')->and($mismatch['data']['has_error'])->toBeTrue();
+
+        // A phone number in the form's data is ignored: the account is for the number the form went to.
+        $done = step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret123', 'phone' => '9847000777']);
+        expect($done['screen'])->toBe('SUCCESS')
+            ->and($done['data']['extension_message_response']['params']['flow_token'])->toBe($this->token);
+
+        $user = User::query()->where('phone', '9847000999')->firstOrFail();
+        $student = $user->students()->firstOrFail();
+
+        expect($user->name)->toBe('RESHMA')
+            ->and($user->phone_verified_at)->not->toBeNull()
+            ->and($user->tokens()->count())->toBe(0)
+            ->and($user->subscription()->first()?->isTrialing())->toBeTrue()
+            ->and($student->name)->toBe('AMMU')
+            ->and($student->school_id)->toBe($this->school->id)
+            ->and($student->gender)->toBe('female')
+            ->and(User::query()->where('phone', '9847000777')->exists())->toBeFalse();
+
+        // Welcome, with the menu, in the chat.
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('Welcome to')->toContain('Hi Ammu!');
+
+        test()->postJson('/api/v1/auth/login', ['login' => '9847000999', 'password' => 'secret123'])->assertOk();
+
+        // Spent: the same form cannot make a second account.
+        $again = formScreen(['action' => 'INIT', 'flow_token' => $this->token])->assertOk()->json();
+        expect($again['data']['error'])->toContain('expired');
+    });
+
+    it('takes a school typed in when it is not in the list', function () {
+        step('CHILD', ['parent_name' => 'Reshma', 'student_name' => 'Ammu', 'gender' => 'female', 'grade_id' => (string) $this->grade, 'medium' => 'en']);
+        step('DISTRICT', ['district_id' => (string) $this->school->district_id]);
+        step('SUB_DISTRICT', ['sub_district_id' => (string) $this->school->sub_district_id]);
+
+        $missing = step('SCHOOL', ['school_id' => 'other', 'school_name_other' => '']);
+        expect($missing['screen'])->toBe('SCHOOL')->and($missing['data']['has_error'])->toBeTrue();
+
+        expect(step('SCHOOL', ['school_id' => 'other', 'school_name_other' => 'St Marys LP'])['screen'])->toBe('PASSWORD');
+        step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret123']);
+
+        expect(User::query()->where('phone', '9847000999')->firstOrFail()->students()->first())
+            ->school_id->toBeNull()
+            ->school_name_other->toBe('ST MARYS LP')
+            ->medium_preference->value->toBe('en');
+    });
+
+    it('ignores the completed form arriving in the chat', function () {
+        $before = count(sent());
+
+        $body = json_encode(['id' => 'evt_nfm', 'event' => 'message.received', 'data' => ['message' => [
+            'id' => 'msg_nfm', 'phone_number_id' => 'PNID', 'direction' => 'in', 'from' => '919847000999', 'type' => 'interactive',
+            'interactive' => ['type' => 'nfm_reply', 'nfm_reply' => ['response_json' => '{}']],
+        ]]]);
+        $t = time();
+        test()->call('POST', '/api/v1/webhooks/quikpair', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_QUIKPAIR_SIGNATURE' => "t={$t},v1=".hash_hmac('sha256', $t.'.'.$body, 'whsec_assistant'),
+        ], $body)->assertOk();
+
+        expect(sent())->toHaveCount($before);
+    });
+});
+
+describe('setting the form up', function () {
+    it('sends our form to QuikPair with where to forward it, and keeps what comes back', function () {
+        Http::swap(new Illuminate\Http\Client\Factory);
+        Http::fake([
+            'qp.test/api/v1/whatsapp/flows' => Http::response(['id' => 'flw_new', 'meta_flow_id' => '999', 'status' => 'published', 'validation_errors' => []], 201),
+            'qp.test/*' => Http::response(['id' => 'msg_out'], 202),
+        ]);
+        $admin = User::factory()->admin()->create();
+
+        test()->actingAs($admin)->post(route('admin.whatsapp.forms.setup', 'register'))->assertRedirect();
+
+        $request = collect(Http::recorded())->map(fn ($p) => $p[0])->first(fn ($r) => str_ends_with($r->url(), '/flows'));
+
+        expect($request['data_url'])->toBe(route('whatsapp.flows.register'))
+            ->and(strlen($request['data_secret']))->toBeGreaterThanOrEqual(32)
+            ->and($request['flow_json']['screens'][0]['id'])->toBe('CHILD');
+
+        expect(QuikpairConnection::current())
+            ->registerFormReady()->toBeTrue()
+            ->flow_data_secret->toBe($request['data_secret']);
+    });
+
+    it('declares every piece of data its screens use, and routes only to its own screens', function () {
+        $form = App\Services\WhatsappAssistant\RegistrationForm::definition();
+        $ids = collect($form['screens'])->pluck('id');
+
+        foreach ($form['routing_model'] as $from => $to) {
+            expect($ids)->toContain($from);
+            foreach ($to as $next) {
+                expect($ids)->toContain($next);
+            }
+        }
+
+        foreach ($form['screens'] as $screen) {
+            preg_match_all('/\$\{data\.(\w+)\}/', json_encode($screen['layout']), $m);
+            foreach (array_unique($m[1]) as $key) {
+                expect(array_keys($screen['data']))->toContain($key);
+            }
+
+            // Meta's limits: input labels 20 characters, footer labels 35.
+            foreach ($screen['layout']['children'] as $c) {
+                if (in_array($c['type'], ['TextInput', 'Dropdown'], true)) {
+                    expect(mb_strlen($c['label']))->toBeLessThanOrEqual(20);
+                }
+                if ($c['type'] === 'Footer') {
+                    expect(mb_strlen($c['label']))->toBeLessThanOrEqual(35);
+                }
+            }
+        }
+
+        expect(collect($form['screens'])->where('terminal', true))->toHaveCount(1);
+    });
+
+    it('turns the assistant on and off from the WhatsApp page', function () {
+        AppSettings::set(AppSettings::WHATSAPP_ASSISTANT, false);
+        $admin = User::factory()->admin()->create();
+
+        test()->actingAs($admin)->get(route('admin.whatsapp.show'))->assertOk()->assertSee('WhatsApp assistant')->assertSee('Turn the assistant on');
+        test()->actingAs($admin)->post(route('admin.whatsapp.assistant'), ['on' => 1])->assertRedirect();
+
+        expect(AppSettings::whatsappAssistantEnabled())->toBeTrue();
+    });
+});
+
+/** Questions a class-4 Malayalam child can be served, first option right. */
+function bank(int $count = 7): Illuminate\Support\Collection
+{
+    return App\Models\Question::factory()->count($count)->inGrade(4)->subject('MATHS')->withOptions()->create();
+}
+
+/** Answer whatever question is out in the chat - right when $right. */
+function answerOut(bool $right = true): void
+{
+    $ask = collect(sent())->last()['interactive'];
+    $rows = $ask['action']['sections'][0]['rows'];
+    says('919847000501', tap: $rows[$right ? 0 : 1]['id']);
+}
+
+function publishQuizForm(): void
+{
+    QuikpairConnection::current()->forceFill([
+        'quiz_flow_id' => 'flw_q',
+        'quiz_meta_flow_id' => '555',
+        'quiz_flow_status' => 'published',
+        'flow_data_secret' => 'flow_secret_flow_secret_flow_secret_48',
+    ])->save();
+}
+
+function quizScreen(string $token, array $payload): array
+{
+    $body = json_encode(['flow_token' => $token, ...$payload]);
+    $t = time();
+
+    return test()->call('POST', '/whatsapp/flows/quiz', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+        'HTTP_X_QUIKPAIR_SIGNATURE' => "t={$t},v1=".hash_hmac('sha256', $t.'.'.$body, 'flow_secret_flow_secret_flow_secret_48'),
+    ], $body)->assertOk()->json();
+}
+
+describe('questions in the chat', function () {
+    it('serves a set from the child\'s own feed and records every answer like the app', function () {
+        bank();
+
+        says('919847000501', tap: 'quiz');
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('Question 1 of 5');
+
+        foreach (range(1, 5) as $i) {
+            answerOut(right: $i !== 2);
+        }
+
+        $student = $this->account->students()->first();
+        expect(App\Models\QuestionResponse::query()->where('student_id', $student->id)->count())->toBe(5)
+            ->and(App\Models\QuestionResponse::query()->where('student_id', $student->id)->where('is_correct', true)->count())->toBe(4);
+
+        $texts = collect(sent())->where('type', 'text')->pluck('text.body');
+        expect($texts->first(fn ($t) => str_contains($t, 'Right!')))->toMatch('/\+\d+ points/');
+
+        // A trial is not paid: five free questions a day, then Subscribe.
+        $summary = collect(sent())->last()['interactive'];
+        expect($summary['body']['text'])->toContain('4 of 5 right')
+            ->and(collect($summary['action']['buttons'])->pluck('reply.id')->all())->toBe(['subscribe', 'menu']);
+
+        says('919847000501', tap: 'quiz');
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain("today's free questions");
+    });
+
+    it('ignores a second tap and an old question', function () {
+        bank();
+        says('919847000501', tap: 'quiz');
+        $first = collect(sent())->last()['interactive']['action']['sections'][0]['rows'][0]['id'];
+
+        says('919847000501', tap: $first);
+        $count = count(sent());
+        says('919847000501', tap: $first);
+
+        expect(sent())->toHaveCount($count)
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(1);
+    });
+
+    it('does not count a paid family\'s questions', function () {
+        payYearly($this->account);
+        bank(12);
+
+        says('919847000501', tap: 'quiz');
+        foreach (range(1, 5) as $i) {
+            answerOut();
+        }
+
+        expect(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['quiz', 'menu']);
+
+        says('919847000501', tap: 'quiz');
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('Question 1 of 5');
+    });
+
+    it('says so when there is nothing left to serve', function () {
+        says('919847000501', tap: 'quiz');
+
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain("You've answered everything");
+    });
+});
+
+describe('the questions form', function () {
+    it('serves a registered child a set through the form, scored like the app', function () {
+        publishQuizForm();
+        bank();
+
+        says('919847000501', tap: 'quiz');
+        $flow = collect(sent())->last()['interactive'];
+        expect($flow['type'])->toBe('flow')->and($flow['action']['parameters']['flow_id'])->toBe('555');
+        $token = $flow['action']['parameters']['flow_token'];
+
+        $screen = quizScreen($token, ['action' => 'INIT']);
+        expect($screen['screen'])->toBe('Q1')->and($screen['data']['has_feedback'])->toBeFalse();
+
+        foreach (range(1, 5) as $i) {
+            $right = $i !== 3;
+            $option = $screen['data']['options'][$right ? 0 : 1]['id'];
+            $screen = quizScreen($token, ['action' => 'data_exchange', 'screen' => "Q{$i}", 'data' => ['answer' => $option]]);
+
+            expect($screen['data']['feedback'])->toContain($right ? 'Right!' : 'Not quite');
+        }
+
+        expect($screen['screen'])->toBe('SUMMARY')
+            ->and($screen['data']['score'])->toBe('4 of 5 right')
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
+
+        // What next, in the chat: free questions used up, so Subscribe.
+        expect(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['subscribe', 'menu']);
+
+        // Finished: the same form counts for nothing more.
+        expect(quizScreen($token, ['action' => 'data_exchange', 'screen' => 'Q1', 'data' => ['answer' => $option]])['data']['summary'])
+            ->toContain('expired');
+    });
+
+    it('plays the demo through the form, recording nothing', function () {
+        publishQuizForm();
+        bank();
+
+        says('919847000999', tap: 'demo');
+        $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+
+        $start = quizScreen($token, ['action' => 'INIT']);
+        expect($start['screen'])->toBe('START');
+
+        $screen = quizScreen($token, ['action' => 'data_exchange', 'screen' => 'START', 'data' => [
+            'grade_id' => (string) Grade::query()->where('number', 4)->value('id'), 'medium' => 'ml',
+        ]]);
+
+        foreach (range(1, 5) as $i) {
+            expect($screen['screen'])->toBe("Q{$i}");
+            $screen = quizScreen($token, ['action' => 'data_exchange', 'screen' => "Q{$i}", 'data' => ['answer' => $screen['data']['options'][0]['id']]]);
+        }
+
+        expect($screen['screen'])->toBe('SUMMARY')
+            ->and($screen['data']['score'])->toBe('5 of 5 right')
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(0)
+            ->and(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['register', 'demo']);
+    });
+
+    it('uses the chat when the admin chose it', function () {
+        publishQuizForm();
+        AppSettings::set(AppSettings::WHATSAPP_QUIZ_STYLE, 'chat');
+        bank();
+
+        says('919847000501', tap: 'quiz');
+
+        expect(collect(sent())->last()['interactive']['type'])->toBe('list');
+    });
+
+    it('refuses requests not signed with the forms\' secret', function () {
+        publishQuizForm();
+        $body = json_encode(['action' => 'INIT', 'flow_token' => 'x']);
+
+        test()->call('POST', '/whatsapp/flows/quiz', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_QUIKPAIR_SIGNATURE' => 't='.time().',v1=bad',
+        ], $body)->assertStatus(401);
+    });
+
+    it('declares every piece of data its screens use, and routes only to its own screens', function () {
+        $form = App\Services\WhatsappAssistant\QuizForm::definition();
+        $ids = collect($form['screens'])->pluck('id');
+
+        expect($ids->all())->toBe(['START', 'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'SUMMARY']);
+
+        foreach ($form['routing_model'] as $from => $to) {
+            foreach ([$from, ...$to] as $id) {
+                expect($ids)->toContain($id);
+            }
+        }
+
+        foreach ($form['screens'] as $screen) {
+            preg_match_all('/\$\{data\.(\w+)\}/', json_encode($screen['layout']), $m);
+            foreach (array_unique($m[1]) as $key) {
+                expect(array_keys($screen['data']))->toContain($key);
+            }
+        }
+    });
+});
+
+describe('the admin side of the forms', function () {
+    it('creates both forms on its own, recording a failure against the one that failed', function () {
+        Http::swap(new Illuminate\Http\Client\Factory);
+        Http::fake(function (Request $request) {
+            if (! str_ends_with($request->url(), '/flows')) {
+                return Http::response([], 200);
+            }
+
+            return $request['categories'] === ['SIGN_UP']
+                ? Http::response(['id' => 'flw_r', 'meta_flow_id' => '1', 'status' => 'published'], 201)
+                : Http::response(['error' => ['code' => 'validation_failed', 'message' => 'Use a public HTTPS address.']], 422);
+        });
+
+        app(App\Actions\Quikpair\SetUpWhatsappForms::class)->all(QuikpairConnection::current());
+
+        $connection = QuikpairConnection::current();
+        expect($connection->formReady('register'))->toBeTrue()
+            ->and($connection->formReady('quiz'))->toBeFalse()
+            ->and($connection->quiz_flow_errors[0]['message'])->toContain('QuikPair could not create it');
+    });
+
+    it('saves form-or-chat from the WhatsApp page', function () {
+        $admin = User::factory()->admin()->create();
+
+        test()->actingAs($admin)->get(route('admin.whatsapp.show'))->assertOk()->assertSee('Form or chat')->assertSee('Questions form');
+        test()->actingAs($admin)->post(route('admin.whatsapp.assistant.style'), ['quiz' => 'chat', 'register' => 'form'])->assertRedirect();
+
+        expect(AppSettings::whatsappPrefersForm('quiz'))->toBeFalse()
+            ->and(AppSettings::whatsappPrefersForm('register'))->toBeTrue();
+    });
 });
