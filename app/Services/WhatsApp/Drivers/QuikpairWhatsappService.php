@@ -7,6 +7,7 @@ namespace App\Services\WhatsApp\Drivers;
 use App\Services\WhatsApp\Exceptions\WhatsAppException;
 use App\Services\WhatsApp\Feature;
 use App\Services\WhatsApp\WhatsAppResponse;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Str;
@@ -76,10 +77,37 @@ final class QuikpairWhatsappService extends AbstractWhatsAppDriver
         ], $options);
     }
 
-    /** @param array<string, mixed> $options */
+    /**
+     * Put a file on WhatsApp through QuikPair (`POST /media`, the key's
+     * `media:write`) and get its id to send - so WhatsApp never has to fetch
+     * it from our server.
+     *
+     * @return string QuikPair's `med_…` id, for sendMedia()
+     */
+    public function uploadMedia(string $contents, string $filename, string $mime): string
+    {
+        try {
+            $response = $this->client()->attach('file', $contents, $filename, ['Content-Type' => $mime])->post('/media');
+        } catch (ConnectionException $e) {
+            throw new WhatsAppException("Could not reach the {$this->name()} WhatsApp API: {$e->getMessage()}", 'network_error', null, [], null, $this->name(), $e);
+        }
+
+        if ($response->failed() || ! is_string($response->json('id'))) {
+            throw $this->toException($response);
+        }
+
+        return (string) $response->json('id');
+    }
+
+    /**
+     * A picture, video, audio or document - by https link, or by an id from
+     * uploadMedia() (`med_…`).
+     *
+     * @param array<string, mixed> $options
+     */
     public function sendMedia(string $to, string $mediaUrl, string $type = 'image', array $options = []): WhatsAppResponse
     {
-        $media = ['link' => $mediaUrl];
+        $media = str_starts_with($mediaUrl, 'med_') ? ['id' => $mediaUrl] : ['link' => $mediaUrl];
 
         if (($options['caption'] ?? null) && in_array($type, ['image', 'video', 'document'], true)) {
             $media['caption'] = $options['caption'];

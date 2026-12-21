@@ -68,13 +68,19 @@ Any text that is not a verification code, and any tap on one of our buttons:
 2. **Registered** - "Hi Anu! 👋" (the student's name; the account is capped at one
    child) and a list:
    - **My certificate** - only while the child is in a top ten, certificates are
-     switched on and the plan includes leaderboards. Sends the certificate itself
-     as a picture (to save or forward), captioned with the best title in the same
-     words as the app ("You're today's topper at GUPS Kottooli"). The picture is
-     drawn on the server by `CertificateImage` - the website's design, in the
-     app's Baloo 2 and Manrope (`resources/certificate/`, OFL) - and QuikPair
-     fetches it from `GET /whatsapp/certificate/{student}`, a signed link good
-     for 15 minutes.
+     switched on and the plan includes leaderboards. Sends the top certificate -
+     the first title of the same list the app's home screen shows - as a picture
+     captioned "You're today's topper at GUPS Kottooli", then a message of its own
+     with *Answer questions* and *Menu*, so the chat goes on even if the picture
+     does not arrive. The picture is drawn on the server by `CertificateImage`
+     (the website's design, in the app's Baloo 2 and Manrope, OFL) and
+     **uploaded** to WhatsApp through QuikPair (`POST /media`, the key's
+     `media:write`), so nothing has to fetch it from our server - hosting can
+     block Meta's fetcher. A key from before `media:write` was asked for falls
+     back to a link, `GET /whatsapp/certificate/{student}`, signed for 15 minutes
+     over the path only (`signed:relative`, always sent as https: behind a proxy
+     PHP may see the request as http); the admin's WhatsApp page asks for
+     **Reconnect** until the key can upload.
    - **Subscribe** - while the family is not on a paid plan (trial or lapsed).
      Lapsed families are reminded they still have their free questions a day.
    - **Log in** - open Hywill signed in.
