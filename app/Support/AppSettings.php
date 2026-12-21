@@ -26,6 +26,8 @@ final class AppSettings
 
     public const REQUIRE_COMPLETE_PROFILE = 'require_complete_profile';
 
+    public const CERTIFICATES_ENABLED = 'certificates_enabled';
+
     private const CACHE_KEY = 'app_settings';
 
     /** Whether students see a question's explanation after answering it. */
@@ -55,6 +57,16 @@ final class AppSettings
     public static function requireCompleteProfile(): bool
     {
         return (bool) self::get(self::REQUIRE_COMPLETE_PROFILE);
+    }
+
+    /**
+     * Whether students are offered ranking certificates - the congratulations on
+     * the home screen and the certificate button on the leaderboard. Off: both
+     * endpoints answer with nothing to certify, and the app draws neither.
+     */
+    public static function certificatesEnabled(): bool
+    {
+        return (bool) self::get(self::CERTIFICATES_ENABLED);
     }
 
     /**
