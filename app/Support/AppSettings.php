@@ -57,8 +57,24 @@ final class AppSettings
         return (bool) self::get(self::REQUIRE_COMPLETE_PROFILE);
     }
 
-    /** How phone numbers are proven at registration, login and reset. */
+    /**
+     * How phone numbers are proven at registration, login and reset - the
+     * method in force. "Verify with WhatsApp" counts as off while there is no
+     * number to message or no webhook secret (QuikPair disconnected, say):
+     * that would hand families a link that cannot work. The admin's choice is
+     * kept, and comes back on its own once WhatsApp is connected again.
+     */
     public static function phoneVerificationMethod(): PhoneVerificationMethod
+    {
+        $chosen = self::chosenPhoneVerificationMethod();
+
+        return $chosen === PhoneVerificationMethod::Whatsapp && ! WhatsappInbound::ready()
+            ? PhoneVerificationMethod::Off
+            : $chosen;
+    }
+
+    /** What the admin picked, whether or not it can work right now. */
+    public static function chosenPhoneVerificationMethod(): PhoneVerificationMethod
     {
         return PhoneVerificationMethod::tryFrom((string) self::get(self::PHONE_VERIFICATION_METHOD))
             ?? PhoneVerificationMethod::Off;

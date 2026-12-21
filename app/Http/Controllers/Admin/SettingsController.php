@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\PhoneVerificationMethod;
-use App\Models\QuikpairConnection;
 use App\Support\AppSettings;
+use App\Support\WhatsappInbound;
 use Illuminate\Validation\Rule;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -27,12 +27,14 @@ final class SettingsController extends AdminController
             'showAnswerExplanations' => AppSettings::showAnswerExplanations(),
             'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
-            'phoneVerificationMethod' => AppSettings::phoneVerificationMethod()->value,
+            'phoneVerificationMethod' => AppSettings::chosenPhoneVerificationMethod()->value,
             'phoneVerificationOptions' => collect(PhoneVerificationMethod::cases())
                 ->mapWithKeys(fn (PhoneVerificationMethod $m): array => [$m->value => $m->label()])
                 ->all(),
-            'whatsappInboundReady' => QuikpairConnection::current()?->webhook_secret !== null
-                || (filled(config('whatsapp.inbound.secret')) && filled(config('whatsapp.inbound.number'))),
+            'whatsappInboundReady' => WhatsappInbound::ready(),
+            // Chosen, but off in practice until WhatsApp is connected again.
+            'whatsappPaused' => AppSettings::chosenPhoneVerificationMethod() === PhoneVerificationMethod::Whatsapp
+                && ! WhatsappInbound::ready(),
         ]);
     }
 
@@ -42,7 +44,18 @@ final class SettingsController extends AdminController
             'show_answer_explanations' => ['required', 'boolean'],
             'extra_students_enabled' => ['sometimes', 'boolean'],
             'require_complete_profile' => ['sometimes', 'boolean'],
-            'phone_verification_method' => ['sometimes', Rule::enum(PhoneVerificationMethod::class)],
+            'phone_verification_method' => [
+                'sometimes',
+                Rule::enum(PhoneVerificationMethod::class),
+                // A wa.me link needs our number, and the webhook its secret.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value === PhoneVerificationMethod::Whatsapp->value
+                        && AppSettings::chosenPhoneVerificationMethod() !== PhoneVerificationMethod::Whatsapp
+                        && ! WhatsappInbound::ready()) {
+                        $fail('Connect WhatsApp first (System → WhatsApp → Connect with QuikPair). Without our number and its webhook, families would get a link that cannot work.');
+                    }
+                },
+            ],
         ]);
 
         if (array_key_exists('phone_verification_method', $data)) {

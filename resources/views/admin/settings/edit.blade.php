@@ -36,11 +36,19 @@
                 <p class="text-sm text-red-600">{{ $message }}</p>
             @enderror
 
-            @unless ($whatsappInboundReady)
+            @if ($whatsappPaused)
+                <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2">
+                    "Verify with WhatsApp" is chosen but <strong>paused</strong>: WhatsApp is not connected, so
+                    verification is off for now and families are not asked to prove their number. It comes back
+                    on its own once you <a class="underline" href="{{ route('admin.whatsapp.show') }}">connect WhatsApp</a> again.
+                </p>
+            @endif
+
+            @unless ($whatsappInboundReady || $whatsappPaused)
                 <p class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
                     "Verify with WhatsApp" needs our number connected:
                     <a class="underline" href="{{ route('admin.whatsapp.show') }}">System → WhatsApp → Connect with QuikPair</a>.
-                    Until then the webhook refuses every message, so choose OTP or leave verification off.
+                    Until then it cannot be chosen; pick OTP or leave verification off.
                 </p>
             @endunless
         </div>

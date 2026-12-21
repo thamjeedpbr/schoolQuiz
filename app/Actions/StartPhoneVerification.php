@@ -14,6 +14,7 @@ use App\Services\WhatsApp\Exceptions\WhatsAppException;
 use App\Services\WhatsApp\Feature;
 use App\Services\WhatsApp\Messages\AuthMessages;
 use App\Support\AppSettings;
+use App\Support\WhatsappInbound;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -148,8 +149,8 @@ final class StartPhoneVerification
     /** @return array{number: string, text: string, url: string} */
     private function link(string $claim): array
     {
-        $number = QuikpairConnection::current()?->number()
-            ?? (preg_replace('/\D+/', '', (string) config('whatsapp.inbound.number')) ?? '');
+        // Never empty here: AppSettings treats the mode as off without a number.
+        $number = (string) WhatsappInbound::number();
         $text = config('quiz.phone_verification.keyword').' '.$claim;
 
         return [

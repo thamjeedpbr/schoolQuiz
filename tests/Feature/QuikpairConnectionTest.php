@@ -208,3 +208,65 @@ it('records the template approval from the template.status webhook', function ()
 
     expect(QuikpairConnection::current()->otpTemplateApproved())->toBeTrue();
 });
+
+describe('the guard on "Verify with WhatsApp"', function () {
+    beforeEach(function () {
+        // No number or secret from .env: only a connection can supply them.
+        config(['whatsapp.inbound.secret' => null, 'whatsapp.inbound.number' => null]);
+    });
+
+    it('cannot be chosen before WhatsApp is connected', function () {
+        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'show_answer_explanations' => '0',
+            'phone_verification_method' => 'whatsapp',
+        ])->assertSessionHasErrors('phone_verification_method');
+
+        expect(AppSettings::chosenPhoneVerificationMethod()->value)->toBe('off');
+    });
+
+    it('can be chosen once QuikPair is connected', function () {
+        fakeQuikpair();
+        connectQuikpair();
+
+        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'show_answer_explanations' => '0',
+            'phone_verification_method' => 'whatsapp',
+        ])->assertSessionHasNoErrors();
+
+        $this->getJson('/api/v1/auth/phone-method')->assertJsonPath('data.method', 'whatsapp');
+    });
+
+    it('is off in practice after a disconnect, and comes back with the connection', function () {
+        fakeQuikpair();
+        connectQuikpair();
+        AppSettings::set(AppSettings::PHONE_VERIFICATION_METHOD, 'whatsapp');
+
+        $this->actingAs($this->admin)->delete(route('admin.whatsapp.disconnect'));
+
+        // No link without a number: families are simply not asked.
+        $this->getJson('/api/v1/auth/phone-method')->assertJsonPath('data.method', 'off');
+        $this->postJson('/api/v1/auth/phone/start', ['phone' => '9847022222', 'purpose' => 'register'])
+            ->assertStatus(409)->assertJsonPath('error_code', 'PHONE_VERIFICATION_DISABLED');
+
+        // The admin's choice is kept and shown as paused; saving other switches still works.
+        expect(AppSettings::chosenPhoneVerificationMethod()->value)->toBe('whatsapp');
+        $this->actingAs($this->admin)->get(route('admin.settings.index'))->assertSee('paused');
+        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'show_answer_explanations' => '1',
+            'phone_verification_method' => 'whatsapp',
+        ])->assertSessionHasNoErrors();
+
+        // A number and secret again - here from .env - and the choice is live.
+        config(['whatsapp.inbound.secret' => 'whsec_env', 'whatsapp.inbound.number' => '919000000000']);
+        $this->getJson('/api/v1/auth/phone-method')->assertJsonPath('data.method', 'whatsapp');
+    });
+
+    it('also counts a number and secret set in .env', function () {
+        config(['whatsapp.inbound.secret' => 'whsec_env', 'whatsapp.inbound.number' => '+91 90000 00000']);
+        AppSettings::set(AppSettings::PHONE_VERIFICATION_METHOD, 'whatsapp');
+
+        $this->postJson('/api/v1/auth/phone/start', ['phone' => '9847022222', 'purpose' => 'register'])
+            ->assertCreated()
+            ->assertJsonPath('data.whatsapp.number', '919000000000');
+    });
+});
