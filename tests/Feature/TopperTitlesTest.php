@@ -85,7 +85,7 @@ it('lists every current board the student tops, widest scope and longest period 
         ->and($titles->firstWhere('period', 'daily')['period_key'])->toBe(PeriodKey::day());
 });
 
-it('is empty for a student who is not first anywhere', function () {
+it('gives every place down to tenth a title, with its rank', function () {
     $school = School::factory()->create();
     $me = makeStudent(4, ['school_id' => $school->id]);
     $rival = makeStudent(4, ['school_id' => $school->id]);
@@ -94,28 +94,50 @@ it('is empty for a student who is not first anywhere', function () {
     topperScore($rival, 300);
     buildAllBoards($this->builder);
 
-    expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
+    $titles = collect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'));
+
+    expect($titles)->toHaveCount(count(RankScope::cases()) * count(RankPeriod::cases()))
+        ->and($titles->pluck('rank')->unique()->all())->toBe([2]);
 });
 
-it('only counts the boards where the student actually leads', function () {
+it('stops at tenth place - eleventh earns nothing', function () {
+    $school = School::factory()->create();
+    $me = makeStudent(4, ['school_id' => $school->id]);
+
+    // Ten classmates ahead of me puts me eleventh.
+    foreach (range(1, 10) as $i) {
+        topperScore(makeStudent(4, ['school_id' => $school->id]), 1000 - $i);
+    }
+    topperScore($me, 10);
+    $this->builder->build(RankScope::School, RankPeriod::Daily);
+
+    expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
+
+    config(['quiz.ranking.certificate_max_rank' => 11]);
+
+    expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles.0.rank'))->toBe(11);
+});
+
+it('names first places first, then the widest board, the longest period and the better place', function () {
     $mine = School::factory()->create();
     $other = School::factory()->create($mine->only(['sub_district_id', 'district_id', 'state_id']));
     $me = makeStudent(4, ['school_id' => $mine->id]);
     $classmate = makeStudent(4, ['school_id' => $mine->id]);
     $star = makeStudent(4, ['school_id' => $other->id]);
-    $starClassmate = makeStudent(4, ['school_id' => $other->id]);
 
     topperScore($star, 500);
-    topperScore($starClassmate, 10);
     topperScore($me, 300);
     topperScore($classmate, 100);
-    buildAllBoards($this->builder);
+    $this->builder->build(RankScope::School, RankPeriod::Daily);
+    $this->builder->build(RankScope::District, RankPeriod::Daily);
+    $this->builder->build(RankScope::School, RankPeriod::Monthly);
 
-    $scopes = collect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))
-        ->pluck('scope')->unique()->values()->all();
+    $titles = collect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))
+        ->map(fn (array $t): string => "{$t['scope']}/{$t['period']}/{$t['rank']}")
+        ->all();
 
-    // Top of their school; second everywhere wider than it.
-    expect($scopes)->toBe(['school']);
+    // Topping the school beats second in the district; the month beats the day.
+    expect($titles)->toBe(['school/monthly/1', 'school/daily/1', 'district/daily/2']);
 });
 
 it('does not count a board with nobody else on it', function () {

@@ -144,7 +144,7 @@ final class LeaderboardController extends BaseController
     }
 
     /**
-     * Every live board the student is top of right now, best first - what the
+     * Every live board the student is in the top ten of right now, best first - what the
      * home screen's congratulations and the certificate are drawn from.
      *
      * An empty `titles` list is the normal answer. The place is plain text (a

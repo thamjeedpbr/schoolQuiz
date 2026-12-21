@@ -243,7 +243,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->middleware('feature:toppers')->name('toppers.index');
         Route::get('me/rank', [LeaderboardController::class, 'myRank'])
             ->middleware('feature:leaderboards')->name('me.rank');
-        // Every live board this child is #1 on - the home screen's topper
+        // Every live board this child is in the top 10 of - the home screen's topper
         // banner and certificate. Best (widest scope, longest period) first.
         Route::get('me/top-ranks', [LeaderboardController::class, 'topRanks'])
             ->middleware('feature:leaderboards')->name('me.top-ranks');
