@@ -8,6 +8,8 @@ use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Models\Payment;
 use App\Models\Subscription;
+use App\Services\WhatsappAssistant\WhatsappAssistant;
+use App\Support\AfterResponse;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -66,6 +68,12 @@ final readonly class ApplyPayment
                 'paid_at' => CarbonImmutable::now(),
                 'payload' => $payload === [] ? $fresh->payload : $payload,
             ])->save();
+
+            // Once, on the payment that changed something - and only after the
+            // commit, so a rollback never thanks anybody for money we did not keep.
+            DB::afterCommit(static fn () => AfterResponse::run(
+                static fn () => app(WhatsappAssistant::class)->paymentReceived($subscription),
+            ));
 
             return $subscription;
         });

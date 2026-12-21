@@ -28,6 +28,8 @@ final class SettingsController extends AdminController
             'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
             'certificatesEnabled' => AppSettings::certificatesEnabled(),
+            'whatsappAssistant' => AppSettings::whatsappAssistantChosen(),
+            'whatsappCanConverse' => WhatsappInbound::canConverse(),
             'phoneVerificationMethod' => AppSettings::chosenPhoneVerificationMethod()->value,
             'phoneVerificationOptions' => collect(PhoneVerificationMethod::cases())
                 ->mapWithKeys(fn (PhoneVerificationMethod $m): array => [$m->value => $m->label()])
@@ -46,6 +48,17 @@ final class SettingsController extends AdminController
             'extra_students_enabled' => ['sometimes', 'boolean'],
             'require_complete_profile' => ['sometimes', 'boolean'],
             'certificates_enabled' => ['sometimes', 'boolean'],
+            'whatsapp_assistant' => [
+                'sometimes',
+                'boolean',
+                // Turned on with nothing to send through, it would quietly answer
+                // nobody - say why instead.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ((bool) $value && ! AppSettings::whatsappAssistantChosen() && ! WhatsappInbound::canConverse()) {
+                        $fail('Connect WhatsApp first (System → WhatsApp → Connect with QuikPair). The assistant answers through QuikPair.');
+                    }
+                },
+            ],
             'phone_verification_method' => [
                 'sometimes',
                 Rule::enum(PhoneVerificationMethod::class),
@@ -94,6 +107,14 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::CERTIFICATES_ENABLED,
                 (bool) $data['certificates_enabled'],
+                $request->user()?->id,
+            );
+        }
+
+        if (array_key_exists('whatsapp_assistant', $data)) {
+            AppSettings::set(
+                AppSettings::WHATSAPP_ASSISTANT,
+                (bool) $data['whatsapp_assistant'],
                 $request->user()?->id,
             );
         }

@@ -152,6 +152,9 @@ return [
         // On: the home screen congratulates a top-ten child with their best
         // certificate, and the leaderboard offers one at any rank.
         'certificates_enabled' => true,
+        // On: the WhatsApp assistant answers families who message our number -
+        // docs/whatsapp-assistant.md. Off until an administrator turns it on.
+        'whatsapp_assistant' => false,
     ],
 
     /*
@@ -176,6 +179,33 @@ return [
         'max_per_day' => 10,
         // The word the student's message starts with: "VERIFY ABCD2345".
         'keyword' => 'VERIFY',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | WhatsApp assistant
+    |--------------------------------------------------------------------------
+    | The menu families get when they message our number - see
+    | docs/whatsapp-assistant.md. Switched on under System -> Settings.
+    */
+
+    'whatsapp_assistant' => [
+        // The website the menu's buttons open. Must be set in production, or the
+        // buttons point at localhost.
+        'site_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:3000'), '/'),
+        // How long a sign-in link behind a button works. Short on purpose: it
+        // signs somebody in without a password.
+        'link_minutes' => 2,
+        // A reset link is spent when the new password is submitted, not when it
+        // opens, so it needs time for somebody to type two passwords.
+        'reset_link_minutes' => 10,
+        // Per number. Replies cap two bots answering each other; links cap how
+        // many sign-in proofs one number can mint.
+        'replies_per_hour' => 30,
+        'links_per_hour' => 10,
+        // WhatsApp lets us send free-form messages this long after the family's
+        // own last message - the payment confirmation needs it open.
+        'window_hours' => 24,
     ],
 
     /*

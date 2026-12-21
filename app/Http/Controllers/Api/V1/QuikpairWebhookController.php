@@ -6,6 +6,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\ClaimPhoneVerification;
 use App\Models\QuikpairConnection;
+use App\Services\WhatsappAssistant\WhatsappAssistant;
+use App\Support\AfterResponse;
+use App\Support\AppSettings;
 use App\Support\WhatsappInbound;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,17 +55,42 @@ final class QuikpairWebhookController extends BaseController
             return $this->ok(null, 'Ignored.');
         }
 
-        $text = $message['text']['body'] ?? null;
+        $from = $message['from'] ?? null;
 
-        if (($message['type'] ?? null) !== 'text' || ! is_string($text) || ! is_string($message['from'] ?? null)) {
+        if (! is_string($from) || ($message['direction'] ?? 'in') !== 'in') {
             return $this->ok(null, 'Ignored.');
         }
 
-        $claim($message['from'], $text);
+        $messageId = is_string($message['id'] ?? null) ? $message['id'] : null;
+
+        if (($message['type'] ?? null) === 'text' && is_string($text = $message['text']['body'] ?? null)) {
+            // A verification code is answered by the app that is waiting for it;
+            // anything else is somebody talking to us.
+            if (! $claim($from, $text)) {
+                $this->converse($from, $messageId, null);
+            }
+        } elseif (($message['type'] ?? null) === 'interactive') {
+            // A tap on one of the assistant's buttons or list rows.
+            $reply = (array) ($message['interactive']['button_reply'] ?? $message['interactive']['list_reply'] ?? []);
+            $this->converse($from, $messageId, is_string($reply['id'] ?? null) ? $reply['id'] : null);
+        }
 
         // Same answer whether or not it matched: this endpoint must not say which
         // numbers have a verification waiting.
         return $this->ok(null, 'Handled.');
+    }
+
+    /**
+     * The WhatsApp assistant's reply - sent after QuikPair has had its 200, so a
+     * slow send can never make QuikPair time out and deliver the message again.
+     */
+    private function converse(string $from, ?string $messageId, ?string $choice): void
+    {
+        if (! AppSettings::whatsappAssistantEnabled()) {
+            return;
+        }
+
+        AfterResponse::run(static fn () => app(WhatsappAssistant::class)->handle($from, $messageId, $choice));
     }
 
     /**

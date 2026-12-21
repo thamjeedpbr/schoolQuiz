@@ -40,4 +40,16 @@ final class WhatsappInbound
     {
         return self::number() !== null && self::secret() !== null;
     }
+
+    /**
+     * Whether we can hold a conversation, not just receive: everything ready()
+     * needs, plus QuikPair as the sender (only it carries the WhatsApp assistant's
+     * buttons and lists), with sending switched on. The WhatsApp assistant needs this.
+     */
+    public static function canConverse(): bool
+    {
+        return self::ready()
+            && (bool) config('whatsapp.enabled', true)
+            && filled(QuikpairConnection::current()?->api_key);
+    }
 }

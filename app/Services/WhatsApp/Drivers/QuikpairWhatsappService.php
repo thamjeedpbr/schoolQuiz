@@ -166,9 +166,31 @@ final class QuikpairWhatsappService extends AbstractWhatsAppDriver
             'interactive' => [
                 'type' => 'list',
                 'body' => ['text' => $body],
+                ...(filled($options['footer'] ?? null) ? ['footer' => ['text' => (string) $options['footer']]] : []),
                 'action' => ['button' => $options['button'] ?? 'View options', 'sections' => array_values($sections)],
             ],
         ], $options);
+    }
+
+    /**
+     * A message with one link button (`cta_url`). The URL is never shown - the
+     * WhatsApp assistant's sign-in links travel this way.
+     *
+     * @param  array<string, mixed>  $options  also `footer`
+     */
+    public function sendLink(string $to, string $body, string $label, string $url, array $options = []): WhatsAppResponse
+    {
+        $interactive = [
+            'type' => 'cta_url',
+            'body' => ['text' => $body],
+            'action' => ['name' => 'cta_url', 'parameters' => ['display_text' => $label, 'url' => $url]],
+        ];
+
+        if (filled($options['footer'] ?? null)) {
+            $interactive['footer'] = ['text' => (string) $options['footer']];
+        }
+
+        return $this->send(['to' => $this->normalise($to), 'type' => 'interactive', 'interactive' => $interactive], $options);
     }
 
     /**

@@ -63,6 +63,31 @@
         </div>
 
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">WhatsApp assistant</h2>
+
+            <x-admin.field name="whatsapp_assistant" type="checkbox"
+                           label="Answer families who message our WhatsApp number"
+                           :value="$whatsappAssistant"
+                           help="On: a family who says “hi” gets a menu - their certificate, subscribe, open the app signed in, reset their password - with each link behind a button that works once, for two minutes. A number with no account gets the sign-up link. After paying, a family who messaged us in the last day gets a “payment received” message. Turn off QuikPair's own auto-replies and self-service menu for this number (or turn on its “API only” setting), or families get two answers." />
+
+            @error('whatsapp_assistant')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+            @enderror
+
+            @if ($whatsappAssistant && ! $whatsappCanConverse)
+                <p class="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2">
+                    The assistant is on but <strong>paused</strong>: WhatsApp is not connected, so nobody is answered.
+                    It comes back on its own once you <a class="underline" href="{{ route('admin.whatsapp.show') }}">connect WhatsApp</a> again.
+                </p>
+            @elseif (! $whatsappCanConverse)
+                <p class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+                    Needs WhatsApp connected:
+                    <a class="underline" href="{{ route('admin.whatsapp.show') }}">System → WhatsApp → Connect with QuikPair</a>.
+                </p>
+            @endif
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Complete profiles</h2>
 
             <x-admin.field name="require_complete_profile" type="checkbox"
