@@ -24,6 +24,7 @@ use App\Support\Sanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -174,10 +175,33 @@ final class QuestionController extends AdminController
         return in_array($asked, self::PER_PAGE, true) ? $asked : self::PER_PAGE[0];
     }
 
-    public function create(): View
+    /**
+     * `?group=ID` starts a question written for one set: its medium, class,
+     * subject and exam tag are copied from the set, the question is kept out of
+     * the general feed (`is_general` off - "what did the passage say?" makes no
+     * sense served cold), and saving returns to the set's screen.
+     */
+    public function create(Request $request): View
     {
+        $group = $request->filled('group')
+            ? QuestionGroup::query()->find($request->integer('group'))
+            : null;
+
+        $question = new Question(['medium' => Medium::Malayalam, 'status' => ContentStatus::Draft]);
+
+        if ($group !== null) {
+            $question->fill([
+                'medium' => $group->medium,
+                'grade_id' => $group->grade_id,
+                'subject_id' => $group->subject_id,
+                'exam_category_id' => $group->exam_category_id,
+                'is_general' => false,
+            ]);
+        }
+
         return $this->view('questions.form', [
-            'question' => new Question(['medium' => Medium::Malayalam, 'status' => ContentStatus::Draft]),
+            'question' => $question,
+            'forGroup' => $group,
             ...$this->formData(),
         ]);
     }
@@ -187,6 +211,15 @@ final class QuestionController extends AdminController
         $question = $save->create($request->validated(), $request->user()->id);
         $this->storeImage($request, $question);
         $this->syncGroups($request, $question);
+
+        // Written from a set's screen: back there, so the next one is a click away.
+        if ($request->filled('return_to_group') && $question->groups()->whereKey($request->integer('return_to_group'))->exists()) {
+            return $this->done(
+                'admin.question-groups.edit',
+                'Question added to this group. Verify and publish it when it is ready.',
+                [$request->integer('return_to_group')],
+            );
+        }
 
         return $this->done('admin.questions.edit', 'Question created. Publish it when it is ready.', [$question]);
     }
@@ -290,7 +323,19 @@ final class QuestionController extends AdminController
 
         $groupId = $request->validated('question_group_id');
 
-        $question->groups()->sync($groupId === null ? [] : [$groupId]);
+        if ($groupId === null) {
+            $question->groups()->sync([]);
+
+            return;
+        }
+
+        // Joining a set puts it at the end of that set's order rather than at 0,
+        // which would jump it ahead of everything already arranged.
+        $already = $question->groups()->whereKey($groupId)->exists();
+        $order = $already ? null : (int) DB::table('question_group_question')
+            ->where('question_group_id', $groupId)->max('order') + 1;
+
+        $question->groups()->sync($already ? [$groupId] : [$groupId => ['order' => $order]]);
     }
 
     /** Removes the picture without touching anything else about the question. */

@@ -156,6 +156,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('question-groups.questions.reorder');
         Route::delete('question-groups/{questionGroup}/icon', [QuestionGroupController::class, 'deleteIcon'])
             ->name('question-groups.icon.destroy');
+        Route::delete('question-groups/{questionGroup}/photos/{media}', [QuestionGroupController::class, 'deletePhoto'])
+            ->whereNumber('media')
+            ->name('question-groups.photos.destroy');
 
         /*
         | Everything below is the same screen with different columns, which is why

@@ -37,6 +37,17 @@ enum QuestionGroupType: string
         return $this === self::WatchAndAnswer;
     }
 
+    /**
+     * Whether this type carries photos, shown as a carousel above the passage.
+     *
+     * Read and answer only: a plain themed set goes straight to its questions,
+     * and a video set already has its picture.
+     */
+    public function allowsPhotos(): bool
+    {
+        return $this === self::ReadAndAnswer;
+    }
+
     /** The plan feature that opens a group of this type. */
     public function feature(): Feature
     {

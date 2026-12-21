@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\ServeGroupQuestions;
+use App\Enums\QuestionGroupType;
 use App\Http\Resources\QuestionGroupDetailResource;
 use App\Http\Resources\QuestionGroupResource;
 use App\Models\QuestionGroup;
@@ -12,6 +13,7 @@ use App\Support\CurrentStudent;
 use App\Support\CurrentSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Curated sets of questions with something to read or watch first.
@@ -41,6 +43,10 @@ final class QuestionGroupController extends BaseController
      * read the same endpoint, because "which sets can this child open" has one
      * answer and only the slice differs.
      *
+     * `?subject_id=` and `?type=` narrow it for the subject-wise view. The
+     * subject comes back on every set (`subject: {id, name}`), so a screen can
+     * also group the unfiltered list by subject without a second call.
+     *
      * An empty list is the normal answer, not an error - most of the time there
      * is nothing running and the home screen simply has no section for it.
      */
@@ -50,6 +56,8 @@ final class QuestionGroupController extends BaseController
 
         $validated = $request->validate([
             'featured' => ['nullable', 'boolean'],
+            'subject_id' => ['nullable', 'integer'],
+            'type' => ['nullable', Rule::enum(QuestionGroupType::class)],
         ]);
 
         $groups = QuestionGroup::query()
@@ -58,10 +66,18 @@ final class QuestionGroupController extends BaseController
                 (bool) ($validated['featured'] ?? false),
                 fn ($q) => $q->where('is_featured', true),
             )
+            ->when(
+                $validated['subject_id'] ?? null,
+                fn ($q, $id) => $q->where('subject_id', (int) $id),
+            )
+            ->when(
+                $validated['type'] ?? null,
+                fn ($q, $type) => $q->where('type', $type),
+            )
             ->where('medium', $student->medium_preference)
             ->forGradeUpTo($student->grade?->number)
             ->withCount('questions')
-            ->with('media')
+            ->with(['media', 'subject'])
             ->ordered()
             ->get()
             // A group with nothing in it is a half-finished admin edit, not

@@ -55,6 +55,44 @@
             @error('icon')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
         </div>
 
+        {{--
+            Photos: read-and-answer sets only, shown in the app as a swipeable
+            carousel above the passage (one photo is just a picture). Always on
+            screen, like the passage, and refused on save for any other type.
+        --}}
+        <div>
+            <label for="photos" class="block text-sm font-medium text-slate-700">Photos</label>
+            <p class="text-xs text-slate-500">
+                For “Read and answer” only. JPEG, PNG or WebP, up to 4 MB each, at most
+                {{ \App\Models\QuestionGroup::MAX_PHOTOS }}. More than one is shown as a carousel,
+                in the order uploaded.
+            </p>
+
+            @php $photos = $record->exists ? $record->getMedia(\App\Models\QuestionGroup::PHOTOS) : collect(); @endphp
+
+            @if ($photos->isNotEmpty())
+                <ul class="mt-2 flex flex-wrap gap-3">
+                    @foreach ($photos as $i => $photo)
+                        <li class="flex flex-col items-center gap-1">
+                            <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }}"
+                                 class="h-20 w-28 rounded border border-slate-200 object-cover">
+                            <button form="remove-photo-{{ $photo->id }}" class="text-xs text-rose-600 underline">Remove</button>
+                        </li>
+                    @endforeach
+                </ul>
+                @unless ($record->type?->allowsPhotos())
+                    <p class="mt-1 text-xs text-amber-700">
+                        This set is not “Read and answer”, so these photos are kept but not shown in the app.
+                    </p>
+                @endunless
+            @endif
+
+            <input type="file" id="photos" name="photos[]" multiple accept="image/jpeg,image/png,image/webp"
+                   class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm">
+            @error('photos')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+            @error('photos.*')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+        </div>
+
         <div class="grid gap-4 sm:grid-cols-3">
             <x-admin.field name="grade_id" label="Class" type="select" :options="$grades"
                            :value="$record->grade_id" placeholder="— Any class —"
@@ -97,6 +135,13 @@
     @endif
 
     @if ($record->exists)
+        @foreach ($record->getMedia(\App\Models\QuestionGroup::PHOTOS) as $photo)
+            <form id="remove-photo-{{ $photo->id }}" method="POST"
+                  action="{{ route('admin.question-groups.photos.destroy', [$record, $photo->id]) }}">
+                @csrf @method('DELETE')
+            </form>
+        @endforeach
+
         @include('admin.question-groups.partials.questions')
     @endif
 @endsection

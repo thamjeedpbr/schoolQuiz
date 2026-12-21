@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * A curated set of questions with something to read or watch first.
@@ -44,6 +45,12 @@ final class QuestionGroup extends BaseModel implements HasMedia
 
     /** The tile artwork the app draws on the home screen. */
     public const ICON = 'question-group-icon';
+
+    /** Pictures for a read-and-answer set, shown as a carousel above the passage. */
+    public const PHOTOS = 'question-group-photos';
+
+    /** How many photos one set may carry. A carousel, not an album. */
+    public const MAX_PHOTOS = 10;
 
     protected $fillable = [
         'type', 'medium', 'name', 'description', 'reference_text', 'video_url',
@@ -86,6 +93,33 @@ final class QuestionGroup extends BaseModel implements HasMedia
         $this->addMediaCollection(self::ICON)
             ->singleFile()
             ->acceptsMimeTypes(['image/png', 'image/webp']);
+
+        // Photos, by contrast, are photographs: drawn inside a frame, so a JPEG
+        // is fine. Kept in upload order, which is the carousel's order.
+        $this->addMediaCollection(self::PHOTOS)
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    /**
+     * The carousel, in order. Empty for a type that carries no photos, even if
+     * some were left behind by a type change - what is not drawn is not sent.
+     *
+     * @return list<array{id: int, url: string}>
+     */
+    public function photos(): array
+    {
+        if (! $this->type->allowsPhotos()) {
+            return [];
+        }
+
+        return $this->getMedia(self::PHOTOS)
+            ->sortBy('order_column')
+            ->map(fn (Media $m): array => [
+                'id' => (int) $m->id,
+                'url' => $m->getFullUrl(),
+            ])
+            ->values()
+            ->all();
     }
 
     public function iconUrl(): ?string

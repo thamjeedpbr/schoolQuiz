@@ -317,6 +317,22 @@ Indexes `(is_active, medium, grade_id)` · `(starts_at, ends_at)` · `(is_active
 The icon is a **PNG/WebP** in the Spatie media collection `question-group-icon`, not a
 column — the app draws it on its own background, so it needs an alpha channel.
 
+**Photos** (`question-group-photos`, JPEG/PNG/WebP, up to `QuestionGroup::MAX_PHOTOS`)
+belong to **`read_and_answer` sets only** — uploading them to another type is refused,
+and `QuestionGroup::photos()` returns none for another type, so photos left behind by a
+type change are kept but never served. `GET question-groups/{id}` sends them as
+`photos: [{id, url}]` in upload order; the app shows one as a picture and several as a
+carousel above the passage.
+
+**Subject-wise.** `GET question-groups` takes `?subject_id=` and `?type=`, and every set
+carries `subject: {id, name}` (name by Accept-Language) so the app can group the
+unfiltered list by subject. The admin listing filters on `subject_id`, `type`, `medium`.
+
+**Questions for one set.** From a set's screen, *New question for this group* opens the
+question form at `?group=ID`: medium, class, subject and exam tag are copied from the
+set, `is_general` is off (served only inside the set), it is appended to the end of the
+set's order, and saving returns to the set.
+
 **Live** = active **and** in window **and** the student's medium **and** at or below
 their class. `scopeLive()` covers the first two; `QuestionGroupController` applies the
 same gate when opening one by id, so guessing an id gets nothing.
