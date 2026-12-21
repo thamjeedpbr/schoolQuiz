@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\DistrictController;
 use App\Http\Controllers\Admin\ExamCategoryController;
 use App\Http\Controllers\Admin\GradeController;
 use App\Http\Controllers\Admin\LevelController;
+use App\Http\Controllers\Admin\McpConnectionController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PlanPriceController;
 use App\Http\Controllers\Admin\QuestionController;
@@ -21,15 +22,15 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RewardController;
 use App\Http\Controllers\Admin\SchoolController;
 use App\Http\Controllers\Admin\SettingsController;
-use App\Http\Controllers\Admin\WhatsAppConnectionController;
-use App\Http\Controllers\Admin\SupportTicketController;
-use App\Http\Controllers\SupportAttachmentController;
 use App\Http\Controllers\Admin\StateController;
 use App\Http\Controllers\Admin\SubDistrictController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
+use App\Http\Controllers\Admin\SupportTicketController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\WhatsAppConnectionController;
+use App\Http\Controllers\SupportAttachmentController;
 use App\Models\AiModel;
 use Illuminate\Support\Facades\Route;
 
@@ -224,6 +225,19 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::get('question-quality', [ReportController::class, 'questionQuality'])->name('question-quality');
             Route::get('question-bank', [ReportController::class, 'questionBank'])->name('question-bank');
         });
+
+        /*
+        | AI connectors: Claude / ChatGPT working in the panel as the signed-in
+        | user (the MCP server itself is routes/mcp.php). Every panel user manages
+        | their own; administrators see everyone's. The consent screen is here
+        | because it needs the panel's session login.
+        */
+        Route::get('ai-connectors', [McpConnectionController::class, 'index'])->name('mcp.index');
+        Route::post('ai-connectors/tokens', [McpConnectionController::class, 'storeToken'])->name('mcp.tokens.store');
+        Route::delete('ai-connectors/{connection:uuid}', [McpConnectionController::class, 'destroy'])->name('mcp.destroy');
+        Route::get('connect/authorize', [McpConnectionController::class, 'consent'])->name('mcp.consent');
+        Route::post('connect/approve', [McpConnectionController::class, 'approve'])->name('mcp.approve');
+        Route::post('connect/deny', [McpConnectionController::class, 'deny'])->name('mcp.deny');
 
         /*
         | Site-wide switches. Administrators only.
