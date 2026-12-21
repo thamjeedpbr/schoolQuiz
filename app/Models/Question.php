@@ -10,6 +10,7 @@ use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Models\Concerns\HasContentStatus;
 use App\Support\AppSettings;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -42,6 +43,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property bool $show_explanation
  * @property array<string, mixed>|null $payload
  * @property int|null $points
+ * @property CarbonImmutable|null $verified_at
+ * @property CarbonImmutable|null $approved_at
  */
 final class Question extends BaseModel implements HasMedia
 {
@@ -232,6 +235,16 @@ final class Question extends BaseModel implements HasMedia
     public function verifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    /**
+     * Who published it (`approved_by`), as opposed to who checked it.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     public function isVerified(): bool

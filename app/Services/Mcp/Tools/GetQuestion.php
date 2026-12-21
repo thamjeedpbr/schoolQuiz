@@ -39,8 +39,8 @@ final class GetQuestion extends Tool
         $twins = $question->translation_group_id === null ? [] : Question::query()
             ->where('translation_group_id', $question->translation_group_id)
             ->whereKeyNot($question->id)
-            ->get(['id', 'medium', 'body'])
-            ->map(fn (Question $q): array => ['id' => $q->id, 'medium' => $q->medium?->value, 'body' => $q->body])
+            ->get(['id', 'medium', 'body', 'created_at', 'updated_at'])
+            ->map(fn (Question $q): array => ['id' => $q->id, 'medium' => $q->medium?->value, 'body' => $q->body, ...QuestionPresenter::stamps($q)])
             ->all();
 
         return QuestionPresenter::full($question) + ['translations' => $twins];

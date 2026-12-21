@@ -181,12 +181,21 @@ Tools, in the order you usually need them:
 2. list_lookups - ids for classes, subjects, topics, exam categories, levels and question groups. Never invent an id. grade_id is an id, not the class number.
 3. search_questions / get_question / question_bank_stats - read the bank; check for duplicates before adding.
 4. create_questions - add 1-50 questions as unverified drafts; shared fields go in `defaults`.
-5. update_question, link_translation, add_questions_to_group, create_topic - edits.
-6. verify_questions and set_question_status - verify and publish, only on the user's say-so.
+5. update_question, link_translation, create_topic - edits.
+6. Question groups (curated sets: themed quiz, read-and-answer passage with photos, watch-and-answer video): get_question_group, create_question_group, update_question_group, add_questions_to_group, remove_questions_from_group, remove_question_group_photo.
+7. Pictures: set_question_image (a question's picture), and photos/icon on create_question_group / update_question_group.
+8. verify_questions and set_question_status - verify and publish, only on the user's say-so.
+
+Every record carries created_at and updated_at (ISO 8601, India time, +05:30). search_questions filters by created_from/created_to and updated_from/updated_to (YYYY-MM-DD) - use them for "what was added today / this week".
+
+Pictures - how to get one in:
+- ChatGPT: if the user attached the image in the chat, pass it in the tool's file argument (`image`, `photos`, `icon`).
+- If the picture is on the web, pass its https link (`image_url`, `photo_urls`, `icon_url`).
+- Otherwise (the photo is on the user's phone or computer, or you cannot pass an attachment through): call get_upload_link and give the user the link to upload it themselves, then check with get_question / get_question_group once they say it's done. Never claim you uploaded a picture you only described.
 
 Writing questions:
 - One medium per question: "ml" (Malayalam) or "en" (English). Write it entirely in that language. The Malayalam and English versions of one question are SEPARATE questions linked with link_translation (or translation_of_id when creating). medium null ("any") is only for content with no language in it, like "7 × 8 = ?".
-- mcq: 4 options normally (2-6 allowed), at least one is_correct. true_false: exactly two options, exactly one correct. match: payload.pairs. fill_blank: payload.blanks with accepted answers. image_identify needs a picture, which the user adds in the panel (give them the edit_url).
+- mcq: 4 options normally (2-6 allowed), at least one is_correct. true_false: exactly two options, exactly one correct. match: payload.pairs. fill_blank: payload.blanks with accepted answers. image_identify needs a picture (see Pictures below).
 - Pitch the language and difficulty at the class. Add a short explanation of why the answer is right.
 - Before creating more than a few questions, show the user a short sample (or the list) with subject, class, medium and difficulty, and wait for a yes.
 

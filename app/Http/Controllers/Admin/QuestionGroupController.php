@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\SaveQuestionGroup;
 use App\Enums\Medium;
 use App\Enums\QuestionGroupType;
 use App\Http\Controllers\Admin\Concerns\CrudController;
@@ -12,12 +13,12 @@ use App\Models\Grade;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Contracts\View\View;
-use Illuminate\Validation\Rule;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Curated sets of questions - a passage or a video, then the questions about it.
@@ -55,56 +56,8 @@ final class QuestionGroupController extends AdminController
     /** @return array<string, mixed> */
     protected function rules(Request $request, ?Model $record = null): array
     {
-        return [
-            'type' => ['required', Rule::enum(QuestionGroupType::class)],
-            // One medium per group, like a question. The name and the passage are
-            // written in it, and only children reading that medium are shown it.
-            'medium' => ['required', Rule::enum(Medium::class)],
-
-            'name' => ['required', 'string', 'max:200'],
-            'description' => ['nullable', 'string', 'max:1000'],
-
-            // Required by the type that needs it, ignored by the ones that do not
-            // - a quiz group with a stray passage would render an empty reader.
-            'reference_text' => [
-                Rule::requiredIf(fn (): bool => $request->input('type') === QuestionGroupType::ReadAndAnswer->value),
-                'nullable', 'string', 'max:20000',
-            ],
-            'video_url' => [
-                Rule::requiredIf(fn (): bool => $request->input('type') === QuestionGroupType::WatchAndAnswer->value),
-                'nullable', 'string', 'max:500', 'url',
-            ],
-
-            'grade_id' => ['nullable', 'integer', Rule::exists('grades', 'id')],
-            'subject_id' => ['nullable', 'integer', Rule::exists('subjects', 'id')],
-            'exam_category_id' => ['nullable', 'integer', Rule::exists('exam_categories', 'id')],
-
-            'order' => ['required', 'integer', 'min:0', 'max:999'],
-            'is_active' => ['boolean'],
-            'is_featured' => ['boolean'],
-
-            'starts_at' => ['nullable', 'date'],
-            'ends_at' => ['nullable', 'date', 'after:starts_at'],
-
-            // PNG and WebP only: the app draws this against its own background,
-            // so the artwork needs an alpha channel. A JPEG arrives in a white box.
-            'icon' => ['nullable', 'image', 'mimes:png,webp', 'max:1024'],
-
-            // Read-and-answer only; refused rather than silently dropped on any
-            // other type, so nobody uploads ten pictures that never appear.
-            'photos' => [
-                'nullable', 'array',
-                Rule::prohibitedIf(fn (): bool => $request->input('type') !== QuestionGroupType::ReadAndAnswer->value),
-                function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
-                    $existing = $record instanceof QuestionGroup ? $record->getMedia(QuestionGroup::PHOTOS)->count() : 0;
-
-                    if (is_array($value) && $existing + count($value) > QuestionGroup::MAX_PHOTOS) {
-                        $fail('A set can carry at most '.QuestionGroup::MAX_PHOTOS.' photos.');
-                    }
-                },
-            ],
-            'photos.*' => ['image', 'mimes:jpeg,jpg,png,webp', 'max:4096'],
-        ];
+        // Shared with the AI connector's group tools - see SaveQuestionGroup.
+        return SaveQuestionGroup::rules($request, $record instanceof QuestionGroup ? $record : null);
     }
 
     /** @return Builder<QuestionGroup> */
@@ -130,17 +83,11 @@ final class QuestionGroupController extends AdminController
         ];
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, SaveQuestionGroup $save): RedirectResponse
     {
         $validated = $request->validate($this->rules($request));
 
-        $group = QuestionGroup::query()->create([
-            ...$this->attributes($validated, $request),
-            'created_by' => $request->user()?->getKey(),
-        ]);
-
-        $this->storeIcon($request, $group);
-        $this->storePhotos($request, $group);
+        $group = $save->create($validated, $request->user()?->getKey(), $request->file('icon'), $this->photos($request));
 
         // Straight to the edit screen rather than the listing: a group with no
         // questions in it is not finished, and picking them is the next thing
@@ -148,13 +95,11 @@ final class QuestionGroupController extends AdminController
         return $this->done('admin.question-groups.edit', 'Group created. Now add its questions.', [$group->id]);
     }
 
-    public function update(Request $request, QuestionGroup $questionGroup): RedirectResponse
+    public function update(Request $request, QuestionGroup $questionGroup, SaveQuestionGroup $save): RedirectResponse
     {
         $validated = $request->validate($this->rules($request, $questionGroup));
 
-        $questionGroup->update($this->attributes($validated, $request));
-        $this->storeIcon($request, $questionGroup);
-        $this->storePhotos($request, $questionGroup);
+        $save->update($questionGroup, $validated, $request->file('icon'), $this->photos($request));
 
         return $this->done('admin.question-groups.index', 'Group updated.');
     }
@@ -294,41 +239,15 @@ final class QuestionGroupController extends AdminController
      */
     protected function attributes(array $validated, Request $request): array
     {
-        // `icon` and `photos` are files, not columns.
-        unset($validated['icon'], $validated['photos']);
-
-        // Clear the content field the chosen type does not use, so switching a
-        // group from "read and answer" to "quiz" does not leave a passage behind
-        // that nothing renders and nobody can see to delete.
-        $type = QuestionGroupType::from((string) $validated['type']);
-
-        if (! $type->needsReferenceText()) {
-            $validated['reference_text'] = null;
-        }
-
-        if (! $type->needsVideo()) {
-            $validated['video_url'] = null;
-        }
-
-        return $validated;
+        return SaveQuestionGroup::attributes($validated);
     }
 
-    /**
-     * Appends uploaded photos to the carousel. Photos left on a set that has
-     * since changed type are kept but not served (`QuestionGroup::photos()`), so
-     * switching back does not lose them.
-     */
-    private function storePhotos(Request $request, QuestionGroup $group): void
+    /** @return list<UploadedFile> */
+    private function photos(Request $request): array
     {
-        foreach ((array) $request->file('photos', []) as $file) {
-            $group->addMedia($file)->toMediaCollection(QuestionGroup::PHOTOS);
-        }
-    }
-
-    private function storeIcon(Request $request, QuestionGroup $group): void
-    {
-        if ($request->hasFile('icon')) {
-            $group->addMediaFromRequest('icon')->toMediaCollection(QuestionGroup::ICON);
-        }
+        return array_values(array_filter(
+            (array) $request->file('photos', []),
+            fn (mixed $f): bool => $f instanceof UploadedFile,
+        ));
     }
 }

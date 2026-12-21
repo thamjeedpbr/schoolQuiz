@@ -6,6 +6,7 @@ namespace App\Services\Mcp;
 
 use App\Models\Question;
 use App\Models\QuestionOption;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class QuestionPresenter
 {
-    public const RELATIONS = ['grade', 'subject', 'topic', 'examCategory', 'level', 'options', 'groups:question_groups.id,question_groups.name', 'verifier:id,name', 'media'];
+    public const RELATIONS = ['grade', 'subject', 'topic', 'examCategory', 'level', 'options', 'groups:question_groups.id,question_groups.name', 'verifier:id,name', 'creator:id,name', 'approver:id,name', 'media'];
 
     /** @return array<string, mixed> */
     public static function summary(Question $question): array
@@ -30,6 +31,8 @@ final class QuestionPresenter
             'difficulty' => $question->difficulty->value,
             'status' => $question->status->value,
             'verified' => $question->isVerified(),
+            'created_at' => self::date($question->created_at),
+            'updated_at' => self::date($question->updated_at),
         ];
     }
 
@@ -59,6 +62,12 @@ final class QuestionPresenter
             'status' => $question->status->value,
             'verified' => $question->isVerified(),
             'verified_by' => $question->verifier?->name,
+            'verified_at' => self::date($question->verified_at),
+            'published_by' => $question->approver?->name,
+            'published_at' => self::date($question->approved_at),
+            'created_by' => $question->creator?->name,
+            'created_at' => self::date($question->created_at),
+            'updated_at' => self::date($question->updated_at),
             'is_premium' => (bool) $question->is_premium,
             'is_general' => (bool) $question->is_general,
             'year' => $question->year,
@@ -68,6 +77,31 @@ final class QuestionPresenter
             'translation_group_id' => $question->translation_group_id,
             'has_image' => $question->imageUrl() !== null,
             'edit_url' => route('admin.questions.edit', $question),
+        ];
+    }
+
+    /**
+     * A timestamp as the assistant reads it: ISO 8601 with the India offset
+     * (the app's clock, docs/timezone.md), e.g. 2026-12-21T14:05:00+05:30.
+     */
+    public static function date(?CarbonInterface $at): ?string
+    {
+        return $at?->toIso8601String();
+    }
+
+    /**
+     * created_at / updated_at of any row, for list_lookups and the other tools.
+     *
+     * @return array{created_at: string|null, updated_at: string|null}
+     */
+    public static function stamps(Model $model): array
+    {
+        $created = $model->getAttribute('created_at');
+        $updated = $model->getAttribute('updated_at');
+
+        return [
+            'created_at' => self::date($created instanceof CarbonInterface ? $created : null),
+            'updated_at' => self::date($updated instanceof CarbonInterface ? $updated : null),
         ];
     }
 

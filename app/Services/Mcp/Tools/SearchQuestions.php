@@ -10,6 +10,8 @@ use App\Enums\QuestionType;
 use App\Models\Question;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\QuestionPresenter;
+use App\Services\Mcp\ToolError;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 final class SearchQuestions extends Tool
@@ -28,7 +30,7 @@ final class SearchQuestions extends Tool
 
     public function description(): string
     {
-        return 'Lists questions, newest first, with filters: free text (`query`, matched against the question and explanation, Malayalam or English), class, subject, topic, medium, type, difficulty, status, verified, question group. Returns short rows; use get_question for options and the answer key. Use it to check for duplicates before adding questions.';
+        return 'Lists questions (newest first by default; `sort` for oldest or recently updated) with filters: when they were added or last changed (`created_from`/`created_to`, `updated_from`/`updated_to`, whole days in India time), free text (`query`, matched against the question and explanation, Malayalam or English), class, subject, topic, medium, type, difficulty, status, verified, question group. Returns short rows; use get_question for options and the answer key. Use it to check for duplicates before adding questions.';
     }
 
     public function inputSchema(): array
@@ -47,16 +49,61 @@ final class SearchQuestions extends Tool
             'difficulty' => ['type' => 'string', 'enum' => array_column(Difficulty::cases(), 'value')],
             'status' => ['type' => 'string', 'enum' => [...array_column(ContentStatus::cases(), 'value'), 'current'], 'description' => '"current" = anything but archived.'],
             'verified' => ['type' => 'boolean'],
+            'created_from' => ['type' => 'string', 'format' => 'date', 'description' => 'YYYY-MM-DD, India time. Added on or after this day.'],
+            'created_to' => ['type' => 'string', 'format' => 'date', 'description' => 'YYYY-MM-DD. Added on or before this day.'],
+            'updated_from' => ['type' => 'string', 'format' => 'date', 'description' => 'YYYY-MM-DD. Last changed on or after this day.'],
+            'updated_to' => ['type' => 'string', 'format' => 'date', 'description' => 'YYYY-MM-DD. Last changed on or before this day.'],
+            'sort' => ['type' => 'string', 'enum' => ['newest', 'oldest', 'recently_updated'], 'description' => 'Default newest (by id).'],
             'page' => ['type' => 'integer', 'minimum' => 1],
             'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'description' => 'Default 25.'],
         ]);
+    }
+
+    /** @param  array<string, mixed>  $args */
+    private function day(array $args, string $key): ?CarbonImmutable
+    {
+        $value = $args[$key] ?? null;
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            throw new ToolError("`{$key}` must be a date as YYYY-MM-DD.");
+        }
+
+        $day = CarbonImmutable::createFromFormat('!Y-m-d', $value, config('app.timezone'));
+
+        if ($day === null || $day->format('Y-m-d') !== $value) {
+            throw new ToolError("`{$key}` is not a real date: {$value}.");
+        }
+
+        return $day;
     }
 
     public function handle(array $args, McpContext $context): array
     {
         $context->authorize('viewAny', Question::class);
 
-        $query = Question::query()->with(['grade', 'subject'])->latest('id');
+        $query = Question::query()->with(['grade', 'subject']);
+
+        match ($args['sort'] ?? 'newest') {
+            'oldest' => $query->oldest('id'),
+            'recently_updated' => $query->latest('updated_at')->latest('id'),
+            default => $query->latest('id'),
+        };
+
+        // Whole India days: the app and MySQL share the Asia/Kolkata clock
+        // (docs/timezone.md), so the day's bounds in PHP are the day in SQL.
+        foreach (['created' => 'created_at', 'updated' => 'updated_at'] as $prefix => $column) {
+            if (($from = $this->day($args, "{$prefix}_from")) !== null) {
+                $query->where("questions.{$column}", '>=', $from->startOfDay());
+            }
+
+            if (($to = $this->day($args, "{$prefix}_to")) !== null) {
+                $query->where("questions.{$column}", '<=', $to->endOfDay());
+            }
+        }
 
         if (is_string($args['query'] ?? null)) {
             $query->search($args['query']);

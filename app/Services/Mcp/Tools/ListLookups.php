@@ -60,29 +60,29 @@ final class ListLookups extends Tool
 
         if ($want('grades')) {
             $out['grades'] = Grade::query()->orderBy('number')->get()
-                ->map(fn (Grade $g): array => ['id' => $g->id, 'class' => $g->number, ...$names($g), 'active' => $g->is_active])->all();
+                ->map(fn (Grade $g): array => ['id' => $g->id, 'class' => $g->number, ...$names($g), 'active' => $g->is_active, ...QuestionPresenter::stamps($g)])->all();
         }
 
         if ($want('subjects')) {
             $out['subjects'] = Subject::query()->orderBy('order')->get()
-                ->map(fn (Subject $s): array => ['id' => $s->id, 'code' => $s->code, ...$names($s), 'active' => $s->is_active])->all();
+                ->map(fn (Subject $s): array => ['id' => $s->id, 'code' => $s->code, ...$names($s), 'active' => $s->is_active, ...QuestionPresenter::stamps($s)])->all();
         }
 
         if ($want('topics')) {
             $out['topics'] = Topic::query()
                 ->when(isset($args['subject_id']), fn ($q) => $q->where('subject_id', (int) $args['subject_id']))
                 ->orderBy('subject_id')->orderBy('order')->get()
-                ->map(fn (Topic $t): array => ['id' => $t->id, 'subject_id' => $t->subject_id, 'grade_id' => $t->grade_id, ...$names($t), 'active' => $t->is_active])->all();
+                ->map(fn (Topic $t): array => ['id' => $t->id, 'subject_id' => $t->subject_id, 'grade_id' => $t->grade_id, ...$names($t), 'active' => $t->is_active, ...QuestionPresenter::stamps($t)])->all();
         }
 
         if ($want('exam_categories')) {
             $out['exam_categories'] = ExamCategory::query()->orderBy('order')->get()
-                ->map(fn (ExamCategory $c): array => ['id' => $c->id, 'code' => $c->code, ...$names($c)])->all();
+                ->map(fn (ExamCategory $c): array => ['id' => $c->id, 'code' => $c->code, ...$names($c), ...QuestionPresenter::stamps($c)])->all();
         }
 
         if ($want('levels')) {
             $out['levels'] = Level::query()->orderBy('level_number')->get()
-                ->map(fn (Level $l): array => ['id' => $l->id, 'level_number' => $l->level_number, 'title' => QuestionPresenter::label($l, 'title')])->all();
+                ->map(fn (Level $l): array => ['id' => $l->id, 'level_number' => $l->level_number, 'title' => QuestionPresenter::label($l, 'title'), ...QuestionPresenter::stamps($l)])->all();
         }
 
         if ($want('question_groups')) {
@@ -90,6 +90,7 @@ final class ListLookups extends Tool
                 ->map(fn (QuestionGroup $g): array => [
                     'id' => $g->id, 'name' => $g->name, 'type' => $g->type->value,
                     'medium' => $g->medium->value, 'active' => $g->is_active,
+                    ...QuestionPresenter::stamps($g),
                 ])->all();
         }
 

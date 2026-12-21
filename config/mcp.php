@@ -39,6 +39,9 @@ return [
     // Personal tokens (Claude Code, Claude Desktop, scripts): days until expiry.
     'personal_token_days' => [30, 90, 365],
 
+    // How long a get_upload_link link works, in minutes.
+    'upload_link_minutes' => 30,
+
     // Largest tool result returned to the assistant, in characters.
     'max_result_chars' => 60000,
 
