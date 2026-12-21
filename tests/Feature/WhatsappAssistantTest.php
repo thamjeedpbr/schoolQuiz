@@ -92,6 +92,18 @@ function sent(): array
         ->all();
 }
 
+/** A message's words - a plain text's body, or a button or list message's. */
+function bodyOf(array $message): string
+{
+    return (string) ($message['text']['body'] ?? $message['interactive']['body']['text'] ?? '');
+}
+
+/** @return list<string> the ids of a button message's buttons */
+function buttonIds(array $message): array
+{
+    return collect($message['interactive']['action']['buttons'] ?? [])->pluck('reply.id')->all();
+}
+
 /** The URL behind the link button of the last message. */
 function lastLink(): string
 {
@@ -220,7 +232,8 @@ describe('the links', function () {
         // No titles: nothing to open, and no link minted for it.
         $before = PhoneVerification::query()->count();
         says('919847000501', tap: 'certificate');
-        expect(collect(sent())->last()['text']['body'])->toContain('No certificate right now')
+        expect(bodyOf(collect(sent())->last()))->toContain('No certificate right now')
+            ->and(buttonIds(collect(sent())->last()))->toBe(['quiz', 'menu'])
             ->and(PhoneVerification::query()->count())->toBe($before);
     });
 
@@ -238,20 +251,53 @@ describe('the links', function () {
         says('919847000501', tap: 'certificate');
         $image = collect(sent())->last();
 
-        expect($image['type'])->toBe('image')
-            ->and($image['image']['caption'])->toContain('Congratulations')
-            ->and($image['image']['link'])->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=');
+        // The picture on top, the words under it, and buttons to carry on.
+        $link = $image['interactive']['header']['image']['link'];
+        expect($image['interactive']['header']['type'])->toBe('image')
+            ->and(bodyOf($image))->toContain('Congratulations')
+            ->and(buttonIds($image))->toBe(['quiz', 'menu'])
+            ->and($link)->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=');
 
-        // QuikPair fetches it: a PNG, named for the child.
-        $path = parse_url($image['image']['link'], PHP_URL_PATH).'?'.parse_url($image['image']['link'], PHP_URL_QUERY);
+        // Always https, whatever the request looked like behind the proxy.
+        expect($link)->toStartWith('https://');
+
+        // QuikPair fetches it: a PNG, named for the child - over http or
+        // https alike, because only the path and query are signed.
+        $path = parse_url($link, PHP_URL_PATH).'?'.parse_url($link, PHP_URL_QUERY);
+        test()->get('http://schoolquiz.test'.$path)->assertOk();
+        test()->get('https://quiz.example.test'.$path)->assertOk();
         $png = test()->get($path)->assertOk()->assertHeader('Content-Type', 'image/png');
         expect(substr((string) $png->getContent(), 0, 8))->toBe("\x89PNG\r\n\x1a\n")
             ->and($png->headers->get('Content-Disposition'))->toContain('hywill-certificate-ammu.png');
 
-        // Without the signature, or once it has expired, nothing.
+        // Without the signature, with it changed, or once it has expired, nothing.
+        test()->get(str_replace('signature=', 'signature=0', $path))->assertForbidden();
         test()->get('/whatsapp/certificate/'.$student->id)->assertForbidden();
         $this->travel(16)->minutes();
         test()->get($path)->assertForbidden();
+    });
+
+    it('sends the same top certificate the app shows first, when the child holds several', function () {
+        AppSettings::set(AppSettings::CERTIFICATES_ENABLED, true);
+        config(['quiz.ranking.title_min_board' => 1]);
+        $student = $this->account->students()->firstOrFail();
+        $entry = fn (App\Enums\RankScope $scope, int $scopeId, App\Enums\RankPeriod $period, int $rank) => App\Models\LeaderboardEntry::query()->create([
+            'scope' => $scope, 'scope_id' => $scopeId, 'exam_category_id' => 0, 'subject_id' => 0, 'grade_id' => 0,
+            'period' => $period, 'period_key' => App\Support\PeriodKey::for($period),
+            'student_id' => $student->id, 'points' => 500, 'answered' => 50, 'correct' => 40, 'accuracy' => 80, 'rank' => $rank, 'computed_at' => now(),
+        ]);
+
+        // 3rd on all of Hywill this month, but first in the school today: first places come first.
+        $entry(App\Enums\RankScope::Overall, 0, App\Enums\RankPeriod::Monthly, 3);
+        $entry(App\Enums\RankScope::School, (int) $student->school_id, App\Enums\RankPeriod::Daily, 1);
+
+        $first = actingAsStudent($student)->getJson('/api/v1/me/top-ranks')->json('data.titles.0');
+        expect($first)->not->toBeNull();
+
+        says('919847000501', tap: 'certificate');
+
+        expect(bodyOf(collect(sent())->last()))->toContain("You're ".TopperTitleText::inSentence($first).'.')
+            ->and(bodyOf(collect(sent())->last()))->toContain("today's topper");
     });
 
     it('lets the family choose a new password without a code', function () {
@@ -283,7 +329,8 @@ describe('the links', function () {
         }
 
         expect(PhoneVerification::query()->count())->toBe(2)
-            ->and(collect(sent())->last()['text']['body'])->toContain('a lot of links');
+            ->and(bodyOf(collect(sent())->last()))->toContain('a lot of links')
+            ->and(buttonIds(collect(sent())->last()))->toBe(['menu']);
     });
 
     it('ignores what a message claims - a link only ever opens the sender\'s account', function () {
@@ -311,12 +358,14 @@ describe('payments', function () {
         payYearly($this->account);
         app(ApplyPayment::class)(Payment::query()->latest('id')->firstOrFail(), 'pay_wa');
 
-        $thanks = collect(sent())->where('type', 'text')->values();
+        $thanks = collect(sent())->filter(fn (array $m): bool => str_contains($m['interactive']['body']['text'] ?? '', 'Payment received'))->values();
 
         expect($thanks)->toHaveCount(1)
             ->and($thanks[0]['to'])->toBe('919847000501')
-            ->and($thanks[0]['text']['body'])->toContain('Payment received')
-            ->and($thanks[0]['text']['body'])->toContain('active until');
+            ->and($thanks[0]['interactive']['type'])->toBe('button')
+            ->and($thanks[0]['interactive']['body']['text'])->toContain('active until')
+            // A tap on Menu opens the menu - no need to type anything.
+            ->and(buttonIds($thanks[0]))->toBe(['quiz', 'menu']);
     });
 
     it('sends nothing outside the 24-hour window, or to a number that never wrote', function () {
@@ -338,7 +387,7 @@ describe('payments', function () {
         expect($rows)->not->toContain('subscribe');
 
         says('919847000501', tap: 'subscribe');
-        expect(collect(sent())->last()['text']['body'])->toContain("You're subscribed");
+        expect(bodyOf(collect(sent())->last()))->toContain("You're subscribed");
     });
 });
 
@@ -470,11 +519,11 @@ describe('a number with no account', function () {
         $last = fn () => collect(sent())->last();
 
         says('919847000999', tap: 'register');
-        expect($last()['text']['body'])->toContain("parent's name");
+        expect(bodyOf($last()))->toContain("parent's name");
 
         // The website's rules: English letters only.
         says('919847000999', 'രേഷ്മ');
-        expect(collect(sent())->slice(-2)->first()['text']['body'])->toBe('Please type the name in English letters.');
+        expect(bodyOf(collect(sent())->slice(-2)->first()))->toBe('Please type the name in English letters.');
 
         says('919847000999', 'Reshma');
         says('919847000999', 'Ammu');
@@ -484,7 +533,7 @@ describe('a number with no account', function () {
         // Date of birth: typed, checked like the website's, or skipped.
         expect($last()['interactive']['body']['text'])->toContain('date of birth');
         says('919847000999', '31-02-2016');
-        expect(collect(sent())->slice(-2)->first()['text']['body'])->not->toBeEmpty();
+        expect(bodyOf(collect(sent())->slice(-2)->first()))->not->toBeEmpty();
         says('919847000999', '14-06-2016');
 
         // No medium asked: every sign-up is Malayalam medium, as on the website.
@@ -494,7 +543,7 @@ describe('a number with no account', function () {
         expect($districts)->toContain("reg:district:{$school->district_id}");
         says('919847000999', tap: "reg:district:{$school->district_id}");
         says('919847000999', tap: "reg:sub:{$school->sub_district_id}");
-        expect($last()['text']['body'])->toContain("school's name");
+        expect(bodyOf($last()))->toContain("school's name");
 
         says('919847000999', 'kottooli');
         $rows = collect($last()['interactive']['action']['sections'][0]['rows'])->pluck('id');
@@ -508,10 +557,9 @@ describe('a number with no account', function () {
             ->and($user->students()->first())->school_id->toBe($school->id)->medium_preference->value->toBe('ml')
             ->and($user->students()->first()->dob?->toDateString())->toBe('2016-06-14');
 
-        // "Choose a password" (a reset link for this account), then the menu.
-        $choose = collect(sent())->slice(-2)->first();
-        expect($choose['interactive']['type'])->toBe('cta_url')
-            ->and($choose['interactive']['action']['parameters']['url'])->toContain('/auth/reset-password')
+        // Ready - no password needed, nothing to set - then the menu.
+        $ready = collect(sent())->slice(-2)->first();
+        expect(bodyOf($ready))->toContain('Your account is ready')->toContain('No password needed')
             ->and($last()['interactive']['body']['text'])->toContain('Welcome to');
     });
 
@@ -519,7 +567,16 @@ describe('a number with no account', function () {
         says('919847000999', tap: 'register');
         says('919847000999', 'cancel');
 
-        expect(collect(sent())->last()['text']['body'])->toContain('Sign-up stopped')
+        expect(bodyOf(collect(sent())->last()))->toContain('Sign-up stopped')
+            ->and(buttonIds(collect(sent())->last()))->toBe(['demo', 'register'])
+            ->and(WhatsappChat::query()->where('phone', '9847000999')->first()->state)->not->toHaveKey('register');
+
+        // Or with the Cancel button under any typed question.
+        says('919847000999', tap: 'register');
+        says('919847000999', 'Reshma');
+        expect(buttonIds(collect(sent())->last()))->toBe(['reg:cancel']);
+        says('919847000999', tap: 'reg:cancel');
+        expect(bodyOf(collect(sent())->last()))->toContain('Sign-up stopped')
             ->and(WhatsappChat::query()->where('phone', '9847000999')->first()->state)->not->toHaveKey('register');
     });
 
@@ -529,7 +586,9 @@ describe('a number with no account', function () {
 
         says('919847000999', tap: 'register');
 
-        expect(collect(sent())->last()['type'])->toBe('text');
+        // The chat's first question: typed, with a Cancel button.
+        expect(bodyOf(collect(sent())->last()))->toContain("parent's name")
+            ->and(buttonIds(collect(sent())->last()))->toBe(['reg:cancel']);
     });
 
     it('sends the form, with a token of ours bound to this number', function () {
@@ -602,16 +661,12 @@ describe('the registration form', function () {
         $wrong = step('SCHOOL', ['trigger' => 'sub_district', 'district_id' => (string) $this->school->district_id, 'sub_district_id' => (string) $other->id]);
         expect($wrong['data']['has_error'])->toBeTrue();
 
-        expect(step('SCHOOL', [
+        // The school is the last screen - no password is asked. A phone number
+        // in the form's data is ignored: the account is for the number the form went to.
+        $done = step('SCHOOL', [
             'district_id' => (string) $this->school->district_id, 'sub_district_id' => (string) $this->school->sub_district_id,
-            'school_id' => (string) $this->school->id, 'school_name_other' => '',
-        ])['screen'])->toBe('PASSWORD');
-
-        $mismatch = step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret999']);
-        expect($mismatch['screen'])->toBe('PASSWORD')->and($mismatch['data']['has_error'])->toBeTrue();
-
-        // A phone number in the form's data is ignored: the account is for the number the form went to.
-        $done = step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret123', 'phone' => '9847000777']);
+            'school_id' => (string) $this->school->id, 'school_name_other' => '', 'phone' => '9847000777',
+        ]);
         expect($done['screen'])->toBe('SUCCESS')
             ->and($done['data']['extension_message_response']['params']['flow_token'])->toBe($this->token);
 
@@ -628,9 +683,12 @@ describe('the registration form', function () {
             ->and(User::query()->where('phone', '9847000777')->exists())->toBeFalse();
 
         // Welcome, with the menu, in the chat.
-        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('Welcome to')->toContain('Hi Ammu!');
+        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('Welcome to')->toContain('Hi Ammu!')
+            ->and(bodyOf(collect(sent())->slice(-2)->first()))->toContain('No password needed');
 
-        test()->postJson('/api/v1/auth/login', ['login' => '9847000999', 'password' => 'secret123'])->assertOk();
+        // Signed in with WhatsApp: the menu's Log in opens the new account.
+        says('919847000999', tap: 'login');
+        expect(query(lastLink())['r'] ?? null)->not->toBeNull();
 
         // Spent: the same form cannot make a second account.
         $again = formScreen(['action' => 'INIT', 'flow_token' => $this->token])->assertOk()->json();
@@ -644,8 +702,7 @@ describe('the registration form', function () {
         $missing = step('SCHOOL', [...$where, 'school_id' => 'other', 'school_name_other' => '']);
         expect($missing['screen'])->toBe('SCHOOL')->and($missing['data']['has_error'])->toBeTrue();
 
-        expect(step('SCHOOL', [...$where, 'school_id' => 'other', 'school_name_other' => 'St Marys LP'])['screen'])->toBe('PASSWORD');
-        step('PASSWORD', ['password' => 'secret123', 'password_confirmation' => 'secret123']);
+        expect(step('SCHOOL', [...$where, 'school_id' => 'other', 'school_name_other' => 'St Marys LP'])['screen'])->toBe('SUCCESS');
 
         expect(User::query()->where('phone', '9847000999')->firstOrFail()->students()->first())
             ->school_id->toBeNull()
@@ -875,16 +932,64 @@ describe('the questions form', function () {
 
         expect($summary['screen'])->toBe('SUMMARY')
             ->and($summary['data']['score'])->toBe('4 of 5 right')
-            ->and($summary['data']['summary'])->toContain('3. ❌ Answer: A)')
             ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
+
+        // Each question reviewed: number and result, the question, your answer,
+        // and the correct answer - or that yours was it.
+        $third = App\Models\Question::query()->with('options')->findOrFail(App\Models\QuestionResponse::query()->orderBy('id')->skip(2)->value('question_id'));
+        expect($summary['data']['r3'])->toBeTrue()
+            ->and($summary['data']['r3_head'])->toBe('Question 3 - ❌ Wrong')
+            ->and($summary['data']['r3_question'])->toBe($third->body)
+            ->and($summary['data']['r3_yours'])->toBe('Your answer: B) '.$third->options[1]->body)
+            ->and($summary['data']['r3_answer'])->toBe('Correct answer: A) '.$third->options[0]->body)
+            ->and($summary['data']['r1_head'])->toStartWith('Question 1 - ✅ Correct +')
+            ->and($summary['data']['r1_answer'])->toBe('✅ That is the correct answer.');
+
+        // And the same review in the chat, before the summary and its buttons.
+        $review = bodyOf(collect(sent())->slice(-2)->first());
+        expect($review)->toContain('*Your answers*')->toContain('*Question 3 - ❌ Wrong*')->toContain('Correct answer: A) ');
 
         // A trial's five free questions are used up: Subscribe, not another set.
         expect(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['subscribe', 'menu']);
 
-        // Finished: the same form counts for nothing more.
+        // Finished: the same form counts for nothing more - and the chat gets
+        // the menu to carry on with, once, however often the old form is opened.
+        $before = count(sent());
         expect(quizScreen($token, ['action' => 'data_exchange', 'screen' => 'QUESTION_FIVE', 'data' => $answers])['data']['summary'])
             ->toContain('expired')
             ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
+        quizScreen($token, ['action' => 'INIT']);
+
+        $after = array_slice(sent(), $before);
+        expect($after)->toHaveCount(1)
+            ->and($after[0]['interactive']['type'])->toBe('list')
+            ->and($after[0]['interactive']['action']['button'])->toBe('Menu');
+    });
+
+    it('puts a long option on its own line in the review', function () {
+        expect(App\Services\WhatsappAssistant\AssistantMessages::labelled('Your answer', 'B) 56'))->toBe('Your answer: B) 56')
+            ->and(App\Services\WhatsappAssistant\AssistantMessages::labelled('Your answer', 'B) The water evaporates and falls as rain'))
+            ->toBe("Your answer:\nB) The water evaporates and falls as rain");
+    });
+
+    it('hides the review slots a short set does not use', function () {
+        publishQuizForm();
+        bank();
+
+        foreach (range(1, 3) as $i) {
+            App\Services\WhatsappAssistant\QuizQuestions::spendFree($this->account);
+        }
+
+        says('919847000501', tap: 'quiz');
+        $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+        $set = quizScreen($token, ['action' => 'INIT']);
+        $summary = quizScreen($token, ['action' => 'data_exchange', 'screen' => 'QUESTION_TWO', 'data' => [
+            'a1' => $set['data']['o1'][0]['id'], 'a2' => $set['data']['o2'][0]['id'],
+        ]]);
+
+        expect($summary['data']['r2'])->toBeTrue()
+            ->and($summary['data']['r3'])->toBeFalse()
+            ->and($summary['data']['r5_head'])->toBe('');
     });
 
     it('sends a paid child the next set\'s form as soon as a set ends', function () {

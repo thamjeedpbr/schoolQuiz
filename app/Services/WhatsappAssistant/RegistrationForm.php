@@ -42,12 +42,10 @@ final class RegistrationForm
     private const FIELDS = [
         'CHILD' => ['name', 'student_name', 'gender', 'dob', 'grade_id'],
         'SCHOOL' => ['district_id', 'sub_district_id', 'school_id', 'school_name_other'],
-        'PASSWORD' => ['password'],
     ];
 
     private const NEXT = [
         'CHILD' => 'SCHOOL',
-        'SCHOOL' => 'PASSWORD',
     ];
 
     /**
@@ -100,6 +98,9 @@ final class RegistrationForm
 
         if ($session === null) {
             // Expired, already used, or a token we never made (Meta's preview).
+            $token = (string) ($request['flow_token'] ?? '');
+            AfterResponse::run(static fn () => app(WhatsappAssistant::class)->formClosed($token));
+
             return $this->screen(array_key_exists($screen, self::FIELDS) ? $screen : 'CHILD', [], AssistantMessages::formExpired());
         }
 
@@ -120,18 +121,19 @@ final class RegistrationForm
 
         $answers = [...(array) $session->answers, ...$this->incoming($screen, $data)];
 
-        if ($screen === 'PASSWORD') {
-            return $this->finish($session, $answers, (string) $request['flow_token']);
-        }
-
         $error = $this->check($answers, self::FIELDS[$screen]);
 
         if ($error !== null) {
             return $this->screen($screen, $answers, $error);
         }
 
-        // Never keep a password; everything else carries over screen to screen.
-        $session->forceFill(['answers' => Arr::except($answers, ['password', 'password_confirmation'])])->save();
+        // The school is the last screen: no password is asked - the family
+        // signs in with WhatsApp.
+        if ($screen === 'SCHOOL') {
+            return $this->finish($session, $answers, (string) $request['flow_token']);
+        }
+
+        $session->forceFill(['answers' => $answers])->save();
 
         return $this->screen(self::NEXT[$screen], $answers);
     }
@@ -172,7 +174,7 @@ final class RegistrationForm
         $result = $this->createAccount($session->phone, $answers);
 
         if (is_string($result)) {
-            return $this->screen('PASSWORD', $answers, $result);
+            return $this->screen('SCHOOL', $answers, $result);
         }
 
         $session->forceFill(['completed_at' => now(), 'user_id' => $result->id, 'answers' => null])->save();
@@ -189,13 +191,20 @@ final class RegistrationForm
      * Make the account - the form's last screen and the chat's last step. The
      * number is the one the form or chat belongs to, never one typed in.
      *
-     * @param  array<string, mixed>  $answers  under RegisterRequest's names, password included
+     * No password is asked anywhere on WhatsApp: the account gets a random one
+     * nobody knows, and the family signs in with WhatsApp (the menu's Log in,
+     * or the website's and app's WhatsApp log-in) - or sets one later with
+     * the menu's Reset password.
+     *
+     * @param  array<string, mixed>  $answers  under RegisterRequest's names
      * @return User|string the account, or what is wrong
      */
     public function createAccount(string $phone, array $answers): User|string
     {
         // Not asked, as on the website: every sign-up studies in Malayalam medium.
-        $data = ['medium_preference' => 'ml', ...$answers, 'phone' => $phone];
+        $password = Str::password(24);
+        $data = ['medium_preference' => 'ml', ...Arr::except($answers, ['password', 'password_confirmation']),
+            'password' => $password, 'password_confirmation' => $password, 'phone' => $phone];
 
         if (User::query()->where('phone', $phone)->exists()) {
             return AssistantMessages::alreadyRegistered();
@@ -233,12 +242,11 @@ final class RegistrationForm
             'dob' => 'dob', 'grade_id' => 'grade_id',
             'district_id' => 'district_id', 'sub_district_id' => 'sub_district_id',
             'school_id' => 'school_id', 'school_name_other' => 'school_name_other',
-            'password' => 'password', 'password_confirmation' => 'password_confirmation',
         ];
         $out = [];
 
         foreach ($map as $from => $to) {
-            if (array_key_exists($from, $data) && in_array($to, [...self::FIELDS[$screen], 'password_confirmation'], true)) {
+            if (array_key_exists($from, $data) && in_array($to, self::FIELDS[$screen], true)) {
                 $value = is_scalar($data[$from]) ? trim((string) $data[$from]) : null;
                 $out[$to] = $value === '' ? null : $value;
             }
@@ -369,10 +377,7 @@ final class RegistrationForm
                 'parent_name' => (string) ($answers['name'] ?? ''),
                 'student_name' => (string) ($answers['student_name'] ?? ''),
             ],
-            'SCHOOL' => $this->schoolLists($answers),
-            default => [
-                'login_hint' => 'You will log in with this WhatsApp number and this password.',
-            ],
+            default => $this->schoolLists($answers),
         };
 
         return ['screen' => $screen, 'data' => $data];
@@ -448,8 +453,7 @@ final class RegistrationForm
             'data_api_version' => '3.0',
             'routing_model' => [
                 'CHILD' => ['SCHOOL'],
-                'SCHOOL' => ['PASSWORD'],
-                'PASSWORD' => [],
+                'SCHOOL' => [],
             ],
             'screens' => [
                 [
@@ -482,6 +486,8 @@ final class RegistrationForm
                     // fills in the next list at once, with no Next in between.
                     'id' => 'SCHOOL',
                     'title' => 'Your school',
+                    'terminal' => true,
+                    'success' => true,
                     'data' => [
                         'districts' => $list('1', 'Kozhikode'),
                         'sub_districts' => $list('1', 'Kozhikode City'),
@@ -506,22 +512,8 @@ final class RegistrationForm
                             'data-source' => '${data.schools}', 'visible' => '${data.has_schools}'],
                         ['type' => 'TextInput', 'name' => 'school_name_other', 'label' => 'School name', 'input-type' => 'text',
                             'required' => false, 'helper-text' => "Only if your school isn't in the list", 'visible' => '${data.has_schools}'],
-                        $next(['district_id', 'sub_district_id', 'school_id', 'school_name_other']),
-                    ]],
-                ],
-                [
-                    'id' => 'PASSWORD',
-                    'title' => 'Choose a password',
-                    'terminal' => true,
-                    'success' => true,
-                    'data' => ['login_hint' => ['type' => 'string', '__example__' => ''], ...$error],
-                    'layout' => ['type' => 'SingleColumnLayout', 'children' => [
-                        $errorLine,
-                        ['type' => 'TextBody', 'text' => '${data.login_hint}'],
-                        ['type' => 'TextInput', 'name' => 'password', 'label' => 'Password', 'input-type' => 'password',
-                            'required' => true, 'helper-text' => 'At least 6 characters'],
-                        ['type' => 'TextInput', 'name' => 'password_confirmation', 'label' => 'Password again', 'input-type' => 'password', 'required' => true],
-                        $next(['password', 'password_confirmation'], 'Create account'),
+                        ['type' => 'TextCaption', 'text' => 'You will log in with this WhatsApp number - no password needed.'],
+                        $next(['district_id', 'sub_district_id', 'school_id', 'school_name_other'], 'Create account'),
                     ]],
                 ],
             ],

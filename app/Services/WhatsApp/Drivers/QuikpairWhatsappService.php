@@ -135,6 +135,9 @@ final class QuikpairWhatsappService extends AbstractWhatsAppDriver
     }
 
     /**
+     * Reply buttons - with a picture above them when `header_image` (an https
+     * link) is given.
+     *
      * @param  array<array-key, array<string, mixed>>  $buttons
      * @param  array<string, mixed>  $options
      */
@@ -145,6 +148,7 @@ final class QuikpairWhatsappService extends AbstractWhatsAppDriver
             'type' => 'interactive',
             'interactive' => [
                 'type' => 'button',
+                ...(filled($options['header_image'] ?? null) ? ['header' => ['type' => 'image', 'image' => ['link' => (string) $options['header_image']]]] : []),
                 'body' => ['text' => $body],
                 'action' => ['buttons' => array_map(static fn (array $b): array => [
                     'type' => 'reply',
