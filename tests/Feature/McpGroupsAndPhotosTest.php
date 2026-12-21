@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Mcp\McpConnection;
+use App\Models\Question;
+use App\Models\QuestionGroup;
+use App\Models\Subject;
+use App\Models\User;
+use App\Services\Mcp\McpTokens;
+use App\Services\Mcp\RemoteImage;
+use Database\Seeders\ExamCategorySeeder;
+use Database\Seeders\GamificationSeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\TaxonomySeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+
+/*
+| AI connectors: dates on every record, question groups, and pictures - by
+| link, by ChatGPT attachment, and by the signed upload page.
+*/
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->seed(TaxonomySeeder::class);
+    $this->seed(ExamCategorySeeder::class);
+    $this->seed(GamificationSeeder::class);
+
+    Storage::fake(config('media-library.disk_name'));
+
+    // DNS answers for the fake hosts, so no test touches the network.
+    app()->instance(RemoteImage::class, new RemoteImage(fn (string $host): array => match ($host) {
+        'internal.example' => ['10.0.0.5'],
+        default => ['93.184.216.34'],
+    }));
+
+    $this->admin = User::factory()->admin()->create(['name' => 'Asha Admin']);
+    $this->token = groupsToken($this->admin);
+    $this->maths = Subject::query()->where('code', 'MATHS')->value('id');
+});
+
+function groupsToken(User $user): string
+{
+    [$token, $hash] = McpTokens::make(McpTokens::ACCESS_PREFIX);
+
+    McpConnection::query()->create([
+        'user_id' => $user->id, 'name' => 'Test', 'type' => 'token', 'access' => 'write',
+        'token_prefix' => McpTokens::displayPrefix($token), 'access_token_hash' => $hash,
+        'access_expires_at' => now()->addDay(),
+    ]);
+
+    return $token;
+}
+
+/** @return array{0: array<string, mixed>, 1: bool} */
+function callTool(string $token, string $tool, array $args = []): array
+{
+    $result = test()->postJson('/mcp', [
+        'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => $args],
+    ], ['Authorization' => "Bearer {$token}"])->assertOk()->json('result');
+
+    return [json_decode($result['content'][0]['text'], true), (bool) $result['isError']];
+}
+
+function fakeJpeg(): string
+{
+    return UploadedFile::fake()->image('p.jpg', 40, 40)->getContent();
+}
+
+it('gives every question its created and updated dates, and filters the bank by them', function () {
+    $this->travelTo(now()->setDate(2026, 12, 1)->setTime(10, 0));
+    $old = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['created_by' => $this->admin->id]);
+
+    $this->travelTo(now()->setDate(2026, 12, 20)->setTime(23, 30));
+    $new = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+
+    [$full] = callTool($this->token, 'get_question', ['id' => $old->id]);
+    expect($full['created_at'])->toBe('2026-12-01T10:00:00+05:30')
+        ->and($full['updated_at'])->toBe('2026-12-01T10:00:00+05:30')
+        ->and($full['created_by'])->toBe('Asha Admin');
+
+    [$found] = callTool($this->token, 'search_questions', ['created_from' => '2026-12-20', 'created_to' => '2026-12-20']);
+    expect(array_column($found['questions'], 'id'))->toBe([$new->id])
+        ->and($found['questions'][0]['created_at'])->toBe('2026-12-20T23:30:00+05:30');
+
+    [$bad, $isError] = callTool($this->token, 'search_questions', ['created_from' => '2026-02-31']);
+    expect($isError)->toBeTrue()->and($bad['error'])->toContain('not a real date');
+
+    [$lookups] = callTool($this->token, 'list_lookups', ['sections' => ['subjects']]);
+    expect($lookups['subjects'][0])->toHaveKeys(['created_at', 'updated_at']);
+});
+
+it('creates a read-and-answer group with photos from links, edits it, and removes a photo', function () {
+    // A fresh response per request: a faked body stream is read only once.
+    Http::fake(['images.example/*' => fn () => Http::response(fakeJpeg(), 200, ['Content-Type' => 'image/jpeg'])]);
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['medium' => 'en']);
+
+    [$group, $isError] = callTool($this->token, 'create_question_group', [
+        'type' => 'read_and_answer', 'medium' => 'en', 'name' => 'The lighthouse',
+        'reference_text' => 'A lighthouse stands on the rocks…', 'subject_id' => $this->maths,
+        'question_ids' => [$question->id],
+        'photo_urls' => ['https://images.example/a.jpg', 'https://images.example/b.jpg'],
+    ]);
+
+    expect($isError)->toBeFalse()
+        ->and($group['is_active'])->toBeFalse()
+        ->and($group['photos'])->toHaveCount(2)
+        ->and($group['questions'][0]['id'])->toBe($question->id)
+        ->and($group['created_by'])->toBe('Asha Admin')
+        ->and($group['created_at'])->not->toBeNull();
+
+    [$edited] = callTool($this->token, 'update_question_group', ['id' => $group['id'], 'name' => 'The old lighthouse']);
+    expect($edited['name'])->toBe('The old lighthouse')
+        ->and($edited['reference_text'])->toBe('A lighthouse stands on the rocks…')
+        ->and($edited['photos'])->toHaveCount(2);
+
+    [$removed] = callTool($this->token, 'remove_question_group_photo', ['group_id' => $group['id'], 'photo_id' => $group['photos'][0]['id']]);
+    expect($removed['photos_left'])->toBe(1);
+
+    [, $isError] = callTool($this->token, 'remove_questions_from_group', ['group_id' => $group['id'], 'ids' => [$question->id]]);
+    expect($isError)->toBeFalse()->and(QuestionGroup::query()->find($group['id'])->questions()->count())->toBe(0);
+});
+
+it('refuses photos on a plain quiz group, with the panel\'s own message', function () {
+    Http::fake(['images.example/*' => Http::response(fakeJpeg(), 200)]);
+
+    [$result, $isError] = callTool($this->token, 'create_question_group', [
+        'type' => 'quiz', 'medium' => 'en', 'name' => 'Tables', 'photo_urls' => ['https://images.example/a.jpg'],
+    ]);
+
+    expect($isError)->toBeTrue()->and($result['errors'])->toHaveKey('photos')
+        ->and(QuestionGroup::query()->count())->toBe(0);
+});
+
+it('never fetches a private, internal or plain-http address', function () {
+    Http::fake();
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+
+    foreach (['https://internal.example/x.jpg', 'https://127.0.0.1/x.jpg', 'https://169.254.169.254/latest', 'http://images.example/x.jpg'] as $url) {
+        [$result, $isError] = callTool($this->token, 'set_question_image', ['id' => $question->id, 'image_url' => $url]);
+        expect($isError)->toBeTrue();
+    }
+
+    Http::assertNothingSent();
+    expect($question->fresh()->imageUrl())->toBeNull();
+});
+
+it('takes a picture ChatGPT attached, and advertises the file parameters', function () {
+    Http::fake(['files.oaiusercontent.example/*' => Http::response(fakeJpeg(), 200)]);
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+
+    [$result, $isError] = callTool($this->token, 'set_question_image', ['id' => $question->id, 'image' => [
+        'download_url' => 'https://files.oaiusercontent.example/abc', 'file_id' => 'file_1', 'file_name' => 'tiger.jpg',
+    ]]);
+
+    expect($isError)->toBeFalse()->and($result['image_url'])->not->toBeNull();
+
+    $tools = collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => "Bearer {$this->token}"])
+        ->json('result.tools'))->keyBy('name');
+
+    expect($tools['set_question_image']['_meta']['openai/fileParams'])->toBe(['image'])
+        ->and($tools['create_question_group']['_meta']['openai/fileParams'])->toBe(['photos', 'icon']);
+});
+
+it('hands out a signed upload link that puts a photo on exactly that group', function () {
+    $group = QuestionGroup::factory()->readAndAnswer()->create();
+
+    [$link] = callTool($this->token, 'get_upload_link', ['target' => 'group_photos', 'id' => $group->id]);
+    expect($link['upload_url'])->toContain('signature=');
+
+    $this->get($link['upload_url'])->assertOk()->assertSee($group->name);
+
+    $this->post($link['upload_url'], ['files' => [UploadedFile::fake()->image('one.jpg'), UploadedFile::fake()->image('two.png')]])
+        ->assertOk()
+        ->assertSee('Uploaded');
+
+    expect($group->fresh()->getMedia(QuestionGroup::PHOTOS))->toHaveCount(2);
+
+    // Claude Code: a plain POST gets JSON.
+    $this->post($link['upload_url'], ['files' => [UploadedFile::fake()->image('three.jpg')]], ['Accept' => 'application/json'])
+        ->assertOk()->assertJsonPath('uploaded', 1);
+
+    // A tampered link (another group) or an expired one is refused.
+    $other = QuestionGroup::factory()->readAndAnswer()->create();
+    $this->post(str_replace("/{$group->id}?", "/{$other->id}?", $link['upload_url']), ['files' => [UploadedFile::fake()->image('x.jpg')]])
+        ->assertForbidden();
+
+    $this->travel(31)->minutes();
+    $this->get($link['upload_url'])->assertForbidden();
+    expect($other->fresh()->getMedia(QuestionGroup::PHOTOS))->toHaveCount(0);
+});
+
+it('stops an upload link working once its user leaves the panel', function () {
+    $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+    [$link] = callTool($this->token, 'get_upload_link', ['target' => 'question_image', 'id' => $question->id]);
+
+    $this->admin->syncRoles([]);
+
+    $this->post($link['upload_url'], ['files' => [UploadedFile::fake()->image('x.jpg')]])->assertForbidden();
+    expect($question->fresh()->imageUrl())->toBeNull();
+});

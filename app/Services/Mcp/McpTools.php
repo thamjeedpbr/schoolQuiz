@@ -24,7 +24,14 @@ final class McpTools
         Tools\VerifyQuestions::class,
         Tools\SetQuestionStatus::class,
         Tools\LinkTranslation::class,
+        Tools\SetQuestionImage::class,
+        Tools\GetQuestionGroup::class,
+        Tools\CreateQuestionGroup::class,
+        Tools\UpdateQuestionGroup::class,
         Tools\AddQuestionsToGroup::class,
+        Tools\RemoveQuestionsFromGroup::class,
+        Tools\RemoveQuestionGroupPhoto::class,
+        Tools\GetUploadLink::class,
         Tools\CreateTopic::class,
     ];
 

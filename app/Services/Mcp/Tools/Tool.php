@@ -6,10 +6,12 @@ namespace App\Services\Mcp\Tools;
 
 use App\Models\Question;
 use App\Services\Mcp\McpContext;
+use App\Services\Mcp\RemoteImage;
 use App\Services\Mcp\ToolError;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route;
 
 /**
@@ -48,10 +50,24 @@ abstract class Tool
         return false;
     }
 
+    /**
+     * Arguments that take a file the user attached in ChatGPT. ChatGPT then
+     * sends {download_url, file_id, …} for them (Apps SDK `openai/fileParams`);
+     * other clients ignore it and use the matching `*_url` argument.
+     *
+     * @return list<string>
+     */
+    public function fileParams(): array
+    {
+        return [];
+    }
+
     /** @return array<string, mixed> The MCP tools/list entry. */
     public function definition(): array
     {
-        return [
+        $meta = $this->fileParams() === [] ? [] : ['_meta' => ['openai/fileParams' => $this->fileParams()]];
+
+        return $meta + [
             'name' => $this->name(),
             'title' => $this->title(),
             'description' => $this->description(),
@@ -132,6 +148,50 @@ abstract class Tool
         }
 
         return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    /** @return array<string, mixed> A ChatGPT attached file (Apps SDK file param). */
+    protected static function chatFile(string $description): array
+    {
+        return [
+            'type' => 'object',
+            'description' => $description,
+            'properties' => [
+                'download_url' => ['type' => 'string'],
+                'file_id' => ['type' => 'string'],
+                'mime_type' => ['type' => 'string'],
+                'file_name' => ['type' => 'string'],
+            ],
+            'required' => ['download_url', 'file_id'],
+        ];
+    }
+
+    /**
+     * Pictures from a ChatGPT file argument and/or an https-link argument.
+     *
+     * @param  array<string, mixed>  $args
+     * @return list<UploadedFile>
+     */
+    protected function images(array $args, string $fileKey, string $urlKey): array
+    {
+        $items = [];
+
+        foreach ([$fileKey, $urlKey] as $key) {
+            $value = $args[$key] ?? null;
+
+            if ($value === null || $value === [] || $value === '') {
+                continue;
+            }
+
+            // One file object / URL, or a list of them.
+            $list = is_array($value) && array_is_list($value) ? $value : [$value];
+
+            foreach ($list as $i => $item) {
+                $items[] = app(RemoteImage::class)->fetch($item, count($list) > 1 ? "{$key}[{$i}]" : $key);
+            }
+        }
+
+        return $items;
     }
 
     /** @return array<string, mixed> */

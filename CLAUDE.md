@@ -330,6 +330,10 @@ tokens for Claude Code. Adapted from QuikPair's MCP server. Rules:
 - Everything an assistant creates is an **unverified draft**; status changes only through
   `set_question_status`, where `publish`/`delete` are checked per question.
 - Write tools are hidden from and refused on read-only connections.
+- Question groups save through `SaveQuestionGroup`, shared with the panel's group form.
+- Pictures arrive by https link, ChatGPT attachment (`openai/fileParams`) or a signed
+  upload link (`get_upload_link`). Anything fetched goes through `RemoteImage` (https,
+  public addresses only, 4 MB) - never fetch a chat-supplied URL any other way.
 - JSON-RPC, not the API envelope - `/mcp` is not under `api/v1`.
 
 Design: [`docs/ai-connectors.md`](docs/ai-connectors.md).

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Mcp\McpController;
 use App\Http\Controllers\Mcp\OAuthController;
+use App\Http\Controllers\Mcp\UploadController;
+use App\Services\Mcp\UploadLinks;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,6 +29,13 @@ Route::post('oauth/register', [OAuthController::class, 'register'])->middleware(
 Route::get('oauth/authorize', [OAuthController::class, 'authorizeRequest'])->middleware('throttle:60,1')->name('mcp.oauth.authorize');
 Route::post('oauth/token', [OAuthController::class, 'token'])->middleware('throttle:60,1')->name('mcp.oauth.token');
 Route::post('oauth/revoke', [OAuthController::class, 'revoke'])->middleware('throttle:60,1')->name('mcp.oauth.revoke');
+
+// get_upload_link's page: the signed, expiring URL is the credential.
+Route::match(['get', 'post'], 'mcp/upload/{target}/{id}', UploadController::class)
+    ->whereIn('target', UploadLinks::TARGETS)
+    ->whereNumber('id')
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('mcp.upload');
 
 // The MCP endpoint (Streamable HTTP).
 Route::post('mcp', [McpController::class, 'handle'])->middleware(['mcp.auth', 'throttle:180,1'])->name('mcp');

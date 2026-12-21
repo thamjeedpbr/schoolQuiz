@@ -7,6 +7,7 @@ namespace App\Services\Mcp\Tools;
 use App\Models\Question;
 use App\Models\Topic;
 use App\Services\Mcp\McpContext;
+use App\Services\Mcp\QuestionPresenter;
 use App\Services\Mcp\ToolError;
 use Illuminate\Support\Facades\Validator;
 
@@ -75,12 +76,12 @@ final class CreateTopic extends Tool
             ->first();
 
         if ($existing !== null) {
-            return ['topic' => ['id' => $existing->id, 'name' => $existing->name], 'created' => false];
+            return ['topic' => ['id' => $existing->id, 'name' => $existing->name, ...QuestionPresenter::stamps($existing)], 'created' => false];
         }
 
         $topic = Topic::query()->create([...$input, 'is_active' => true]);
         $context->summary = "topic #{$topic->id}";
 
-        return ['topic' => ['id' => $topic->id, 'name' => $topic->name], 'created' => true];
+        return ['topic' => ['id' => $topic->id, 'name' => $topic->name, ...QuestionPresenter::stamps($topic->refresh())], 'created' => true];
     }
 }

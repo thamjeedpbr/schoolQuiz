@@ -57,8 +57,21 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `verify_questions` | ✓ | the verified tick (only on the user's say-so) |
 | `set_question_status` | ✓ | publish / unpublish / archive |
 | `link_translation` | ✓ | pair (or unpair) the ml and en versions |
+| `set_question_image` | ✓ | a question's picture (set, replace or remove) |
+| `get_question_group` | | one group in full: passage/video, photos with ids, questions in order |
+| `create_question_group` | ✓ | a group (starts inactive), with photos/icon and questions |
+| `update_question_group` | ✓ | changes only the fields sent; photos are added, the icon replaced |
 | `add_questions_to_group` | ✓ | append questions to a question group |
+| `remove_questions_from_group` | ✓ | take questions out of a group (the questions stay) |
+| `remove_question_group_photo` | ✓ | delete one photo, or the icon |
+| `get_upload_link` | ✓ | a signed 30-minute link where the user uploads pictures themselves |
 | `create_topic` | ✓ | a topic under a subject (returns the existing one on a name match) |
+
+Every record an assistant reads carries `created_at` and `updated_at` (questions also
+`created_by`, `verified_at`, `published_at`/`published_by`), as ISO 8601 in India time,
+e.g. `2026-12-21T14:05:00+05:30`. `search_questions` filters on `created_from`/`created_to`
+and `updated_from`/`updated_to` (whole India days, `YYYY-MM-DD`) and sorts `newest`,
+`oldest` or `recently_updated`.
 
 A tool is a thin adapter like a controller (`app/Services/Mcp/Tools`):
 
@@ -75,8 +88,35 @@ A tool is a thin adapter like a controller (`app/Services/Mcp/Tools`):
 - **A partial edit stays partial.** The form request fills in `options`/`payload` as null
   when absent (the panel always posts them); `update_question` keeps only the keys that
   were sent, so changing the difficulty cannot wipe the answer key.
-- Pictures (image questions, icons) are not uploaded through MCP - the assistant hands
-  the user the question's `edit_url`.
+- **Groups go through `SaveQuestionGroup`**, the action the panel's group form now uses
+  too: the same rules (passage required for read-and-answer, photos only there, at most
+  10, icon PNG/WebP), the same save.
+
+## Pictures
+
+A photo cannot simply be "attached to the chat" and arrive: neither assistant reliably
+hands a chat attachment to a connector added by URL. What each route does:
+
+| Route | Works in | How |
+|---|---|---|
+| ChatGPT attachment | ChatGPT (Apps SDK file params; not guaranteed in developer mode) | tools declare `_meta["openai/fileParams"]` (`image`, `photos`, `icon`); ChatGPT sends `{download_url, file_id, …}` and the server downloads it |
+| Web link | every client | `image_url`, `photo_urls`, `icon_url` - an https link the server downloads |
+| Upload link | every client | `get_upload_link` returns a signed URL (30 min, one question or group, one user); the person opens it and picks the file. Claude Code can `curl -F "files[]=@photo.jpg" "<link>"` (JSON back) |
+
+Claude passes attachments only to connectors listed in Anthropic's Connectors Directory
+(the experimental `io.modelcontextprotocol/files` extension); a connector added by URL gets
+none, so in Claude use a web link or the upload link. Base64 in tool arguments is not
+offered - the model would have to type out every byte.
+
+- **Downloads are request-forgery safe** (`RemoteImage`): https only, every resolved
+  address must be public (no localhost, LAN, link-local or cloud metadata), re-checked on
+  each redirect (at most 3) and pinned for the connection, 15-second timeout, 4 MB cap
+  enforced while streaming.
+- **Every picture passes the panel's rules** (`ImageAttacher`): the question form's
+  `image` rule, `SaveQuestionGroup`'s `icon`/`photos` rules.
+- **The upload page** (`/mcp/upload/{target}/{id}`, `UploadController`) trusts only its
+  signature, names one target and one user, and re-checks that user's panel access on
+  every request; editing the id or waiting past expiry gets 403.
 
 Adding a capability: a new `Tool` subclass, one line in `McpTools::TOOLS`, a test in
 `tests/Feature/McpTest.php`. Call the panel's request classes, policies and Actions;
@@ -123,13 +163,14 @@ codes and clients that never got a connection.
 
 ## Configuration
 
-`config/mcp.php`: `MCP_ENABLED` (off → `/mcp` answers 503 and nothing can be approved),
+`config/mcp.php`: `upload_link_minutes` (30), `MCP_ENABLED` (off → `/mcp` answers 503 and nothing can be approved),
 `MCP_BASE_URL` (public origin, if the request host is wrong behind a proxy),
 `MCP_ACCESS_TOKEN_TTL`, `MCP_REFRESH_TOKEN_TTL_DAYS`, token lifetimes for personal
 tokens, result size and batch limits.
 
 ## Not built
 
-- Image upload, question groups' create/edit, banners, plans, subscriptions, students
-  and the help desk are panel-only for now. Each is a new tool when wanted.
+- Banners, plans, subscriptions, students and the help desk are panel-only for now.
+  Each is a new tool when wanted.
+- Reordering questions inside a group (they are appended in the order given).
 - No listing in the ChatGPT/Claude app directories - it is a custom connector.
