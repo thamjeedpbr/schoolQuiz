@@ -8,7 +8,7 @@
 | **M1** | Geography, schools, taxonomy, users, auth | states → districts → sub-districts → schools + searchable dropdown; grades, subjects, `grade_subject`, topics, exam categories; Sanctum auth with optional school; observer geo denormalisation; roles seeder |
 | **M2** | Question bank + admin CRUD | `questions`, `question_options`, MediaLibrary, per-type payload validation, draft → active workflow, admin CRUD, bulk status, Excel import, bilingual LSS/USS seeder |
 | **M3** | Feed + answering engine | `student_question_states`, `question_responses`, subject/topic progress; `ServeQuestions`, `RecordAnswer`, five graders, `UpdateProgress` (which also advances the difficulty band), `ScheduleReview`, `ReleaseStaleServes` |
-| **M4** | Scoring, XP, gamification | `PointsCalculator`, first-attempt-only scoring, daily cap, answer-path updates, levels/badges/rewards |
+| **M4** | Scoring, gamification | `PointsCalculator`, first-attempt-only scoring, daily cap, answer-path updates, levels/badges/rewards |
 | **M5** | Ranking & reporting | `daily_student_stats` upsert + repair, `LeaderboardBuilder` across all scope × period combinations, `ArchiveToppers`, leaderboard/topper/rank endpoints, admin reports |
 | **Accounts & students** | One login, many children | `students` table; every learning table re-keyed to `student_id`; token-bound student; `/students` endpoints |
 | **M6** | Hardening | school and question imports, question images, rate limits, model policies, envelope-consistency sweep |

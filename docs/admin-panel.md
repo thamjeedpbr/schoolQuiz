@@ -145,7 +145,7 @@ no question behind it for that student is hidden on its own.
 ## Students
 
 Deliberately read-mostly: look a student up, see their subject bands and recent answers,
-suspend or restore the account. Points, XP and progress are derived from what the student
+suspend or restore the account. Points, level and progress are derived from what the student
 actually did and are not editable — editing them would corrupt the leaderboards and the
 audit trail in `question_responses`.
 

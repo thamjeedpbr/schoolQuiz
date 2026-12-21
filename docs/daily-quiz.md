@@ -15,7 +15,7 @@ is the single, deliberate exception, and it is narrow:
 - It owns a set and a "done today" record. It does **not** own a score of its
   own that competes with the leaderboards — its answers go into
   `question_responses` like any other, so every leaderboard, streak, badge and
-  XP figure includes them.
+  level includes them.
 - It does **not** touch `student_question_states`. Answering a daily question
   neither retires it from the child's feed nor puts it on their review ladder.
 
@@ -63,7 +63,7 @@ A student with no class, or a class with nothing in the bank, gets
   answers earn `wrong_points` (0).
 - `attempt_number` / `is_first_attempt` reflect the child's real history with
   the question, since the set may contain one they met in the feed.
-- Writes the response, XP, counters, progress, streak, daily rollup, level and
+- Writes the response, counters, progress, streak, daily rollup, level and
   badges through the same helpers as `RecordAnswer`. Question stats are not
   updated.
 

@@ -76,46 +76,47 @@ price for ever, and the daily cap bounds the day's total. Two things deliberatel
 `config('quiz.feed.revise_when_exhausted')` switches revision off entirely, in which case
 the feed returns `NO_QUESTIONS_AVAILABLE` instead.
 
-## XP — the progression currency
+## One currency: points
 
-XP is separate from points: points decide rankings, XP decides levels. XP is awarded for
-answering (correct or not, at different rates), streaks, daily rewards and badges.
-
-`xp_transactions` is an **append-only ledger** — `students.xp_total` is a cached
-sum that can always be rebuilt from it. When XP and the cache disagree, the ledger wins.
+There is no XP. Points are the only thing a child earns, and they decide **both** the
+rankings and the level. They come from answers alone — a wrong answer earns nothing, and
+daily rewards pay coins, never points — so a level, like a leaderboard place, is a
+measure of what the child got right. (XP, with its own ledger, was removed in the
+`2026_12_21_150000_replace_xp_with_points` migration.)
 
 ## Levels
 
-`levels` holds the curve: `level_number`, `xp_required`, `title`, `reward`.
+`levels` holds the curve: `level_number`, `points_required`, `title`, `reward`.
 
 A student's level is **derived, never incremented** — it is the highest level whose
-`xp_required` they have reached. That means the curve can be re-costed or extended at any
-time and everybody's level simply recalculates from their existing XP, with no migration
-and no drift. `RecalculateLevel` runs on every XP award and returns a `level_up` flag in
-the answer response so the app can celebrate immediately.
+`points_required` their `points_total` has reached. That means the curve can be
+re-costed or extended at any time and everybody's level simply recalculates from their
+existing points, with no migration and no drift. `RecalculateLevel` runs on every answer
+and returns a `level_up` flag in the answer response so the app can celebrate
+immediately.
 
 ### Auto targets
 
-A level can be switched to **Auto** in the panel (`levels.xp_auto`). The climb to an auto
-level then costs `quiz.levels.auto_xp_per_question` (default 5) XP for every question
+A level can be switched to **Auto** in the panel (`levels.points_auto`). The climb to an auto
+level then costs `quiz.levels.auto_points_per_question` (default 5) points for every question
 pinned to the level **below** it, so a level's target grows as content is added to the
 level before it. `RecalculateLevelCurve` works the curve out:
 
 - Only servable questions count (published and verified). A child sees one medium, so
   the count is the larger of the Malayalam and English rows, plus any-medium ones.
-- `xp_manual` is what an admin typed. A manual level uses it; an auto level falls back
+- `points_manual` is what an admin typed. A manual level uses it; an auto level falls back
   to it while the level below has no questions, so an empty level is never free.
 - Whatever an auto level adds or removes is carried up to every level above it: a
   manual level keeps its **gap** to the level below rather than its absolute number, or
   a growing auto level would overtake it. With no auto level, every level is exactly
   its manual value.
-- `xp_required` stays the effective value and the only column the student path reads.
+- `points_required` stays the effective value and the only column the student path reads.
   It is rewritten when a pinned question's level, status, verification or medium
   changes (`QuestionObserver`) and when a level is saved or deleted - once per
   transaction, after commit, so a bulk edit or an import recalculates once.
 - A target that rises does not take a level away: levels only go up.
 
-`GET /me/progress` returns `xp_into_level`, `xp_for_next` and `xp_to_next`, so the app
+`GET /me/progress` returns `points_into_level`, `points_for_next` and `points_to_next`, so the app
 draws the progress bar without doing the arithmetic itself.
 
 ## Streaks
@@ -160,7 +161,8 @@ but no screen shows one and the two streak badges are switched off.
 ## Rewards
 
 `rewards` covers `daily_login`, `weekly` and `milestone` types, each with a JSON payload
-(`{"xp": 50, "coins": 10, "badge_code": null}`).
+(`{"coins": 10, "badge_code": null}`). Rewards pay coins only — never points, so
+opening the app every day cannot move a leaderboard or a level.
 
 Claiming is idempotent through **unique `(student_id, reward_id, claimed_for_date)`** on
 `reward_claims` — a double-tapped claim button cannot double-award. A second attempt
@@ -179,8 +181,7 @@ response that was rolled back:
 RecordAnswer
    ├── write question_responses      (the permanent record)
    ├── update student_question_states (whole translation group)
-   ├── XpTransaction                 (append-only ledger)
-   ├── update students               (points, XP, counters, accuracy)
+   ├── update students               (points, counters, accuracy)
    ├── update questions              (cached served/correct/wrong stats)
    ├── UpdateProgress                (subject + topic mastery, difficulty band)
    ├── UpdateStreak
@@ -203,5 +204,5 @@ just moved. A new reward mechanic belongs here — never as a branch inside a co
     'speed_bonus' => ['enabled' => true, 'within_ms' => 8000, 'bonus' => 2],
     'daily_cap' => 300,                         // scored answers per student per day
 ],
-'xp' => ['correct' => 10, 'wrong' => 2, 'daily_reward' => 50],
+'levels' => ['auto_points_per_question' => 5],
 ```

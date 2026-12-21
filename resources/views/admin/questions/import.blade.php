@@ -195,11 +195,11 @@
                     <div>
                         <dt class="font-mono font-medium text-slate-900">level</dt>
                         <dd class="text-slate-600">
-                            The XP <strong>level number</strong> from the Levels screen. Blank —
+                            The <strong>level number</strong> from the Levels screen. Blank —
                             the usual answer — means any level.
                             <span class="mt-1 block">
                                 A number pins the question to students on <strong>exactly</strong>
-                                that level. Levels climb on their own as a child earns XP, so
+                                that level. Levels climb on their own as a child earns points, so
                                 anything they have not answered by the time they level up stops
                                 being served to them.
                             </span>

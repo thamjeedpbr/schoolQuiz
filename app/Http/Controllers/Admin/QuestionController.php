@@ -870,7 +870,7 @@ final class QuestionController extends AdminController
             // Every set, grouped by medium so the form can offer only the ones
             // that match the question - a set and its questions share a language.
             'groupsByMedium' => $this->groupsByMedium(),
-            // The XP curve, lowest first. Titled where a level has one, because
+            // The level curve, lowest first. Titled where a level has one, because
             // "Level 3 · Bright" is what an editor recognises.
             'levels' => Level::query()->orderBy('level_number')->get()
                 ->mapWithKeys(function (Level $l): array {

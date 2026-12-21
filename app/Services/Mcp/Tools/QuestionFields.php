@@ -22,7 +22,7 @@ final class QuestionFields
             'grade_id' => ['type' => ['integer', 'null'], 'description' => 'Class id from list_lookups (not the class number). null = any class. A class-N student is served questions of classes 1..N.'],
             'topic_id' => ['type' => ['integer', 'null']],
             'exam_category_id' => ['type' => ['integer', 'null'], 'description' => 'LSS / USS / … from list_lookups.'],
-            'level_id' => ['type' => ['integer', 'null'], 'description' => 'Pins the question to exactly one XP level. Usually leave null.'],
+            'level_id' => ['type' => ['integer', 'null'], 'description' => 'Pins the question to exactly one level. Usually leave null.'],
             'options' => [
                 'type' => 'array',
                 'minItems' => 2,

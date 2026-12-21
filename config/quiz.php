@@ -244,30 +244,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | XP
-    |--------------------------------------------------------------------------
-    | XP is the progression currency (levels), separate from ranking points.
-    */
-
-    'xp' => [
-        'correct' => 10,
-        'wrong' => 2,
-        'daily_reward' => 50,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Levels
     |--------------------------------------------------------------------------
-    | auto_xp_per_question: for a level switched to "Auto" in the panel, the XP
+    | Levels climb on points - the same points the leaderboards count.
+    |
+    | auto_points_per_question: for a level switched to "Auto" in the panel, the points
     | needed to climb to it from the level below is the number of questions
     | pinned to that lower level x this. Counted per medium (the larger of
     | Malayalam and English, plus any-medium questions), published and verified
-    | only. With xp.correct at 10, 5 means answering half of them right.
+    | only. A right answer is worth 5-15 points, so 5 is roughly half of them right.
     */
 
     'levels' => [
-        'auto_xp_per_question' => 5,
+        'auto_points_per_question' => 5,
     ],
 
     /*

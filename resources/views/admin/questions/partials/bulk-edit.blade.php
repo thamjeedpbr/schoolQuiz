@@ -16,7 +16,7 @@
             'A Malayalam/English twin moves with it.'],
         'difficulty' => ['Difficulty', $difficulties, 'Twins move with it.'],
         'exam_category_id' => ['Exam category', ['' => 'None'] + $examCategories, 'Twins move with it.'],
-        'level_id' => ['XP level', ['' => 'Any level'] + $levels,
+        'level_id' => ['Level', ['' => 'Any level'] + $levels,
             'Pinned to one level, exact match. Skipped for questions in a daily quiz. Twins move with it.'],
         'is_premium' => ['Premium', ['1' => 'Premium (subscribers only)', '0' => 'Free'],
             'Making a question premium skips any that are in a daily quiz.'],

@@ -10,12 +10,12 @@ use App\Models\Question;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Re-derives every level's effective `xp_required` from the question bank.
+ * Re-derives every level's effective `points_required` from the question bank.
  *
  * Walking up the levels in order:
  *
- *  - a **manual** level uses the XP an administrator typed (`xp_manual`);
- *  - an **auto** level sits `pinned(level below) x quiz.levels.auto_xp_per_question`
+ *  - a **manual** level uses the points an administrator typed (`points_manual`);
+ *  - an **auto** level sits `pinned(level below) x quiz.levels.auto_points_per_question`
  *    above the level below it. While that level has no questions it falls back
  *    to its manual value, so an empty level never makes the climb free.
  *
@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  * `level_id` set. A child sees one medium, so it is the larger of Malayalam and
  * English, plus the any-medium questions both of them see.
  *
- * A student's level is derived from XP and never goes down (RecalculateLevel),
+ * A student's level is derived from points and never goes down (RecalculateLevel),
  * so a target that rises only affects the next climb.
  */
 final class RecalculateLevelCurve
@@ -48,7 +48,7 @@ final class RecalculateLevelCurve
     {
         $levels = Level::query()->orderBy('level_number')->get();
         $counts = $this->questionCounts();
-        $perQuestion = (int) config('quiz.levels.auto_xp_per_question');
+        $perQuestion = (int) config('quiz.levels.auto_points_per_question');
 
         $offset = 0;
         $below = null;
@@ -56,16 +56,16 @@ final class RecalculateLevelCurve
         foreach ($levels as $level) {
             $count = $below === null ? 0 : ($counts[$below->id] ?? 0);
 
-            $effective = $level->xp_auto && $below !== null && $count > 0
-                ? $below->xp_required + $count * $perQuestion
-                : $level->xp_manual + $offset;
+            $effective = $level->points_auto && $below !== null && $count > 0
+                ? $below->points_required + $count * $perQuestion
+                : $level->points_manual + $offset;
 
-            $offset = $effective - $level->xp_manual;
+            $offset = $effective - $level->points_manual;
 
-            if ($level->xp_required !== $effective) {
+            if ($level->points_required !== $effective) {
                 // A query, not save(): saving a level is what triggers this.
-                Level::query()->whereKey($level->id)->update(['xp_required' => $effective]);
-                $level->xp_required = $effective;
+                Level::query()->whereKey($level->id)->update(['points_required' => $effective]);
+                $level->points_required = $effective;
             }
 
             $below = $level;

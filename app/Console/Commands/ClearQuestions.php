@@ -7,7 +7,6 @@ namespace App\Console\Commands;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use Illuminate\Console\Command;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -19,7 +18,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * An answer cannot outlive its question - `question_responses` cascades from
  * `questions` - so the answer history goes with the bank whether or not it is
- * asked for. What those answers EARNED is a separate decision: points, XP,
+ * asked for. What those answers EARNED is a separate decision: points, levels,
  * streaks, badges and the boards are caches and rollups of the answers, and
  * without `--scores` they are left standing with nothing behind them.
  */
@@ -57,7 +56,7 @@ final class ClearQuestions extends Command
     ];
 
     protected $signature = 'quiz:clear-questions
-                            {--scores : also reset the points, XP, streaks, badges and boards the answers earned}
+                            {--scores : also reset the points, levels, streaks, badges and boards the answers earned}
                             {--dry-run : show what would be deleted and stop}
                             {--force : do not ask for confirmation}';
 
@@ -70,7 +69,6 @@ final class ClearQuestions extends Command
 
         $this->table(['Table', 'Rows'], [
             ...array_map(fn (string $table): array => [$table, DB::table($table)->count()], $tables),
-            ...($scores ? [['xp_transactions (answers only)', $this->answerXp()->count()]] : []),
             ['media (question and group images)', $this->media()->count()],
         ]);
 
@@ -104,22 +102,18 @@ final class ClearQuestions extends Command
 
         $this->info($scores
             ? 'Question bank, answer history and scores cleared.'
-            : 'Question bank and answer history cleared. Points, XP and the boards were kept - pass --scores to reset them too.');
+            : 'Question bank and answer history cleared. Points, levels and the boards were kept - pass --scores to reset them too.');
 
         return self::SUCCESS;
     }
 
     /**
-     * Put every student back to what they hold without any answers.
-     *
-     * XP from daily rewards is not the bank's to take, so the ledger loses only
-     * its answer rows and `xp_total` is rebuilt from what is left - the ledger
-     * is the truth, the column is its cache.
+     * Put every student back to what they hold without any answers. Points come
+     * only from answers, so they go to zero, and the level with them. Coins
+     * from daily rewards are not the bank's to take and are kept.
      */
     private function resetStudents(): void
     {
-        $this->answerXp()->delete();
-
         DB::table('students')->update([
             'points_total' => 0,
             'total_answered' => 0,
@@ -130,21 +124,14 @@ final class ClearQuestions extends Command
             'streak_current' => 0,
             'streak_best' => 0,
             'last_activity_date' => null,
-            'xp_total' => DB::raw('(select coalesce(sum(amount), 0) from xp_transactions where xp_transactions.student_id = students.id)'),
         ]);
 
-        // A second statement because MySQL would otherwise read xp_total before
-        // the update above had written it. The level is derived: the highest one
-        // whose xp_required has been reached, or 1 when none has.
+        // A second statement because MySQL would otherwise read points_total
+        // before the update above had written it. The level is derived: the
+        // highest one whose points_required has been reached, or 1 when none has.
         DB::table('students')->update([
-            'level' => DB::raw('(select coalesce(max(level_number), 1) from levels where levels.xp_required <= students.xp_total)'),
+            'level' => DB::raw('(select coalesce(max(level_number), 1) from levels where levels.points_required <= students.points_total)'),
         ]);
-    }
-
-    /** @return Builder */
-    private function answerXp()
-    {
-        return DB::table('xp_transactions')->where('reason', 'answer');
     }
 
     /** @return \Illuminate\Database\Eloquent\Builder<Media> */

@@ -42,7 +42,7 @@ final class QuestionBankCounts
 
     /** Every dimension the bank can be counted by, in the order the screen shows them. */
     public const DIMENSIONS = [
-        'level_id' => 'XP level',
+        'level_id' => 'Level',
         'subject_id' => 'Subject',
         'grade_id' => 'Class',
         'exam_category_id' => 'Exam category',

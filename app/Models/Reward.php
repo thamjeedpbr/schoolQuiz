@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * lengthening or re-costing the run is a data change.
  *
  * @property RewardType $type
- * @property array{xp?: int, coins?: int, badge_code?: string|null} $payload
+ * @property array{coins?: int, badge_code?: string|null} $payload
  * @property int|null $day_index
  */
 final class Reward extends BaseModel

@@ -59,7 +59,7 @@
                                :options="$statuses" :value="$question->status?->value"
                                help="Only Active is served to students." />
 
-                <x-admin.field name="level_id" label="XP level" type="select"
+                <x-admin.field name="level_id" label="Level" type="select"
                                :options="$levels" :value="$question->level_id"
                                placeholder="— Any level —"
                                help="Leave on “Any level” unless this is meant for one. A level pins the question to students on exactly that level — and levels climb on their own, so anything unanswered here stops being served the moment a child levels past it." />

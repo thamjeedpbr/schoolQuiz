@@ -47,8 +47,8 @@ final class LevelController extends AdminController
             'level_number' => ['required', 'integer', 'min:1', Rule::unique('levels', 'level_number')->ignore($record)],
             // The typed value. The effective target is derived from it, and
             // from the question bank for a level switched to auto.
-            'xp_manual' => ['required', 'integer', 'min:0'],
-            'xp_auto' => ['boolean'],
+            'points_manual' => ['required', 'integer', 'min:0'],
+            'points_auto' => ['boolean'],
             'title' => ['required', 'array'],
             'title.ml' => ['required', 'string', 'max:100'],
             'title.en' => ['nullable', 'string', 'max:100'],
@@ -62,7 +62,7 @@ final class LevelController extends AdminController
     }
 
     /**
-     * Pinned-question counts and the XP each one is worth, for the listing and
+     * Pinned-question counts and the points each one is worth, for the listing and
      * the form's explanation of what Auto will do.
      *
      * @return array<string, mixed>
@@ -71,7 +71,7 @@ final class LevelController extends AdminController
     {
         return [
             'questionCounts' => app(RecalculateLevelCurve::class)->questionCounts(),
-            'xpPerQuestion' => (int) config('quiz.levels.auto_xp_per_question'),
+            'pointsPerQuestion' => (int) config('quiz.levels.auto_points_per_question'),
             'levelsByNumber' => Level::query()->orderBy('level_number')->get()->keyBy('level_number'),
         ];
     }

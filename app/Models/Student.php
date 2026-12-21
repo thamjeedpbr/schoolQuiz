@@ -15,11 +15,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * One login can hold several students - a parent with three children, or an older
  * student with just themselves. Everything about learning belongs here, never to
- * the account: class, school, medium, exam category, points, XP, answers and every
+ * the account: class, school, medium, exam category, points, level, answers and every
  * ranking. The account holds credentials and nothing else.
  *
  * The counters on this row are caches. All of them can be rebuilt from
- * question_responses and xp_transactions; they exist so the profile screen is one
+ * question_responses; they exist so the profile screen is one
  * row read rather than an aggregate.
  *
  * @property int $id
@@ -28,7 +28,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $exam_category_locked
  * @property bool $is_default
  * @property int $points_total
- * @property int $xp_total
  * @property int $level
  * @property int $coins
  * @property int $streak_current
@@ -62,7 +61,6 @@ final class Student extends BaseModel
         'status' => 'active',
         'is_default' => false,
         'points_total' => 0,
-        'xp_total' => 0,
         'level' => 1,
         'stars' => 0,
         'coins' => 0,
@@ -86,7 +84,6 @@ final class Student extends BaseModel
             'last_daily_reward_at' => 'datetime',
             'last_active_at' => 'datetime',
             'points_total' => 'integer',
-            'xp_total' => 'integer',
             'level' => 'integer',
             'stars' => 'integer',
             'coins' => 'integer',

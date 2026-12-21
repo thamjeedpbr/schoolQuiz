@@ -29,7 +29,7 @@ continuous feed:
   result, then asks for the next.
 - Answered **correctly → retired, never served to that student again**.
 - Answered **wrongly → comes back later** on a spaced ladder until it is right.
-- Every answer feeds points, XP, badges and rankings across seven scopes and five
+- Every answer feeds points, levels, badges and rankings across seven scopes and five
   periods.
 
 ### 2. An account is not a student
@@ -281,7 +281,7 @@ Start with [`docs/architecture.md`](docs/architecture.md). Then, by subject:
 |---|---|
 | [`docs/accounts-and-students.md`](docs/accounts-and-students.md) | one login, many children |
 | [`docs/feed-engine.md`](docs/feed-engine.md) | how the next question is chosen |
-| [`docs/scoring-and-gamification.md`](docs/scoring-and-gamification.md) | points, XP, badges |
+| [`docs/scoring-and-gamification.md`](docs/scoring-and-gamification.md) | points, levels, badges |
 | [`docs/ranking.md`](docs/ranking.md) | the three-layer ranking pipeline |
 | [`docs/database.md`](docs/database.md) | every table |
 | [`docs/api.md`](docs/api.md) | the endpoint surface |

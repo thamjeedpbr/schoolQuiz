@@ -8,7 +8,6 @@ use App\Models\Question;
 use App\Models\Reward;
 use App\Models\RewardClaim;
 use App\Models\Student;
-use App\Models\XpTransaction;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GamificationSeeder;
 use Database\Seeders\RoleSeeder;
@@ -23,6 +22,13 @@ beforeEach(function () {
 
     $this->student = makeStudent(4);
 });
+
+/** Every right answer worth exactly this many points, whatever its difficulty. */
+function pointsPerCorrect(int $points): void
+{
+    config()->set('quiz.scoring.points', ['easy' => $points, 'medium' => $points, 'hard' => $points]);
+    config()->set('quiz.scoring.speed_bonus.enabled', false);
+}
 
 /** Answer one question from the feed, correctly or not. */
 function answerNext(Student $user, bool $correct = true): ?TestResponse
@@ -42,8 +48,8 @@ function answerNext(Student $user, bool $correct = true): ?TestResponse
 }
 
 describe('levels', function () {
-    it('derives the level from XP rather than counting up', function () {
-        config()->set('quiz.xp.correct', 10);
+    it('derives the level from points rather than counting up', function () {
+        pointsPerCorrect(10);
 
         Question::factory()->count(12)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
@@ -51,42 +57,42 @@ describe('levels', function () {
             answerNext($this->student);
         }
 
-        // 110 XP crosses level 2's 100 XP threshold.
+        // 110 points crosses level 2's 100-point threshold.
         expect($this->student->fresh())
-            ->xp_total->toBe(110)
+            ->points_total->toBe(110)
             ->level->toBe(2);
     });
 
     it('announces a level up on the answer that causes it', function () {
-        config()->set('quiz.xp.correct', 60);
+        pointsPerCorrect(60);
 
         Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
         $first = answerNext($this->student);
         expect($first->json('data.level_up'))->toBeFalse();
 
-        // 120 XP - past the 100 needed for level 2.
+        // 120 points - past the 100 needed for level 2.
         $second = answerNext($this->student);
         expect($second->json('data.level_up'))->toBeTrue();
     });
 
     it('recalculates everyone when the curve is re-costed', function () {
-        config()->set('quiz.xp.correct', 10);
+        pointsPerCorrect(10);
         Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
         answerNext($this->student);
         expect($this->student->fresh()->level)->toBe(1);
 
         // Make level 2 cheap; the next answer picks it up with no migration.
-        Level::query()->where('level_number', 2)->update(['xp_required' => 5]);
+        Level::query()->where('level_number', 2)->update(['points_required' => 5]);
 
         answerNext($this->student);
 
         expect($this->student->fresh()->level)->toBe(2);
     });
 
-    it('reports how much XP the next level needs', function () {
-        config()->set('quiz.xp.correct', 10);
+    it('reports how many points the next level needs', function () {
+        pointsPerCorrect(10);
         Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
         answerNext($this->student);
@@ -94,8 +100,8 @@ describe('levels', function () {
         $response = actingAsStudent($this->student)->getJson('/api/v1/me/progress');
 
         expect($response->json('data.level.number'))->toBe(1)
-            ->and($response->json('data.level.xp_for_next'))->toBe(100)
-            ->and($response->json('data.level.xp_to_next'))->toBe(90)
+            ->and($response->json('data.level.points_for_next'))->toBe(100)
+            ->and($response->json('data.level.points_to_next'))->toBe(90)
             ->and($response->json('data.level.is_max'))->toBeFalse();
     });
 });
@@ -120,8 +126,8 @@ describe('the journey map', function () {
             ->and($levels->where('state', 'done'))->toBeEmpty();
     });
 
-    it('moves the current marker up as XP is earned', function () {
-        config()->set('quiz.xp.correct', 60);
+    it('moves the current marker up as points are earned', function () {
+        pointsPerCorrect(60);
         Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
         answerNext($this->student);
@@ -129,17 +135,17 @@ describe('the journey map', function () {
 
         $levels = collect(actingAsStudent($this->student)->getJson('/api/v1/me/journey')->json('data.levels'));
 
-        // 120 XP is past level 2's 100, short of level 3's 300.
+        // 120 points is past level 2's 100, short of level 3's 300.
         expect($levels->firstWhere('number', 1)['state'])->toBe('done')
             ->and($levels->firstWhere('number', 2)['state'])->toBe('current')
             ->and($levels->firstWhere('number', 3)['state'])->toBe('locked')
             // What is still to earn for a locked rung, not its total cost.
-            ->and($levels->firstWhere('number', 3)['xp_to_unlock'])->toBe(180)
-            ->and($levels->firstWhere('number', 2)['xp_to_unlock'])->toBe(0);
+            ->and($levels->firstWhere('number', 3)['points_to_unlock'])->toBe(180)
+            ->and($levels->firstWhere('number', 2)['points_to_unlock'])->toBe(0);
     });
 
     it('agrees with me/progress about where the student stands', function () {
-        config()->set('quiz.xp.correct', 60);
+        pointsPerCorrect(60);
         Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
         answerNext($this->student);
@@ -257,18 +263,17 @@ describe('daily rewards', function () {
             ->and($response->json('data.cycle'))->toHaveCount(7);
     });
 
-    it('grants the XP and coins, and records the claim', function () {
+    it('grants coins only, and records the claim', function () {
         $response = actingAsStudent($this->student)->postJson('/api/v1/rewards/daily/claim');
 
         $response->assertOk();
 
-        expect($response->json('data.granted.xp'))->toBe(20)
-            ->and($response->json('data.granted.coins'))->toBe(5);
+        expect($response->json('data.granted.coins'))->toBe(5)
+            ->and($response->json('data.granted'))->not->toHaveKey('xp')
+            ->and($response->json('data.level_up'))->toBeFalse();
 
-        expect($this->student->fresh())->xp_total->toBe(20)->coins->toBe(5);
-
-        // The XP shows up in the ledger too, not just the cached total.
-        expect((int) XpTransaction::query()->where('reason', 'daily_reward')->sum('amount'))->toBe(20);
+        // Points come from answers alone: turning up cannot climb a board or a level.
+        expect($this->student->fresh())->coins->toBe(5)->points_total->toBe(0)->level->toBe(1);
 
         expect(RewardClaim::query()->where('student_id', $this->student->id)->count())->toBe(1);
     });
@@ -281,7 +286,7 @@ describe('daily rewards', function () {
         expect($again)->toBeErrorEnvelope('REWARD_ALREADY_CLAIMED');
 
         // A double tap must not double-award.
-        expect($this->student->fresh()->xp_total)->toBe(20);
+        expect($this->student->fresh()->coins)->toBe(5);
     });
 
     it('moves up the cycle as the streak grows', function () {
@@ -295,7 +300,8 @@ describe('daily rewards', function () {
 
         expect($response->json('data.streak_day'))->toBe(2)
             ->and($response->json('data.today.day_index'))->toBe(2)
-            ->and($response->json('data.today.xp'))->toBe(25);
+            ->and($response->json('data.today.coins'))->toBe(5)
+            ->and($response->json('data.today'))->not->toHaveKey('xp');
     });
 
     it('wraps back to day one after the cycle completes', function () {

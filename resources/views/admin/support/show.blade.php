@@ -82,7 +82,7 @@
                     </dd>
                     <dt class="text-slate-500">Class</dt>
                     <dd class="col-span-2">{{ $ticket->grade ? 'Class '.$ticket->grade->number : '—' }} <span class="text-xs text-slate-400">(when reported)</span></dd>
-                    <dt class="text-slate-500">XP level</dt>
+                    <dt class="text-slate-500">Level</dt>
                     <dd class="col-span-2">{{ $ticket->student_level ?? '—' }}</dd>
                     <dt class="text-slate-500">School</dt>
                     <dd class="col-span-2">{{ $ticket->student?->school?->name_en ?? '—' }}</dd>

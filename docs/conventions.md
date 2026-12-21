@@ -130,7 +130,7 @@ student API, admin tools, seeders, console commands and later phases.
   implementing the `Grader` contract.
   **A sixth question type = one new class + one enum case. Nothing else changes.**
 - `RecordAnswer` runs everything an answer causes in **one transaction**: the response
-  row, question states, XP ledger, student counters, subject/topic progress, streak,
+  row, question states, student counters, subject/topic progress, streak,
   level and badges. There is no event bus - this Action *is* the single path.
 - `Ranking\LeaderboardBuilder` — one method for every board, parameterised by
   scope × period × subject × exam category

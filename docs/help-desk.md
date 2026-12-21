@@ -13,7 +13,7 @@ both ways - until it is resolved. It is a chat, not a contact form.
   - `status`: `new` → `in_progress` → `resolved` / `closed` (`SupportTicketStatus`).
   - `question_id` (optional) - the question the child was looking at. Its
     `subject_id` and pinned `level_id` are copied **from the question**, never from the
-    request. `grade_id` and `student_level` are the child's class and XP level **at
+    request. `grade_id` and `student_level` are the child's class and level **at
     the moment of reporting**, so they stay true after the child moves up.
   - `unread_by_student` / `unread_by_admin` - who has something they have not opened.
 - `support_messages` - one message: `sender` (`student` / `admin`), optional `body`,
@@ -65,7 +65,7 @@ which content editors fix). The sidebar shows how many open tickets are unread.
 - Every row about a question shows how many reports that question has in total, and a
   box at the top lists open questions reported by more than one student - ten children
   flagging one wrong answer key reads as one problem.
-- A ticket shows the conversation with screenshots, the student (name, class and XP
+- A ticket shows the conversation with screenshots, the student (name, class and
   level when reported, school, account contact), the question (id, subject, pinned
   level, text, link to edit it) and the other reports on the same question. Reply with
   text and images; change the status from the side panel.

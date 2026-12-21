@@ -15,12 +15,12 @@ use Illuminate\Database\Seeder;
  *
  * All three are data. Re-costing a level, adding a badge or lengthening the reward
  * run is an admin change, not a deploy - and because a student's level is derived
- * from their XP rather than incremented, re-costing the curve recalculates
+ * from their points rather than incremented, re-costing the curve recalculates
  * everybody correctly.
  */
 final class GamificationSeeder extends Seeder
 {
-    /** level => [xp required, Malayalam title, English title] */
+    /** level => [points required, Malayalam title, English title] */
     private const LEVELS = [
         1 => [0, 'തുടക്കക്കാരൻ', 'Beginner'],
         2 => [100, 'പഠിതാവ്', 'Learner'],
@@ -76,23 +76,27 @@ final class GamificationSeeder extends Seeder
         ],
     ];
 
-    /** day => [xp, coins] - a seven-day run that rewards coming back */
+    /**
+     * day => coins - a seven-day run that rewards coming back. Coins only:
+     * points come from answers alone, so the leaderboards and levels stay a
+     * measure of what a child got right.
+     */
     private const DAILY_REWARDS = [
-        1 => [20, 5],
-        2 => [25, 5],
-        3 => [30, 10],
-        4 => [35, 10],
-        5 => [40, 15],
-        6 => [50, 20],
-        7 => [100, 50],
+        1 => 5,
+        2 => 5,
+        3 => 10,
+        4 => 10,
+        5 => 15,
+        6 => 20,
+        7 => 50,
     ];
 
     public function run(): void
     {
-        foreach (self::LEVELS as $number => [$xp, $ml, $en]) {
+        foreach (self::LEVELS as $number => [$points, $ml, $en]) {
             Level::query()->updateOrCreate(
                 ['level_number' => $number],
-                ['xp_required' => $xp, 'title' => ['ml' => $ml, 'en' => $en]],
+                ['points_required' => $points, 'title' => ['ml' => $ml, 'en' => $en]],
             );
         }
 
@@ -109,12 +113,12 @@ final class GamificationSeeder extends Seeder
             );
         }
 
-        foreach (self::DAILY_REWARDS as $day => [$xp, $coins]) {
+        foreach (self::DAILY_REWARDS as $day => $coins) {
             Reward::query()->updateOrCreate(
                 ['type' => RewardType::DailyLogin, 'day_index' => $day],
                 [
                     'name' => ['ml' => "ദിവസം {$day}", 'en' => "Day {$day}"],
-                    'payload' => ['xp' => $xp, 'coins' => $coins, 'badge_code' => null],
+                    'payload' => ['coins' => $coins, 'badge_code' => null],
                     'is_active' => true,
                 ],
             );

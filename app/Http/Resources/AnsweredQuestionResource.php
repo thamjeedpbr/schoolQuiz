@@ -52,7 +52,6 @@ final class AnsweredQuestionResource extends BaseApiResource
             'explanation' => $this->explanation,
 
             'points_awarded' => $this->resource->points_awarded,
-            'xp_awarded' => $this->resource->xp_awarded,
             // Which try this was. A correct answer scores on any attempt, but the
             // value decays - the app can show "2nd try - 60% points".
             'attempt' => $this->resource->attempt_number,
@@ -91,7 +90,7 @@ final class AnsweredQuestionResource extends BaseApiResource
 
         return [
             'number' => $student->level,
-            'title' => Level::forXp($student->xp_total)?->translate('title'),
+            'title' => Level::forPoints($student->points_total)?->translate('title'),
         ];
     }
 }

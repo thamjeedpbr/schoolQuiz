@@ -67,7 +67,7 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
 | GET | `/daily-quiz` | today's set for the student's class and medium — `total`, `answered`, `correct`, `points_earned`, `points_multiplier`, `is_complete`, `next_quiz_at`, and `questions` still to answer (feed shape, no answers). Builds the set on first request. `NO_DAILY_QUIZ` when there is nothing to build it from. See [daily-quiz.md](daily-quiz.md) |
 | POST | `/daily-quiz/answers` | `{question_id, answer, time_taken_ms}` — each question once; right answers × `points_multiplier`. Returns `{answer, daily_quiz}`: `answer` is the `POST /answers` verdict, `daily_quiz` the progress after it |
-| GET | `/me/progress` | points, XP, level (with `xp_to_next` for the bar), streak, totals, and per subject `answered`, `correct`, `accuracy`, `points` and mastery |
+| GET | `/me/progress` | points, level (with `points_to_next` for the bar), streak, totals, and per subject `answered`, `correct`, `accuracy`, `points` and mastery |
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
 | GET | `/me/review` | wrong questions due for re-practice |
 | GET | `/me/badges` | every active badge (plus retired ones already earned) with `progress` / `target` / `percent`, `after_level` and `locked` |
@@ -93,7 +93,7 @@ showing a dead end.
 | GET | `/leaderboards?scope=&period=&subject_id=&exam_category_id=&scope_id=` | Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope |
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
-| POST | `/rewards/daily/claim` | grants today's XP and coins; idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
+| POST | `/rewards/daily/claim` | grants today's coins (never points); idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
 
 ### Devices and the inbox
 
@@ -123,7 +123,7 @@ dispatched to FCM or APNs yet — registering a device stores it, and no more.
     "is_correct": true,
     "correct": { "option_ids": [42] },
     "explanation": "…",
-    "points_awarded": 10, "xp_awarded": 10, "scored": true,
+    "points_awarded": 10, "scored": true,
     "attempt": 1,
     "streak_correct": 6,
     "level_up": false,

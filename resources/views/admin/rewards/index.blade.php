@@ -19,7 +19,6 @@
             'Type' => fn ($r) => $r->type->label(),
             'Day' => fn ($r) => $r->day_index ?? '—',
             'Name' => fn ($r) => $r->translate('name'),
-            'XP' => fn ($r) => $r->payload['xp'] ?? 0,
             'Coins' => fn ($r) => $r->payload['coins'] ?? 0,
             'Active' => fn ($r) => $r->is_active ? 'Yes' : 'No',
         ]" />

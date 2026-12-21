@@ -224,7 +224,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // features behind one URL, so they check in their controllers.
         Route::get('me/progress', [ProgressController::class, 'progress'])
             ->middleware('feature:progress_stats')->name('me.progress');
-        // The whole XP ladder plus where this child stands on it - the journey map.
+        // The whole level ladder plus where this child stands on it - the journey map.
         Route::get('me/journey', [ProgressController::class, 'journey'])
             ->middleware('feature:journey')->name('me.journey');
         Route::get('me/stats', [ProgressController::class, 'stats'])

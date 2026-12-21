@@ -126,7 +126,7 @@ Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
 | `dob`, `gender`, `avatar` | | nullable; `gender` is `male` or `female` |
 | `status` | enum | `active, suspended, deleted` |
 | `is_default` | boolean | exactly one per account — the one the app opens on |
-| `points_total`, `xp_total`, `level`, `stars`, `coins` | unsigned int | cached counters |
+| `points_total`, `level`, `stars`, `coins` | unsigned int | cached counters |
 | `streak_current`, `streak_best`, `last_activity_date` | | per child |
 | `total_answered`, `total_correct`, `total_wrong`, `accuracy`, `total_time_ms` | | cached |
 | `last_daily_reward_at`, `last_active_at` | timestamp | nullable |
@@ -136,7 +136,7 @@ Indexes `(user_id, status)` · `(grade_id, status)` · `(school_id)` · `(distri
 
 `StudentObserver` keeps the geo columns in sync with the chosen school and the exam
 category in sync with the class. Every counter here is a cache rebuildable from
-`question_responses` and `xp_transactions`.
+`question_responses`.
 
 ### `personal_access_tokens.student_id`
 Which child a token acts as. Carrying it on the credential rather than in a request
@@ -376,7 +376,7 @@ Indexes: **unique `(student_id, question_id)`** (the exclusion anti-join) ·
 | `grade_id`, `subject_id`, `topic_id`, `difficulty` | | copied from the question |
 | `answer` | json | the raw submission |
 | `is_correct` | boolean | |
-| `points_awarded`, `xp_awarded` | unsigned smallint | |
+| `points_awarded` | unsigned smallint | |
 | `time_taken_ms` | unsigned int | server-clamped |
 | `is_first_attempt` | boolean | |
 | `attempt_number` | unsigned smallint | 1 for the first try, 2 for the second… — what the decay multiplier is applied to |
@@ -423,13 +423,11 @@ worth repeating here:
 
 ## F. Gamification
 
-### `xp_transactions` — append-only ledger
-`student_id` FK · `amount` int · `reason` varchar(50) · `source_type` / `source_id` (morph) ·
-`created_at`. Index `(student_id, created_at)`. `students.xp_total` is the cached sum.
-
 ### `levels`
-`level_number` smallint unique · `xp_required` unsigned int (effective, derived) ·
-`xp_manual` unsigned int · `xp_auto` bool · `title` **json¹** ·
+The curve is in **points** — there is no XP. A student's level is the highest whose
+`points_required` their `points_total` has reached.
+`level_number` smallint unique · `points_required` unsigned int (effective, derived) ·
+`points_manual` unsigned int · `points_auto` bool · `title` **json¹** ·
 `reward` json nullable · `icon`
 
 ### `badges`
@@ -444,7 +442,7 @@ the badge is earned, so the app can show "72 / 100".
 
 ### `rewards`
 `name` **json¹** · `type` enum(`daily_login`,`weekly`,`milestone`) · `day_index`
-tinyint nullable · `payload` json (`{"xp":50,"coins":10,"badge_code":null}`) ·
+tinyint nullable · `payload` json (`{"coins":10,"badge_code":null}` — coins only) ·
 `is_active`
 
 ### `reward_claims`
@@ -540,7 +538,6 @@ users (account) ──┬── device_tokens     │
                         ├── question_responses ─────── questions
                         ├── student_subject_progress ─ subjects
                         ├── student_topic_progress ─── topics
-                        ├── xp_transactions
                         ├── badge_student ──────────── badges
                         ├── reward_claims ──────────── rewards
                         ├── daily_student_stats

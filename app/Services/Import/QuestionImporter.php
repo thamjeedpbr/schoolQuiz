@@ -44,7 +44,7 @@ use Illuminate\Support\Str;
  *   group          any word shared by the two language versions of one question
  *   question_group the NAME of a set to put this question in    optional
  *   general        no to keep it out of the general feed        default yes
- *   level          XP level number this is pinned to           default any
+ *   level          level number this is pinned to              default any
  *   year, source                               optional
  *
  * `group` and `question_group` are different things and easy to confuse. `group`
@@ -402,7 +402,7 @@ final class QuestionImporter
     }
 
     /**
-     * The XP level a row pins itself to, by level NUMBER.
+     * The level a row pins itself to, by level NUMBER.
      *
      * By number rather than by title, because the number is what an editor sees
      * on the levels screen and what the curve is actually keyed on. An unknown

@@ -10,7 +10,6 @@ use App\Models\QuestionResponse;
 use App\Models\School;
 use App\Models\UserQuestionState;
 use App\Models\User;
-use App\Models\XpTransaction;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
@@ -122,21 +121,16 @@ it('awards no points for a wrong answer but still records it', function () {
     expect($user->fresh())->points_total->toBe(0)->total_wrong->toBe(1);
 });
 
-it('writes every XP award to the ledger', function () {
-    config()->set('quiz.xp.correct', 10);
-
+it('keeps the cached points total equal to the sum of the answers', function () {
     $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
-    serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
+    $response = serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
 
-    $entry = XpTransaction::query()->where('student_id', $user->id)->firstOrFail();
-
-    expect($entry->amount)->toBe(10)
-        ->and($entry->reason)->toBe('answer')
-        // The cached total on the profile must agree with the ledger.
-        ->and($user->fresh()->xp_total)
-        ->toBe((int) XpTransaction::query()->where('student_id', $user->id)->sum('amount'));
+    expect($response->json('data'))->not->toHaveKey('xp_awarded')
+        ->and($user->fresh()->points_total)
+        ->toBeGreaterThan(0)
+        ->toBe((int) QuestionResponse::query()->where('student_id', $user->id)->sum('points_awarded'));
 });
 
 it('still scores a correct answer given on a later attempt, but for less', function () {
