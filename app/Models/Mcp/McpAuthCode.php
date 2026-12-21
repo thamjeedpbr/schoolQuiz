@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models\Mcp;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * A one-time authorization code, minted when an admin approves an assistant on
@@ -17,8 +17,8 @@ use Illuminate\Support\Carbon;
  * @property string $redirect_uri
  * @property string $code_challenge
  * @property string $access
- * @property Carbon $expires_at
- * @property Carbon|null $used_at
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable|null $used_at
  */
 final class McpAuthCode extends Model
 {
