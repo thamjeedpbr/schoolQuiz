@@ -207,8 +207,9 @@ return [
         // many sign-in proofs one number can mint.
         'replies_per_hour' => 30,
         'links_per_hour' => 10,
-        // Free demos (five questions each) one number with no account may start a day.
-        'demos_per_day' => 3,
+        // Free demos (five questions each) a number with no account may start a
+        // day (India's day). One by default: five questions, then only Register.
+        'demos_per_day' => 1,
         // How long a registration form sent to a number stays usable.
         'form_hours' => 24,
         // Questions in one set, in the chat or the form, before a summary.

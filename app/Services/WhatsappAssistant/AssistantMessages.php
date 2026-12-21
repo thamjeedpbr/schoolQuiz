@@ -181,7 +181,7 @@ final class AssistantMessages
 
     public static function quizFreeUsed(): string
     {
-        return "That's today's free questions. Subscribe for unlimited questions every day - or come back tomorrow!";
+        return "That's today's free questions. Subscribe for unlimited questions every day - tap below, you'll be signed in and taken straight to the plans. Or come back tomorrow!";
     }
 
     public static function quizNone(): string
@@ -273,7 +273,7 @@ final class AssistantMessages
 
     public static function demoLimit(): string
     {
-        return "That's all the free tries for today. Register to keep practising - it only takes a minute!";
+        return "That's today's free questions. Register to keep practising - it only takes a minute!";
     }
 
     public static function registerForm(): string
@@ -329,7 +329,7 @@ final class AssistantMessages
 
     public static function certificateNext(): string
     {
-        return 'Save your certificate, or forward it to family - then keep practising for the next one! 👇';
+        return 'Save your certificate, or forward it to family - then keep practising for the next one! Tap *Menu* below. 👇';
     }
 
     public static function noCertificate(): string
@@ -364,7 +364,7 @@ final class AssistantMessages
             'Your '.self::plan($subscription).' plan is active until *'.self::date($subscription).'*.',
             'Enjoy unlimited practice on '.self::brand().'.',
             '',
-            'Tap *Menu* for questions, your certificate and more.',
+            'Tap *Menu* below for questions, your certificate and more.',
         ]);
     }
 

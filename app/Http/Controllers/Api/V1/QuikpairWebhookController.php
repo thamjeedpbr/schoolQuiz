@@ -70,12 +70,24 @@ final class QuikpairWebhookController extends BaseController
             if (! $claim($from, $text)) {
                 $this->converse($from, $messageId, null, $text);
             }
-        } elseif (($message['type'] ?? null) === 'interactive' && ($message['interactive']['type'] ?? null) !== 'nfm_reply') {
-            // (nfm_reply is a completed WhatsApp form; the form's own endpoint
-            // has already acted on it and said welcome.)
-            // A tap on one of the assistant's buttons or list rows.
-            $reply = (array) ($message['interactive']['button_reply'] ?? $message['interactive']['list_reply'] ?? []);
-            $this->converse($from, $messageId, is_string($reply['id'] ?? null) ? $reply['id'] : null);
+        } elseif (($message['type'] ?? null) === 'interactive') {
+            // A completed WhatsApp form (nfm_reply): the form's own endpoint has
+            // already acted on it and sent what comes next.
+            if (($message['interactive']['type'] ?? null) !== 'nfm_reply') {
+                // A tap on one of the assistant's buttons or list rows.
+                $reply = (array) ($message['interactive']['button_reply'] ?? $message['interactive']['list_reply'] ?? []);
+                $this->converse($from, $messageId, is_string($reply['id'] ?? null) ? $reply['id'] : null);
+            }
+        } elseif (($message['type'] ?? null) === 'button') {
+            // A quick-reply button on a template message.
+            $payload = $message['button']['payload'] ?? null;
+            $this->converse($from, $messageId, is_string($payload) && $payload !== '' ? $payload : null);
+        } elseif (! in_array($message['type'] ?? null, ['reaction', 'unsupported', 'system', null], true)) {
+            // Anything else - a photo, voice note, video, sticker, document,
+            // location or contact - is somebody talking to us too: they get the
+            // menu, never silence. (An emoji reaction to one of our messages
+            // is not a message, so it gets nothing.)
+            $this->converse($from, $messageId, null, '');
         }
 
         // Same answer whether or not it matched: this endpoint must not say which

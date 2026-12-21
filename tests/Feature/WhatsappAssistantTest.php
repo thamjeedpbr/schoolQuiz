@@ -67,15 +67,21 @@ beforeEach(function () {
  * A signed `message.received`, the way QuikPair sends it: typed text, or a tap
  * on one of our buttons / list rows (`$tap`).
  */
-function says(string $from, ?string $text = 'hi', ?string $tap = null, ?string $id = null)
+/**
+ * A message from $from: text, a tap ($tap), or any other kind ($raw: the
+ * message's type and its content, e.g. ['type' => 'image', 'image' => […]]).
+ *
+ * @param  array<string, mixed>|null  $raw
+ */
+function says(string $from, ?string $text = 'hi', ?string $tap = null, ?string $id = null, ?array $raw = null)
 {
     static $n = 0;
 
     $message = ['id' => $id ?? 'msg_in_'.(++$n), 'phone_number_id' => 'PNID', 'direction' => 'in', 'from' => $from];
 
-    $message += $tap === null
+    $message += $raw ?? ($tap === null
         ? ['type' => 'text', 'text' => ['body' => $text]]
-        : ['type' => 'interactive', 'interactive' => ['type' => 'list_reply', 'list_reply' => ['id' => $tap, 'title' => $tap]]];
+        : ['type' => 'interactive', 'interactive' => ['type' => 'list_reply', 'list_reply' => ['id' => $tap, 'title' => $tap]]]);
 
     $body = json_encode(['id' => 'evt_'.$n, 'event' => 'message.received', 'data' => ['message' => $message]]);
     $t = time();
@@ -118,6 +124,30 @@ function topOfHywill(User $account): App\Models\Student
 function bodyOf(array $message): string
 {
     return (string) ($message['text']['body'] ?? $message['interactive']['body']['text'] ?? '');
+}
+
+/**
+ * Whether a message is the menu - a list whose button opens the options at
+ * once - with Answer questions among them.
+ */
+function isMenu(array $message): bool
+{
+    return ($message['interactive']['type'] ?? null) === 'list'
+        && $message['interactive']['action']['button'] === '☰ Menu'
+        && in_array('quiz', collect($message['interactive']['action']['sections'][0]['rows'])->pluck('id')->all(), true);
+}
+
+/**
+ * Whether a message is the way to subscribe once today's free questions are
+ * spent: one button that signs the family in on the subscription page.
+ */
+function isSubscribeLink(array $message): bool
+{
+    $action = $message['interactive']['action'] ?? [];
+
+    return ($message['interactive']['type'] ?? null) === 'cta_url'
+        && ($action['parameters']['display_text'] ?? null) === '⭐ Subscribe'
+        && str_contains((string) ($action['parameters']['url'] ?? ''), 'next=%2Fapp%2Fsubscription');
 }
 
 /** @return list<string> the ids of a button message's buttons */
@@ -255,7 +285,7 @@ describe('the links', function () {
         $before = PhoneVerification::query()->count();
         says('919847000501', tap: 'certificate');
         expect(bodyOf(collect(sent())->last()))->toContain('No certificate right now')
-            ->and(buttonIds(collect(sent())->last()))->toBe(['quiz', 'menu'])
+            ->and(isMenu(collect(sent())->last()))->toBeTrue()
             ->and(PhoneVerification::query()->count())->toBe($before);
     });
 
@@ -279,7 +309,7 @@ describe('the links', function () {
 
         // …and a message of its own with the way on.
         expect(bodyOf($next))->toContain('forward it to family')
-            ->and(buttonIds($next))->toBe(['quiz', 'menu']);
+            ->and(isMenu($next))->toBeTrue();
     });
 
     it('sends the certificate by a signed link when the key cannot upload, and still the buttons', function () {
@@ -293,7 +323,7 @@ describe('the links', function () {
         $link = $picture['image']['link'];
         expect($picture['type'])->toBe('image')
             ->and($link)->toStartWith('https://')->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=')
-            ->and(buttonIds($next))->toBe(['quiz', 'menu']);
+            ->and(isMenu($next))->toBeTrue();
 
         // A PNG, named for the child - over http or https alike, because only
         // the path and query are signed.
@@ -335,6 +365,29 @@ describe('the links', function () {
             ->and($caption)->toContain("today's topper");
     });
 
+    it('answers any kind of message with the menu - a photo, a voice note, a sticker - never silence', function () {
+        foreach ([
+            ['type' => 'image', 'image' => ['id' => 'm1', 'mime_type' => 'image/jpeg']],
+            ['type' => 'audio', 'audio' => ['id' => 'm2', 'mime_type' => 'audio/ogg']],
+            ['type' => 'location', 'location' => ['latitude' => 11.25, 'longitude' => 75.78]],
+        ] as $raw) {
+            $before = count(sent());
+            says('919847000501', raw: $raw);
+
+            expect(array_slice(sent(), $before))->toHaveCount(1)
+                ->and(isMenu(collect(sent())->last()))->toBeTrue();
+        }
+
+        // A number with no account: Try questions or Register.
+        says('919847000999', raw: ['type' => 'sticker', 'sticker' => ['id' => 'm3', 'mime_type' => 'image/webp']]);
+        expect(buttonIds(collect(sent())->last()))->toBe(['demo', 'register']);
+
+        // An emoji reaction to one of our messages is not a message: nothing.
+        $before = count(sent());
+        says('919847000501', raw: ['type' => 'reaction', 'reaction' => ['message_id' => 'wamid.x', 'emoji' => '👍']]);
+        expect(sent())->toHaveCount($before);
+    });
+
     it('lets the family choose a new password without a code', function () {
         says('919847000501', tap: 'reset');
         $q = query(lastLink());
@@ -365,7 +418,7 @@ describe('the links', function () {
 
         expect(PhoneVerification::query()->count())->toBe(2)
             ->and(bodyOf(collect(sent())->last()))->toContain('a lot of links')
-            ->and(buttonIds(collect(sent())->last()))->toBe(['menu']);
+            ->and(isMenu(collect(sent())->last()))->toBeTrue();
     });
 
     it('ignores what a message claims - a link only ever opens the sender\'s account', function () {
@@ -397,10 +450,9 @@ describe('payments', function () {
 
         expect($thanks)->toHaveCount(1)
             ->and($thanks[0]['to'])->toBe('919847000501')
-            ->and($thanks[0]['interactive']['type'])->toBe('button')
             ->and($thanks[0]['interactive']['body']['text'])->toContain('active until')
-            // A tap on Menu opens the menu - no need to type anything.
-            ->and(buttonIds($thanks[0]))->toBe(['quiz', 'menu']);
+            // The menu itself: its button opens the options at once.
+            ->and(isMenu($thanks[0]))->toBeTrue();
     });
 
     it('sends nothing outside the 24-hour window, or to a number that never wrote', function () {
@@ -533,19 +585,29 @@ describe('a number with no account', function () {
 
         $summary = collect(sent())->last()['interactive'];
         expect($summary['body']['text'])->toContain("You got {$right} of 5 right")
-            ->and(collect($summary['action']['buttons'])->pluck('reply.id')->all())->toBe(['register', 'demo']);
+            // Today's one demo is used: Register is all there is to tap.
+            ->and(collect($summary['action']['buttons'])->pluck('reply.id')->all())->toBe(['register']);
 
         expect(App\Models\QuestionResponse::query()->count())->toBe(0);
+
+        // Hello again, the same day: Register only - no second free set.
+        says('919847000999', 'hi');
+        expect(buttonIds(collect(sent())->last()))->toBe(['register']);
     });
 
-    it('allows a few demos a day per number', function () {
-        config(['quiz.whatsapp_assistant.demos_per_day' => 2]);
+    it('allows one demo a day per number, then only Register - and another the next day', function () {
+        bank();
 
-        foreach (range(1, 3) as $i) {
-            says('919847000999', tap: 'demo');
-        }
+        says('919847000999', tap: 'demo');
+        says('919847000999', tap: 'demo');
 
-        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('all the free tries for today');
+        expect(bodyOf(collect(sent())->last()))->toContain("That's today's free questions. Register")
+            ->and(buttonIds(collect(sent())->last()))->toBe(['register']);
+
+        // A new day in India: five more to try.
+        $this->travelTo(now()->addDay()->startOfDay()->addHour());
+        says('919847000999', 'hi');
+        expect(buttonIds(collect(sent())->last()))->toBe(['demo', 'register']);
     });
 
     it('signs a family up in the chat until the form is published - no password asked', function () {
@@ -881,13 +943,17 @@ describe('questions in the chat', function () {
         $texts = collect(sent())->where('type', 'text')->pluck('text.body');
         expect($texts->first(fn ($t) => str_contains($t, 'Right!')))->toMatch('/\+\d+ points/');
 
-        // A trial is not paid: five free questions a day, then Subscribe.
-        $summary = collect(sent())->last()['interactive'];
-        expect($summary['body']['text'])->toContain('4 of 5 right')
-            ->and(collect($summary['action']['buttons'])->pluck('reply.id')->all())->toBe(['subscribe', 'menu']);
+        // A trial is not paid: five free questions a day, then the summary with
+        // one button - Subscribe, signed in on the subscription page.
+        $summary = collect(sent())->last();
+        expect(bodyOf($summary))->toContain('4 of 5 right')->toContain("today's free questions")
+            ->and(isSubscribeLink($summary))->toBeTrue();
 
+        // Asking for more the same day: the same way to subscribe, nothing else.
         says('919847000501', tap: 'quiz');
-        expect(collect(sent())->last()['interactive']['body']['text'])->toContain("today's free questions");
+        expect(bodyOf(collect(sent())->last()))->toContain("today's free questions")
+            ->and(isSubscribeLink(collect(sent())->last()))->toBeTrue()
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
     });
 
     it('ignores a second tap and an old question', function () {
@@ -985,7 +1051,7 @@ describe('the questions form', function () {
         expect($review)->toContain('*Your answers*')->toContain('*Question 3 - ❌ Wrong*')->toContain('Correct answer: A) ');
 
         // A trial's five free questions are used up: Subscribe, not another set.
-        expect(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['subscribe', 'menu']);
+        expect(isSubscribeLink(collect(sent())->last()))->toBeTrue();
 
         // Finished: the same form counts for nothing more - and the chat gets
         // the menu to carry on with, once, however often the old form is opened.
@@ -998,7 +1064,7 @@ describe('the questions form', function () {
         $after = array_slice(sent(), $before);
         expect($after)->toHaveCount(1)
             ->and($after[0]['interactive']['type'])->toBe('list')
-            ->and($after[0]['interactive']['action']['button'])->toBe('Menu');
+            ->and($after[0]['interactive']['action']['button'])->toBe('☰ Menu');
     });
 
     it('puts a long option on its own line in the review', function () {
@@ -1079,7 +1145,7 @@ describe('the questions form', function () {
         expect($summary['screen'])->toBe('SUMMARY')
             ->and($summary['data']['score'])->toBe('5 of 5 right')
             ->and(App\Models\QuestionResponse::query()->count())->toBe(0)
-            ->and(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['register', 'demo']);
+            ->and(collect(collect(sent())->last()['interactive']['action']['buttons'])->pluck('reply.id')->all())->toBe(['register']);
     });
 
     it('uses the chat when the admin chose it', function () {

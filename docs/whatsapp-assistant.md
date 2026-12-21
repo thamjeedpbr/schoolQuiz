@@ -47,12 +47,21 @@ link preview or a browser prefetch cannot use it up.
 
 ## The conversation
 
+**Every message gets an answer.** Text that is not a verification code, a tap on
+one of our buttons, and any other kind of message - a photo, voice note, video,
+sticker, document, location or contact - is answered: with the menu for a
+registered family, *Try 5 questions* / *Register* for a number with no account.
+Only an emoji reaction (not a message) and a completed WhatsApp form (its own
+endpoint has already answered) get nothing, and `replies_per_hour` (30) per
+number stops two bots answering each other forever.
+
 **No dead ends.** Every message the assistant sends carries something to tap: a
 link always sits behind a button, never in the text, and a message that would
 otherwise end the conversation ("no certificate yet", "you're subscribed",
 "payment received", "too many links", "this number already has an account")
-carries a **☰ Menu** button, with *Answer questions* where that is the obvious next
-step. Sign-up in the chat puts **✖ Cancel** under every question that wants a
+**is the menu** - a list whose *☰ Menu* button opens the options at once (Answer
+questions, My certificate, Subscribe, Open Hywill, Reset password), with that
+message as its text. Never a Menu button that only sends the menu. Sign-up in the chat puts **✖ Cancel** under every question that wants a
 typed answer, and a cancelled sign-up offers *Try 5 questions* and *Register*. The
 certificate comes as the picture with the words and buttons under it (a button
 message with an image header). Inside a WhatsApp form there is no button to give,
@@ -132,10 +141,13 @@ choice or true/false, no picture, two to ten options).
   shorter than the form (free questions nearly used, the bank nearly empty): each
   question screen knows whether it is the last (`e<n>`) and says Finish, not Next.
   When a set ends, a paid child's chat gets the summary **with the next set's form**
-  straight away, ready while the summary is read; otherwise *Subscribe* and *Menu*.
+  straight away, ready while the summary is read.
 - **Not paid** (a trial, or no plan): `free_questions_per_day` (5) a day, counted
-  per account on India's day; after that the summary offers *Subscribe*, which
-  opens the payment page signed in. Paid families are not counted. A lapsed
+  per account on India's day. Once they are spent, the set's summary - and any
+  later *Answer questions* that day, in the chat or the form - comes with **one
+  button, ⭐ Subscribe**, which signs the family in on the subscription page
+  (`/app/subscription`, a sign-in link within `links_per_hour`). Nothing else is
+  offered until tomorrow. Paid families are not counted. A lapsed
   account is also held to `lapsed_daily_limit` by `RecordAnswer` itself, as
   everywhere else.
 - A tap on an old question, or a second tap, counts for nothing.
@@ -152,7 +164,7 @@ questions from the whole bank, any class and either medium, one at a time, as ch
 messages - the question and its options in the
 text, the options again as list rows to tap. Right or wrong after each (with the
 explanation when both explanation switches allow it), a score after five, then
-*Register* or *Try again*.
+*Register* - and *Try again* only if `demos_per_day` allows another today.
 
 - Only published and verified questions that are general (not group-only), not
   premium, not pinned to a level, multiple choice or true/false, with no picture;
@@ -162,7 +174,9 @@ explanation when both explanation switches allow it), a score after five, then
   which one is out, how many right - is `whatsapp_chats.state`, and the answer key
   never leaves the server: a tap carries the option id, and the server grades it.
 - A tap on an old question's row is ignored, so tapping twice cannot score twice.
-- `demos_per_day` per number, so the demo cannot be used to read the bank out.
+- `demos_per_day` (**1**) per number on India's day: five questions, then only
+  *Register* - "hi" the same day no longer offers *Try 5 questions*. It also stops
+  the demo being used to read the bank out.
 - As a form: the questions form, all five loaded when it opens - graded the same
   way, recorded nowhere.
 

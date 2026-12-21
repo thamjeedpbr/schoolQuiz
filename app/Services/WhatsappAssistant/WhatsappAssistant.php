@@ -125,10 +125,7 @@ final class WhatsappAssistant
         }
 
         try {
-            $this->sender()->sendButtons($chat->wa_id, AssistantMessages::paymentReceived($subscription), [
-                ['id' => ChatQuiz::START, 'title' => '🎯 Answer questions'],
-                ...self::menuButton(),
-            ]);
+            $this->menu($chat->wa_id, $user, $user->defaultStudent(), $subscription, body: AssistantMessages::paymentReceived($subscription));
         } catch (WhatsAppException $e) {
             Log::warning('WhatsApp assistant could not confirm a payment.', ['code' => $e->getMessage()]);
         }
@@ -227,6 +224,22 @@ final class WhatsappAssistant
     }
 
     /**
+     * Today's free questions are spent: the plans, behind a button that signs
+     * the family in and opens the subscription page - the one thing on offer
+     * until tomorrow. $body is the set's summary when one just ended.
+     */
+    public function outOfFree(string $to, User $user, ?string $body = null): void
+    {
+        $this->withLink(
+            $to,
+            $user,
+            fn (): string => $this->links->signIn($user, '/app/subscription'),
+            $body ?? AssistantMessages::quizFreeUsed(),
+            '⭐ Subscribe',
+        );
+    }
+
+    /**
      * Just registered through the WhatsApp form or the chat: welcome, and the
      * menu. Signed up in the chat, no password was ever chosen, so a button to
      * choose one comes first.
@@ -279,8 +292,8 @@ final class WhatsappAssistant
         match ($choice) {
             self::CERTIFICATE => $this->certificate($to, $user, $student),
             self::SUBSCRIBE => $this->subscribe($to, $user, $subscription),
-            self::LOG_IN => $this->withLink($to, fn (): string => $this->links->signIn($user), AssistantMessages::logIn(), 'Open '.AssistantMessages::brand()),
-            self::RESET => $this->withLink($to, fn (): string => $this->links->resetPassword($user), AssistantMessages::resetPassword(), 'Reset password', reset: true),
+            self::LOG_IN => $this->withLink($to, $user, fn (): string => $this->links->signIn($user), AssistantMessages::logIn(), 'Open '.AssistantMessages::brand()),
+            self::RESET => $this->withLink($to, $user, fn (): string => $this->links->resetPassword($user), AssistantMessages::resetPassword(), 'Reset password', reset: true),
             default => $this->menu($to, $user, $student, $subscription),
         };
     }
@@ -318,7 +331,7 @@ final class WhatsappAssistant
             $choice === self::REGISTER && $this->usesForm('register') => $this->registration->send($send, $chat),
             $choice === self::REGISTER => (new ChatRegistration($send, $this->registration))->start($chat),
             default => $send->sendButtons($chat->wa_id, AssistantMessages::notRegistered(), [
-                ['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions'],
+                ...(Demo::left($chat) ? [['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions']] : []),
                 ['id' => self::REGISTER, 'title' => '✍️ Register'],
             ]),
         };
@@ -328,17 +341,14 @@ final class WhatsappAssistant
     private function questions(WhatsappChat $chat, User $user, ?Student $student, string $choice): void
     {
         if ($student === null) {
-            $this->sender()->sendButtons($chat->wa_id, AssistantMessages::noChild(), [
-                ['id' => self::LOG_IN, 'title' => '📱 Open '.AssistantMessages::brand()],
-                ...self::menuButton(),
-            ]);
+            $this->menu($chat->wa_id, $user, null, CurrentSubscription::forAccount($user), body: AssistantMessages::noChild());
 
             return;
         }
 
         if ($choice === ChatQuiz::START && $this->usesForm('quiz')) {
             QuizQuestions::freeLeft($user) === 0
-                ? $this->sender()->sendButtons($chat->wa_id, AssistantMessages::quizFreeUsed(), ChatQuiz::nextButtons(0))
+                ? $this->outOfFree($chat->wa_id, $user)
                 : $this->quizForm->send($this->sender(), $chat, $user, $student);
 
             return;
@@ -357,7 +367,13 @@ final class WhatsappAssistant
             && (QuikpairConnection::current()?->formReady($what) ?? false);
     }
 
-    private function menu(string $to, User $user, ?Student $student, ?Subscription $subscription, bool $welcome = false): void
+    /**
+     * The menu: a list whose *Menu* button opens the options at once. With a
+     * body, it closes another message - "payment received", "no certificate
+     * yet" - so the options are one tap away, never a Menu button that only
+     * sends this.
+     */
+    private function menu(string $to, User $user, ?Student $student, ?Subscription $subscription, bool $welcome = false, ?string $body = null): void
     {
         $rows = [];
         $title = $this->bestTitle($user, $student);
@@ -382,9 +398,9 @@ final class WhatsappAssistant
 
         $this->sender()->sendList(
             $to,
-            AssistantMessages::greeting($student->name ?? $user->name, $subscription, $title, $welcome),
+            $body ?? AssistantMessages::greeting($student->name ?? $user->name, $subscription, $title, $welcome),
             [['title' => 'Menu', 'rows' => $rows]],
-            ['button' => 'Menu', 'footer' => 'Send "menu" any time'],
+            ['button' => '☰ Menu'],
         );
     }
 
@@ -393,10 +409,7 @@ final class WhatsappAssistant
         $best = $this->best($user, $student);
 
         if ($best === null || $student === null) {
-            $this->sender()->sendButtons($to, AssistantMessages::noCertificate(), [
-                ['id' => ChatQuiz::START, 'title' => '🎯 Answer questions'],
-                ...self::menuButton(),
-            ]);
+            $this->menu($to, $user, $student, CurrentSubscription::forAccount($user), body: AssistantMessages::noCertificate());
 
             return;
         }
@@ -422,25 +435,20 @@ final class WhatsappAssistant
 
         // And always the way on, in a message of its own - so even if the
         // picture never arrives, the chat does not stop here.
-        $send->sendButtons($to, AssistantMessages::certificateNext(), [
-            ['id' => ChatQuiz::START, 'title' => '🎯 Answer questions'],
-            ...self::menuButton(),
-        ]);
+        $this->menu($to, $user, $student, CurrentSubscription::forAccount($user), body: AssistantMessages::certificateNext());
     }
 
     private function subscribe(string $to, User $user, ?Subscription $subscription): void
     {
         if ($subscription !== null && QuizQuestions::paid($subscription)) {
-            $this->sender()->sendButtons($to, AssistantMessages::alreadyPaid($subscription), [
-                ['id' => ChatQuiz::START, 'title' => '🎯 Answer questions'],
-                ...self::menuButton(),
-            ]);
+            $this->menu($to, $user, $user->defaultStudent(), $subscription, body: AssistantMessages::alreadyPaid($subscription));
 
             return;
         }
 
         $this->withLink(
             $to,
+            $user,
             fn (): string => $this->links->signIn($user, '/app/subscription'),
             AssistantMessages::subscribe($subscription),
             'Subscribe',
@@ -453,12 +461,12 @@ final class WhatsappAssistant
      *
      * @param  callable(): string  $url
      */
-    private function withLink(string $to, callable $url, string $body, string $label, bool $reset = false): void
+    private function withLink(string $to, User $user, callable $url, string $body, string $label, bool $reset = false): void
     {
         $key = 'wa-assistant:links:'.Sanitizer::phone($to);
 
         if (RateLimiter::tooManyAttempts($key, max(1, (int) config('quiz.whatsapp_assistant.links_per_hour')))) {
-            $this->sender()->sendButtons($to, AssistantMessages::tooManyLinks(), self::menuButton());
+            $this->menu($to, $user, $user->defaultStudent(), CurrentSubscription::forAccount($user), body: AssistantMessages::tooManyLinks());
 
             return;
         }
