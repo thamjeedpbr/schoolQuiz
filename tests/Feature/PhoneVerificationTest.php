@@ -73,6 +73,7 @@ function registerPayload(array $extra = []): array
         'name' => 'Meera', 'student_name' => 'Meera', 'phone' => '9847022222',
         'password' => 'secret123', 'password_confirmation' => 'secret123',
         'grade_id' => test()->classFour,
+        ...registrationFields(),
     ], $extra);
 }
 

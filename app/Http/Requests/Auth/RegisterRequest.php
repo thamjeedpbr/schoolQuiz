@@ -6,6 +6,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Enums\Medium;
 use App\Http\Requests\BaseFormRequest;
+use App\Models\School;
 use App\Enums\PhoneVerificationMethod;
 use App\Support\AppSettings;
 use Illuminate\Validation\Rule;
@@ -36,6 +37,21 @@ final class RegisterRequest extends BaseFormRequest
         foreach (self::CAPITALS as $field) {
             if (is_string($this->input($field))) {
                 $this->merge([$field => mb_strtoupper($this->input($field))]);
+            }
+        }
+
+        // A school picked from search already says where it is. The Flutter app
+        // ships separately and only sends the district when the parent browsed,
+        // so fill in whichever of the two is missing from the school itself.
+        // A district that WAS sent is kept, and must still agree with the school.
+        if (filled($this->input('school_id')) && (blank($this->input('district_id')) || blank($this->input('sub_district_id')))) {
+            $school = School::query()->find($this->integer('school_id'));
+
+            if ($school !== null) {
+                $this->merge([
+                    'district_id' => $this->input('district_id') ?: $school->district_id,
+                    'sub_district_id' => $this->input('sub_district_id') ?: $school->sub_district_id,
+                ]);
             }
         }
     }
@@ -91,7 +107,8 @@ final class RegisterRequest extends BaseFormRequest
 
             'medium_preference' => ['nullable', Rule::enum(Medium::class)],
             'dob' => ['nullable', 'date', 'before:today'],
-            'gender' => ['nullable', Rule::in(['male', 'female'])],
+            // Girl or boy - both apps ask with two buttons.
+            'gender' => ['required', Rule::in(['male', 'female'])],
             'device_name' => ['nullable', 'string', 'max:100'],
         ];
     }
@@ -104,6 +121,7 @@ final class RegisterRequest extends BaseFormRequest
             'student_name.regex' => 'Please type the name in English letters.',
             'school_name_other.regex' => 'Please type the school name in English letters.',
             'phone.required' => 'Please enter a WhatsApp number.',
+            'gender.required' => 'Choose girl or boy.',
             'district_id.required' => 'Choose your district.',
             'sub_district_id.required' => 'Choose your sub district.',
             'sub_district_id.exists' => 'Choose a sub district in the selected district.',

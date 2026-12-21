@@ -33,6 +33,11 @@ final class StudentResource extends BaseApiResource
             'exam_category_locked' => $this->resource->exam_category_locked,
             'school' => new SchoolResource($this->whenLoaded('school')),
             'school_name_other' => $this->resource->school_name_other,
+            'district_id' => $this->resource->district_id,
+            'sub_district_id' => $this->resource->sub_district_id,
+            // Details sign-up now requires that this older student lacks. The
+            // app keeps the child on a "complete your profile" screen until empty.
+            'profile_missing' => $this->resource->missingProfile(),
 
             'progress' => [
                 'points_total' => $this->resource->points_total,

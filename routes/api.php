@@ -122,6 +122,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     */
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::patch('auth/me', [AuthController::class, 'updateMe'])->name('auth.me.update');
 
         // Student-specific: it narrows to the current student's class and renders
         // in their medium, so it cannot be a public lookup.
@@ -187,7 +188,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     | Student
     |----------------------------------------------------------------------
     */
-    Route::middleware(['auth:sanctum', 'role:student', 'throttle:api'])->group(function (): void {
+    // `profile.complete` refuses an older account still missing its WhatsApp
+    // number, gender or school - but only while the admin switch is on. The help
+    // desk below opts out: a family stuck on that screen must still reach us.
+    Route::middleware(['auth:sanctum', 'role:student', 'throttle:api', 'profile.complete'])->group(function (): void {
         // The two hot paths get their own budgets.
         Route::get('feed/next', [FeedController::class, 'next'])
             ->middleware('throttle:feed')->name('feed.next');
@@ -243,6 +247,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // The help desk - a conversation with an administrator, screenshots
         // included. Not a plan feature: anyone can report a wrong question.
         // See docs/help-desk.md.
+        Route::withoutMiddleware('profile.complete')->group(function (): void {
         Route::get('support/tickets', [SupportController::class, 'index'])->name('support.tickets.index');
         Route::get('support/unread-count', [SupportController::class, 'unreadCount'])->name('support.unread-count');
         Route::post('support/tickets', [SupportController::class, 'store'])
@@ -251,6 +256,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->whereNumber('ticket')->name('support.tickets.show');
         Route::post('support/tickets/{ticket}/messages', [SupportController::class, 'reply'])
             ->whereNumber('ticket')->middleware('throttle:support')->name('support.tickets.reply');
+        });
     });
 
     // Administration is not part of this API - it is a Blade panel served under

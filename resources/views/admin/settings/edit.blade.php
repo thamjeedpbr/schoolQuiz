@@ -45,6 +45,15 @@
             @endunless
         </div>
 
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">Complete profiles</h2>
+
+            <x-admin.field name="require_complete_profile" type="checkbox"
+                           label="Make older accounts add their WhatsApp number, gender and school before they carry on"
+                           :value="$requireCompleteProfile"
+                           help="On: the app refuses questions, quizzes, progress and leaderboards to an account missing any of them until it is filled in. The website always asks; turn this on only once the Flutter app with the “Complete your profile” screen is what families have installed, or older app builds will be stuck." />
+        </div>
+
         {{-- Meaningless while every account is capped at one student. --}}
         @if (config('quiz.subscription.max_students') === null)
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">

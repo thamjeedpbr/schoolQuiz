@@ -7,6 +7,7 @@ use App\Actions\StartTrial;
 use App\Enums\Feature;
 use App\Models\Plan;
 use App\Models\Question;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,6 +24,24 @@ pest()->extend(TestCase::class)->in('Unit');
 | Helpers
 |--------------------------------------------------------------------------
 */
+
+/**
+ * What every registration must carry beyond names and credentials: the school
+ * with its district and sub-district, and the gender.
+ *
+ * @return array{district_id: int, sub_district_id: int, school_id: int, gender: string}
+ */
+function registrationFields(?School $school = null): array
+{
+    $school ??= School::factory()->create();
+
+    return [
+        'district_id' => $school->district_id,
+        'sub_district_id' => $school->sub_district_id,
+        'school_id' => $school->id,
+        'gender' => 'female',
+    ];
+}
 
 /**
  * Pull from the feed until the given question is the one handed out.

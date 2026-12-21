@@ -3,6 +3,7 @@
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureFeature;
+use App\Http\Middleware\EnsureProfileComplete;
 use App\Http\Middleware\ResolveLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'admin' => EnsureAdmin::class,
             'feature' => EnsureFeature::class,
+            'profile.complete' => EnsureProfileComplete::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('admin.login'));

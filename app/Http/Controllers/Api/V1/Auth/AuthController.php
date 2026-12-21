@@ -10,6 +10,7 @@ use App\Actions\ResetPassword;
 use App\Actions\SendPasswordResetCode;
 use App\Actions\SpendPhoneVerification;
 use App\Actions\StartPhoneVerification;
+use App\Actions\UpdateAccount;
 use App\Enums\PhoneVerificationMethod;
 use App\Enums\PhoneVerificationPurpose;
 use App\Support\AppSettings;
@@ -21,6 +22,7 @@ use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\UpdateAccountRequest;
 use App\Http\Resources\StudentResource;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -212,5 +214,23 @@ final class AuthController extends BaseController
     public function me(Request $request): JsonResponse
     {
         return $this->ok(new UserResource($request->user()->load(self::STUDENT_RELATIONS)));
+    }
+
+    /**
+     * Add or change the account's email or WhatsApp number - sign-up asks only
+     * for the number, and older accounts may lack it. Needs the current
+     * password, because either can reset it; a new number needs a verification
+     * proof (purpose `register`) when phone verification is on.
+     */
+    public function updateMe(UpdateAccountRequest $request, UpdateAccount $update): JsonResponse
+    {
+        /** @var User $account */
+        $account = $request->user();
+
+        /** @var array{email?: string|null, phone?: string, phone_verification?: string|null} $changes */
+        $changes = $request->safe()->only(['email', 'phone', 'phone_verification']);
+        $update($account, $changes);
+
+        return $this->ok(new UserResource($account->load(self::STUDENT_RELATIONS)), 'Account updated.');
     }
 }

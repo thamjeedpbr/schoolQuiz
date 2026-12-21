@@ -55,16 +55,16 @@ it('leaves a family that already has two children untouched', function () {
 describe('registration in capital letters', function () {
     beforeEach(function () {
         $this->register = fn (array $overrides) => $this->postJson('/api/v1/auth/register', [
-            'name' => 'reshma k', 'student_name' => 'ammu s.', 'email' => 'reshma@example.com',
+            'name' => 'reshma k', 'student_name' => 'ammu s.', 'phone' => '9847000501',
             'password' => 'secret123', 'password_confirmation' => 'secret123',
-            'grade_id' => $this->classFour, ...$overrides,
+            'grade_id' => $this->classFour, ...registrationFields(), ...$overrides,
         ]);
     });
 
-    it('stores names in capitals and leaves the password and email alone', function () {
+    it('stores names in capitals and leaves the password alone', function () {
         ($this->register)([])->assertCreated();
 
-        $account = User::query()->where('email', 'reshma@example.com')->firstOrFail();
+        $account = User::query()->where('phone', '9847000501')->firstOrFail();
 
         expect($account->name)->toBe('RESHMA K')
             ->and($account->students()->value('name'))->toBe('AMMU S.')

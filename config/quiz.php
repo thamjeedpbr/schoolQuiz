@@ -145,6 +145,10 @@ return [
         // off | otp | whatsapp - see Enums\PhoneVerificationMethod. Off until an
         // administrator chooses, so existing app builds keep working.
         'phone_verification_method' => 'off',
+        // On: learning endpoints answer PROFILE_INCOMPLETE until an older account
+        // adds its WhatsApp number, gender and school. Off until every app build
+        // in use can show the "Complete your profile" screen.
+        'require_complete_profile' => false,
     ],
 
     /*
@@ -300,6 +304,7 @@ return [
     'ranking' => [
         'page_size' => 50,
         'topper_count' => 10,
+
     ],
 
     /*

@@ -23,6 +23,10 @@ final class UserResource extends BaseApiResource
             'email' => $this->resource->email,
             'phone' => $this->resource->phone,
             'status' => $this->resource->status?->value,
+            // Account details sign-up now requires that this older account lacks.
+            // Only the WhatsApp number today - see Student::missingProfile for
+            // the child's side.
+            'profile_missing' => blank($this->resource->phone) ? ['phone'] : [],
             'students' => StudentResource::collection($this->whenLoaded('students')),
             // What this account may use right now - the app draws a lock on
             // everything else. The server still refuses a locked feature with
