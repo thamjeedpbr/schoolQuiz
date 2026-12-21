@@ -34,7 +34,6 @@ number, with `usable_until` set `quiz.whatsapp_assistant.link_minutes` (2) from 
 |---|---|---|
 | Log in | `login` | `/auth/whatsapp?r=…` → `POST auth/phone/login` → `/app` |
 | Subscribe | `login` | … → `/app/subscription` |
-| My certificate | `login` | … → `/app?certificate=1` |
 | Reset password | `reset` | `/auth/reset-password?login=…&verification=…` (10 minutes: spent on submit) |
 
 The URL is never shown: it travels inside a WhatsApp **link button** (`cta_url`).
@@ -55,8 +54,13 @@ Any text that is not a verification code, and any tap on one of our buttons:
 2. **Registered** - "Hi Anu! 👋" (the student's name; the account is capped at one
    child) and a list:
    - **My certificate** - only while the child is in a top ten, certificates are
-     switched on and the plan includes leaderboards. Names the best title in the
-     same words as the app ("You're today's topper at GUPS Kottooli").
+     switched on and the plan includes leaderboards. Sends the certificate itself
+     as a picture (to save or forward), captioned with the best title in the same
+     words as the app ("You're today's topper at GUPS Kottooli"). The picture is
+     drawn on the server by `CertificateImage` - the website's design, in the
+     app's Baloo 2 and Manrope (`resources/certificate/`, OFL) - and QuikPair
+     fetches it from `GET /whatsapp/certificate/{student}`, a signed link good
+     for 15 minutes.
    - **Subscribe** - while the family is not on a paid plan (trial or lapsed).
      Lapsed families are reminded they still have their free questions a day.
    - **Log in** - open Hywill signed in.
@@ -95,10 +99,16 @@ choice or true/false, no picture, two to ten options).
 
 - In the chat: the question with its options, a list to tap, right or wrong with
   the points, then the next; a summary after the set with *Next 5* and *Menu*.
-- In the form: one question per screen (`Q1`…`Qn`) with the last answer's result
-  at the top, then a `SUMMARY` screen; the chat gets the same summary and buttons.
-  A set can end early (free questions spent, nothing left), so every question
-  screen may also go to `SUMMARY`.
+- In the form: the **whole set loads when the form opens** - every question and its
+  options in the first response - so moving between questions (`QUESTION_ONE`…,
+  Meta allows letters and underscores only in screen ids) happens on the phone with
+  no wait. The answers go back together from the last question and are recorded
+  then, one by one, through `RecordAnswer`. The answer key never goes to the phone,
+  so right and wrong show on the `SUMMARY` screen for the whole set. A set can be
+  shorter than the form (free questions nearly used, the bank nearly empty): each
+  question screen knows whether it is the last (`e<n>`) and says Finish, not Next.
+  When a set ends, a paid child's chat gets the summary **with the next set's form**
+  straight away, ready while the summary is read; otherwise *Subscribe* and *Menu*.
 - **Not paid** (a trial, or no plan): `free_questions_per_day` (5) a day, counted
   per account on India's day; after that the summary offers *Subscribe*, which
   opens the payment page signed in. Paid families are not counted. A lapsed
@@ -113,29 +123,29 @@ choice or true/false, no picture, two to ten options).
 
 ### The free demo
 
-Class (a list of the active classes), then Malayalam or English, then five
-questions, one at a time, as chat messages - the question and its options in the
+*Try 5 questions* starts at once - no class or medium to choose: five random
+questions from the whole bank, any class and either medium, one at a time, as chat
+messages - the question and its options in the
 text, the options again as list rows to tap. Right or wrong after each (with the
 explanation when both explanation switches allow it), a score after five, then
 *Register* or *Try again*.
 
-- Only what the feed would serve a new child in that class: published and
-  verified, that medium or none, that class or below or none, general (not
-  group-only), not premium, not pinned to a level, multiple choice or true/false,
-  no picture.
+- Only published and verified questions that are general (not group-only), not
+  premium, not pinned to a level, multiple choice or true/false, with no picture;
+  never two from one translation pair.
 - **Nothing is recorded.** There is no student to record it against, so no
   `question_responses`, no points, no leaderboard. The demo's state - which five,
   which one is out, how many right - is `whatsapp_chats.state`, and the answer key
   never leaves the server: a tap carries the option id, and the server grades it.
 - A tap on an old question's row is ignored, so tapping twice cannot score twice.
 - `demos_per_day` per number, so the demo cannot be used to read the bank out.
-- As a form: class and medium on a `START` screen, then the questions form's
-  question screens - graded the same way, recorded nowhere.
+- As a form: the questions form, all five loaded when it opens - graded the same
+  way, recorded nowhere.
 
 ### Sign-up in the chat
 
-The form's fields as messages: parent's name and child's name typed, girl/boy and
-medium as buttons, class as a list, district and sub-district as lists a page at a
+The form's fields as messages: parent's name and child's name typed, girl/boy as
+buttons, date of birth typed (14-06-2016) or skipped, class as a list, district and sub-district as lists a page at a
 time ("More…"), and the school found by typing part of its name (or "Not listed"
 and its full name). Every answer is checked with the same `RegisterRequest` rules
 as it is given (`RegistrationForm::check()`), and the account is made by the same
@@ -147,10 +157,18 @@ button (the reset link). "Open the app" from the menu signs in without one anywa
 
 ### The registration form (WhatsApp Flow)
 
-The same fields as the website's sign-up, in five screens: about the child (parent's
-name, child's name, girl/boy, class, medium) → district → sub-district → school (or
-"my school isn't listed" and its name) → password. Lists are filled live from our
-tables; every sub-district has well under the 200 entries a dropdown can hold.
+The same fields as the website's sign-up, in three screens: about the child
+(parent's name, child's name, girl/boy, date of birth with a date picker - optional,
+no older than 25 - and class) → school → password. As on the website, the classes
+are those of the exam open for sign-up (LSS) and no medium is asked: every sign-up
+is Malayalam medium.
+
+The school screen holds district, sub-district and school together. Choosing a
+district asks the server for its sub-districts at once (the dropdown's
+`on-select-action`, `trigger: district`), and choosing a sub-district for its
+schools - no Next in between; a list not reachable yet is hidden. Lists are filled
+live from our tables; every sub-district has well under the 200 entries a dropdown
+can hold.
 
 - **The number is the one we sent the form to.** QuikPair forwards each screen to
   `POST /whatsapp/flows/register` (outside `api/v1`: it answers in Meta's
@@ -200,3 +218,14 @@ keeping message content.
 - Pictures in questions (a form's `Image` component, or a media message in the
   chat) - such questions are left out today.
 - A template for "Payment received" outside the 24-hour window.
+
+## Links go to the live website
+
+Every button opens `quiz.whatsapp_assistant.site_url`, which is `FRONTEND_URL` -
+and, with none set, `https://hywill.in` (password-reset links too). Local
+development sets `FRONTEND_URL` to its own address. The admin's WhatsApp page shows
+where the buttons go, and warns in red when it is not an https address families
+can reach.
+
+After a change to either form's definition, press **Set the form up again** on the
+admin's WhatsApp page so Meta gets the new one.

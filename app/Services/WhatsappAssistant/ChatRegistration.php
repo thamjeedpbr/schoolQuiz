@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsappAssistant;
 
-use App\Enums\Medium;
 use App\Models\District;
 use App\Models\Grade;
 use App\Models\School;
@@ -36,8 +35,8 @@ final class ChatRegistration
         'parent' => ['name'],
         'child' => ['student_name'],
         'gender' => ['gender'],
+        'dob' => ['dob'],
         'grade' => ['grade_id'],
-        'medium' => ['medium_preference'],
         'district' => ['district_id'],
         'sub_district' => ['district_id', 'sub_district_id'],
         'school_search' => [],
@@ -87,9 +86,10 @@ final class ChatRegistration
             [, $kind, $value] = array_pad(explode(':', $choice, 3), 3, '');
 
             return match ($kind) {
-                'gender' => $this->settle($chat, 'gender', $answers, ['gender' => $value], 'grade'),
-                'grade' => $this->settle($chat, 'grade', $answers, ['grade_id' => $value], 'medium'),
-                'medium' => $this->settle($chat, 'medium', $answers, ['medium_preference' => $value], 'district'),
+                'gender' => $this->settle($chat, 'gender', $answers, ['gender' => $value], 'dob'),
+                // Optional, as on the website.
+                'dob' => $this->go($chat, 'grade', [...$answers, 'dob' => null]),
+                'grade' => $this->settle($chat, 'grade', $answers, ['grade_id' => $value], 'district'),
                 'districts' => $this->go($chat, 'district', $answers, (int) $value),
                 'district' => $this->settle($chat, 'district', $answers, ['district_id' => $value, 'sub_district_id' => null], 'sub_district'),
                 'subs' => $this->go($chat, 'sub_district', $answers, (int) $value),
@@ -106,6 +106,7 @@ final class ChatRegistration
         return match ($step) {
             'parent' => $this->settle($chat, 'parent', $answers, ['name' => $text], 'child'),
             'child' => $this->settle($chat, 'child', $answers, ['student_name' => $text], 'gender'),
+            'dob' => $this->settle($chat, 'dob', $answers, ['dob' => self::date($text)], 'grade'),
             'school_search' => $this->schools($chat, $answers, $text),
             'school_name' => $this->finish($chat, [...$answers, 'school_id' => null, 'school_name_other' => $text]),
             // A typed message where a tap was wanted: ask again.
@@ -151,13 +152,12 @@ final class ChatRegistration
                 ['id' => 'reg:gender:female', 'title' => 'A girl'],
                 ['id' => 'reg:gender:male', 'title' => 'A boy'],
             ]),
-            'grade' => $this->list($to, AssistantMessages::askGrade(), 'Choose class',
-                Grade::query()->where('is_active', true)->orderBy('number')->limit(10)->get()
-                    ->map(fn (Grade $g): array => ['id' => 'reg:grade:'.$g->id, 'title' => 'Class '.$g->number])->all()),
-            'medium' => $this->send->sendButtons($to, AssistantMessages::askMedium(), [
-                ['id' => 'reg:medium:'.Medium::Malayalam->value, 'title' => 'Malayalam'],
-                ['id' => 'reg:medium:'.Medium::English->value, 'title' => 'English'],
+            'dob' => $this->send->sendButtons($to, AssistantMessages::askDob(), [
+                ['id' => 'reg:dob:skip', 'title' => 'Skip'],
             ]),
+            'grade' => $this->list($to, AssistantMessages::askGrade(), 'Choose class',
+                RegistrationForm::signUpGrades()->take(10)
+                    ->map(fn (Grade $g): array => ['id' => 'reg:grade:'.$g->id, 'title' => 'Class '.$g->number])->values()->all()),
             'district' => $this->paged($to, AssistantMessages::askDistrict(), 'Choose district', 'district', 'districts', $page,
                 District::query()->where('is_active', true)->orderBy('name_en')->get(['id', 'name_en'])->all()),
             'sub_district' => $this->paged($to, AssistantMessages::askSubDistrict(), 'Choose', 'sub', 'subs', $page,
@@ -169,6 +169,25 @@ final class ChatRegistration
         };
 
         return null;
+    }
+
+    /**
+     * A typed date of birth - 14-06-2016, 14/6/2016 or 2016-06-14 - as
+     * Y-m-d, or what was typed when it is not a date (the check then says so).
+     */
+    public static function date(string $text): string
+    {
+        $text = trim($text);
+
+        if (preg_match('/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{4})$/', $text, $m) === 1 && checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+            return sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+        }
+
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $text, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return sprintf('%04d-%02d-%02d', $m[1], $m[2], $m[3]);
+        }
+
+        return $text;
     }
 
     /**

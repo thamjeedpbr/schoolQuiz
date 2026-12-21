@@ -153,6 +153,17 @@
                 @endif
             </form>
 
+            @php($siteHost = parse_url($siteUrl, PHP_URL_HOST))
+            @if (! str_starts_with($siteUrl, 'https://') || in_array($siteHost, ['localhost', '127.0.0.1'], true))
+                <p class="text-sm text-red-800 bg-red-50 border border-red-200 rounded p-2">
+                    The buttons in WhatsApp open <code>{{ $siteUrl }}</code>, which families cannot reach. Set
+                    <code>FRONTEND_URL</code> on this server to the live website (for example <code>https://hywill.in</code>)
+                    and run <code>php artisan config:cache</code>.
+                </p>
+            @else
+                <p class="text-sm text-slate-600">Buttons open <code>{{ $siteUrl }}</code>.</p>
+            @endif
+
             <p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
                 In QuikPair, turn off <strong>auto-replies</strong> and the <strong>self-service menu</strong> for this number
                 (or turn on <strong>WhatsApp → Settings → API only</strong>). Left on, families get two answers to every message.

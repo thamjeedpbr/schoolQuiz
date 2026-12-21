@@ -22,6 +22,7 @@ use App\Support\TopperTitleText;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -138,6 +139,22 @@ final class WhatsappAssistant
             $this->sender()->sendButtons($to, $body, $buttons);
         } catch (WhatsAppException $e) {
             Log::warning('WhatsApp assistant could not send a summary.', ['code' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Send something through QuikPair from outside a conversation turn (a
+     * form's endpoint, after its response), never letting a failed send
+     * break the caller.
+     *
+     * @param  callable(QuikpairWhatsappService): mixed  $send
+     */
+    public function send(callable $send): void
+    {
+        try {
+            $send($this->sender());
+        } catch (WhatsAppException $e) {
+            Log::warning('WhatsApp assistant could not send.', ['code' => $e->getMessage()]);
         }
     }
 
@@ -311,12 +328,13 @@ final class WhatsappAssistant
             return;
         }
 
-        $this->withLink(
-            $to,
-            fn (): string => $this->links->signIn($user, '/app?certificate=1'),
-            AssistantMessages::certificate($student->name ?? $user->name, $title),
-            'Get certificate',
-        );
+        // The picture itself, in the chat - QuikPair fetches it from a link
+        // that works for a few minutes and needs no login.
+        $url = URL::temporarySignedRoute('whatsapp.certificate', now()->addMinutes(15), ['student' => $student]);
+
+        $this->sender()->sendMedia($to, $url, 'image', [
+            'caption' => AssistantMessages::certificate($student->name ?? $user->name, $title),
+        ]);
     }
 
     private function subscribe(string $to, User $user, ?Subscription $subscription): void
