@@ -8,7 +8,6 @@ use App\Exceptions\RewardAlreadyClaimedException;
 use App\Models\Reward;
 use App\Models\RewardClaim;
 use App\Models\Student;
-use App\Models\XpTransaction;
 use App\Support\PeriodKey;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +26,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class ClaimDailyReward
 {
-    public function __construct(private readonly RecalculateLevel $recalculateLevel) {}
-
     /**
      * @return array{reward: Reward, payload: array<string, mixed>, level_up: bool}
      */
@@ -58,20 +55,9 @@ final class ClaimDailyReward
                 throw $e;
             }
 
-            $xp = (int) ($reward->payload['xp'] ?? 0);
+            // Coins only. Points come from answers alone, so turning up every
+            // day cannot climb a leaderboard or a level by itself.
             $coins = (int) ($reward->payload['coins'] ?? 0);
-
-            if ($xp > 0) {
-                XpTransaction::query()->create([
-                    'student_id' => $student->id,
-                    'amount' => $xp,
-                    'reason' => 'daily_reward',
-                    'source_type' => $reward->getMorphClass(),
-                    'source_id' => $reward->id,
-                ]);
-
-                $student->increment('xp_total', $xp);
-            }
 
             if ($coins > 0) {
                 $student->increment('coins', $coins);
@@ -83,7 +69,9 @@ final class ClaimDailyReward
             return [
                 'reward' => $reward,
                 'payload' => $reward->payload,
-                'level_up' => ($this->recalculateLevel)($student),
+                // Kept for the app's sake: a reward pays no points, so it can
+                // never move a level.
+                'level_up' => false,
             ];
         });
     }

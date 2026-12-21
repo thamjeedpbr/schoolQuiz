@@ -205,6 +205,6 @@ it('gives each child their own streak and daily reward', function () {
 
     expect($response->json('data.available'))->toBeTrue();
 
-    expect($this->elder->fresh()->xp_total)->toBeGreaterThan(0)
-        ->and($this->younger->fresh()->xp_total)->toBe(0);
+    expect($this->elder->fresh()->coins)->toBeGreaterThan(0)
+        ->and($this->younger->fresh()->coins)->toBe(0);
 });

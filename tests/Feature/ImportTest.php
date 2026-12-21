@@ -250,7 +250,7 @@ describe('questions with more than one right answer', function () {
     });
 });
 
-describe('pinning imported questions to an XP level', function () {
+describe('pinning imported questions to a level', function () {
     beforeEach(fn () => $this->seed(GamificationSeeder::class));
 
     it('pins a row to the level number it names, and leaves a blank one open', function () {

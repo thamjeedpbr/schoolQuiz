@@ -13,7 +13,6 @@ use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\Student;
 use App\Models\UserQuestionState;
-use App\Models\XpTransaction;
 use App\Notifications\BadgeEarned;
 use App\Notifications\LevelledUp;
 use App\Services\Grading\Grader;
@@ -33,7 +32,7 @@ use Illuminate\Support\Facades\DB;
 final class RecordAnswer
 {
     /*
-     * announce(), writeResponse(), awardXp() and updateCounters() are public
+     * announce(), writeResponse() and updateCounters() are public
      * because RecordDailyQuizAnswer records its answers the same way. They are
      * the bookkeeping every answer shares, kept in one place so the two paths
      * cannot drift; the decisions about WHAT an answer earns stay in each
@@ -104,17 +103,14 @@ final class RecordAnswer
             $timeTakenMs = $this->clampTime($timeTakenMs, $serverElapsedMs);
 
             $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, $serverElapsedMs);
-            $xp = $this->points->xp($result->isCorrect);
 
             $response = $this->writeResponse(
                 $student, $question, $result->normalisedAnswer, $result->isCorrect,
-                $attempt, $isScored, $points, $xp, $timeTakenMs,
+                $attempt, $isScored, $points, $timeTakenMs,
             );
 
             $this->updateStates($student, $question, $state, $result->isCorrect);
-            $this->awardXp($student, $response, $xp);
-
-            $this->updateCounters($student, $result->isCorrect, $points, $xp, $timeTakenMs);
+            $this->updateCounters($student, $result->isCorrect, $points, $timeTakenMs);
             $this->updateQuestionStats($question, $result->isCorrect, $timeTakenMs);
 
             ($this->updateProgress)($student, $question, $result->isCorrect);
@@ -162,7 +158,7 @@ final class RecordAnswer
             $account->notify(new LevelledUp(
                 $student,
                 $student->level,
-                Level::forXp($student->xp_total)?->translate('title'),
+                Level::forPoints($student->points_total)?->translate('title'),
             ));
         }
 
@@ -217,11 +213,10 @@ final class RecordAnswer
         // server-measured window - which also means no speed bonus, though the
         // bonus is first-attempt-only in any case.
         $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, 0);
-        $xp = $this->points->xp($result->isCorrect);
 
         $response = $this->writeResponse(
             $student, $question, $result->normalisedAnswer, $result->isCorrect,
-            $attempt, $isScored, $points, $xp, 0,
+            $attempt, $isScored, $points, 0,
         );
 
         // Only the attempt counter moves. Status, retired_at and the translation
@@ -231,8 +226,7 @@ final class RecordAnswer
             'last_answered_at' => CarbonImmutable::now(),
         ])->save();
 
-        $this->awardXp($student, $response, $xp);
-        $this->updateCounters($student, $result->isCorrect, $points, $xp, 0);
+        $this->updateCounters($student, $result->isCorrect, $points, 0);
 
         // Question stats are deliberately NOT touched. The admin's
         // question-quality report asks "do students get this right first time" -
@@ -287,7 +281,6 @@ final class RecordAnswer
         int $attempt,
         bool $isScored,
         int $points,
-        int $xp,
         int $timeTakenMs,
     ): QuestionResponse {
         return QuestionResponse::query()->create([
@@ -301,7 +294,6 @@ final class RecordAnswer
             'answer' => $answer,
             'is_correct' => $isCorrect,
             'points_awarded' => $points,
-            'xp_awarded' => $xp,
             'time_taken_ms' => $timeTakenMs,
             'is_first_attempt' => $attempt === 1,
             'attempt_number' => $attempt,
@@ -356,27 +348,12 @@ final class RecordAnswer
         }
     }
 
-    public function awardXp(Student $student, QuestionResponse $response, int $xp): void
-    {
-        if ($xp === 0) {
-            return;
-        }
-
-        XpTransaction::query()->create([
-            'student_id' => $student->id,
-            'amount' => $xp,
-            'reason' => 'answer',
-            'source_type' => $response->getMorphClass(),
-            'source_id' => $response->id,
-        ]);
-    }
-
     /**
      * The cached counters on the student row, which the profile screen reads.
      *
-     * One statement for the counters, not five.
+     * One statement for the counters, not four.
      *
-     * `increment()` per column is an UPDATE per column - five round trips on the
+     * `increment()` per column is an UPDATE per column - four round trips on the
      * hottest write in the app - and each one still has to be `column = column +
      * n` for two answers landing together not to lose one. `incrementEach` is
      * the same arithmetic, in one statement, and it updates the model in memory
@@ -386,13 +363,12 @@ final class RecordAnswer
      * school and exam category - three more queries to learn things that had not
      * changed - when the increments had already left the in-memory model correct.
      */
-    public function updateCounters(Student $student, bool $isCorrect, int $points, int $xp, int $timeTakenMs): void
+    public function updateCounters(Student $student, bool $isCorrect, int $points, int $timeTakenMs): void
     {
         $student->incrementEach([
             'total_answered' => 1,
             $isCorrect ? 'total_correct' : 'total_wrong' => 1,
             'points_total' => $points,
-            'xp_total' => $xp,
             'total_time_ms' => $timeTakenMs,
         ]);
 

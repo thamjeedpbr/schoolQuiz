@@ -158,9 +158,9 @@ it('says which level was reached on the answer that levels up', function () {
     $student = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create(['level_id' => null]);
 
-    // One XP short of level 2.
-    $threshold = Level::query()->where('level_number', 2)->value('xp_required');
-    $student->forceFill(['xp_total' => $threshold - 1, 'level' => 1])->save();
+    // One point short of level 2.
+    $threshold = Level::query()->where('level_number', 2)->value('points_required');
+    $student->forceFill(['points_total' => $threshold - 1, 'level' => 1])->save();
 
     actingAsStudent($student)->getJson('/api/v1/feed/next')->assertOk();
 

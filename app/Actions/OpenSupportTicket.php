@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  *
  * When it is about a question, the question's subject and pinned level are taken
  * from the question itself rather than from the app, and the student's class and
- * XP level are copied as they are now - so the administrator can tell exactly
+ * level are copied as they are now - so the administrator can tell exactly
  * where the child was, and several reports of one question line up.
  */
 final class OpenSupportTicket

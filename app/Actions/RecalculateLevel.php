@@ -8,10 +8,10 @@ use App\Models\Level;
 use App\Models\Student;
 
 /**
- * Recomputes a student's level from their XP.
+ * Recomputes a student's level from their points.
  *
  * The level is derived, never incremented: it is the highest level whose
- * xp_required they have reached. That means the curve can be re-costed or extended
+ * points_required they have reached. That means the curve can be re-costed or extended
  * at any time and everybody's level simply recalculates - no migration, no drift.
  *
  * Returns true when the student just went up, so the answer response can tell the
@@ -22,7 +22,7 @@ final class RecalculateLevel
     public function __invoke(Student $student): bool
     {
         // Null when no curve has been seeded yet - everybody stays at level 1.
-        $reached = Level::forXp($student->xp_total);
+        $reached = Level::forPoints($student->points_total);
         $level = $reached === null ? 1 : $reached->level_number;
 
         if ($level <= $student->level) {

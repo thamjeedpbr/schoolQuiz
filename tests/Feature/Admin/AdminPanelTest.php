@@ -210,12 +210,12 @@ describe('every screen loads', function () {
         $this->actingAs($this->admin)
             ->put(route('admin.levels.update', $level), [
                 'level_number' => $level->level_number,
-                'xp_manual' => 4321,
+                'points_manual' => 4321,
                 'title' => ['ml' => 'പുതിയ പേര്', 'en' => 'Renamed'],
             ])
             ->assertRedirect(route('admin.levels.index'));
 
-        expect($level->refresh()->xp_required)->toBe(4321);
+        expect($level->refresh()->points_required)->toBe(4321);
 
         $this->actingAs($this->admin)
             ->delete(route('admin.levels.destroy', $level))
@@ -1040,7 +1040,7 @@ describe('importing questions from a spreadsheet', function () {
     });
 });
 
-describe('pinning a question to an XP level', function () {
+describe('pinning a question to a level', function () {
     it('saves the chosen level and clears it again', function () {
         $this->seed(GamificationSeeder::class);
 
@@ -1080,7 +1080,7 @@ describe('pinning a question to an XP level', function () {
         $this->actingAs($this->admin)
             ->get(route('admin.questions.create'))
             ->assertOk()
-            ->assertSee('XP level')
+            ->assertSee('Level')
             ->assertSee('— Any level —');
     });
 });

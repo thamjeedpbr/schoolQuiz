@@ -471,7 +471,7 @@ final class ServeQuestions
             // carrying?" is unanswerable served cold between two maths questions,
             // so it is absent from the feed rather than merely unlikely.
             ->where('questions.is_general', true)
-            // Questions pinned to an XP level, which only that level sees - unless
+            // Questions pinned to a level, which only that level sees - unless
             // a replay or the Fix-it Box asked for a different window.
             ->where($levels)
             ->when($subjectId !== null, fn (Builder $q) => $q->where('questions.subject_id', $subjectId))
@@ -518,7 +518,7 @@ final class ServeQuestions
             // the feed the moment the bank ran dry - the one path where a
             // question a student HAS answered comes round again.
             ->where('is_general', true)
-            // Questions pinned to an XP level, which only that level sees.
+            // Questions pinned to a level, which only that level sees.
             ->where($levels)
             ->when($subjectId !== null, fn (Builder $q) => $q->where('subject_id', $subjectId))
             ->when($type !== null, fn (Builder $q) => $q->where('type', $type))

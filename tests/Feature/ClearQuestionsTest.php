@@ -13,7 +13,6 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use App\Models\UserQuestionState;
-use App\Models\XpTransaction;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GamificationSeeder;
 use Database\Seeders\RoleSeeder;
@@ -95,17 +94,16 @@ it('empties the bank and the answer history, and nothing else', function () {
     $after = $student->fresh();
 
     expect($after->points_total)->toBe($student->points_total)->toBeGreaterThan(0)
-        ->and($after->xp_total)->toBe($student->xp_total)
+        ->and($after->level)->toBe($student->level)
         ->and($after->total_answered)->toBe(2)
         ->and(DB::table('daily_student_stats')->count())->toBeGreaterThan(0);
 });
 
-it('resets what the answers earned when asked, and keeps XP that came from elsewhere', function () {
+it('resets what the answers earned when asked, and keeps coins that came from elsewhere', function () {
     $student = bankWithHistory();
 
-    // A daily reward: XP the bank had no part in.
-    XpTransaction::query()->create(['student_id' => $student->id, 'amount' => 40, 'reason' => 'daily_reward']);
-    $student->increment('xp_total', 40);
+    // Coins from a daily reward: the bank had no part in them.
+    $student->forceFill(['coins' => 40, 'level' => 3])->save();
 
     $this->artisan('quiz:clear-questions', ['--force' => true, '--scores' => true])->assertSuccessful();
 
@@ -116,11 +114,10 @@ it('resets what the answers earned when asked, and keeps XP that came from elsew
         ->and($after->total_correct)->toBe(0)
         ->and($after->streak_current)->toBe(0)
         ->and($after->last_activity_date)->toBeNull()
-        ->and($after->xp_total)->toBe(40)
-        ->and($after->level)->toBe(Level::forXp(40)?->level_number ?? 1);
+        ->and($after->coins)->toBe(40)
+        ->and($after->level)->toBe(Level::forPoints(0)?->level_number ?? 1);
 
-    expect(XpTransaction::query()->pluck('reason')->all())->toBe(['daily_reward'])
-        ->and(DB::table('daily_student_stats')->count())->toBe(0)
+    expect(DB::table('daily_student_stats')->count())->toBe(0)
         ->and(DB::table('leaderboard_entries')->count())->toBe(0)
         ->and(DB::table('student_subject_progress')->count())->toBe(0)
         ->and(DB::table('badge_student')->count())->toBe(0);

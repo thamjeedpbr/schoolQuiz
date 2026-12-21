@@ -142,12 +142,12 @@ return [
         'title' => ['ml' => 'ജേർണിയും ലെവലുകളും', 'en' => 'Journey and levels'],
         'steps' => [
             'ml' => [
-                'ഉത്തരം നൽകുമ്പോൾ XP കിട്ടും. XP കൂടുമ്പോൾ ലെവൽ ഉയരും.',
+                'ശരിയായ ഉത്തരത്തിന് പോയിന്റ് കിട്ടും. പോയിന്റ് കൂടുമ്പോൾ ലെവൽ ഉയരും.',
                 'നിങ്ങൾ എവിടെ എത്തി എന്ന് Journey മാപ്പിൽ കാണാം.',
                 'കഴിഞ്ഞ ലെവൽ തൊട്ടാൽ അത് വീണ്ടും കളിക്കാം.',
             ],
             'en' => [
-                'Answering earns XP. More XP takes you to the next level.',
+                'Right answers earn points. More points take you to the next level.',
                 'The Journey map shows how far you have come.',
                 'Tap a finished level to play it again.',
             ],

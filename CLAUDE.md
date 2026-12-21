@@ -69,7 +69,10 @@ single question bank and a continuous feed:
   retired however it is answered.
   `config('quiz.feed.revise_when_exhausted')` turns it off.
 - Answered **wrongly → returns later** on a spaced ladder until answered correctly.
-- Every answer feeds points, XP, badges and rankings across seven scopes and five periods.
+- Every answer feeds points, badges and rankings across seven scopes and five periods.
+- **There is no XP.** Points are the one currency: they decide the rankings **and** the
+  level (`levels.points_required` against `students.points_total`). Daily rewards pay
+  coins only, so a level - like a board place - comes from answers alone.
 
 If you find yourself adding a `quizzes` table, stop — that is not this product. (The
 one exception, the daily quiz, is described below.)
@@ -91,9 +94,9 @@ It is not the entity ruled out above, and the difference is the whole point:
   and re-opening the group does not hand it back — `ServeGroupQuestions` excludes it
   rather than re-reserving it, which would otherwise un-retire it and pay full points
   on a second pass.
-- **`questions.level_id`** pins a question to one XP level. Null means any level, and
+- **`questions.level_id`** pins a question to one level. Null means any level, and
   a set level is an **exact match** — not "this level and above". A student's level is
-  derived from XP and climbs on its own, so a pinned question stops being served the
+  derived from points and climbs on its own, so a pinned question stops being served the
   moment they level past it, including ones they never saw. That was a deliberate
   choice; content pinned to a level is content with a window. Filtered in the same two
   places as `is_general`.
@@ -130,7 +133,7 @@ the only place a "done today" record exists. Full design:
 [`docs/daily-quiz.md`](docs/daily-quiz.md).
 
 - Answers go through `RecordDailyQuizAnswer` into ordinary `question_responses`, so
-  leaderboards, XP, streaks and badges include them, and they spend the lapsed-family
+  leaderboards, levels, streaks and badges include them, and they spend the lapsed-family
   allowance (`AssertAnswerAllowance`) and the daily scoring cap.
 - They **never touch `student_question_states`** — a daily answer neither retires a
   question nor schedules a review.

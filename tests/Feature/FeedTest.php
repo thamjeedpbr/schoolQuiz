@@ -16,7 +16,7 @@ beforeEach(function () {
     $this->seed(RoleSeeder::class);
     $this->seed(TaxonomySeeder::class);
     $this->seed(ExamCategorySeeder::class);
-    // The XP curve, for the level-pinning tests at the foot of this file.
+    // The level curve, for the level-pinning tests at the foot of this file.
     $this->seed(Database\Seeders\GamificationSeeder::class);
 });
 
@@ -340,7 +340,7 @@ describe('questions with no class', function () {
 
 /*
 |--------------------------------------------------------------------------
-| Questions pinned to an XP level
+| Questions pinned to a level
 |--------------------------------------------------------------------------
 */
 

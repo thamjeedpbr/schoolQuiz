@@ -10,7 +10,8 @@ use App\Models\Student;
 use App\Support\PeriodKey;
 
 /**
- * The single source of truth for points.
+ * The single source of truth for points - which decide both the rankings and
+ * the student's level.
  *
  * A correct answer always earns something, however many attempts it took - but
  * later attempts earn less. The decay is what keeps the leaderboards honest:
@@ -80,16 +81,6 @@ final class PointsCalculator
         $index = min(max($attempt, 1), count($decay)) - 1;
 
         return (float) $decay[$index];
-    }
-
-    /**
-     * XP is separate from points: points decide rankings, XP decides levels. XP is
-     * awarded for answering at all, so practice always feels like progress even
-     * once the daily scoring cap is reached.
-     */
-    public function xp(bool $isCorrect): int
-    {
-        return (int) config($isCorrect ? 'quiz.xp.correct' : 'quiz.xp.wrong');
     }
 
     public function scoredToday(Student $student): int

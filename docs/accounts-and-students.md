@@ -5,7 +5,7 @@ with three children, or an older student with just themselves.
 
 ```
 users (account)          credentials only: name, email, phone, password, status
-  └── students           class, school, medium, exam category, points, XP, answers
+  └── students           class, school, medium, exam category, points, level, answers
 ```
 
 Everything about learning belongs to the **student**: class, school, medium, exam
@@ -78,7 +78,7 @@ Each child keeps their own:
   `catalog/subjects` renders in whichever child the token is acting as
 - exam category, derived from their own class
 - difficulty band per subject, review schedule and retired questions
-- points, XP, level, **streak** and daily reward claim
+- points, level, **streak** and daily reward claim
 - badges and every leaderboard placing
 
 A question retired for one child is still served to a sibling who has not seen it —

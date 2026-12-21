@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Daily-login and milestone rewards. XP and coins are separate form fields rather
+ * Daily-login and milestone rewards. Coins are a form field rather
  * than a JSON payload, for the same reason as badges.
  */
 final class RewardController extends AdminController
@@ -49,7 +49,6 @@ final class RewardController extends AdminController
             'name' => ['nullable', 'array'],
             'name.ml' => ['nullable', 'string', 'max:100'],
             'name.en' => ['nullable', 'string', 'max:100'],
-            'xp' => ['required', 'integer', 'min:0'],
             'coins' => ['required', 'integer', 'min:0'],
             'is_active' => ['boolean'],
         ];
@@ -62,12 +61,11 @@ final class RewardController extends AdminController
     protected function attributes(array $validated, Request $request): array
     {
         $payload = [
-            'xp' => (int) $validated['xp'],
             'coins' => (int) $validated['coins'],
             'badge_code' => null,
         ];
 
-        unset($validated['xp'], $validated['coins']);
+        unset($validated['coins']);
 
         return [...$validated, 'payload' => $payload];
     }

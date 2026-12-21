@@ -12,7 +12,6 @@
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ([
             'Points' => $student->points_total,
-            'XP' => $student->xp_total,
             'Level' => $student->level,
             'Day streak' => $student->streak_current,
             'Answered' => $student->total_answered,

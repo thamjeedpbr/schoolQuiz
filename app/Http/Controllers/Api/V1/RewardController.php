@@ -52,7 +52,6 @@ final class RewardController extends BaseController
             'reward' => new RewardResource($reward),
             'granted' => $payload,
             'level_up' => $levelUp,
-            'xp_total' => $student->xp_total,
             'coins' => $student->coins,
         ], 'Reward claimed.');
     }

@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  * What goes in, and why it differs from the feed:
  *
  * - **Nothing student-specific.** The feed filters on what THIS child has
- *   retired, their XP level and their family's plan. A shared set cannot, so
+ *   retired, their level and their family's plan. A shared set cannot, so
  *   premium questions and questions pinned to a level are left out entirely -
  *   including them would make the set different for different children.
  * - **The child's own class first.** A Class 3 set is Class 3 questions,

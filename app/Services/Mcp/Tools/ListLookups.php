@@ -37,7 +37,7 @@ final class ListLookups extends Tool
 
     public function description(): string
     {
-        return 'Ids and names of classes (grades), subjects, topics, exam categories (LSS/USS…), XP levels and question groups, plus the allowed values for type, difficulty, medium and status. Use these ids in create_questions / update_question - never invent one. Pass `sections` to fetch only some, and `subject_id` to narrow topics.';
+        return 'Ids and names of classes (grades), subjects, topics, exam categories (LSS/USS…), levels and question groups, plus the allowed values for type, difficulty, medium and status. Use these ids in create_questions / update_question - never invent one. Pass `sections` to fetch only some, and `subject_id` to narrow topics.';
     }
 
     public function inputSchema(): array

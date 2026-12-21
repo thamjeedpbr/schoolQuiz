@@ -192,7 +192,7 @@ final class Question extends BaseModel implements HasMedia
     }
 
     /**
-     * The XP level this question is pinned to, if any.
+     * The level this question is pinned to, if any.
      *
      * Null means any level, and is the overwhelming majority. See the column's
      * migration for why a set level is an exact match rather than a floor.

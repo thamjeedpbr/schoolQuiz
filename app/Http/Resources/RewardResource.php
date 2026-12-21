@@ -16,7 +16,6 @@ final class RewardResource extends BaseApiResource
             'type' => $this->resource->type->value,
             'day_index' => $this->resource->day_index,
             'name' => $this->whenAdmin('name'),
-            'xp' => (int) ($this->resource->payload['xp'] ?? 0),
             'coins' => (int) ($this->resource->payload['coins'] ?? 0),
         ];
     }

@@ -18,7 +18,7 @@ this repo** at `/admin` — server-rendered, session auth, no SPA.
 | [ai-connectors.md](ai-connectors.md) | The admin panel as an MCP server, for Claude and ChatGPT |
 | [database.md](database.md) | Every table, column, index and relationship |
 | [feed-engine.md](feed-engine.md) | How questions are selected, repeated and retired |
-| [scoring-and-gamification.md](scoring-and-gamification.md) | Points, XP, levels, badges, rewards |
+| [scoring-and-gamification.md](scoring-and-gamification.md) | Points, levels, badges, rewards |
 | [ranking.md](ranking.md) | Rollups, leaderboards, toppers, reports |
 | [daily-quiz.md](daily-quiz.md) | The one exception to "no quizzes": a fixed daily set per class |
 | [api.md](api.md) | Full endpoint reference |
@@ -33,7 +33,7 @@ time** — answer it, see the result, ask for the next — drawn from their curr
 difficulty band, randomised within it and ordered easy → hard.
 Each answer gets immediate correct/wrong feedback. Correct questions are **retired** for
 that student forever; wrong ones **come back** on a spaced ladder until answered
-correctly. Every answer feeds points, XP, badges and rankings across seven scopes
+correctly. Every answer feeds points, levels, badges and rankings across seven scopes
 (subject, class, school, sub-district, district, state, overall) and five periods (daily,
 weekly, monthly, yearly, all-time).
 

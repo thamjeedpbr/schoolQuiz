@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  * ordinary first-attempt value times `quiz.daily_quiz.points_multiplier`.
  *
  * The answer is written to `question_responses` like any other, so points,
- * XP, streaks, progress, badges and every leaderboard include it, and it
+ * levels, streaks, progress, badges and every leaderboard include it, and it
  * spends the daily scoring cap like any other. It does NOT spend the lapsed
  * family's answer allowance - see AssertAnswerAllowance.
  *
@@ -86,8 +86,6 @@ final class RecordDailyQuizAnswer
                     $points *= (int) config('quiz.daily_quiz.points_multiplier');
                 }
 
-                $xp = $this->points->xp($result->isCorrect);
-
                 // Honest about history: the daily set may hand a child a question
                 // they met in the feed, and first-attempt figures must say so.
                 $attempt = QuestionResponse::query()
@@ -99,7 +97,7 @@ final class RecordDailyQuizAnswer
 
                 $response = $this->record->writeResponse(
                     $student, $question, $result->normalisedAnswer, $result->isCorrect,
-                    $attempt, $isScored, $points, $xp, $timeTakenMs,
+                    $attempt, $isScored, $points, $timeTakenMs,
                 );
 
                 // The unique index is the real guard; this insert is where a
@@ -116,8 +114,7 @@ final class RecordDailyQuizAnswer
                     'answered_at' => $response->answered_at,
                 ]);
 
-                $this->record->awardXp($student, $response, $xp);
-                $this->record->updateCounters($student, $result->isCorrect, $points, $xp, $timeTakenMs);
+                $this->record->updateCounters($student, $result->isCorrect, $points, $timeTakenMs);
 
                 // Question stats are NOT touched: they report how children do
                 // on first sight of a question, and a daily answer is often not

@@ -17,8 +17,6 @@
         <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
 
         <div class="grid gap-4 sm:grid-cols-2">
-            <x-admin.field name="xp" label="XP granted" type="number" required
-                           :value="$record->payload['xp'] ?? 0" />
             <x-admin.field name="coins" label="Coins granted" type="number" required
                            :value="$record->payload['coins'] ?? 0" />
         </div>

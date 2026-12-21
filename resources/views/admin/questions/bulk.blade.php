@@ -79,7 +79,7 @@
                     <x-admin.field name="exam_category_id" label="Exam tag" type="select"
                                    :options="$examCategories" :value="$shared['exam_category_id'] ?? null" />
 
-                    <x-admin.field name="level_id" label="XP level" type="select"
+                    <x-admin.field name="level_id" label="Level" type="select"
                                    :options="$levels" :value="$shared['level_id'] ?? null"
                                    placeholder="— Any level —" />
 
