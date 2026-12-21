@@ -47,6 +47,20 @@ link preview or a browser prefetch cannot use it up.
 
 ## The conversation
 
+**No dead ends.** Every message the assistant sends carries something to tap: a
+link always sits behind a button, never in the text, and a message that would
+otherwise end the conversation ("no certificate yet", "you're subscribed",
+"payment received", "too many links", "this number already has an account")
+carries a **☰ Menu** button, with *Answer questions* where that is the obvious next
+step. Sign-up in the chat puts **✖ Cancel** under every question that wants a
+typed answer, and a cancelled sign-up offers *Try 5 questions* and *Register*. The
+certificate comes as the picture with the words and buttons under it (a button
+message with an image header). Inside a WhatsApp form there is no button to give,
+so opening a form that has expired or been used sends the chat the menu - or *Try
+5 questions* / *Register* for a number with no account - once per form
+(`WhatsappAssistant::formClosed()`). The only message without one is the reply to
+a blocked account, which nothing here can help.
+
 Any text that is not a verification code, and any tap on one of our buttons:
 
 1. **Not registered** - "This number isn't registered with Hywill yet" and a
@@ -104,7 +118,11 @@ choice or true/false, no picture, two to ten options).
   Meta allows letters and underscores only in screen ids) happens on the phone with
   no wait. The answers go back together from the last question and are recorded
   then, one by one, through `RecordAnswer`. The answer key never goes to the phone,
-  so right and wrong show on the `SUMMARY` screen for the whole set. A set can be
+  so right and wrong show on the `SUMMARY` screen for the whole set: for each
+  question its number and result ("Question 3 - ❌ Wrong", "✅ Correct +10"), the
+  question, *Your answer*, and *Correct answer* - or "That is the correct answer".
+  An option longer than a line goes on its own line under its label. The same
+  review is sent to the chat, before the score and its buttons, so it stays there. A set can be
   shorter than the form (free questions nearly used, the bank nearly empty): each
   question screen knows whether it is the last (`e<n>`) and says Finish, not Next.
   When a set ends, a paid child's chat gets the summary **with the next set's form**
@@ -151,15 +169,17 @@ and its full name). Every answer is checked with the same `RegisterRequest` rule
 as it is given (`RegistrationForm::check()`), and the account is made by the same
 `RegistrationForm::createAccount()`. "cancel" stops it.
 
-**No password is asked in the chat** - it would sit in the chat history. The
-account gets a random one, and the welcome starts with a *Choose a password*
-button (the reset link). "Open the app" from the menu signs in without one anyway.
+**No password is asked - in the chat or the form.** The family signs in with
+WhatsApp: the menu's *Log in*, or *Log in with WhatsApp* on the website and app.
+The account gets a random password nobody knows (`createAccount()`), and the
+welcome says "Your account is ready - no password needed" before the menu. A
+family that wants a password sets one later with the menu's *Reset password*.
 
 ### The registration form (WhatsApp Flow)
 
 The same fields as the website's sign-up, in three screens: about the child
 (parent's name, child's name, girl/boy, date of birth with a date picker - optional,
-no older than 25 - and class) → school → password. As on the website, the classes
+no older than 25 - and class) → school, whose *Create account* makes the account. As on the website, the classes
 are those of the exam open for sign-up (LSS) and no medium is asked: every sign-up
 is Malayalam medium.
 

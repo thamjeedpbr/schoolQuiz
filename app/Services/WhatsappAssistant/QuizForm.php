@@ -93,6 +93,8 @@ final class QuizForm
         $session = WhatsappFlowSession::open($token, self::QUIZ) ?? WhatsappFlowSession::open($token, self::DEMO);
 
         if ($session === null) {
+            AfterResponse::run(static fn () => app(WhatsappAssistant::class)->formClosed($token));
+
             return $this->summary(AssistantMessages::formExpired(), 'All done');
         }
 
@@ -166,7 +168,7 @@ final class QuizForm
         [$user, $student] = $session->purpose === self::QUIZ ? $this->child($session) : [null, null];
         $questions = Question::query()->with('options')->whereIn('id', $ids)->get()->keyBy('id');
 
-        $lines = [];
+        $review = [];
         $right = 0;
         $answered = 0;
         $points = 0;
@@ -204,12 +206,23 @@ final class QuizForm
             $answered++;
             $right += $result['correct'] ? 1 : 0;
             $points += $result['points'];
-            $lines[] = "{$n}. ".($result['correct']
-                ? '✅ Right'.($result['points'] > 0 ? " +{$result['points']}" : '')
-                : '❌ '.($result['answer'] !== null ? 'Answer: '.$result['answer'] : 'Not quite'));
+            $chosen = $question->options->firstWhere('id', $optionId);
+            $review[] = [
+                'n' => $n,
+                'question' => (string) $question->body,
+                'yours' => $chosen instanceof QuestionOption ? QuizQuestions::letter($question, $chosen).') '.$chosen->body : '-',
+                'answer' => $result['answer'],
+                'correct' => $result['correct'],
+                'points' => $result['points'],
+            ];
         }
 
         $session->forceFill(['completed_at' => now()])->save();
+
+        // The review stays in the chat too, before the summary and its buttons.
+        if ($review !== []) {
+            $this->sendText($session, AssistantMessages::review($review));
+        }
 
         if ($session->purpose === self::DEMO) {
             $text = AssistantMessages::demoSummary($right, $answered);
@@ -223,7 +236,17 @@ final class QuizForm
             $this->afterSet($session, $text, $user, $student, $freeLeft);
         }
 
-        return $this->summary(implode("\n", [...$lines, '', $text]), "{$right} of {$answered} right");
+        return $this->summary($text, "{$right} of {$answered} right", $review);
+    }
+
+    /** A plain message in the chat once the form has answered. */
+    private function sendText(WhatsappFlowSession $session, string $text): void
+    {
+        $to = $session->wa_id;
+
+        AfterResponse::run(static function () use ($to, $text): void {
+            app(WhatsappAssistant::class)->send(fn (QuikpairWhatsappService $send) => $send->sendText($to, $text));
+        });
     }
 
     /**
@@ -296,13 +319,29 @@ final class QuizForm
         ]))->values()->all();
     }
 
-    /** @return array{screen: string, data: array<string, mixed>} */
-    private function summary(string $text, string $score): array
+    /**
+     * The SUMMARY screen: the score, then each question - its number and
+     * whether it was right, the question, your answer, and the correct answer
+     * (or that yours was it) - then the closing words. Every review slot is
+     * always filled; the ones past the set are hidden.
+     *
+     * @param  list<array{n: int, question: string, yours: string, answer: string|null, correct: bool, points: int}>  $review
+     * @return array{screen: string, data: array<string, mixed>}
+     */
+    private function summary(string $text, string $score, array $review = []): array
     {
-        return ['screen' => 'SUMMARY', 'data' => [
-            'score' => $score,
-            'summary' => AssistantMessages::limit($text, 4096),
-        ]];
+        $data = ['score' => $score, 'summary' => AssistantMessages::limit($text, 4096)];
+
+        for ($n = 1; $n <= QuizQuestions::setSize(); $n++) {
+            $item = $review[$n - 1] ?? null;
+            $data["r{$n}"] = $item !== null;
+            $data["r{$n}_head"] = $item === null ? '' : AssistantMessages::reviewHead($item);
+            $data["r{$n}_question"] = $item === null ? '' : AssistantMessages::limit($item['question'], 4096);
+            $data["r{$n}_yours"] = $item === null ? '' : AssistantMessages::limit(AssistantMessages::labelled('Your answer', $item['yours']), 4096);
+            $data["r{$n}_answer"] = $item === null ? '' : AssistantMessages::limit(AssistantMessages::reviewAnswer($item), 4096);
+        }
+
+        return ['screen' => 'SUMMARY', 'data' => $data];
     }
 
     /** @return array{0: User|null, 1: Student|null} */
@@ -410,6 +449,23 @@ final class QuizForm
             ];
         }
 
+        // One review block per question: shown only for questions in the set.
+        $reviewData = [];
+        $reviewLayout = [];
+
+        for ($n = 1; $n <= $count; $n++) {
+            $reviewData["r{$n}"] = ['type' => 'boolean', '__example__' => true];
+            $reviewData["r{$n}_head"] = ['type' => 'string', '__example__' => "Question {$n} - ✅ Correct"];
+            $reviewData["r{$n}_question"] = ['type' => 'string', '__example__' => 'What is 7 × 8?'];
+            $reviewData["r{$n}_yours"] = ['type' => 'string', '__example__' => 'Your answer: B) 56'];
+            $reviewData["r{$n}_answer"] = ['type' => 'string', '__example__' => '✅ That is the correct answer.'];
+
+            $reviewLayout[] = ['type' => 'TextSubheading', 'text' => '${data.r'.$n.'_head}', 'visible' => '${data.r'.$n.'}'];
+            $reviewLayout[] = ['type' => 'TextBody', 'text' => '${data.r'.$n.'_question}', 'visible' => '${data.r'.$n.'}'];
+            $reviewLayout[] = ['type' => 'TextBody', 'text' => '${data.r'.$n.'_yours}', 'visible' => '${data.r'.$n.'}'];
+            $reviewLayout[] = ['type' => 'TextBody', 'text' => '${data.r'.$n.'_answer}', 'visible' => '${data.r'.$n.'}'];
+        }
+
         $routing['SUMMARY'] = [];
         $screens[] = [
             'id' => 'SUMMARY',
@@ -418,10 +474,12 @@ final class QuizForm
             'success' => true,
             'data' => [
                 'score' => ['type' => 'string', '__example__' => '4 of 5 right'],
-                'summary' => ['type' => 'string', '__example__' => "1. ✅ Right +10\n2. ❌ Answer: B) 56"],
+                'summary' => ['type' => 'string', '__example__' => 'Well done! 👏'],
+                ...$reviewData,
             ],
             'layout' => ['type' => 'SingleColumnLayout', 'children' => [
                 ['type' => 'TextHeading', 'text' => '${data.score}'],
+                ...$reviewLayout,
                 ['type' => 'TextBody', 'text' => '${data.summary}'],
                 ['type' => 'Footer', 'label' => 'Done', 'on-click-action' => ['name' => 'complete', 'payload' => ['done' => 'yes']]],
             ]],

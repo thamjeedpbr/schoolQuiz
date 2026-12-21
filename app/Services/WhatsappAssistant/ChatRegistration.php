@@ -19,9 +19,8 @@ use Illuminate\Support\Str;
  * The same fields, rules and account as the website and the WhatsApp form
  * (RegistrationForm::check() and createAccount()), asked as messages: typed
  * names, buttons and lists for the rest, and the school found by typing part of
- * its name. No password is asked for in the chat - it would sit in the chat
- * history - so the account gets a random one and the family is sent a
- * "Choose a password" button.
+ * its name. No password is asked, here or in the form: the family signs in
+ * with WhatsApp.
  *
  * Where the family is lives in `whatsapp_chats.state['register']`. Choice ids
  * start `reg:`.
@@ -29,6 +28,9 @@ use Illuminate\Support\Str;
 final class ChatRegistration
 {
     public const PREFIX = 'reg';
+
+    /** The Cancel button under every question that wants a typed answer. */
+    public const CANCEL = 'reg:cancel';
 
     /** Each step, and the RegisterRequest fields it settles. */
     private const STEPS = [
@@ -75,9 +77,12 @@ final class ChatRegistration
         $step = (string) ($state['step'] ?? '');
         $answers = (array) ($state['answers'] ?? []);
 
-        if ($choice === null && in_array(Str::lower(trim((string) $text)), ['cancel', 'stop'], true)) {
+        if ($choice === self::CANCEL || ($choice === null && in_array(Str::lower(trim((string) $text)), ['cancel', 'stop'], true))) {
             $this->forget($chat);
-            $this->send->sendText($chat->wa_id, AssistantMessages::registrationCancelled());
+            $this->send->sendButtons($chat->wa_id, AssistantMessages::registrationCancelled(), [
+                ['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions'],
+                ['id' => WhatsappAssistant::REGISTER, 'title' => '✍️ Register'],
+            ]);
 
             return null;
         }
@@ -146,14 +151,15 @@ final class ChatRegistration
         $to = $chat->wa_id;
 
         match ($step) {
-            'parent' => $this->send->sendText($to, AssistantMessages::askParentName()),
-            'child' => $this->send->sendText($to, AssistantMessages::askChildName()),
+            'parent' => $this->typed($to, AssistantMessages::askParentName()),
+            'child' => $this->typed($to, AssistantMessages::askChildName()),
             'gender' => $this->send->sendButtons($to, AssistantMessages::askGender(), [
                 ['id' => 'reg:gender:female', 'title' => 'A girl'],
                 ['id' => 'reg:gender:male', 'title' => 'A boy'],
             ]),
             'dob' => $this->send->sendButtons($to, AssistantMessages::askDob(), [
                 ['id' => 'reg:dob:skip', 'title' => 'Skip'],
+                ['id' => self::CANCEL, 'title' => '✖ Cancel'],
             ]),
             'grade' => $this->list($to, AssistantMessages::askGrade(), 'Choose class',
                 RegistrationForm::signUpGrades()->take(10)
@@ -163,12 +169,18 @@ final class ChatRegistration
             'sub_district' => $this->paged($to, AssistantMessages::askSubDistrict(), 'Choose', 'sub', 'subs', $page,
                 SubDistrict::query()->where('is_active', true)->where('district_id', (int) ($answers['district_id'] ?? 0))
                     ->orderBy('name_en')->get(['id', 'name_en'])->all()),
-            'school_search' => $this->send->sendText($to, AssistantMessages::askSchoolSearch()),
-            'school_name' => $this->send->sendText($to, AssistantMessages::askSchoolName()),
+            'school_search' => $this->typed($to, AssistantMessages::askSchoolSearch()),
+            'school_name' => $this->typed($to, AssistantMessages::askSchoolName()),
             default => null,
         };
 
         return null;
+    }
+
+    /** A question answered by typing - with a Cancel button, so there is always a way out. */
+    private function typed(string $to, string $text): void
+    {
+        $this->send->sendButtons($to, $text, [['id' => self::CANCEL, 'title' => '✖ Cancel']]);
     }
 
     /**
@@ -238,13 +250,12 @@ final class ChatRegistration
             return $this->go($chat, 'school_search', $answers);
         }
 
-        // Never asked in the chat; replaced by the family from the reset link.
-        $password = Str::password(24);
-        $result = $this->form->createAccount($chat->phone, [...$answers, 'password' => $password, 'password_confirmation' => $password]);
+        // No password: the family signs in with WhatsApp.
+        $result = $this->form->createAccount($chat->phone, $answers);
 
         if (is_string($result)) {
             $this->forget($chat);
-            $this->send->sendText($chat->wa_id, $result);
+            $this->send->sendButtons($chat->wa_id, $result, WhatsappAssistant::menuButton());
 
             return null;
         }

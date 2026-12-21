@@ -105,6 +105,59 @@ final class AssistantMessages
     }
 
     /** A child's set of questions is over. */
+    /**
+     * "Question 2 - ❌ Wrong", "Question 1 - ✅ Correct +10".
+     *
+     * @param  array{n: int, correct: bool, points: int}  $item
+     */
+    public static function reviewHead(array $item): string
+    {
+        return "Question {$item['n']} - ".($item['correct']
+            ? '✅ Correct'.($item['points'] > 0 ? " +{$item['points']}" : '')
+            : '❌ Wrong');
+    }
+
+    /**
+     * Under your answer: that it was the correct one, or what was.
+     *
+     * @param  array{correct: bool, answer: string|null}  $item
+     */
+    public static function reviewAnswer(array $item): string
+    {
+        if ($item['correct']) {
+            return '✅ That is the correct answer.';
+        }
+
+        return self::labelled('Correct answer', $item['answer'] ?? '-');
+    }
+
+    /**
+     * "Your answer: B) 56" - or, for an option too long for one line, the
+     * label on its own line and the whole option under it.
+     */
+    public static function labelled(string $label, string $option): string
+    {
+        return mb_strlen($option) > 24 ? "{$label}:\n{$option}" : "{$label}: {$option}";
+    }
+
+    /**
+     * The whole set, question by question, for the chat: number and result,
+     * the question, your answer, the correct answer.
+     *
+     * @param  list<array{n: int, question: string, yours: string, answer: string|null, correct: bool, points: int}>  $review
+     */
+    public static function review(array $review): string
+    {
+        $blocks = array_map(fn (array $item): string => implode("\n", [
+            '*'.self::reviewHead($item).'*',
+            $item['question'],
+            self::labelled('Your answer', $item['yours']),
+            self::reviewAnswer($item),
+        ]), $review);
+
+        return self::limit(implode("\n\n", ['*Your answers*', ...$blocks]), 4096);
+    }
+
     public static function quizSummary(int $right, int $of, int $points, ?int $freeLeft): string
     {
         $cheer = match (true) {
@@ -203,14 +256,14 @@ final class AssistantMessages
         return "Type your *school's full name* (in English letters).";
     }
 
-    public static function registeredInChat(): string
+    public static function registered(): string
     {
-        return "🎉 *Your account is ready!*\n\nYou log in with this WhatsApp number. Choose a password with the button below - or use \"Open the app\" from the menu any time, no password needed.";
+        return "🎉 *Your account is ready!*\n\nNo password needed - you log in with this WhatsApp number. Tap *Log in* in the menu any time, or choose *Log in with WhatsApp* on the website or app.";
     }
 
     public static function registrationCancelled(): string
     {
-        return 'Sign-up stopped. Send "hi" whenever you want to start again.';
+        return 'Sign-up stopped. Tap below whenever you want to start again.';
     }
 
     public static function demoEmpty(): string
@@ -230,12 +283,17 @@ final class AssistantMessages
 
     public static function alreadyRegistered(): string
     {
-        return 'This number already has an account. Send "menu" to see what you can do.';
+        return 'This number already has an account - tap Menu to see what you can do.';
     }
 
     public static function formExpired(): string
     {
-        return 'This form has expired. Send "hi" to us on WhatsApp for a new one.';
+        return 'This form has expired. Close it - the chat has buttons to carry on.';
+    }
+
+    public static function formExpiredChat(): string
+    {
+        return 'That form had expired - here is where to carry on. 👇';
     }
 
     public static function welcome(): string
@@ -302,13 +360,13 @@ final class AssistantMessages
             'Your '.self::plan($subscription).' plan is active until *'.self::date($subscription).'*.',
             'Enjoy unlimited practice on '.self::brand().'.',
             '',
-            'Send "menu" any time.',
+            'Tap *Menu* for questions, your certificate and more.',
         ]);
     }
 
     public static function tooManyLinks(): string
     {
-        return "You've asked for a lot of links. Please try again in a little while.";
+        return "You've asked for a lot of links. Please try again in a little while - everything else is in the menu.";
     }
 
     public static function linkFooter(bool $reset = false): string
