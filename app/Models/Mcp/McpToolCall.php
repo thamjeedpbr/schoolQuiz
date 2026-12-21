@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models\Mcp;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * One tool an assistant ran - the audit trail behind System -> AI connectors.
@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
  * @property bool $is_error
  * @property string|null $error
  * @property int $duration_ms
- * @property Carbon $created_at
+ * @property CarbonImmutable $created_at
  */
 final class McpToolCall extends Model
 {

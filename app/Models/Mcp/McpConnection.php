@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Models\Mcp;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -26,17 +26,17 @@ use Illuminate\Support\Str;
  * @property string $access
  * @property string $token_prefix
  * @property string $access_token_hash
- * @property Carbon|null $access_expires_at
+ * @property CarbonImmutable|null $access_expires_at
  * @property string|null $refresh_token_hash
  * @property string|null $previous_refresh_token_hash
- * @property Carbon|null $refresh_expires_at
- * @property Carbon|null $refresh_rotated_at
- * @property Carbon|null $last_used_at
+ * @property CarbonImmutable|null $refresh_expires_at
+ * @property CarbonImmutable|null $refresh_rotated_at
+ * @property CarbonImmutable|null $last_used_at
  * @property string|null $last_ip
  * @property int $calls_count
- * @property Carbon|null $revoked_at
+ * @property CarbonImmutable|null $revoked_at
  * @property int|null $revoked_by
- * @property Carbon $created_at
+ * @property CarbonImmutable $created_at
  * @property-read User|null $user
  * @property-read McpClient|null $client
  */
@@ -131,7 +131,7 @@ final class McpConnection extends Model
     }
 
     /** When the admin will have to connect again. */
-    public function expiresAt(): ?Carbon
+    public function expiresAt(): ?CarbonImmutable
     {
         return $this->type === self::TYPE_TOKEN ? $this->access_expires_at : $this->refresh_expires_at;
     }

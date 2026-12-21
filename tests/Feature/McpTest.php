@@ -340,6 +340,14 @@ it('makes a personal token on the AI connectors screen and shows it once', funct
 
     [$me] = mcpTool($token, 'get_current_user');
     expect($me['roles'])->toBe(['admin']);
+
+    // The screen with a connection and its activity on it - expiry date,
+    // last used, the audit row - not only the empty state.
+    $this->actingAs($this->admin)->get(route('admin.mcp.index'))
+        ->assertOk()
+        ->assertSee('Claude Code')
+        ->assertSee('until '.now()->addDays(90)->toDateString())
+        ->assertSee('get_current_user');
 });
 
 it('answers JSON-RPC protocol details correctly', function () {
