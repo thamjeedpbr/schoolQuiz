@@ -317,6 +317,23 @@ sender**, overriding `WHATSAPP_DRIVER`. With no connection and no `QUIKPAIR_WEBH
 the webhook refuses everything. The `whatsapp` method cannot be chosen without a number and
 webhook secret (`Support\WhatsappInbound::ready()`), and counts as off if they go away later. Design: [`docs/phone-verification.md`](docs/phone-verification.md).
 
+## AI connectors (admin MCP server)
+
+The admin panel is also a remote **MCP server** at `/mcp` (`routes/mcp.php`), with its own
+OAuth 2.1 server (`/oauth/*`, `/.well-known/*`) and the consent screen inside the panel
+(`/admin/connect/authorize`), so Claude and ChatGPT can work on the question bank as one
+signed-in panel user. Managed under System → **AI connectors**, which also makes personal
+tokens for Claude Code. Adapted from QuikPair's MCP server. Rules:
+
+- A tool (`app/Services/Mcp/Tools`) is a thin adapter: the panel's FormRequest
+  (`Tool::validateWith`), the panel's policy, the panel's Action. Never a rule of its own.
+- Everything an assistant creates is an **unverified draft**; status changes only through
+  `set_question_status`, where `publish`/`delete` are checked per question.
+- Write tools are hidden from and refused on read-only connections.
+- JSON-RPC, not the API envelope - `/mcp` is not under `api/v1`.
+
+Design: [`docs/ai-connectors.md`](docs/ai-connectors.md).
+
 ## Help desk and the answer explanation switches
 
 - **Help desk** (`support_tickets` / `support_messages`) is a student ↔ admin chat with

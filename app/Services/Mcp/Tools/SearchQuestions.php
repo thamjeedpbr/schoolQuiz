@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Mcp\Tools;
+
+use App\Enums\ContentStatus;
+use App\Enums\Difficulty;
+use App\Enums\QuestionType;
+use App\Models\Question;
+use App\Services\Mcp\McpContext;
+use App\Services\Mcp\QuestionPresenter;
+use Illuminate\Database\Eloquent\Builder;
+
+final class SearchQuestions extends Tool
+{
+    private const EXACT = ['grade_id', 'subject_id', 'topic_id', 'level_id', 'exam_category_id', 'year'];
+
+    public function name(): string
+    {
+        return 'search_questions';
+    }
+
+    public function title(): string
+    {
+        return 'Search the question bank';
+    }
+
+    public function description(): string
+    {
+        return 'Lists questions, newest first, with filters: free text (`query`, matched against the question and explanation, Malayalam or English), class, subject, topic, medium, type, difficulty, status, verified, question group. Returns short rows; use get_question for options and the answer key. Use it to check for duplicates before adding questions.';
+    }
+
+    public function inputSchema(): array
+    {
+        return self::schema([
+            'query' => ['type' => 'string', 'description' => 'Words from the question or explanation.'],
+            'grade_id' => ['type' => 'integer'],
+            'subject_id' => ['type' => 'integer'],
+            'topic_id' => ['type' => 'integer'],
+            'level_id' => ['type' => 'integer'],
+            'exam_category_id' => ['type' => 'integer'],
+            'question_group_id' => ['type' => 'integer'],
+            'year' => ['type' => 'integer'],
+            'medium' => ['type' => 'string', 'enum' => ['ml', 'en', 'any']],
+            'type' => ['type' => 'string', 'enum' => array_column(QuestionType::cases(), 'value')],
+            'difficulty' => ['type' => 'string', 'enum' => array_column(Difficulty::cases(), 'value')],
+            'status' => ['type' => 'string', 'enum' => [...array_column(ContentStatus::cases(), 'value'), 'current'], 'description' => '"current" = anything but archived.'],
+            'verified' => ['type' => 'boolean'],
+            'page' => ['type' => 'integer', 'minimum' => 1],
+            'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'description' => 'Default 25.'],
+        ]);
+    }
+
+    public function handle(array $args, McpContext $context): array
+    {
+        $context->authorize('viewAny', Question::class);
+
+        $query = Question::query()->with(['grade', 'subject'])->latest('id');
+
+        if (is_string($args['query'] ?? null)) {
+            $query->search($args['query']);
+        }
+
+        foreach (self::EXACT as $column) {
+            if (isset($args[$column])) {
+                $query->where("questions.{$column}", (int) $args[$column]);
+            }
+        }
+
+        foreach (['type', 'difficulty'] as $column) {
+            if (is_string($args[$column] ?? null)) {
+                $query->where($column, $args[$column]);
+            }
+        }
+
+        if (is_string($args['medium'] ?? null)) {
+            $args['medium'] === 'any' ? $query->whereNull('medium') : $query->where('medium', $args['medium']);
+        }
+
+        if (is_string($args['status'] ?? null)) {
+            $args['status'] === 'current'
+                ? $query->where('status', '!=', ContentStatus::Archived)
+                : $query->where('status', $args['status']);
+        }
+
+        if (isset($args['verified'])) {
+            (bool) $args['verified'] ? $query->whereNotNull('verified_at') : $query->whereNull('verified_at');
+        }
+
+        if (isset($args['question_group_id'])) {
+            $query->whereHas('groups', fn (Builder $q) => $q->where('question_groups.id', (int) $args['question_group_id']));
+        }
+
+        $perPage = min(100, max(1, (int) ($args['per_page'] ?? 25)));
+        $page = $query->paginate($perPage, page: max(1, (int) ($args['page'] ?? 1)));
+
+        return [
+            'questions' => array_map(QuestionPresenter::summary(...), $page->items()),
+            'page' => $page->currentPage(),
+            'per_page' => $page->perPage(),
+            'total' => $page->total(),
+            'has_more' => $page->hasMorePages(),
+        ];
+    }
+}

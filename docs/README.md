@@ -15,6 +15,7 @@ this repo** at `/admin` — server-rendered, session auth, no SPA.
 | [conventions.md](conventions.md) | Response envelope, base classes, sanitisers, reusable traits |
 | [accounts-and-students.md](accounts-and-students.md) | One login, several children: how the split works |
 | [admin-panel.md](admin-panel.md) | The Blade admin panel: screens, workflow, how it is built |
+| [ai-connectors.md](ai-connectors.md) | The admin panel as an MCP server, for Claude and ChatGPT |
 | [database.md](database.md) | Every table, column, index and relationship |
 | [feed-engine.md](feed-engine.md) | How questions are selected, repeated and retired |
 | [scoring-and-gamification.md](scoring-and-gamification.md) | Points, XP, levels, badges, rewards |

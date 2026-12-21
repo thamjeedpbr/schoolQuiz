@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Models\Mcp\McpAuthCode;
+use App\Models\Mcp\McpClient;
+use App\Models\Mcp\McpToolCall;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -61,6 +65,24 @@ Schedule::command('quiz:release-stale-serves')->everyFifteenMinutes();
  * still calls itself a trial for a few hours.
  */
 Schedule::command('subscriptions:expire')->dailyAt('00:20');
+
+/*
+ * AI connectors housekeeping: old audit rows, spent authorization codes, and
+ * OAuth clients that registered but were never approved.
+ */
+Artisan::command('mcp:prune', function (): void {
+    $calls = McpToolCall::query()->where('created_at', '<', now()->subDays((int) config('mcp.audit_retention_days')))->delete();
+    $codes = McpAuthCode::query()->where('expires_at', '<', now()->subDay())->delete();
+    $clients = McpClient::query()
+        ->where('created_at', '<', now()->subDays(7))
+        ->whereDoesntHave('connections')
+        ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('mcp_auth_codes')->whereColumn('mcp_auth_codes.mcp_client_id', 'mcp_clients.id'))
+        ->delete();
+
+    $this->info("Pruned {$calls} tool calls, {$codes} codes, {$clients} clients.");
+})->purpose('Prune old AI-connector audit rows, codes and unused clients');
+
+Schedule::command('mcp:prune')->dailyAt('03:40')->withoutOverlapping();
 
 /*
  * The queue worker.
