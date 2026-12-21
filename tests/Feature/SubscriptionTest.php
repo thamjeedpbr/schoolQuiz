@@ -38,16 +38,17 @@ function registerAccount(array $overrides = []): array
     $response = test()->postJson('/api/v1/auth/register', [
         'name' => 'Reshma',
         'student_name' => 'Ammu',
-        'email' => 'reshma@example.com',
+        'phone' => '9847000401',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => $grade->id,
+        ...registrationFields(),
         ...$overrides,
     ]);
 
     $response->assertCreated();
 
-    return [$response, User::query()->where('email', $overrides['email'] ?? 'reshma@example.com')->firstOrFail()];
+    return [$response, User::query()->where('phone', $overrides['phone'] ?? '9847000401')->firstOrFail()];
 }
 
 describe('the trial', function () {
@@ -161,7 +162,7 @@ describe('student slots', function () {
         // would fail for everybody.
         Plan::query()->where('is_default', true)->update(['included_students' => 0]);
 
-        [, $account] = registerAccount(['email' => 'zero@example.com']);
+        [, $account] = registerAccount(['phone' => '9847000402']);
 
         expect($account->students()->count())->toBe(1);
     });

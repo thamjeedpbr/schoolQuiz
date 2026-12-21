@@ -304,6 +304,18 @@ it. The tests that must never be deleted or weakened:
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")
 
+## Phone verification
+
+Registration, phone login and password reset can prove a phone number two ways, chosen
+under System → Settings (`AppSettings::phoneVerificationMethod()`: `off` | `otp` |
+`whatsapp`, default off): a typed WhatsApp OTP, or the student messaging **our** number
+with a one-time code that Quikpair's signed webhook (`POST /webhooks/quikpair`) reports.
+A proof is single-purpose, single-use and bound to its number. QuikPair is connected
+from the panel (System → WhatsApp → **Connect with QuikPair**), which stores the key,
+registers the webhook and creates the OTP template; **while connected it is the WhatsApp
+sender**, overriding `WHATSAPP_DRIVER`. With no connection and no `QUIKPAIR_WEBHOOK_SECRET`
+the webhook refuses everything. Design: [`docs/phone-verification.md`](docs/phone-verification.md).
+
 ## Help desk and the answer explanation switches
 
 - **Help desk** (`support_tickets` / `support_messages`) is a student ↔ admin chat with

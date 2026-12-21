@@ -92,19 +92,21 @@ it('clears geography when the school is removed and nothing replaces it', functi
         ->state_id->toBeNull();
 });
 
-it('accepts the district at registration', function (): void {
-    $district = District::query()->firstOrFail();
+it('accepts the district and sub-district at registration', function (): void {
+    $subDistrict = SubDistrict::query()->firstOrFail();
+    $district = $subDistrict->district;
     $grade = App\Models\Grade::query()->where('number', 4)->firstOrFail();
 
     $this->postJson('/api/v1/auth/register', [
         'name' => 'Reshma Nair',
         'student_name' => 'Ananya',
-        'email' => 'geo@example.test',
+        'phone' => '9847000601',
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => $grade->id,
         'school_name_other' => 'Little Flower UP School',
         'district_id' => $district->id,
+        'sub_district_id' => $subDistrict->id,
         'dob' => '2016-04-02',
         'gender' => 'female',
     ])->assertCreated();

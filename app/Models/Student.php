@@ -185,4 +185,21 @@ final class Student extends BaseModel
             ? $this->school->name_en
             : $this->school_name_other;
     }
+
+    /**
+     * What sign-up now requires but this student, made before it did, lacks.
+     * The app holds the child on a "complete your profile" screen until it is
+     * empty. Keys: `gender`, `district` (the district and sub-district) and
+     * `school` (one from the list, or a typed name).
+     *
+     * @return list<string>
+     */
+    public function missingProfile(): array
+    {
+        return array_values(array_filter([
+            blank($this->gender) ? 'gender' : null,
+            $this->district_id === null || $this->sub_district_id === null ? 'district' : null,
+            $this->school_id === null && blank($this->school_name_other) ? 'school' : null,
+        ]));
+    }
 }

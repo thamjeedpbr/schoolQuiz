@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\FindTopperTitles;
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Http\Resources\LeaderboardEntryResource;
@@ -139,6 +140,28 @@ final class LeaderboardController extends BaseController
             'subject_id' => $subjectId,
             'exam_category_id' => $examCategoryId,
             'ranks' => $ranks,
+        ]);
+    }
+
+    /**
+     * Every live board the student is top of right now, best first - what the
+     * home screen's congratulations and the certificate are drawn from.
+     *
+     * An empty `titles` list is the normal answer. The place is plain text (a
+     * school or district name); the app words the title and draws the
+     * certificate itself - nothing here decides how it looks.
+     */
+    public function topRanks(Request $request, FindTopperTitles $titles): JsonResponse
+    {
+        $student = CurrentStudent::from($request);
+
+        return $this->ok([
+            'student' => [
+                'name' => $student->name,
+                'grade' => $student->grade?->number,
+                'school' => $student->schoolLabel(),
+            ],
+            'titles' => $titles($student),
         ]);
     }
 

@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PingController;
 use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\QuestionGroupController;
+use App\Http\Controllers\Api\V1\Auth\PhoneVerificationController;
+use App\Http\Controllers\Api\V1\QuikpairWebhookController;
 use App\Http\Controllers\Api\V1\RazorpayWebhookController;
 use App\Http\Controllers\Api\V1\RewardController;
 use App\Http\Controllers\Api\V1\StudentController;
@@ -52,7 +54,29 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->name('auth.forgot-password');
         Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])
             ->name('auth.reset-password');
+
+        // Phone verification (method chosen under System -> Settings).
+        Route::post('auth/phone/start', [PhoneVerificationController::class, 'start'])
+            ->name('auth.phone.start');
+        Route::post('auth/phone/verify', [PhoneVerificationController::class, 'verify'])
+            ->name('auth.phone.verify');
+        Route::post('auth/phone/login', [PhoneVerificationController::class, 'login'])
+            ->name('auth.phone.login');
     });
+
+    // Polled every couple of seconds while the student is in WhatsApp, so it sits
+    // behind the generous public limiter, not the 10-a-minute auth one.
+    Route::middleware('throttle:public')->group(function (): void {
+        Route::get('auth/phone-method', [PhoneVerificationController::class, 'method'])
+            ->name('auth.phone.method');
+        Route::get('auth/phone/{reference}', [PhoneVerificationController::class, 'status'])
+            ->where('reference', '[A-Za-z0-9]{48}')->name('auth.phone.status');
+    });
+
+    // Quikpair's report of an inbound WhatsApp message. Signature-checked, and
+    // deliberately not IP-throttled, like the Razorpay webhook above.
+    Route::post('webhooks/quikpair', [QuikpairWebhookController::class, 'handle'])
+        ->name('webhooks.quikpair');
 
     // The price list is public: a parent asks what it costs before anything else,
     // and the pricing page has to be crawlable.
@@ -98,6 +122,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     */
     Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::patch('auth/me', [AuthController::class, 'updateMe'])->name('auth.me.update');
 
         // Student-specific: it narrows to the current student's class and renders
         // in their medium, so it cannot be a public lookup.
@@ -163,7 +188,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     | Student
     |----------------------------------------------------------------------
     */
-    Route::middleware(['auth:sanctum', 'role:student', 'throttle:api'])->group(function (): void {
+    // `profile.complete` refuses an older account still missing its WhatsApp
+    // number, gender or school - but only while the admin switch is on. The help
+    // desk below opts out: a family stuck on that screen must still reach us.
+    Route::middleware(['auth:sanctum', 'role:student', 'throttle:api', 'profile.complete'])->group(function (): void {
         // The two hot paths get their own budgets.
         Route::get('feed/next', [FeedController::class, 'next'])
             ->middleware('throttle:feed')->name('feed.next');
@@ -215,10 +243,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->middleware('feature:toppers')->name('toppers.index');
         Route::get('me/rank', [LeaderboardController::class, 'myRank'])
             ->middleware('feature:leaderboards')->name('me.rank');
+        // Every live board this child is #1 on - the home screen's topper
+        // banner and certificate. Best (widest scope, longest period) first.
+        Route::get('me/top-ranks', [LeaderboardController::class, 'topRanks'])
+            ->middleware('feature:leaderboards')->name('me.top-ranks');
 
         // The help desk - a conversation with an administrator, screenshots
         // included. Not a plan feature: anyone can report a wrong question.
         // See docs/help-desk.md.
+        Route::withoutMiddleware('profile.complete')->group(function (): void {
         Route::get('support/tickets', [SupportController::class, 'index'])->name('support.tickets.index');
         Route::get('support/unread-count', [SupportController::class, 'unreadCount'])->name('support.unread-count');
         Route::post('support/tickets', [SupportController::class, 'store'])
@@ -227,6 +260,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->whereNumber('ticket')->name('support.tickets.show');
         Route::post('support/tickets/{ticket}/messages', [SupportController::class, 'reply'])
             ->whereNumber('ticket')->middleware('throttle:support')->name('support.tickets.reply');
+        });
     });
 
     // Administration is not part of this API - it is a Blade panel served under

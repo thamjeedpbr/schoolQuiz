@@ -35,7 +35,8 @@ it('registers a student in the medium they picked', function (string $medium) {
     $response = $this->postJson('/api/v1/auth/register', [
         'name' => 'Anjali',
         'student_name' => 'Ammu',
-        'email' => "anjali.{$medium}@example.com",
+        'phone' => $medium === 'ml' ? '9847000201' : '9847000202',
+        ...registrationFields(),
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => $this->classFour,
@@ -50,13 +51,14 @@ it('defaults to Malayalam when no medium is chosen', function () {
     $this->postJson('/api/v1/auth/register', [
         'name' => 'Default',
         'student_name' => 'Ammu',
-        'email' => 'default@example.com',
+        'phone' => '9847000203',
+        ...registrationFields(),
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => $this->classFour,
     ])->assertCreated();
 
-    expect(User::query()->where('email', 'default@example.com')->first()->students()->first()->medium_preference)
+    expect(User::query()->where('phone', '9847000203')->first()->students()->first()->medium_preference)
         ->toBe(Medium::Malayalam);
 });
 
@@ -64,7 +66,8 @@ it('rejects a medium that is not offered', function () {
     $response = $this->postJson('/api/v1/auth/register', [
         'name' => 'Bad',
         'student_name' => 'Ammu',
-        'email' => 'bad@example.com',
+        'phone' => '9847000204',
+        ...registrationFields(),
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => $this->classFour,

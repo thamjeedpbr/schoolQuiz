@@ -11,7 +11,8 @@ return [
     | contract (App\Services\WhatsApp\Contracts\WhatsAppDriverContract), so
     | switching provider is a one-line env change — no call sites move.
     |
-    | Supported: "adam", "meta", "msg91", "infobip", "log"
+    | Supported: "adam", "quikpair", "meta", "msg91", "infobip", "log"
+    | (a QuikPair connection made in the panel overrides this)
     |
     */
 
@@ -82,6 +83,24 @@ return [
 
     'drivers' => [
 
+        // QuikPair WhatsApp API - our own number via Meta's Cloud API. The key is
+        // NOT here: it comes from "Connect with QuikPair" (System -> WhatsApp)
+        // and is stored encrypted in quikpair_connections. While connected,
+        // QuikPair is the sender whatever WHATSAPP_DRIVER says.
+        'quikpair' => [
+            'base_url' => env('QUIKPAIR_BASE_URL', 'https://backend.quikpair.com/api/v1/whatsapp'),
+            // The approval screen the admin is sent to.
+            'connect_url' => env('QUIKPAIR_CONNECT_URL', 'https://www.quikpair.com/app/whatsapp/connect-app'),
+            'abilities' => ['messages:send', 'messages:read', 'templates:read', 'templates:write', 'webhooks:manage'],
+            // Where QuikPair should post events. Defaults to this app's route;
+            // set it when APP_URL is not the public https address.
+            'webhook_url' => env('QUIKPAIR_WEBHOOK_URL'),
+            'webhook_events' => ['message.received', 'template.status'],
+            // The AUTHENTICATION template created on connect, for OTP sends.
+            'otp_template' => env('QUIKPAIR_OTP_TEMPLATE', 'schoolquiz_login_code'),
+            'otp_template_language' => 'en',
+        ],
+
         // Adam Innovations WhatsApp API — https://wa.adaminnovations.in/docs
         'adam' => [
             'base_url'   => env('ADAM_WHATSAPP_BASE_URL', 'https://wa.adaminnovations.in'),
@@ -134,6 +153,33 @@ return [
             'level'   => env('WHATSAPP_LOG_LEVEL', 'warning'),
         ],
 
+    ],
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Inbound messages (Quikpair webhook)
+    |--------------------------------------------------------------------------
+    |
+    | "Verify with WhatsApp" works the other way round from everything else here:
+    | the student messages OUR number, and the provider tells us. Quikpair posts
+    | a signed `message.received` event to POST /api/v1/webhooks/quikpair.
+    |
+    | secret:   the `whsec_...` shown once when the endpoint is created in
+    |           Quikpair. Empty means the webhook refuses everything - an unsigned
+    |           endpoint would let anyone verify any phone number.
+    | number:   the business number students message, digits with country code.
+    | phone_number_id: optional; when set, events for any other number are ignored.
+    | otp_template: approved template name for OTP sends on drivers that need one.
+    |
+    */
+
+    'inbound' => [
+        'secret' => env('QUIKPAIR_WEBHOOK_SECRET'),
+        'number' => env('WHATSAPP_VERIFY_NUMBER'),
+        'phone_number_id' => env('QUIKPAIR_PHONE_NUMBER_ID'),
+        'tolerance_seconds' => 300,
+        'otp_template' => env('WHATSAPP_OTP_TEMPLATE'),
     ],
 
 ];

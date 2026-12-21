@@ -32,13 +32,14 @@ beforeEach(function () {
     $this->postJson('/api/v1/auth/register', [
         'name' => 'Reshma',
         'student_name' => 'Ammu',
-        'email' => 'reshma@example.com',
+        'phone' => '9847000303',
+        ...registrationFields(),
         'password' => 'secret123',
         'password_confirmation' => 'secret123',
         'grade_id' => Grade::query()->where('number', 4)->value('id'),
     ])->assertCreated();
 
-    $this->account = User::query()->where('email', 'reshma@example.com')->firstOrFail();
+    $this->account = User::query()->where('phone', '9847000303')->firstOrFail();
     $this->yearly = PlanPrice::query()
         ->whereRelation('plan', 'code', 'FAMILY')
         ->where('period', 'yearly')

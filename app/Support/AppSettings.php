@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\PhoneVerificationMethod;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
 
@@ -20,6 +21,10 @@ final class AppSettings
     public const SHOW_ANSWER_EXPLANATIONS = 'show_answer_explanations';
 
     public const EXTRA_STUDENTS_ENABLED = 'extra_students_enabled';
+
+    public const PHONE_VERIFICATION_METHOD = 'phone_verification_method';
+
+    public const REQUIRE_COMPLETE_PROFILE = 'require_complete_profile';
 
     private const CACHE_KEY = 'app_settings';
 
@@ -39,6 +44,24 @@ final class AppSettings
         // A capped account has no room for an extra child, so none may be sold.
         return config('quiz.subscription.max_students') === null
             && (bool) self::get(self::EXTRA_STUDENTS_ENABLED);
+    }
+
+    /**
+     * Whether the API refuses learning endpoints (PROFILE_INCOMPLETE) to an
+     * account missing its WhatsApp number, or a student missing a gender or
+     * school. Off by default: only switch it on once every app build in use has
+     * the "Complete your profile" screen, or those families are stuck.
+     */
+    public static function requireCompleteProfile(): bool
+    {
+        return (bool) self::get(self::REQUIRE_COMPLETE_PROFILE);
+    }
+
+    /** How phone numbers are proven at registration, login and reset. */
+    public static function phoneVerificationMethod(): PhoneVerificationMethod
+    {
+        return PhoneVerificationMethod::tryFrom((string) self::get(self::PHONE_VERIFICATION_METHOD))
+            ?? PhoneVerificationMethod::Off;
     }
 
     public static function get(string $key): mixed

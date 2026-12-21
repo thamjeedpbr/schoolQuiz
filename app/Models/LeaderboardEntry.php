@@ -16,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property RankPeriod $period
  * @property int $rank
  * @property int $points
+ * @property int $scope_id
+ * @property string $period_key
+ * @property \Illuminate\Support\Carbon|null $computed_at
  */
 final class LeaderboardEntry extends BaseModel
 {

@@ -34,7 +34,10 @@ final class ResetPasswordRequest extends BaseFormRequest
             // that rule answers the question this whole flow avoids answering.
             'login' => ['required_without:email', 'string', 'max:191'],
             'email' => ['required_without:login', 'email', 'max:191'],
-            'code' => ['required', 'string', "digits:{$length}"],
+            // Either the typed code, or - when phone verification is "WhatsApp" -
+            // the reference of a verification the student completed in WhatsApp.
+            'code' => ['required_without:verification', 'nullable', 'string', "digits:{$length}"],
+            'verification' => ['required_without:code', 'nullable', 'string', 'max:64'],
             'password' => ['required', 'confirmed', Password::min(6)],
         ];
     }

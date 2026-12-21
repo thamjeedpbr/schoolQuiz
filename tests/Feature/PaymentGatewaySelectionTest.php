@@ -55,13 +55,14 @@ describe('with payments switched off', function () {
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Reshma',
             'student_name' => 'Ammu',
-            'email' => 'reshma@example.com',
+            'phone' => '9847000301',
+            ...registrationFields(),
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
             'grade_id' => $grade->id,
         ])->assertCreated();
 
-        $this->account = User::query()->where('email', 'reshma@example.com')->firstOrFail();
+        $this->account = User::query()->where('phone', '9847000301')->firstOrFail();
         $this->yearly = PlanPrice::query()
             ->whereRelation('plan', 'code', 'FAMILY')
             ->where('period', 'yearly')

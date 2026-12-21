@@ -5,13 +5,21 @@ actually sends is a single env value, so moving from our own service to Meta /
 MSG91 / Infobip later needs no code changes.
 
 ```
-WHATSAPP_DRIVER=adam        # adam | meta | msg91 | infobip | log
+WHATSAPP_DRIVER=adam        # adam | quikpair | meta | msg91 | infobip | log
 WHATSAPP_ENABLED=false      # false => everything goes to the log, nothing leaves
 ```
 
 Today it carries exactly one message: the **password-reset code for accounts that
 registered with a phone number and no email address**. That was previously listed
 under "not built yet" in CLAUDE.md, with those accounts reset by hand.
+
+Inbound messages ("verify with WhatsApp") are covered in [`phone-verification.md`](phone-verification.md).
+
+**QuikPair** is connected from the panel (System → WhatsApp → Connect with
+QuikPair), not from `.env`, and while connected it is the sender whatever
+`WHATSAPP_DRIVER` says. Driver: `Drivers/QuikpairWhatsappService.php`; setup
+calls: `Services/Quikpair/QuikpairClient.php`. Details in
+[`phone-verification.md`](phone-verification.md).
 
 ## Layout
 

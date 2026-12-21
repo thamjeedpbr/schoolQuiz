@@ -6,6 +6,9 @@ namespace App\Http\Requests\Auth;
 
 use App\Enums\Medium;
 use App\Http\Requests\BaseFormRequest;
+use App\Models\School;
+use App\Enums\PhoneVerificationMethod;
+use App\Support\AppSettings;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -13,9 +16,6 @@ final class RegisterRequest extends BaseFormRequest
 {
     /** @var list<string> */
     protected array $sanitizeText = ['name', 'student_name', 'school_name_other', 'device_name'];
-
-    /** @var list<string> */
-    protected array $sanitizeEmail = ['email'];
 
     /** @var list<string> */
     protected array $sanitizePhone = ['phone'];
@@ -39,6 +39,21 @@ final class RegisterRequest extends BaseFormRequest
                 $this->merge([$field => mb_strtoupper($this->input($field))]);
             }
         }
+
+        // A school picked from search already says where it is. The Flutter app
+        // ships separately and only sends the district when the parent browsed,
+        // so fill in whichever of the two is missing from the school itself.
+        // A district that WAS sent is kept, and must still agree with the school.
+        if (filled($this->input('school_id')) && (blank($this->input('district_id')) || blank($this->input('sub_district_id')))) {
+            $school = School::query()->find($this->integer('school_id'));
+
+            if ($school !== null) {
+                $this->merge([
+                    'district_id' => $this->input('district_id') ?: $school->district_id,
+                    'sub_district_id' => $this->input('sub_district_id') ?: $school->sub_district_id,
+                ]);
+            }
+        }
     }
 
     /** @return array<string, mixed> */
@@ -52,38 +67,48 @@ final class RegisterRequest extends BaseFormRequest
             // parent on the leaderboards in their child's place.
             'student_name' => ['required', 'string', 'max:150', self::ENGLISH],
 
-            // Either identifier is enough - a young student may only have a parent's
-            // phone number.
-            'email' => ['nullable', 'required_without:phone', 'email', 'max:191', 'unique:users,email'],
-            // A 10-digit Indian mobile, which always starts 6-9. Sanitizer::phone
-            // has already stripped +91 / 0091 / a leading 0, so the same person
-            // cannot register twice by typing their number a different way.
-            'phone' => [
-                'nullable',
-                'required_without:email',
-                'string',
-                'regex:/^[6-9][0-9]{9}$/',
-                'unique:users,phone',
+            // Sign-up is by WhatsApp number only; an email can be added later from
+            // the profile. A 10-digit Indian mobile, which always starts 6-9.
+            // Sanitizer::phone has already stripped +91 / 0091 / a leading 0, so
+            // the same person cannot register twice by typing it a different way.
+            'phone' => ['required', 'string', 'regex:/^[6-9][0-9]{9}$/', 'unique:users,phone'],
+
+            // The proof from POST auth/phone/start + verify (or the WhatsApp
+            // webhook). Required only when verification is on and a phone is given.
+            'phone_verification' => [
+                Rule::requiredIf(fn (): bool => filled($this->input('phone'))
+                    && AppSettings::phoneVerificationMethod() !== PhoneVerificationMethod::Off),
+                'nullable', 'string', 'max:64',
             ],
 
             'password' => ['required', 'confirmed', Password::min(6)],
 
             'grade_id' => ['required', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
 
-            // School is optional. A student whose school is not in the master list
-            // may type it instead, or skip it entirely.
-            'school_id' => ['nullable', 'integer', Rule::exists('schools', 'id')->where('is_active', true)],
-            'school_name_other' => ['nullable', 'string', 'max:255', self::ENGLISH, 'prohibited_unless:school_id,null'],
-
-            // Where the parent filtered while searching. Only used when no school
-            // is chosen - see StudentObserver - so a child whose school is not in
-            // the master list still appears on their district's board.
-            'district_id' => ['nullable', 'integer', Rule::exists('districts', 'id')],
-            'sub_district_id' => ['nullable', 'integer', Rule::exists('sub_districts', 'id')],
+            // Where the child studies, always: district, then sub-district, then a
+            // school from the master list in that sub-district - or, when it is
+            // missing from the list, its name typed in. Each level must sit inside
+            // the one above, so a picker bug cannot file a child under a school in
+            // another district.
+            'district_id' => ['required', 'integer', Rule::exists('districts', 'id')->where('is_active', true)],
+            'sub_district_id' => [
+                'required', 'integer',
+                Rule::exists('sub_districts', 'id')
+                    ->where('is_active', true)
+                    ->where('district_id', $this->integer('district_id')),
+            ],
+            'school_id' => [
+                'nullable', 'required_without:school_name_other', 'integer',
+                Rule::exists('schools', 'id')
+                    ->where('is_active', true)
+                    ->where('sub_district_id', $this->integer('sub_district_id')),
+            ],
+            'school_name_other' => ['nullable', 'required_without:school_id', 'string', 'max:255', self::ENGLISH, 'prohibited_unless:school_id,null'],
 
             'medium_preference' => ['nullable', Rule::enum(Medium::class)],
             'dob' => ['nullable', 'date', 'before:today'],
-            'gender' => ['nullable', Rule::in(['male', 'female'])],
+            // Girl or boy - both apps ask with two buttons.
+            'gender' => ['required', Rule::in(['male', 'female'])],
             'device_name' => ['nullable', 'string', 'max:100'],
         ];
     }
@@ -95,8 +120,14 @@ final class RegisterRequest extends BaseFormRequest
             'name.regex' => 'Please type the name in English letters.',
             'student_name.regex' => 'Please type the name in English letters.',
             'school_name_other.regex' => 'Please type the school name in English letters.',
-            'email.required_without' => 'Enter an email address or a phone number.',
-            'phone.required_without' => 'Enter a WhatsApp number or an email address.',
+            'phone.required' => 'Please enter a WhatsApp number.',
+            'gender.required' => 'Choose girl or boy.',
+            'district_id.required' => 'Choose your district.',
+            'sub_district_id.required' => 'Choose your sub district.',
+            'sub_district_id.exists' => 'Choose a sub district in the selected district.',
+            'school_id.required_without' => 'Choose your school, or type its name if it is not in the list.',
+            'school_id.exists' => 'Choose a school in the selected sub district.',
+            'school_name_other.required_without' => 'Choose your school, or type its name if it is not in the list.',
             'phone.regex' => 'Enter a 10-digit Indian mobile number, starting 6, 7, 8 or 9.',
             'school_name_other.prohibited_unless' => 'Either pick a school from the list or type a name, not both.',
         ];

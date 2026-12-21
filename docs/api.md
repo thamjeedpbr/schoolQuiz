@@ -72,6 +72,7 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 | GET | `/me/review` | wrong questions due for re-practice |
 | GET | `/me/badges` | every active badge (plus retired ones already earned) with `progress` / `target` / `percent`, `after_level` and `locked` |
 | GET | `/me/rank?period=&subject_id=&exam_category_id=` | rank, points and `out_of` for **every** scope in one call; `null` for scopes the student is not part of |
+| GET | `/me/top-ranks` | every **current** main board (all subjects, categories, classes) the student is rank 1 on, with at least `quiz.ranking.title_min_board` students; widest scope then longest period first. Feeds the home topper banner and certificate. Feature `leaderboards` |
 | — | *profile edits moved* | use `PATCH /students/{id}` — class, school, medium and exam category belong to the child |
 
 ### Students on the account

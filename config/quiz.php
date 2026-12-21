@@ -142,6 +142,37 @@ return [
     'settings' => [
         'show_answer_explanations' => false,
         'extra_students_enabled' => false,
+        // off | otp | whatsapp - see Enums\PhoneVerificationMethod. Off until an
+        // administrator chooses, so existing app builds keep working.
+        'phone_verification_method' => 'off',
+        // On: learning endpoints answer PROFILE_INCOMPLETE until an older account
+        // adds its WhatsApp number, gender and school. Off until every app build
+        // in use can show the "Complete your profile" screen.
+        'require_complete_profile' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Phone verification
+    |--------------------------------------------------------------------------
+    | Used by registration, phone login and password reset when the method under
+    | System -> Settings is not "off". Both methods share these limits.
+    |
+    | A six-digit OTP is guessable, so the attempt counter is what makes it safe.
+    | The WhatsApp method's code is a long random string and is only ever
+    | accepted from a signed webhook naming the matching sender number.
+    */
+
+    'phone_verification' => [
+        'expires_minutes' => 10,
+        'max_attempts' => 5,
+        'otp_length' => 6,
+        // How long a proven number may wait before registration/login/reset spends it.
+        'spend_within_minutes' => 30,
+        'resend_cooldown_seconds' => 60,
+        'max_per_day' => 10,
+        // The word the student's message starts with: "VERIFY ABCD2345".
+        'keyword' => 'VERIFY',
     ],
 
     /*
@@ -273,6 +304,11 @@ return [
     'ranking' => [
         'page_size' => 50,
         'topper_count' => 10,
+
+        // The home screen's "you are the topper" banner and certificate only
+        // count a board with at least this many students on it - first of one
+        // is not winning anything.
+        'title_min_board' => 2,
     ],
 
     /*
