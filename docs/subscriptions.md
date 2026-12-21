@@ -220,7 +220,7 @@ locks from it. The server refuses a locked feature with `FEATURE_LOCKED` (402, c
 | `GET /question-groups/{id}` | by type: `group_quiz`, `read_and_answer`, `watch_and_answer` (after the visibility 404) |
 | `GET /daily-quiz`, `POST /daily-quiz/answers` | `daily_quiz` |
 | `me/progress`, `me/stats` · `me/journey` · `me/badges` | `progress_stats` · `journey` · `badges` |
-| `leaderboards`, `me/rank` · `toppers` | `leaderboards` · `toppers` |
+| `leaderboards`, `me/rank`, `me/top-ranks` · `toppers` | `leaderboards` · `toppers` |
 | `rewards`, `rewards/daily/claim` · `me/review` | `daily_reward` · `review` |
 
 Fixed routes use the `feature:<code>` middleware (`EnsureFeature`); the feed and the

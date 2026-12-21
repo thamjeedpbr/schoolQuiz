@@ -305,6 +305,10 @@ return [
         'page_size' => 50,
         'topper_count' => 10,
 
+        // The home screen's "you are the topper" banner and certificate only
+        // count a board with at least this many students on it - first of one
+        // is not winning anything.
+        'title_min_board' => 2,
     ],
 
     /*
