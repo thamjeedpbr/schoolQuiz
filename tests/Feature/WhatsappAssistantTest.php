@@ -120,6 +120,17 @@ function bodyOf(array $message): string
     return (string) ($message['text']['body'] ?? $message['interactive']['body']['text'] ?? '');
 }
 
+/**
+ * Whether a message is the menu - a list whose button opens the options at
+ * once - with Answer questions among them.
+ */
+function isMenu(array $message): bool
+{
+    return ($message['interactive']['type'] ?? null) === 'list'
+        && $message['interactive']['action']['button'] === '☰ Menu'
+        && in_array('quiz', collect($message['interactive']['action']['sections'][0]['rows'])->pluck('id')->all(), true);
+}
+
 /** @return list<string> the ids of a button message's buttons */
 function buttonIds(array $message): array
 {
@@ -255,7 +266,7 @@ describe('the links', function () {
         $before = PhoneVerification::query()->count();
         says('919847000501', tap: 'certificate');
         expect(bodyOf(collect(sent())->last()))->toContain('No certificate right now')
-            ->and(buttonIds(collect(sent())->last()))->toBe(['quiz', 'menu'])
+            ->and(isMenu(collect(sent())->last()))->toBeTrue()
             ->and(PhoneVerification::query()->count())->toBe($before);
     });
 
@@ -279,7 +290,7 @@ describe('the links', function () {
 
         // …and a message of its own with the way on.
         expect(bodyOf($next))->toContain('forward it to family')
-            ->and(buttonIds($next))->toBe(['quiz', 'menu']);
+            ->and(isMenu($next))->toBeTrue();
     });
 
     it('sends the certificate by a signed link when the key cannot upload, and still the buttons', function () {
@@ -293,7 +304,7 @@ describe('the links', function () {
         $link = $picture['image']['link'];
         expect($picture['type'])->toBe('image')
             ->and($link)->toStartWith('https://')->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=')
-            ->and(buttonIds($next))->toBe(['quiz', 'menu']);
+            ->and(isMenu($next))->toBeTrue();
 
         // A PNG, named for the child - over http or https alike, because only
         // the path and query are signed.
@@ -365,7 +376,7 @@ describe('the links', function () {
 
         expect(PhoneVerification::query()->count())->toBe(2)
             ->and(bodyOf(collect(sent())->last()))->toContain('a lot of links')
-            ->and(buttonIds(collect(sent())->last()))->toBe(['menu']);
+            ->and(isMenu(collect(sent())->last()))->toBeTrue();
     });
 
     it('ignores what a message claims - a link only ever opens the sender\'s account', function () {
@@ -397,10 +408,9 @@ describe('payments', function () {
 
         expect($thanks)->toHaveCount(1)
             ->and($thanks[0]['to'])->toBe('919847000501')
-            ->and($thanks[0]['interactive']['type'])->toBe('button')
             ->and($thanks[0]['interactive']['body']['text'])->toContain('active until')
-            // A tap on Menu opens the menu - no need to type anything.
-            ->and(buttonIds($thanks[0]))->toBe(['quiz', 'menu']);
+            // The menu itself: its button opens the options at once.
+            ->and(isMenu($thanks[0]))->toBeTrue();
     });
 
     it('sends nothing outside the 24-hour window, or to a number that never wrote', function () {
@@ -998,7 +1008,7 @@ describe('the questions form', function () {
         $after = array_slice(sent(), $before);
         expect($after)->toHaveCount(1)
             ->and($after[0]['interactive']['type'])->toBe('list')
-            ->and($after[0]['interactive']['action']['button'])->toBe('Menu');
+            ->and($after[0]['interactive']['action']['button'])->toBe('☰ Menu');
     });
 
     it('puts a long option on its own line in the review', function () {

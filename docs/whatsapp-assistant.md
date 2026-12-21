@@ -51,8 +51,9 @@ link preview or a browser prefetch cannot use it up.
 link always sits behind a button, never in the text, and a message that would
 otherwise end the conversation ("no certificate yet", "you're subscribed",
 "payment received", "too many links", "this number already has an account")
-carries a **☰ Menu** button, with *Answer questions* where that is the obvious next
-step. Sign-up in the chat puts **✖ Cancel** under every question that wants a
+**is the menu** - a list whose *☰ Menu* button opens the options at once (Answer
+questions, My certificate, Subscribe, Open Hywill, Reset password), with that
+message as its text. Never a Menu button that only sends the menu. Sign-up in the chat puts **✖ Cancel** under every question that wants a
 typed answer, and a cancelled sign-up offers *Try 5 questions* and *Register*. The
 certificate comes as the picture with the words and buttons under it (a button
 message with an image header). Inside a WhatsApp form there is no button to give,

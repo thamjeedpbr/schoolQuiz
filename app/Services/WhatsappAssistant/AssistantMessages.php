@@ -329,7 +329,7 @@ final class AssistantMessages
 
     public static function certificateNext(): string
     {
-        return 'Save your certificate, or forward it to family - then keep practising for the next one! 👇';
+        return 'Save your certificate, or forward it to family - then keep practising for the next one! Tap *Menu* below. 👇';
     }
 
     public static function noCertificate(): string
@@ -364,7 +364,7 @@ final class AssistantMessages
             'Your '.self::plan($subscription).' plan is active until *'.self::date($subscription).'*.',
             'Enjoy unlimited practice on '.self::brand().'.',
             '',
-            'Tap *Menu* for questions, your certificate and more.',
+            'Tap *Menu* below for questions, your certificate and more.',
         ]);
     }
 
