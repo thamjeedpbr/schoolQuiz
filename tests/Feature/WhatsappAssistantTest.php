@@ -258,13 +258,20 @@ describe('the links', function () {
             ->and(buttonIds($image))->toBe(['quiz', 'menu'])
             ->and($link)->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=');
 
-        // QuikPair fetches it: a PNG, named for the child.
+        // Always https, whatever the request looked like behind the proxy.
+        expect($link)->toStartWith('https://');
+
+        // QuikPair fetches it: a PNG, named for the child - over http or
+        // https alike, because only the path and query are signed.
         $path = parse_url($link, PHP_URL_PATH).'?'.parse_url($link, PHP_URL_QUERY);
+        test()->get('http://schoolquiz.test'.$path)->assertOk();
+        test()->get('https://quiz.example.test'.$path)->assertOk();
         $png = test()->get($path)->assertOk()->assertHeader('Content-Type', 'image/png');
         expect(substr((string) $png->getContent(), 0, 8))->toBe("\x89PNG\r\n\x1a\n")
             ->and($png->headers->get('Content-Disposition'))->toContain('hywill-certificate-ammu.png');
 
-        // Without the signature, or once it has expired, nothing.
+        // Without the signature, with it changed, or once it has expired, nothing.
+        test()->get(str_replace('signature=', 'signature=0', $path))->assertForbidden();
         test()->get('/whatsapp/certificate/'.$student->id)->assertForbidden();
         $this->travel(16)->minutes();
         test()->get($path)->assertForbidden();

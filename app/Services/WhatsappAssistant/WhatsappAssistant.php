@@ -166,6 +166,23 @@ final class WhatsappAssistant
     }
 
     /**
+     * The certificate's link for WhatsApp to fetch: always https, on the host
+     * this request came to, with only the path and query signed.
+     *
+     * Signing the whole URL broke behind the hosting's proxy: PHP saw the
+     * webhook as http, so the link was signed for http://, WhatsApp's fetch was
+     * redirected to https:// and the signature no longer matched (403, and no
+     * picture). The route checks the relative signature (`signed:relative`).
+     */
+    public static function certificateUrl(Student $student): string
+    {
+        $path = URL::temporarySignedRoute('whatsapp.certificate', now()->addMinutes(15), ['student' => $student], absolute: false);
+        $host = app()->runningInConsole() ? (string) parse_url((string) config('app.url'), PHP_URL_HOST) : request()->getHost();
+
+        return 'https://'.$host.$path;
+    }
+
+    /**
      * The Menu button every message that would otherwise end the conversation
      * carries - so a family always has something to tap.
      *
@@ -384,7 +401,7 @@ final class WhatsappAssistant
 
         // The picture itself, in the chat - QuikPair fetches it from a link
         // that works for a few minutes and needs no login.
-        $url = URL::temporarySignedRoute('whatsapp.certificate', now()->addMinutes(15), ['student' => $student]);
+        $url = self::certificateUrl($student);
 
         // The picture with buttons under it, so the chat always goes on.
         $this->sender()->sendButtons($to, AssistantMessages::certificate($student->name ?? $user->name, $title), [

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 // The certificate picture the assistant sends: QuikPair fetches it from a
 // short-lived signed link, so it needs no login.
 Route::get('whatsapp/certificate/{student}', App\Http\Controllers\Whatsapp\CertificateController::class)
-    ->middleware(['signed', 'throttle:60,1', Illuminate\Routing\Middleware\SubstituteBindings::class])
+    ->middleware(['signed:relative', 'throttle:60,1', Illuminate\Routing\Middleware\SubstituteBindings::class])
     ->name('whatsapp.certificate');
 
 Route::middleware('throttle:240,1')->group(function (): void {
