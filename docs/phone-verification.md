@@ -12,6 +12,18 @@ number is proven. It applies to **registration, phone login and password reset**
 Read through `AppSettings::phoneVerificationMethod()`; tunables are in
 `config/quiz.php` → `phone_verification`.
 
+## The WhatsApp method needs a number and a webhook
+
+`whatsapp` only works with a number to message and the webhook secret that proves
+QuikPair's report (`Support\WhatsappInbound::ready()`): both come from the QuikPair
+connection, else `WHATSAPP_VERIFY_NUMBER` + `QUIKPAIR_WEBHOOK_SECRET`.
+
+- The settings screen **refuses** to switch to `whatsapp` until both exist.
+- If they go away later (QuikPair disconnected), `AppSettings::phoneVerificationMethod()`
+  answers **`off`** - no family is handed a `wa.me` link with no number - while
+  `chosenPhoneVerificationMethod()` keeps the admin's choice. The settings screen shows
+  it as *paused*, and it is live again the moment WhatsApp is connected.
+
 ## Why the WhatsApp method is safe
 
 Two things must agree: the one-time code in the text **and** the sender number on the

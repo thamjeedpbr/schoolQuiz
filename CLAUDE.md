@@ -314,7 +314,8 @@ A proof is single-purpose, single-use and bound to its number. QuikPair is conne
 from the panel (System → WhatsApp → **Connect with QuikPair**), which stores the key,
 registers the webhook and creates the OTP template; **while connected it is the WhatsApp
 sender**, overriding `WHATSAPP_DRIVER`. With no connection and no `QUIKPAIR_WEBHOOK_SECRET`
-the webhook refuses everything. Design: [`docs/phone-verification.md`](docs/phone-verification.md).
+the webhook refuses everything. The `whatsapp` method cannot be chosen without a number and
+webhook secret (`Support\WhatsappInbound::ready()`), and counts as off if they go away later. Design: [`docs/phone-verification.md`](docs/phone-verification.md).
 
 ## Help desk and the answer explanation switches
 

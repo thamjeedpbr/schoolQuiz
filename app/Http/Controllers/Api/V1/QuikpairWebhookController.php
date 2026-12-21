@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\ClaimPhoneVerification;
 use App\Models\QuikpairConnection;
+use App\Support\WhatsappInbound;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -85,7 +86,7 @@ final class QuikpairWebhookController extends BaseController
     {
         // The secret QuikPair gave us when "Connect with QuikPair" registered
         // this endpoint; QUIKPAIR_WEBHOOK_SECRET for one registered by hand.
-        $secret = (string) (QuikpairConnection::current()->webhook_secret ?? config('whatsapp.inbound.secret'));
+        $secret = (string) WhatsappInbound::secret();
         $header = (string) $request->header('X-QuikPair-Signature', '');
 
         if ($secret === '' || $header === '') {
