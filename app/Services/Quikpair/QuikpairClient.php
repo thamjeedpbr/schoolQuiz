@@ -79,6 +79,30 @@ final class QuikpairClient
     }
 
     /**
+     * Our own WhatsApp Flow: QuikPair creates it at Meta and forwards its data
+     * requests to `data_url`, signed with `data_secret`.
+     *
+     * @param  array<string, mixed>  $flow
+     * @return array<string, mixed>  id, meta_flow_id, status (published|draft), validation_errors
+     */
+    public function createFlow(array $flow): array
+    {
+        return $this->send('POST', '/flows', $flow);
+    }
+
+    /** @return list<array<string, mixed>> id, name, status, categories */
+    public function flows(): array
+    {
+        /** @var list<array<string, mixed>> */
+        return $this->send('GET', '/flows')['data'] ?? [];
+    }
+
+    public function deprecateFlow(string $id): void
+    {
+        $this->send('POST', '/flows/'.rawurlencode($id).'/deprecate');
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */

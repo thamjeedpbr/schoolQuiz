@@ -8,6 +8,7 @@ use App\Actions\FindTopperTitles;
 use App\Actions\IssueWhatsappSignInLink;
 use App\Enums\Feature;
 use App\Facades\WhatsApp;
+use App\Models\QuikpairConnection;
 use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
@@ -21,6 +22,7 @@ use App\Support\TopperTitleText;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 /**
  * Answers families who message our WhatsApp number - docs/whatsapp-assistant.md.
@@ -43,17 +45,23 @@ final class WhatsappAssistant
 
     public const RESET = 'reset';
 
+    public const REGISTER = 'register';
+
     public function __construct(
         private readonly FindTopperTitles $titles,
         private readonly IssueWhatsappSignInLink $links,
+        private readonly RegistrationForm $registration,
+        private readonly QuizForm $quizForm,
+        private readonly QuizQuestions $questions,
     ) {}
 
     /**
      * One message from a family.
      *
      * @param  string|null  $choice  the id of the button or list row tapped; null for typed text
+     * @param  string|null  $text  what was typed, for a text message
      */
-    public function handle(string $waId, ?string $messageId, ?string $choice): void
+    public function handle(string $waId, ?string $messageId, ?string $choice, ?string $text = null): void
     {
         if (! AppSettings::whatsappAssistantEnabled()) {
             return;
@@ -72,7 +80,7 @@ final class WhatsappAssistant
 
         $user = User::query()->where('phone', $phone)->first();
 
-        WhatsappChat::query()->updateOrCreate(
+        $chat = WhatsappChat::query()->updateOrCreate(
             ['phone' => $phone],
             ['wa_id' => $waId, 'user_id' => $user?->id, 'last_inbound_at' => now()],
         );
@@ -87,7 +95,7 @@ final class WhatsappAssistant
         RateLimiter::hit($key, 3600);
 
         try {
-            $this->answer($waId, $user, $choice);
+            $this->answer($chat, $user, $choice, $text);
         } catch (WhatsAppException $e) {
             // Nothing to tell the family through a channel that just failed.
             Log::warning('WhatsApp assistant could not reply.', ['code' => $e->getMessage()]);
@@ -118,10 +126,53 @@ final class WhatsappAssistant
         }
     }
 
-    private function answer(string $to, ?User $user, ?string $choice): void
+    /**
+     * Buttons to a number, from a form's endpoint after the response - a set's
+     * summary with what to do next.
+     *
+     * @param  list<array{id: string, title: string}>  $buttons
+     */
+    public function sendButtons(string $to, string $body, array $buttons): void
     {
+        try {
+            $this->sender()->sendButtons($to, $body, $buttons);
+        } catch (WhatsAppException $e) {
+            Log::warning('WhatsApp assistant could not send a summary.', ['code' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Just registered through the WhatsApp form or the chat: welcome, and the
+     * menu. Signed up in the chat, no password was ever chosen, so a button to
+     * choose one comes first.
+     */
+    public function welcome(User $user, bool $choosePassword = false): void
+    {
+        $chat = $user->phone === null ? null : WhatsappChat::query()->where('phone', $user->phone)->first();
+
+        if ($chat === null || ! AppSettings::whatsappAssistantEnabled()) {
+            return;
+        }
+
+        $chat->forceFill(['user_id' => $user->id, 'state' => null])->save();
+
+        try {
+            if ($choosePassword) {
+                $this->withLink($chat->wa_id, fn (): string => $this->links->resetPassword($user), AssistantMessages::registeredInChat(), 'Choose a password', reset: true);
+            }
+
+            $this->menu($chat->wa_id, $user, $user->defaultStudent(), CurrentSubscription::forAccount($user), welcome: true);
+        } catch (WhatsAppException $e) {
+            Log::warning('WhatsApp assistant could not welcome a new account.', ['code' => $e->getMessage()]);
+        }
+    }
+
+    private function answer(WhatsappChat $chat, ?User $user, ?string $choice, ?string $text): void
+    {
+        $to = $chat->wa_id;
+
         if ($user === null) {
-            $this->sender()->sendLink($to, AssistantMessages::notRegistered(), 'Register', $this->site('/auth/register'));
+            $this->stranger($chat, $choice, $text);
 
             return;
         }
@@ -135,6 +186,12 @@ final class WhatsappAssistant
         $student = $user->defaultStudent();
         $subscription = CurrentSubscription::forAccount($user);
 
+        if (ChatQuiz::owns($choice)) {
+            $this->questions($chat, $user, $student, (string) $choice);
+
+            return;
+        }
+
         match ($choice) {
             self::CERTIFICATE => $this->certificate($to, $user, $student),
             self::SUBSCRIBE => $this->subscribe($to, $user, $subscription),
@@ -144,16 +201,92 @@ final class WhatsappAssistant
         };
     }
 
-    private function menu(string $to, User $user, ?Student $student, ?Subscription $subscription): void
+    /**
+     * A number with no account: the demo, signing up, or the two buttons that
+     * offer them.
+     */
+    private function stranger(WhatsappChat $chat, ?string $choice, ?string $text): void
+    {
+        $send = $this->sender();
+        $signingUp = ChatRegistration::owns($choice) || ($choice === null && ChatRegistration::active($chat));
+        $greeting = $choice === null && in_array(Str::lower(trim((string) $text)), ['hi', 'hello', 'hai', 'menu', 'start'], true);
+
+        if ($signingUp && ! $greeting) {
+            $user = (new ChatRegistration($send, $this->registration))->handle($chat, $choice, $text);
+
+            if ($user !== null) {
+                $this->welcome($user, choosePassword: true);
+            }
+
+            return;
+        }
+
+        if ($choice === Demo::START && $this->usesForm('quiz')) {
+            if (Demo::spend($send, $chat)) {
+                $this->quizForm->sendDemo($send, $chat);
+            }
+
+            return;
+        }
+
+        match (true) {
+            Demo::owns($choice) => (new Demo($send))->handle($chat, (string) $choice),
+            $choice === self::REGISTER && $this->usesForm('register') => $this->registration->send($send, $chat),
+            $choice === self::REGISTER => (new ChatRegistration($send, $this->registration))->start($chat),
+            default => $send->sendButtons($chat->wa_id, AssistantMessages::notRegistered(), [
+                ['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions'],
+                ['id' => self::REGISTER, 'title' => '✍️ Register'],
+            ]),
+        };
+    }
+
+    /** A registered child's questions: the form when chosen and published, else the chat. */
+    private function questions(WhatsappChat $chat, User $user, ?Student $student, string $choice): void
+    {
+        if ($student === null) {
+            $this->sender()->sendText($chat->wa_id, AssistantMessages::noChild());
+
+            return;
+        }
+
+        if ($choice === ChatQuiz::START && $this->usesForm('quiz')) {
+            QuizQuestions::freeLeft($user) === 0
+                ? $this->sender()->sendButtons($chat->wa_id, AssistantMessages::quizFreeUsed(), ChatQuiz::nextButtons(0))
+                : $this->quizForm->send($this->sender(), $chat, $user, $student);
+
+            return;
+        }
+
+        (new ChatQuiz($this->sender(), $this->questions))->handle($chat, $user, $student, $choice);
+    }
+
+    /**
+     * The admin chose the form for this ('quiz' or 'register') and Meta has
+     * published it. Otherwise the chat does the same job.
+     */
+    private function usesForm(string $what): bool
+    {
+        return AppSettings::whatsappPrefersForm($what)
+            && (QuikpairConnection::current()?->formReady($what) ?? false);
+    }
+
+    private function menu(string $to, User $user, ?Student $student, ?Subscription $subscription, bool $welcome = false): void
     {
         $rows = [];
         $title = $this->bestTitle($user, $student);
+
+        if ($student !== null) {
+            $free = QuizQuestions::freeLeft($user);
+            $rows[] = ['id' => ChatQuiz::START, 'title' => '📝 Answer questions', 'description' => $free === null
+                ? 'A set of '.QuizQuestions::setSize().', one at a time'
+                : "{$free} free ".($free === 1 ? 'question' : 'questions').' left today'];
+        }
 
         if ($title !== null) {
             $rows[] = ['id' => self::CERTIFICATE, 'title' => '🏆 My certificate', 'description' => AssistantMessages::limit(ucfirst($title), 72)];
         }
 
-        if (! $this->isPaid($subscription)) {
+        if (! QuizQuestions::paid($subscription)) {
             $rows[] = ['id' => self::SUBSCRIBE, 'title' => '⭐ Subscribe', 'description' => 'Unlimited questions, every day'];
         }
 
@@ -162,7 +295,7 @@ final class WhatsappAssistant
 
         $this->sender()->sendList(
             $to,
-            AssistantMessages::greeting($student->name ?? $user->name, $subscription, $title),
+            AssistantMessages::greeting($student->name ?? $user->name, $subscription, $title, $welcome),
             [['title' => 'Menu', 'rows' => $rows]],
             ['button' => 'Menu', 'footer' => 'Send "menu" any time'],
         );
@@ -188,7 +321,7 @@ final class WhatsappAssistant
 
     private function subscribe(string $to, User $user, ?Subscription $subscription): void
     {
-        if ($subscription !== null && $this->isPaid($subscription)) {
+        if ($subscription !== null && QuizQuestions::paid($subscription)) {
             $this->sender()->sendText($to, AssistantMessages::alreadyPaid($subscription));
 
             return;
@@ -242,16 +375,6 @@ final class WhatsappAssistant
     }
 
     /** On a plan they paid for - not a trial, not lapsed. */
-    private function isPaid(?Subscription $subscription): bool
-    {
-        return $subscription !== null && $subscription->isEntitled() && ! $subscription->isTrialing();
-    }
-
-    private function site(string $path): string
-    {
-        return config('quiz.whatsapp_assistant.site_url').$path;
-    }
-
     private function sender(): QuikpairWhatsappService
     {
         /** @var QuikpairWhatsappService */

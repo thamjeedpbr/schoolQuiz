@@ -9,6 +9,7 @@ use App\Models\QuikpairConnection;
 use App\Services\WhatsappAssistant\WhatsappAssistant;
 use App\Support\AfterResponse;
 use App\Support\AppSettings;
+use App\Support\QuikpairSignature;
 use App\Support\WhatsappInbound;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,9 +68,11 @@ final class QuikpairWebhookController extends BaseController
             // A verification code is answered by the app that is waiting for it;
             // anything else is somebody talking to us.
             if (! $claim($from, $text)) {
-                $this->converse($from, $messageId, null);
+                $this->converse($from, $messageId, null, $text);
             }
-        } elseif (($message['type'] ?? null) === 'interactive') {
+        } elseif (($message['type'] ?? null) === 'interactive' && ($message['interactive']['type'] ?? null) !== 'nfm_reply') {
+            // (nfm_reply is a completed WhatsApp form; the form's own endpoint
+            // has already acted on it and said welcome.)
             // A tap on one of the assistant's buttons or list rows.
             $reply = (array) ($message['interactive']['button_reply'] ?? $message['interactive']['list_reply'] ?? []);
             $this->converse($from, $messageId, is_string($reply['id'] ?? null) ? $reply['id'] : null);
@@ -84,13 +87,13 @@ final class QuikpairWebhookController extends BaseController
      * The WhatsApp assistant's reply - sent after QuikPair has had its 200, so a
      * slow send can never make QuikPair time out and deliver the message again.
      */
-    private function converse(string $from, ?string $messageId, ?string $choice): void
+    private function converse(string $from, ?string $messageId, ?string $choice, ?string $text = null): void
     {
         if (! AppSettings::whatsappAssistantEnabled()) {
             return;
         }
 
-        AfterResponse::run(static fn () => app(WhatsappAssistant::class)->handle($from, $messageId, $choice));
+        AfterResponse::run(static fn () => app(WhatsappAssistant::class)->handle($from, $messageId, $choice, $text));
     }
 
     /**
@@ -114,29 +117,6 @@ final class QuikpairWebhookController extends BaseController
     {
         // The secret QuikPair gave us when "Connect with QuikPair" registered
         // this endpoint; QUIKPAIR_WEBHOOK_SECRET for one registered by hand.
-        $secret = (string) WhatsappInbound::secret();
-        $header = (string) $request->header('X-QuikPair-Signature', '');
-
-        if ($secret === '' || $header === '') {
-            return false;
-        }
-
-        $parts = [];
-
-        foreach (explode(',', $header) as $pair) {
-            [$k, $v] = array_pad(explode('=', trim($pair), 2), 2, '');
-            $parts[$k] = $v;
-        }
-
-        $timestamp = (int) ($parts['t'] ?? 0);
-        $given = $parts['v1'] ?? '';
-
-        if ($timestamp === 0 || abs(time() - $timestamp) > (int) config('whatsapp.inbound.tolerance_seconds')) {
-            return false;
-        }
-
-        $expected = hash_hmac('sha256', $timestamp.'.'.$request->getContent(), $secret);
-
-        return hash_equals($expected, $given);
+        return QuikpairSignature::valid($request, WhatsappInbound::secret());
     }
 }

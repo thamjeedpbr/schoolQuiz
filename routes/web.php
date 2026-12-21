@@ -256,6 +256,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('whatsapp/refresh', [WhatsAppConnectionController::class, 'refresh'])->name('whatsapp.refresh');
             Route::post('whatsapp/retry', [WhatsAppConnectionController::class, 'retrySetup'])->name('whatsapp.retry');
             Route::post('whatsapp/test', [WhatsAppConnectionController::class, 'testWebhook'])->name('whatsapp.test');
+            Route::post('whatsapp/assistant', [WhatsAppConnectionController::class, 'assistant'])->name('whatsapp.assistant');
+            Route::post('whatsapp/assistant/style', [WhatsAppConnectionController::class, 'assistantStyle'])->name('whatsapp.assistant.style');
+            Route::post('whatsapp/forms/{form}', [WhatsAppConnectionController::class, 'setUpForm'])->name('whatsapp.forms.setup');
             Route::delete('whatsapp', [WhatsAppConnectionController::class, 'disconnect'])->name('whatsapp.disconnect');
         });
     });

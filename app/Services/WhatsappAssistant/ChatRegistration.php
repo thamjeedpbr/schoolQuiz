@@ -1,0 +1,275 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\WhatsappAssistant;
+
+use App\Enums\Medium;
+use App\Models\District;
+use App\Models\Grade;
+use App\Models\School;
+use App\Models\SubDistrict;
+use App\Models\User;
+use App\Models\WhatsappChat;
+use App\Services\WhatsApp\Drivers\QuikpairWhatsappService;
+use Illuminate\Support\Str;
+
+/**
+ * Sign-up in the chat, one question at a time - docs/whatsapp-assistant.md.
+ *
+ * The same fields, rules and account as the website and the WhatsApp form
+ * (RegistrationForm::check() and createAccount()), asked as messages: typed
+ * names, buttons and lists for the rest, and the school found by typing part of
+ * its name. No password is asked for in the chat - it would sit in the chat
+ * history - so the account gets a random one and the family is sent a
+ * "Choose a password" button.
+ *
+ * Where the family is lives in `whatsapp_chats.state['register']`. Choice ids
+ * start `reg:`.
+ */
+final class ChatRegistration
+{
+    public const PREFIX = 'reg';
+
+    /** Each step, and the RegisterRequest fields it settles. */
+    private const STEPS = [
+        'parent' => ['name'],
+        'child' => ['student_name'],
+        'gender' => ['gender'],
+        'grade' => ['grade_id'],
+        'medium' => ['medium_preference'],
+        'district' => ['district_id'],
+        'sub_district' => ['district_id', 'sub_district_id'],
+        'school_search' => [],
+        'school_name' => ['district_id', 'sub_district_id', 'school_id', 'school_name_other'],
+    ];
+
+    public function __construct(
+        private readonly QuikpairWhatsappService $send,
+        private readonly RegistrationForm $form,
+    ) {}
+
+    public static function owns(?string $choice): bool
+    {
+        return str_starts_with((string) $choice, self::PREFIX.':');
+    }
+
+    /** Whether this chat is part-way through signing up. */
+    public static function active(WhatsappChat $chat): bool
+    {
+        return isset($chat->state['register']['step']);
+    }
+
+    public function start(WhatsappChat $chat): void
+    {
+        $this->go($chat, 'parent', []);
+    }
+
+    /**
+     * A message while signing up: a typed answer, or a button / list tap.
+     *
+     * @return User|null the account, once made
+     */
+    public function handle(WhatsappChat $chat, ?string $choice, ?string $text): ?User
+    {
+        $state = (array) ($chat->state['register'] ?? []);
+        $step = (string) ($state['step'] ?? '');
+        $answers = (array) ($state['answers'] ?? []);
+
+        if ($choice === null && in_array(Str::lower(trim((string) $text)), ['cancel', 'stop'], true)) {
+            $this->forget($chat);
+            $this->send->sendText($chat->wa_id, AssistantMessages::registrationCancelled());
+
+            return null;
+        }
+
+        if ($choice !== null) {
+            [, $kind, $value] = array_pad(explode(':', $choice, 3), 3, '');
+
+            return match ($kind) {
+                'gender' => $this->settle($chat, 'gender', $answers, ['gender' => $value], 'grade'),
+                'grade' => $this->settle($chat, 'grade', $answers, ['grade_id' => $value], 'medium'),
+                'medium' => $this->settle($chat, 'medium', $answers, ['medium_preference' => $value], 'district'),
+                'districts' => $this->go($chat, 'district', $answers, (int) $value),
+                'district' => $this->settle($chat, 'district', $answers, ['district_id' => $value, 'sub_district_id' => null], 'sub_district'),
+                'subs' => $this->go($chat, 'sub_district', $answers, (int) $value),
+                'sub' => $this->settle($chat, 'sub_district', $answers, ['sub_district_id' => $value], 'school_search'),
+                'school' => $value === 'other'
+                    ? $this->go($chat, 'school_name', $answers)
+                    : $this->finish($chat, [...$answers, 'school_id' => $value, 'school_name_other' => null]),
+                default => $this->go($chat, $step !== '' ? $step : 'parent', $answers),
+            };
+        }
+
+        $text = trim((string) $text);
+
+        return match ($step) {
+            'parent' => $this->settle($chat, 'parent', $answers, ['name' => $text], 'child'),
+            'child' => $this->settle($chat, 'child', $answers, ['student_name' => $text], 'gender'),
+            'school_search' => $this->schools($chat, $answers, $text),
+            'school_name' => $this->finish($chat, [...$answers, 'school_id' => null, 'school_name_other' => $text]),
+            // A typed message where a tap was wanted: ask again.
+            default => $this->go($chat, $step !== '' ? $step : 'parent', $answers),
+        };
+    }
+
+    /**
+     * Check this step's answer under the website's rules; on to the next step,
+     * or the same one again with what was wrong.
+     *
+     * @param  array<string, mixed>  $answers
+     * @param  array<string, mixed>  $given
+     */
+    private function settle(WhatsappChat $chat, string $step, array $answers, array $given, string $next): null
+    {
+        $answers = [...$answers, ...$given];
+        $error = $this->form->check($answers, self::STEPS[$step]);
+
+        if ($error !== null) {
+            $this->send->sendText($chat->wa_id, $error);
+
+            return $this->go($chat, $step, array_diff_key($answers, $given));
+        }
+
+        return $this->go($chat, $next, $answers);
+    }
+
+    /**
+     * Ask a step's question.
+     *
+     * @param  array<string, mixed>  $answers
+     */
+    private function go(WhatsappChat $chat, string $step, array $answers, int $page = 0): null
+    {
+        $chat->forceFill(['state' => [...($chat->state ?? []), 'register' => ['step' => $step, 'answers' => $answers]]])->save();
+        $to = $chat->wa_id;
+
+        match ($step) {
+            'parent' => $this->send->sendText($to, AssistantMessages::askParentName()),
+            'child' => $this->send->sendText($to, AssistantMessages::askChildName()),
+            'gender' => $this->send->sendButtons($to, AssistantMessages::askGender(), [
+                ['id' => 'reg:gender:female', 'title' => 'A girl'],
+                ['id' => 'reg:gender:male', 'title' => 'A boy'],
+            ]),
+            'grade' => $this->list($to, AssistantMessages::askGrade(), 'Choose class',
+                Grade::query()->where('is_active', true)->orderBy('number')->limit(10)->get()
+                    ->map(fn (Grade $g): array => ['id' => 'reg:grade:'.$g->id, 'title' => 'Class '.$g->number])->all()),
+            'medium' => $this->send->sendButtons($to, AssistantMessages::askMedium(), [
+                ['id' => 'reg:medium:'.Medium::Malayalam->value, 'title' => 'Malayalam'],
+                ['id' => 'reg:medium:'.Medium::English->value, 'title' => 'English'],
+            ]),
+            'district' => $this->paged($to, AssistantMessages::askDistrict(), 'Choose district', 'district', 'districts', $page,
+                District::query()->where('is_active', true)->orderBy('name_en')->get(['id', 'name_en'])->all()),
+            'sub_district' => $this->paged($to, AssistantMessages::askSubDistrict(), 'Choose', 'sub', 'subs', $page,
+                SubDistrict::query()->where('is_active', true)->where('district_id', (int) ($answers['district_id'] ?? 0))
+                    ->orderBy('name_en')->get(['id', 'name_en'])->all()),
+            'school_search' => $this->send->sendText($to, AssistantMessages::askSchoolSearch()),
+            'school_name' => $this->send->sendText($to, AssistantMessages::askSchoolName()),
+            default => null,
+        };
+
+        return null;
+    }
+
+    /**
+     * Schools in the chosen sub-district matching what was typed.
+     *
+     * @param  array<string, mixed>  $answers
+     */
+    private function schools(WhatsappChat $chat, array $answers, string $text): null
+    {
+        $words = array_filter(preg_split('/\s+/', Str::lower($text)) ?: [], fn (string $w): bool => mb_strlen($w) >= 2);
+        $found = collect();
+
+        if ($words !== []) {
+            $found = School::query()->where('is_active', true)
+                ->where('sub_district_id', (int) ($answers['sub_district_id'] ?? 0))
+                ->where(function ($q) use ($words): void {
+                    foreach ($words as $word) {
+                        $q->where('name_en', 'like', '%'.addcslashes($word, '%_\\').'%');
+                    }
+                })
+                ->orderBy('name_en')->limit(9)->get(['id', 'name_en']);
+        }
+
+        $rows = $found->map(fn (School $s): array => [
+            'id' => 'reg:school:'.$s->id,
+            'title' => AssistantMessages::limit((string) $s->name_en, 24),
+            'description' => AssistantMessages::limit((string) $s->name_en, 72),
+        ])->all();
+        $rows[] = ['id' => 'reg:school:other', 'title' => 'Not listed', 'description' => 'Type the school name instead'];
+
+        $this->list($chat->wa_id, AssistantMessages::askSchoolPick($found->count()), 'Choose school', $rows);
+
+        return null;
+    }
+
+    /**
+     * The last answer: make the account.
+     *
+     * @param  array<string, mixed>  $answers
+     */
+    private function finish(WhatsappChat $chat, array $answers): ?User
+    {
+        $error = $this->form->check($answers, self::STEPS['school_name']);
+
+        if ($error !== null) {
+            $this->send->sendText($chat->wa_id, $error);
+
+            return $this->go($chat, 'school_search', $answers);
+        }
+
+        // Never asked in the chat; replaced by the family from the reset link.
+        $password = Str::password(24);
+        $result = $this->form->createAccount($chat->phone, [...$answers, 'password' => $password, 'password_confirmation' => $password]);
+
+        if (is_string($result)) {
+            $this->forget($chat);
+            $this->send->sendText($chat->wa_id, $result);
+
+            return null;
+        }
+
+        $this->forget($chat);
+
+        return $result;
+    }
+
+    /**
+     * A list of up to ten rows, a page at a time with "More…".
+     *
+     * @param  list<District|SubDistrict>  $items
+     */
+    private function paged(string $to, string $body, string $button, string $kind, string $pager, int $page, array $items): void
+    {
+        $size = max(1, min(9, (int) config('quiz.whatsapp_assistant.list_page')));
+        $page = max(0, $page);
+        $slice = array_slice($items, $page * $size, $size);
+
+        $rows = array_map(fn ($item): array => [
+            'id' => "reg:{$kind}:{$item->id}",
+            'title' => AssistantMessages::limit((string) $item->name_en, 24),
+        ], $slice);
+
+        if (count($items) > ($page + 1) * $size) {
+            $rows[] = ['id' => "reg:{$pager}:".($page + 1), 'title' => 'More…'];
+        } elseif ($page > 0) {
+            $rows[] = ['id' => "reg:{$pager}:0", 'title' => 'Back to the start'];
+        }
+
+        $this->list($to, $body, $button, $rows);
+    }
+
+    /** @param  list<array<string, string>>  $rows */
+    private function list(string $to, string $body, string $button, array $rows): void
+    {
+        $this->send->sendList($to, $body, [['title' => 'Choose', 'rows' => $rows]], ['button' => $button]);
+    }
+
+    private function forget(WhatsappChat $chat): void
+    {
+        $state = (array) ($chat->state ?? []);
+        unset($state['register']);
+        $chat->forceFill(['state' => $state])->save();
+    }
+}

@@ -317,6 +317,20 @@ sender**, overriding `WHATSAPP_DRIVER`. With no connection and no `QUIKPAIR_WEBH
 the webhook refuses everything. The `whatsapp` method cannot be chosen without a number and
 webhook secret (`Support\WhatsappInbound::ready()`), and counts as off if they go away later. Design: [`docs/phone-verification.md`](docs/phone-verification.md).
 
+## WhatsApp assistant
+
+Families who message our number get answered (System → WhatsApp, off by default):
+a menu with sign-in links behind buttons, questions from the child's own feed
+(`ServeQuestions`/`RecordAnswer`, never a second scoring path; five a day unless
+paid), and for numbers with no account a free demo and sign-up. Questions and
+sign-up run as a WhatsApp Flow form or in the chat - the admin's choice, with the
+chat used until Meta publishes the form. **Who is asking is the number the
+signed webhook says the message came from**, and a form's number comes from our own
+`flow_token` - never from anything typed. Demo answers are graded server-side and
+recorded nowhere. The form endpoints `POST /whatsapp/flows/{register,quiz}` answer
+in Meta's `{screen, data}`, which is why they live outside `api/v1`. Design:
+[`docs/whatsapp-assistant.md`](docs/whatsapp-assistant.md).
+
 ## AI connectors (admin MCP server)
 
 The admin panel is also a remote **MCP server** at `/mcp` (`routes/mcp.php`), with its own
