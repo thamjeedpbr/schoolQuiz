@@ -125,7 +125,7 @@ final class QuizForm
                 $freeLeft = $user === null ? 0 : QuizQuestions::freeLeft($user);
 
                 if ($student === null || $freeLeft === 0) {
-                    return $this->closeEarly($session, $student === null ? AssistantMessages::noChild() : AssistantMessages::quizFreeUsed(), $freeLeft === 0);
+                    return $this->closeEarly($session, $student === null ? AssistantMessages::noChild() : AssistantMessages::quizFreeUsed(), $freeLeft === 0 ? $user : null);
                 }
 
                 $limit = $freeLeft === null ? QuizQuestions::setSize() : min(QuizQuestions::setSize(), $freeLeft);
@@ -226,10 +226,7 @@ final class QuizForm
 
         if ($session->purpose === self::DEMO) {
             $text = AssistantMessages::demoSummary($right, $answered);
-            $this->after($session, $text, [
-                ['id' => WhatsappAssistant::REGISTER, 'title' => '✍️ Register'],
-                ['id' => Demo::START, 'title' => '🔁 Try again'],
-            ]);
+            $this->after($session, $text, Demo::afterDemo($session->phone));
         } else {
             $freeLeft = $limited ? 0 : ($user === null ? 0 : QuizQuestions::freeLeft($user));
             $text = AssistantMessages::quizSummary($right, $answered, $points, $freeLeft);
@@ -255,7 +252,13 @@ final class QuizForm
      */
     private function afterSet(WhatsappFlowSession $session, string $text, ?User $user, ?Student $student, ?int $freeLeft): void
     {
-        if ($user === null || $student === null || $freeLeft === 0) {
+        if ($user !== null && $freeLeft === 0) {
+            $this->outOfFree($session, $text, $user);
+
+            return;
+        }
+
+        if ($user === null || $student === null) {
             $this->after($session, $text, ChatQuiz::nextButtons($freeLeft));
 
             return;
@@ -270,6 +273,17 @@ final class QuizForm
             if ($chat !== null) {
                 app(WhatsappAssistant::class)->send(fn (QuikpairWhatsappService $send) => $self->send($send, $chat, $user, $student, $text."\n\nReady for the next ".QuizQuestions::setSize().'?'));
             }
+        });
+    }
+
+    /** Today's free questions are spent: the plans, signed in, behind a button. */
+    private function outOfFree(WhatsappFlowSession $session, string $text, User $user): void
+    {
+        $to = $session->wa_id;
+
+        AfterResponse::run(static function () use ($to, $text, $user): void {
+            $assistant = app(WhatsappAssistant::class);
+            $assistant->send(fn () => $assistant->outOfFree($to, $user, $text));
         });
     }
 
@@ -293,12 +307,14 @@ final class QuizForm
      *
      * @return array{screen: string, data: array<string, mixed>}
      */
-    private function closeEarly(WhatsappFlowSession $session, string $why, bool $limited = false): array
+    private function closeEarly(WhatsappFlowSession $session, string $why, ?User $outOfFree = null): array
     {
         $session->forceFill(['completed_at' => now()])->save();
 
-        if ($session->purpose === self::QUIZ) {
-            $this->after($session, $why, $limited ? ChatQuiz::nextButtons(0) : [['id' => WhatsappAssistant::MENU, 'title' => 'Menu']]);
+        if ($outOfFree !== null) {
+            $this->outOfFree($session, $why, $outOfFree);
+        } elseif ($session->purpose === self::QUIZ) {
+            $this->after($session, $why, [['id' => WhatsappAssistant::MENU, 'title' => 'Menu']]);
         }
 
         return $this->summary($why, 'All done');

@@ -47,7 +47,7 @@ final class ChatQuiz
         }
 
         if (QuizQuestions::freeLeft($user) === 0) {
-            $this->freeUsed($chat);
+            app(WhatsappAssistant::class)->outOfFree($chat->wa_id, $user);
 
             return;
         }
@@ -70,8 +70,9 @@ final class ChatQuiz
         try {
             $result = $question === null ? null : $this->questions->answer($student, $question, $optionId);
         } catch (SubscriptionRequiredException) {
+            // The family's daily allowance across the app ran out mid-set.
             $this->remember($chat, [...$quiz, 'current' => null]);
-            $this->freeUsed($chat);
+            app(WhatsappAssistant::class)->outOfFree($chat->wa_id, $user);
 
             return;
         }
@@ -133,6 +134,17 @@ final class ChatQuiz
         $quiz = (array) ($chat->state['quiz'] ?? []);
         $freeLeft = QuizQuestions::freeLeft($user);
 
+        // Today's free questions just ran out: the summary, and the way to more.
+        if (! $empty && $freeLeft === 0) {
+            app(WhatsappAssistant::class)->outOfFree(
+                $chat->wa_id,
+                $user,
+                AssistantMessages::quizSummary((int) ($quiz['right'] ?? 0), (int) ($quiz['at'] ?? 0), (int) ($quiz['points'] ?? 0), 0),
+            );
+
+            return;
+        }
+
         if ($empty) {
             $this->send->sendButtons($chat->wa_id, AssistantMessages::quizNone(), [
                 ['id' => WhatsappAssistant::MENU, 'title' => 'Menu'],
@@ -146,11 +158,6 @@ final class ChatQuiz
             AssistantMessages::quizSummary((int) ($quiz['right'] ?? 0), (int) ($quiz['at'] ?? 0), (int) ($quiz['points'] ?? 0), $freeLeft),
             self::nextButtons($freeLeft),
         );
-    }
-
-    private function freeUsed(WhatsappChat $chat): void
-    {
-        $this->send->sendButtons($chat->wa_id, AssistantMessages::quizFreeUsed(), self::nextButtons(0));
     }
 
     /**

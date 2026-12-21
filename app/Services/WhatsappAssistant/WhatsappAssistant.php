@@ -224,6 +224,22 @@ final class WhatsappAssistant
     }
 
     /**
+     * Today's free questions are spent: the plans, behind a button that signs
+     * the family in and opens the subscription page - the one thing on offer
+     * until tomorrow. $body is the set's summary when one just ended.
+     */
+    public function outOfFree(string $to, User $user, ?string $body = null): void
+    {
+        $this->withLink(
+            $to,
+            $user,
+            fn (): string => $this->links->signIn($user, '/app/subscription'),
+            $body ?? AssistantMessages::quizFreeUsed(),
+            '⭐ Subscribe',
+        );
+    }
+
+    /**
      * Just registered through the WhatsApp form or the chat: welcome, and the
      * menu. Signed up in the chat, no password was ever chosen, so a button to
      * choose one comes first.
@@ -315,7 +331,7 @@ final class WhatsappAssistant
             $choice === self::REGISTER && $this->usesForm('register') => $this->registration->send($send, $chat),
             $choice === self::REGISTER => (new ChatRegistration($send, $this->registration))->start($chat),
             default => $send->sendButtons($chat->wa_id, AssistantMessages::notRegistered(), [
-                ['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions'],
+                ...(Demo::left($chat) ? [['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions']] : []),
                 ['id' => self::REGISTER, 'title' => '✍️ Register'],
             ]),
         };
@@ -332,7 +348,7 @@ final class WhatsappAssistant
 
         if ($choice === ChatQuiz::START && $this->usesForm('quiz')) {
             QuizQuestions::freeLeft($user) === 0
-                ? $this->sender()->sendButtons($chat->wa_id, AssistantMessages::quizFreeUsed(), ChatQuiz::nextButtons(0))
+                ? $this->outOfFree($chat->wa_id, $user)
                 : $this->quizForm->send($this->sender(), $chat, $user, $student);
 
             return;

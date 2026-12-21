@@ -7,6 +7,7 @@ namespace App\Services\WhatsappAssistant;
 use App\Models\Question;
 use App\Models\WhatsappChat;
 use App\Services\WhatsApp\Drivers\QuikpairWhatsappService;
+use App\Support\PeriodKey;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -44,15 +45,44 @@ final class Demo
             : $this->begin($chat);
     }
 
+    /** Whether this number may still try the demo today (`demos_per_day`, one set of five by default). */
+    public static function left(WhatsappChat $chat): bool
+    {
+        return ! RateLimiter::tooManyAttempts(self::key($chat->phone), self::perDay());
+    }
+
+    /**
+     * After a demo: Register - and another try only while today has one left.
+     *
+     * @return list<array{id: string, title: string}>
+     */
+    public static function afterDemo(string $phone): array
+    {
+        return [
+            ['id' => WhatsappAssistant::REGISTER, 'title' => '✍️ Register'],
+            ...(RateLimiter::tooManyAttempts(self::key($phone), self::perDay()) ? [] : [['id' => self::START, 'title' => '🔁 Try again']]),
+        ];
+    }
+
+    private static function key(string $phone): string
+    {
+        return 'wa-assistant:demos:'.$phone.':'.PeriodKey::day();
+    }
+
+    private static function perDay(): int
+    {
+        return max(1, (int) config('quiz.whatsapp_assistant.demos_per_day'));
+    }
+
     /**
      * Count one demo against this number's day, or say there are none left.
      * Shared with the questions form, which starts demos too.
      */
     public static function spend(QuikpairWhatsappService $send, WhatsappChat $chat): bool
     {
-        $key = 'wa-assistant:demos:'.$chat->phone;
+        $key = self::key($chat->phone);
 
-        if (RateLimiter::tooManyAttempts($key, max(1, (int) config('quiz.whatsapp_assistant.demos_per_day')))) {
+        if (! self::left($chat)) {
             $send->sendButtons($chat->wa_id, AssistantMessages::demoLimit(), [
                 ['id' => WhatsappAssistant::REGISTER, 'title' => '✍️ Register'],
             ]);
@@ -116,10 +146,7 @@ final class Demo
             return;
         }
 
-        $this->send->sendButtons($chat->wa_id, AssistantMessages::demoSummary($right, count($ids)), [
-            ['id' => WhatsappAssistant::REGISTER, 'title' => '✍️ Register'],
-            ['id' => self::START, 'title' => '🔁 Try again'],
-        ]);
+        $this->send->sendButtons($chat->wa_id, AssistantMessages::demoSummary($right, count($ids)), self::afterDemo($chat->phone));
     }
 
     /** The question that is out now, as text plus a list of its options to tap. */
