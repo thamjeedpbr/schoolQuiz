@@ -323,9 +323,13 @@ final class AssistantMessages
         return implode("\n", [
             '🏆 Congratulations, '.self::name($name).'!',
             '',
-            "You're {$title}.",
-            'Here is your certificate - save it, or forward it to family. 🎉',
+            "You're {$title}. 🎉",
         ]);
+    }
+
+    public static function certificateNext(): string
+    {
+        return 'Save your certificate, or forward it to family - then keep practising for the next one! 👇';
     }
 
     public static function noCertificate(): string

@@ -40,7 +40,13 @@ beforeEach(function () {
         'webhook_secret' => 'whsec_assistant',
     ]);
 
-    Http::fake(['qp.test/*' => Http::response(['id' => 'msg_out', 'status' => 'queued'], 202)]);
+    // Uploads (POST /media) give a med_ id - or fail, when a test says the key
+    // was made before media:write was asked for.
+    Http::fake(fn (Request $r) => str_ends_with($r->url(), '/media')
+        ? (config('testing.quikpair_media_refused')
+            ? Http::response(['error' => ['code' => 'forbidden', 'message' => 'This key cannot do that.']], 403)
+            : Http::response(['id' => 'med_cert', 'mime' => 'image/png', 'size' => 1], 201))
+        : Http::response(['id' => 'msg_out', 'status' => 'queued'], 202));
 
     AppSettings::set(AppSettings::WHATSAPP_ASSISTANT, true);
 
@@ -90,6 +96,22 @@ function sent(): array
         ->map(fn (Request $r): array => $r->data())
         ->values()
         ->all();
+}
+
+/** The account's child, first of all of Hywill for all time, with certificates on. */
+function topOfHywill(User $account): App\Models\Student
+{
+    AppSettings::set(AppSettings::CERTIFICATES_ENABLED, true);
+    config(['quiz.ranking.title_min_board' => 1]);
+    $student = $account->students()->firstOrFail();
+
+    App\Models\LeaderboardEntry::query()->create([
+        'scope' => App\Enums\RankScope::Overall, 'scope_id' => 0, 'exam_category_id' => 0, 'subject_id' => 0, 'grade_id' => 0,
+        'period' => App\Enums\RankPeriod::AllTime, 'period_key' => App\Support\PeriodKey::for(App\Enums\RankPeriod::AllTime),
+        'student_id' => $student->id, 'points' => 12450, 'answered' => 100, 'correct' => 90, 'accuracy' => 90, 'rank' => 1, 'computed_at' => now(),
+    ]);
+
+    return $student;
 }
 
 /** A message's words - a plain text's body, or a button or list message's. */
@@ -237,32 +259,44 @@ describe('the links', function () {
             ->and(PhoneVerification::query()->count())->toBe($before);
     });
 
-    it('sends a child who tops a board their certificate as a picture, behind a signed link', function () {
-        AppSettings::set(AppSettings::CERTIFICATES_ENABLED, true);
-        config(['quiz.ranking.title_min_board' => 1]);
-        $student = $this->account->students()->firstOrFail();
-
-        App\Models\LeaderboardEntry::query()->create([
-            'scope' => App\Enums\RankScope::Overall, 'scope_id' => 0, 'exam_category_id' => 0, 'subject_id' => 0, 'grade_id' => 0,
-            'period' => App\Enums\RankPeriod::AllTime, 'period_key' => App\Support\PeriodKey::for(App\Enums\RankPeriod::AllTime),
-            'student_id' => $student->id, 'points' => 12450, 'answered' => 100, 'correct' => 90, 'accuracy' => 90, 'rank' => 1, 'computed_at' => now(),
-        ]);
+    it('uploads a top child\'s certificate and sends the picture, then buttons to carry on', function () {
+        $student = topOfHywill($this->account);
+        $before = count(sent());
 
         says('919847000501', tap: 'certificate');
-        $image = collect(sent())->last();
 
-        // The picture on top, the words under it, and buttons to carry on.
-        $link = $image['interactive']['header']['image']['link'];
-        expect($image['interactive']['header']['type'])->toBe('image')
-            ->and(bodyOf($image))->toContain('Congratulations')
-            ->and(buttonIds($image))->toBe(['quiz', 'menu'])
-            ->and($link)->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=');
+        // The PNG went to QuikPair's upload - nothing for WhatsApp to fetch from us.
+        $upload = collect(Http::recorded())->map(fn (array $pair): Request => $pair[0])
+            ->first(fn (Request $r): bool => str_ends_with($r->url(), '/media'));
+        expect($upload)->not->toBeNull()
+            ->and($upload->body())->toContain("\x89PNG")->toContain('hywill-certificate-ammu.png');
 
-        // Always https, whatever the request looked like behind the proxy.
-        expect($link)->toStartWith('https://');
+        // Then the picture by its id, with the congratulations as its caption…
+        [$picture, $next] = array_slice(sent(), $before);
+        expect($picture['type'])->toBe('image')
+            ->and($picture['image'])->toBe(['id' => 'med_cert', 'caption' => $picture['image']['caption']])
+            ->and($picture['image']['caption'])->toContain('Congratulations');
 
-        // QuikPair fetches it: a PNG, named for the child - over http or
-        // https alike, because only the path and query are signed.
+        // …and a message of its own with the way on.
+        expect(bodyOf($next))->toContain('forward it to family')
+            ->and(buttonIds($next))->toBe(['quiz', 'menu']);
+    });
+
+    it('sends the certificate by a signed link when the key cannot upload, and still the buttons', function () {
+        config(['testing.quikpair_media_refused' => true]);
+        $student = topOfHywill($this->account);
+        $before = count(sent());
+
+        says('919847000501', tap: 'certificate');
+
+        [$picture, $next] = array_slice(sent(), $before);
+        $link = $picture['image']['link'];
+        expect($picture['type'])->toBe('image')
+            ->and($link)->toStartWith('https://')->toContain('/whatsapp/certificate/'.$student->id)->toContain('signature=')
+            ->and(buttonIds($next))->toBe(['quiz', 'menu']);
+
+        // A PNG, named for the child - over http or https alike, because only
+        // the path and query are signed.
         $path = parse_url($link, PHP_URL_PATH).'?'.parse_url($link, PHP_URL_QUERY);
         test()->get('http://schoolquiz.test'.$path)->assertOk();
         test()->get('https://quiz.example.test'.$path)->assertOk();
@@ -295,9 +329,10 @@ describe('the links', function () {
         expect($first)->not->toBeNull();
 
         says('919847000501', tap: 'certificate');
+        $caption = collect(sent())->firstWhere('type', 'image')['image']['caption'];
 
-        expect(bodyOf(collect(sent())->last()))->toContain("You're ".TopperTitleText::inSentence($first).'.')
-            ->and(bodyOf(collect(sent())->last()))->toContain("today's topper");
+        expect($caption)->toContain("You're ".TopperTitleText::inSentence($first).'.')
+            ->and($caption)->toContain("today's topper");
     });
 
     it('lets the family choose a new password without a code', function () {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Certificates;
 
+use App\Models\Student;
 use App\Support\TopperTitleText;
 use Carbon\CarbonImmutable;
 use GdImage;
@@ -44,6 +45,24 @@ final class CertificateImage
     ];
 
     private GdImage $im;
+
+    /**
+     * A student's certificate for one title, issued today - what the website
+     * draws for them, as a PNG.
+     *
+     * @param  array{scope: string, scope_id: int, place: string|null, period: string, period_key: string, rank: int, points: int, out_of: int, as_of: string|null}  $title
+     */
+    public function forStudent(Student $student, array $title): string
+    {
+        return $this->png(
+            $title,
+            (string) $student->name,
+            $student->schoolLabel(),
+            $student->gender,
+            $student->examCategory?->code,
+            now()->toImmutable(),
+        );
+    }
 
     /**
      * @param  array{scope: string, place: string|null, period: string, rank: int, points: int, out_of: int}  $title

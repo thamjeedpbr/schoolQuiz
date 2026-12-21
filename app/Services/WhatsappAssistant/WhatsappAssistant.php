@@ -8,12 +8,14 @@ use App\Actions\FindTopperTitles;
 use App\Actions\IssueWhatsappSignInLink;
 use App\Enums\Feature;
 use App\Facades\WhatsApp;
+use App\Http\Controllers\Whatsapp\CertificateController;
 use App\Models\QuikpairConnection;
 use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\WhatsappChat;
 use App\Models\WhatsappFlowSession;
+use App\Services\Certificates\CertificateImage;
 use App\Services\WhatsApp\Drivers\QuikpairWhatsappService;
 use App\Services\WhatsApp\Exceptions\WhatsAppException;
 use App\Support\AppSettings;
@@ -388,9 +390,9 @@ final class WhatsappAssistant
 
     private function certificate(string $to, User $user, ?Student $student): void
     {
-        $title = $this->bestTitle($user, $student);
+        $best = $this->best($user, $student);
 
-        if ($title === null) {
+        if ($best === null || $student === null) {
             $this->sender()->sendButtons($to, AssistantMessages::noCertificate(), [
                 ['id' => ChatQuiz::START, 'title' => '🎯 Answer questions'],
                 ...self::menuButton(),
@@ -399,15 +401,31 @@ final class WhatsappAssistant
             return;
         }
 
-        // The picture itself, in the chat - QuikPair fetches it from a link
-        // that works for a few minutes and needs no login.
-        $url = self::certificateUrl($student);
+        $send = $this->sender();
+        $caption = AssistantMessages::certificate($student->name ?? $user->name, TopperTitleText::inSentence($best));
 
-        // The picture with buttons under it, so the chat always goes on.
-        $this->sender()->sendButtons($to, AssistantMessages::certificate($student->name ?? $user->name, $title), [
+        // The picture, uploaded to WhatsApp through QuikPair so nobody has to
+        // fetch it from this server. Without the key's media:write (a key from
+        // before it was asked for), by a short-lived signed link instead.
+        try {
+            $id = $send->uploadMedia(app(CertificateImage::class)->forStudent($student, $best), CertificateController::fileName((string) $student->name), 'image/png');
+            $send->sendMedia($to, $id, 'image', ['caption' => $caption]);
+        } catch (WhatsAppException $e) {
+            Log::warning('WhatsApp assistant could not upload the certificate; sending it by link.', ['code' => $e->getMessage()]);
+
+            try {
+                $send->sendMedia($to, self::certificateUrl($student), 'image', ['caption' => $caption]);
+            } catch (WhatsAppException $e) {
+                Log::warning('WhatsApp assistant could not send the certificate.', ['code' => $e->getMessage()]);
+            }
+        }
+
+        // And always the way on, in a message of its own - so even if the
+        // picture never arrives, the chat does not stop here.
+        $send->sendButtons($to, AssistantMessages::certificateNext(), [
             ['id' => ChatQuiz::START, 'title' => '🎯 Answer questions'],
             ...self::menuButton(),
-        ], ['header_image' => $url]);
+        ]);
     }
 
     private function subscribe(string $to, User $user, ?Subscription $subscription): void
@@ -457,15 +475,25 @@ final class WhatsappAssistant
      */
     private function bestTitle(User $user, ?Student $student): ?string
     {
+        $best = $this->best($user, $student);
+
+        return $best === null ? null : TopperTitleText::inSentence($best);
+    }
+
+    /**
+     * The top title itself - first of the list the app shows.
+     *
+     * @return array{scope: string, scope_id: int, place: string|null, period: string, period_key: string, rank: int, points: int, out_of: int, as_of: string|null}|null
+     */
+    private function best(User $user, ?Student $student): ?array
+    {
         if ($student === null
             || ! AppSettings::certificatesEnabled()
             || ! CurrentSubscription::allows($user, Feature::Leaderboards)) {
             return null;
         }
 
-        $best = ($this->titles)($student)[0] ?? null;
-
-        return $best === null ? null : TopperTitleText::inSentence($best);
+        return ($this->titles)($student)[0] ?? null;
     }
 
     /** On a plan they paid for - not a trial, not lapsed. */

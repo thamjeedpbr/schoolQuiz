@@ -91,7 +91,10 @@ return [
             'base_url' => env('QUIKPAIR_BASE_URL', 'https://backend.quikpair.com/api/v1/whatsapp'),
             // The approval screen the admin is sent to.
             'connect_url' => env('QUIKPAIR_CONNECT_URL', 'https://www.quikpair.com/app/whatsapp/connect-app'),
-            'abilities' => ['messages:send', 'messages:read', 'templates:read', 'templates:write', 'webhooks:manage'],
+            // media:write uploads the certificate picture, so WhatsApp never has
+            // to fetch it from this server. A key made before it was added needs
+            // "Connect with QuikPair" again; until then the picture goes by link.
+            'abilities' => ['messages:send', 'messages:read', 'media:write', 'templates:read', 'templates:write', 'webhooks:manage'],
             // Where QuikPair should post events. Defaults to this app's route;
             // set it when APP_URL is not the public https address.
             'webhook_url' => env('QUIKPAIR_WEBHOOK_URL'),

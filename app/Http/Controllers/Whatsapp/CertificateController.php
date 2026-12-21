@@ -26,14 +26,7 @@ final class CertificateController
         $title = $titles($student)[0] ?? null;
         abort_if($title === null, 404);
 
-        $png = $image->png(
-            $title,
-            (string) $student->name,
-            $student->schoolLabel(),
-            $student->gender,
-            $student->examCategory?->code,
-            now()->toImmutable(),
-        );
+        $png = $image->forStudent($student, $title);
 
         return response($png, 200, [
             'Content-Type' => 'image/png',

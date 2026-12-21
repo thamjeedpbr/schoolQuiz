@@ -153,6 +153,14 @@
                 @endif
             </form>
 
+            @if ($connection !== null && $connection->abilities !== null && ! in_array('media:write', $connection->abilities, true))
+                <p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
+                    This QuikPair key cannot upload pictures, so certificates go to WhatsApp as a link it has to fetch
+                    from this server - which some hosting blocks. Press <strong>Reconnect</strong> above and choose
+                    <strong>Allow</strong> to let them go as uploaded pictures.
+                </p>
+            @endif
+
             @php($siteHost = parse_url($siteUrl, PHP_URL_HOST))
             @if (! str_starts_with($siteUrl, 'https://') || in_array($siteHost, ['localhost', '127.0.0.1'], true))
                 <p class="text-sm text-red-800 bg-red-50 border border-red-200 rounded p-2">
