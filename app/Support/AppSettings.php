@@ -28,6 +28,8 @@ final class AppSettings
 
     public const CERTIFICATES_ENABLED = 'certificates_enabled';
 
+    public const WHATSAPP_ASSISTANT = 'whatsapp_assistant';
+
     private const CACHE_KEY = 'app_settings';
 
     /** Whether students see a question's explanation after answering it. */
@@ -67,6 +69,23 @@ final class AppSettings
     public static function certificatesEnabled(): bool
     {
         return (bool) self::get(self::CERTIFICATES_ENABLED);
+    }
+
+    /**
+     * Whether the WhatsApp assistant answers - the admin's switch, AND QuikPair
+     * connected and able to receive (its interactive messages and its signed
+     * webhook are what the assistant is made of). Disconnected, it stays chosen
+     * and comes back on its own, like "verify with WhatsApp".
+     */
+    public static function whatsappAssistantEnabled(): bool
+    {
+        return self::whatsappAssistantChosen() && WhatsappInbound::canConverse();
+    }
+
+    /** What the admin picked, whether or not it can work right now. */
+    public static function whatsappAssistantChosen(): bool
+    {
+        return (bool) self::get(self::WHATSAPP_ASSISTANT);
     }
 
     /**

@@ -34,7 +34,7 @@ final class PhoneVerification extends BaseModel
 {
     protected $fillable = [
         'reference', 'purpose', 'method', 'phone', 'otp_hash', 'claim_hash',
-        'attempts', 'expires_at', 'verified_at', 'consumed_at', 'request_ip',
+        'attempts', 'expires_at', 'verified_at', 'consumed_at', 'usable_until', 'request_ip',
     ];
 
     /** @var list<string> */
@@ -49,6 +49,7 @@ final class PhoneVerification extends BaseModel
             'expires_at' => 'datetime',
             'verified_at' => 'datetime',
             'consumed_at' => 'datetime',
+            'usable_until' => 'datetime',
             'attempts' => 'integer',
         ];
     }
@@ -79,6 +80,9 @@ final class PhoneVerification extends BaseModel
         return $query
             ->whereNotNull('verified_at')
             ->whereNull('consumed_at')
-            ->where('verified_at', '>', now()->subMinutes((int) config('quiz.phone_verification.spend_within_minutes')));
+            ->where('verified_at', '>', now()->subMinutes((int) config('quiz.phone_verification.spend_within_minutes')))
+            // A sign-in link from the WhatsApp assistant lives for minutes, not the
+            // half hour a proof the family made themselves gets.
+            ->where(fn (Builder $q) => $q->whereNull('usable_until')->orWhere('usable_until', '>', now()));
     }
 }
