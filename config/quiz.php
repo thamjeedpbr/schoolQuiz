@@ -344,6 +344,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sign-in history
+    |--------------------------------------------------------------------------
+    | Each sign-in and how it happened (password, OTP, WhatsApp), shown on the
+    | admin student page. Pruned nightly after this many days.
+    */
+
+    'sign_ins' => [
+        'retention_days' => (int) env('SIGN_IN_RETENTION_DAYS', 365),
+
+        // Rows shown on the student page.
+        'shown' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Ranking
     |--------------------------------------------------------------------------
     */

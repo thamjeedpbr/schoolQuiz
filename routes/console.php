@@ -6,6 +6,7 @@ use App\Enums\LeaderboardRefreshGroup;
 use App\Models\Mcp\McpAuthCode;
 use App\Models\Mcp\McpClient;
 use App\Models\Mcp\McpToolCall;
+use App\Models\SignIn;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -71,6 +72,9 @@ Artisan::command('mcp:prune', function (): void {
 })->purpose('Prune old AI-connector audit rows, codes and unused clients');
 
 Schedule::command('mcp:prune')->dailyAt('03:40')->withoutOverlapping();
+
+// Sign-in history older than `quiz.sign_ins.retention_days`.
+Schedule::command('model:prune', ['--model' => [SignIn::class]])->dailyAt('03:50')->withoutOverlapping();
 
 /*
  * The queue worker.

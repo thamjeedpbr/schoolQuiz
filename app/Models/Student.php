@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $total_time_ms
  * @property float|string $accuracy
  * @property \Carbon\CarbonImmutable|null $last_activity_date
+ * @property \Carbon\CarbonImmutable|null $last_active_at
  * @property \Carbon\CarbonImmutable|null $dob
  */
 final class Student extends BaseModel

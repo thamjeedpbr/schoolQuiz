@@ -85,6 +85,12 @@ class User extends Authenticatable
         return $this->hasMany(Payment::class);
     }
 
+    /** @return HasMany<SignIn, $this> */
+    public function signIns(): HasMany
+    {
+        return $this->hasMany(SignIn::class);
+    }
+
     /** @return HasMany<DeviceToken, $this> */
     public function deviceTokens(): HasMany
     {
