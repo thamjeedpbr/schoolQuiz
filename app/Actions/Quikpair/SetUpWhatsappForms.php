@@ -75,6 +75,11 @@ final class SetUpWhatsappForms
             'flow_data_secret' => $secret,
         ])->save();
 
+        // Which layout Meta now holds, so answers are shaped to fit it.
+        if ($form === 'register') {
+            $connection->forceFill(['register_flow_version' => RegistrationForm::VERSION])->save();
+        }
+
         if (filled($previous) && $previous !== $connection->getAttribute("{$form}_flow_id")) {
             try {
                 $client->deprecateFlow((string) $previous);

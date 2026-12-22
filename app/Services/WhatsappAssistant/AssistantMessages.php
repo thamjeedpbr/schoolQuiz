@@ -223,6 +223,11 @@ final class AssistantMessages
         return 'Your child is…';
     }
 
+    public static function askCategory(): string
+    {
+        return 'Which *exam* is your child preparing for?';
+    }
+
     public static function askGrade(): string
     {
         return 'Which *class* is your child in?';

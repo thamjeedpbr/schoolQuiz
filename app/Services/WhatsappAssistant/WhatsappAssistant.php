@@ -383,7 +383,10 @@ final class WhatsappAssistant
     private function usesForm(string $what): bool
     {
         return AppSettings::whatsappPrefersForm($what)
-            && (QuikpairConnection::current()?->formReady($what) ?? false);
+            && (QuikpairConnection::current()?->formReady($what) ?? false)
+            // A sign-up that must ask the exam needs a form that has the
+            // question; one set up before it did not, and the chat asks it.
+            && ($what !== 'register' || ! RegistrationForm::asksCategory() || RegistrationForm::current());
     }
 
     /**

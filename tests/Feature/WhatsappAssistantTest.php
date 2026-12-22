@@ -532,12 +532,13 @@ function formScreen(array $payload, string $secret = 'flow_secret_flow_secret_fl
     ], $body);
 }
 
-function publishForm(): void
+function publishForm(?int $version = App\Services\WhatsappAssistant\RegistrationForm::VERSION): void
 {
     QuikpairConnection::current()->forceFill([
         'register_flow_id' => 'flw_1',
         'register_meta_flow_id' => '1234567890',
         'register_flow_status' => 'published',
+        'register_flow_version' => $version,
         'flow_data_secret' => 'flow_secret_flow_secret_flow_secret_48',
     ])->save();
 }
@@ -848,7 +849,9 @@ describe('setting the form up', function () {
 
         expect(QuikpairConnection::current())
             ->registerFormReady()->toBeTrue()
-            ->flow_data_secret->toBe($request['data_secret']);
+            ->flow_data_secret->toBe($request['data_secret'])
+            // The layout it holds, so answers are shaped to fit it.
+            ->register_flow_version->toBe(App\Services\WhatsappAssistant\RegistrationForm::VERSION);
     });
 
     it('declares every piece of data its screens use, and routes only to its own screens', function () {
@@ -1257,6 +1260,152 @@ describe('the admin side of the forms', function () {
         expect(AppSettings::whatsappPrefersForm('quiz'))->toBeFalse()
             ->and(AppSettings::whatsappPrefersForm('register'))->toBeTrue();
     });
+});
+
+describe('choosing the exam at sign-up', function () {
+    // With LSS alone open the existing sign-up tests cover it: no exam question.
+    // Here USS and PSC (no classes) are opened too.
+    beforeEach(function () {
+        App\Models\ExamCategory::query()->whereIn('code', ['USS', 'PSC'])->update(['is_active' => true, 'is_published' => true]);
+
+        $this->exam = fn (string $code): int => (int) App\Models\ExamCategory::query()->where('code', $code)->value('id');
+        $this->school = App\Models\School::factory()->create(['name_en' => 'GUPS KOTTOOLI']);
+    });
+
+    /** The chat's sign-up up to the exam question. */
+    function upToTheExam(): void
+    {
+        says('919847000999', tap: 'register');
+        says('919847000999', 'Reshma');
+        says('919847000999', 'Ammu');
+        says('919847000999', tap: 'reg:gender:female');
+        says('919847000999', tap: 'reg:dob:skip');
+    }
+
+    function chooseSchool(App\Models\School $school): void
+    {
+        says('919847000999', tap: "reg:district:{$school->district_id}");
+        says('919847000999', tap: "reg:sub:{$school->sub_district_id}");
+        says('919847000999', 'kottooli');
+        says('919847000999', tap: "reg:school:{$school->id}");
+    }
+
+    it('asks the exam in the chat, then only that exam\'s classes', function () {
+        upToTheExam();
+
+        $ask = collect(sent())->last();
+        expect(bodyOf($ask))->toContain('exam')
+            ->and(buttonIds($ask))->toBe(['reg:category:'.($this->exam)('LSS'), 'reg:category:'.($this->exam)('USS'), 'reg:category:'.($this->exam)('PSC')]);
+
+        says('919847000999', tap: 'reg:category:'.($this->exam)('USS'));
+
+        $classes = collect(collect(sent())->last()['interactive']['action']['sections'][0]['rows'])->pluck('title')->all();
+        expect($classes)->toBe(['Class 5', 'Class 6', 'Class 7']);
+
+        // A class of another exam is refused.
+        says('919847000999', tap: 'reg:grade:'.Grade::query()->where('number', 4)->value('id'));
+        expect(bodyOf(collect(sent())->slice(-2)->first()))->toBe('Choose a class from the list.');
+
+        says('919847000999', tap: 'reg:grade:'.Grade::query()->where('number', 6)->value('id'));
+        chooseSchool($this->school);
+
+        $student = User::query()->where('phone', '9847000999')->firstOrFail()->students()->firstOrFail();
+        expect($student->exam_category_id)->toBe(($this->exam)('USS'))
+            ->and($student->exam_category_locked)->toBeTrue();
+    });
+
+    it('skips the class in the chat for an exam without classes', function () {
+        upToTheExam();
+        says('919847000999', tap: 'reg:category:'.($this->exam)('PSC'));
+
+        // Straight on to the district.
+        expect(collect(collect(sent())->last()['interactive']['action']['sections'][0]['rows'])->pluck('id'))
+            ->toContain("reg:district:{$this->school->district_id}");
+
+        chooseSchool($this->school);
+
+        $student = User::query()->where('phone', '9847000999')->firstOrFail()->students()->firstOrFail();
+        expect($student->exam_category_id)->toBe(($this->exam)('PSC'))
+            ->and($student->grade_id)->toBeNull();
+    });
+
+    it('asks the exam on the form, then fills in its classes', function () {
+        publishForm();
+        says('919847000999', tap: 'register');
+        $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+        $step = fn (array $data) => formScreen(['action' => 'data_exchange', 'screen' => 'CHILD', 'data' => $data, 'flow_token' => $token])->assertOk()->json();
+
+        $init = formScreen(['action' => 'INIT', 'flow_token' => $token])->assertOk()->json('data');
+
+        // Exactly the data the form declares - Meta refuses an answer that does not fit.
+        $declared = collect(App\Services\WhatsappAssistant\RegistrationForm::definition()['screens'])->firstWhere('id', 'CHILD')['data'];
+        expect(array_keys($init))->toEqualCanonicalizing(array_keys($declared));
+
+        expect($init['has_categories'])->toBeTrue()
+            ->and(collect($init['categories'])->pluck('title')->all())->toBe(['LSS', 'USS', 'PSC'])
+            ->and($init['has_grades'])->toBeFalse();
+
+        // Choosing LSS lists LSS's classes, and keeps the names typed so far.
+        $lss = $step(['trigger' => 'category', 'exam_category_id' => (string) ($this->exam)('LSS'), 'parent_name' => 'Reshma', 'student_name' => 'Ammu'])['data'];
+        expect($lss['has_grades'])->toBeTrue()
+            ->and(collect($lss['grades'])->pluck('title')->all())->toBe(['Class 1', 'Class 2', 'Class 3', 'Class 4'])
+            ->and($lss['parent_name'])->toBe('Reshma');
+
+        $child = ['parent_name' => 'Reshma', 'student_name' => 'Ammu', 'gender' => 'female', 'dob' => ''];
+
+        // No exam chosen: asked for one.
+        expect($step([...$child, 'exam_category_id' => '0', 'grade_id' => '0'])['data']['error'])->toBe('Choose an exam from the list.');
+
+        // An exam with classes needs one.
+        expect($step([...$child, 'exam_category_id' => (string) ($this->exam)('LSS'), 'grade_id' => '0'])['data']['has_error'])->toBeTrue();
+
+        // PSC has none: no class list, and Next goes on without one.
+        $psc = $step(['trigger' => 'category', 'exam_category_id' => (string) ($this->exam)('PSC')])['data'];
+        expect($psc['has_grades'])->toBeFalse();
+
+        expect($step([...$child, 'exam_category_id' => (string) ($this->exam)('PSC'), 'grade_id' => '0'])['screen'])->toBe('SCHOOL');
+
+        formScreen(['action' => 'data_exchange', 'screen' => 'SCHOOL', 'flow_token' => $token, 'data' => [
+            'district_id' => (string) $this->school->district_id, 'sub_district_id' => (string) $this->school->sub_district_id,
+            'school_id' => (string) $this->school->id, 'school_name_other' => '',
+        ]])->assertOk();
+
+        $student = User::query()->where('phone', '9847000999')->firstOrFail()->students()->firstOrFail();
+        expect($student->exam_category_id)->toBe(($this->exam)('PSC'))
+            ->and($student->grade_id)->toBeNull();
+    });
+});
+
+it('asks no exam when only one is open, and lets the class decide it', function () {
+    publishForm();
+    says('919847000999', tap: 'register');
+    $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+
+    $init = formScreen(['action' => 'INIT', 'flow_token' => $token])->assertOk()->json('data');
+
+    expect($init['has_categories'])->toBeFalse()
+        ->and($init['has_grades'])->toBeTrue();
+});
+
+it('keeps answering a form set up before the exam question in its first shape', function () {
+    publishForm(version: null);
+    says('919847000999', tap: 'register');
+    $token = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+
+    $init = formScreen(['action' => 'INIT', 'flow_token' => $token])->assertOk()->json('data');
+
+    expect($init)->not->toHaveKey('has_categories')
+        ->and(collect($init['grades'])->pluck('title'))->toContain('Class 4');
+});
+
+it('signs up in the chat while the form at Meta cannot ask the exam', function () {
+    App\Models\ExamCategory::query()->where('code', 'USS')->update(['is_published' => true]);
+    publishForm(version: null);
+
+    says('919847000999', tap: 'register');
+
+    // The chat's first question, not the form.
+    expect(bodyOf(collect(sent())->last()))->toContain("parent's name");
 });
 
 describe('a family with more than one child', function () {

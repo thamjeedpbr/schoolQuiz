@@ -191,6 +191,14 @@ and its full name). Every answer is checked with the same `RegisterRequest` rule
 as it is given (`RegistrationForm::check()`), and the account is made by the same
 `RegistrationForm::createAccount()`. "cancel" stops it.
 
+**Which exam** is asked only when more than one is open for sign-up (active and
+published, `RegistrationForm::signUpCategories()`): after the date of birth, as buttons
+for up to three and a list beyond. The class list then holds that exam's classes only,
+and an exam without classes (PSC) skips the class and goes straight to the district.
+A chosen exam is kept whatever the class does later, as on the website. With one exam
+open nothing is asked: the class decides it, unless that exam has no classes, when it
+is filled in.
+
 **No password is asked - in the chat or the form.** The family signs in with
 WhatsApp: the menu's *Log in*, or *Log in with WhatsApp* on the website and app.
 The account gets a random password nobody knows (`createAccount()`), and the
@@ -202,8 +210,22 @@ family that wants a password sets one later with the menu's *Reset password*.
 The same fields as the website's sign-up, in three screens: about the child
 (parent's name, child's name, girl/boy, date of birth with a date picker - optional,
 no older than 25 - and class) → school, whose *Create account* makes the account. As on the website, the classes
-are those of the exam open for sign-up (LSS) and no medium is asked: every sign-up
+are those of the exams open for sign-up and no medium is asked: every sign-up
 is Malayalam medium.
+
+With more than one exam open, an *Exam* dropdown heads the first screen. Choosing one
+asks the server for its classes at once (`trigger: category`, as the district list
+does), keeping the names typed so far; the class dropdown is hidden for an exam without
+classes. The check behind *Next* asks for the exam, and for a class of it when it has
+classes. With one exam open both dropdowns behave as before and the exam is hidden.
+
+**The form's layout is versioned** (`RegistrationForm::VERSION`, stored as
+`quikpair_connections.register_flow_version` when the panel sets the form up). Meta
+keeps its own copy of the form and refuses an answer that does not fit it, so a form
+set up before the exam dropdown (version null) keeps getting answers in its first
+shape - and while it is the one at Meta, a sign-up that needs the exam question runs in
+the chat instead. Setting the form up again from System → WhatsApp brings the new
+layout. Raise `VERSION` with any change to the form's screens or data.
 
 The school screen holds district, sub-district and school together. Choosing a
 district asks the server for its sub-districts at once (the dropdown's

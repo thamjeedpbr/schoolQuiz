@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\Cache;
  * @property string|null $otp_template_error
  * @property string|null $register_flow_id
  * @property string|null $register_meta_flow_id
+ * @property int|null $register_flow_version
  * @property string|null $register_flow_status
  * @property list<mixed>|null $register_flow_errors
  * @property string|null $quiz_flow_id
@@ -62,6 +63,7 @@ final class QuikpairConnection extends BaseModel
             'webhook_secret' => 'encrypted',
             'flow_data_secret' => 'encrypted',
             'register_flow_errors' => 'array',
+            'register_flow_version' => 'integer',
             'quiz_flow_errors' => 'array',
             'abilities' => 'array',
             'allow_paid' => 'boolean',

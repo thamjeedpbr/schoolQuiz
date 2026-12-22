@@ -266,8 +266,15 @@ Each phase ships on its own, with tests, and leaves the app working.
   earned stay earned; badge progress reads the current category's counters.
 - Tests: `tests/Feature/ExamCategoryProgressTest.php`.
 
+### WhatsApp sign-up — **built**
+- The chat and the form ask the exam only when more than one is open for sign-up, then
+  only that exam's classes, and no class for an exam without classes. One exam open:
+  nothing asked, the class decides (or the exam is filled in when it has no classes).
+- The form's layout is versioned so a form set up at Meta before the exam dropdown keeps
+  working; while it is the one there, sign-up that needs the question uses the chat.
+  See `docs/whatsapp-assistant.md`.
+
 ### Still to build
-- WhatsApp sign-up: ask the category, then the class only if it uses classes.
 - Frontend (`../schoolQuiz-Frontend`): category picker first, class picker only where
   `uses_grades`, no class board where there is none.
 

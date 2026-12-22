@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\WhatsappAssistant;
 
 use App\Models\District;
+use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\School;
 use App\Models\SubDistrict;
@@ -38,6 +39,7 @@ final class ChatRegistration
         'child' => ['student_name'],
         'gender' => ['gender'],
         'dob' => ['dob'],
+        'category' => ['exam_category_id'],
         'grade' => ['grade_id'],
         'district' => ['district_id'],
         'sub_district' => ['district_id', 'sub_district_id'],
@@ -93,7 +95,9 @@ final class ChatRegistration
             return match ($kind) {
                 'gender' => $this->settle($chat, 'gender', $answers, ['gender' => $value], 'dob'),
                 // Optional, as on the website.
-                'dob' => $this->go($chat, 'grade', [...$answers, 'dob' => null]),
+                'dob' => $this->go($chat, self::afterDob(), [...$answers, 'dob' => null]),
+                'category' => $this->settle($chat, 'category', $answers, ['exam_category_id' => $value, 'grade_id' => null],
+                    self::afterCategory(is_numeric($value) ? (int) $value : null)),
                 'grade' => $this->settle($chat, 'grade', $answers, ['grade_id' => $value], 'district'),
                 'districts' => $this->go($chat, 'district', $answers, (int) $value),
                 'district' => $this->settle($chat, 'district', $answers, ['district_id' => $value, 'sub_district_id' => null], 'sub_district'),
@@ -111,7 +115,7 @@ final class ChatRegistration
         return match ($step) {
             'parent' => $this->settle($chat, 'parent', $answers, ['name' => $text], 'child'),
             'child' => $this->settle($chat, 'child', $answers, ['student_name' => $text], 'gender'),
-            'dob' => $this->settle($chat, 'dob', $answers, ['dob' => self::date($text)], 'grade'),
+            'dob' => $this->settle($chat, 'dob', $answers, ['dob' => self::date($text)], self::afterDob()),
             'school_search' => $this->schools($chat, $answers, $text),
             'school_name' => $this->finish($chat, [...$answers, 'school_id' => null, 'school_name_other' => $text]),
             // A typed message where a tap was wanted: ask again.
@@ -161,8 +165,9 @@ final class ChatRegistration
                 ['id' => 'reg:dob:skip', 'title' => 'Skip'],
                 ['id' => self::CANCEL, 'title' => '✖ Cancel'],
             ]),
+            'category' => $this->category($to),
             'grade' => $this->list($to, AssistantMessages::askGrade(), 'Choose class',
-                RegistrationForm::signUpGrades()->take(10)
+                RegistrationForm::signUpGrades(isset($answers['exam_category_id']) ? (int) $answers['exam_category_id'] : null)->take(10)
                     ->map(fn (Grade $g): array => ['id' => 'reg:grade:'.$g->id, 'title' => 'Class '.$g->number])->values()->all()),
             'district' => $this->paged($to, AssistantMessages::askDistrict(), 'Choose district', 'district', 'districts', $page,
                 District::query()->where('is_active', true)->orderBy('name_en')->get(['id', 'name_en'])->all()),
@@ -175,6 +180,42 @@ final class ChatRegistration
         };
 
         return null;
+    }
+
+    /**
+     * After the date of birth: which exam, when more than one is open for
+     * sign-up; otherwise straight on to the class, or past it.
+     */
+    private static function afterDob(): string
+    {
+        return RegistrationForm::asksCategory() ? 'category' : self::afterCategory(null);
+    }
+
+    /** After the exam: the class for an exam with classes, the district for one without. */
+    private static function afterCategory(?int $categoryId): string
+    {
+        return ExamCategory::usesGrades($categoryId ?? RegistrationForm::impliedCategory()) ? 'grade' : 'district';
+    }
+
+    /** Which exam: buttons for up to three, a list beyond that. */
+    private function category(string $to): void
+    {
+        $open = RegistrationForm::signUpCategories();
+
+        if ($open->count() <= 3) {
+            $this->send->sendButtons($to, AssistantMessages::askCategory(), $open
+                ->map(fn (ExamCategory $c): array => ['id' => 'reg:category:'.$c->id, 'title' => RegistrationForm::categoryTitle($c, 20)])
+                ->values()->all());
+
+            return;
+        }
+
+        $this->list($to, AssistantMessages::askCategory(), 'Choose exam', $open->take(10)
+            ->map(fn (ExamCategory $c): array => [
+                'id' => 'reg:category:'.$c->id,
+                'title' => RegistrationForm::categoryTitle($c, 24),
+                'description' => AssistantMessages::limit((string) $c->translate('description'), 72),
+            ])->values()->all());
     }
 
     /** A question answered by typing - with a Cancel button, so there is always a way out. */
