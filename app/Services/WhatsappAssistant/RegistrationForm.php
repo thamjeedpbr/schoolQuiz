@@ -38,9 +38,16 @@ final class RegistrationForm
 {
     public const PURPOSE = 'register';
 
+    /**
+     * The layout definition() describes. 2 added the exam dropdown. Raise it
+     * with any change to the form's screens or data, so a form set up before
+     * the change keeps getting answers shaped for it.
+     */
+    public const VERSION = 2;
+
     /** Screen => the RegisterRequest fields it collects. */
     private const FIELDS = [
-        'CHILD' => ['name', 'student_name', 'gender', 'dob', 'grade_id'],
+        'CHILD' => ['name', 'student_name', 'gender', 'dob', 'exam_category_id', 'grade_id'],
         'SCHOOL' => ['district_id', 'sub_district_id', 'school_id', 'school_name_other'],
     ];
 
@@ -61,6 +68,12 @@ final class RegistrationForm
     private const OTHER_SCHOOL = 'other';
 
     public function __construct(private readonly RegisterStudent $register) {}
+
+    /** Whether the form at Meta is this layout, rather than one set up before it. */
+    public static function current(): bool
+    {
+        return (int) QuikpairConnection::current()?->register_flow_version >= self::VERSION;
+    }
 
     /**
      * Send the form to a number. Only once Meta has published it - until then
@@ -113,13 +126,18 @@ final class RegistrationForm
         }
 
         $data = (array) ($request['data'] ?? []);
-        $pick = $screen === 'SCHOOL' ? (string) ($data['trigger'] ?? '') : '';
+        $pick = (string) ($data['trigger'] ?? '');
 
-        if (array_key_exists($pick, self::PICKS)) {
+        // The exam chosen: the same screen again, with that exam's classes.
+        if ($screen === 'CHILD' && $pick === 'category') {
+            return $this->pickedCategory($session, $data);
+        }
+
+        if ($screen === 'SCHOOL' && array_key_exists($pick, self::PICKS)) {
             return $this->picked($session, $pick, $data);
         }
 
-        $answers = [...(array) $session->answers, ...$this->incoming($screen, $data)];
+        $answers = self::withoutClassIfNone([...(array) $session->answers, ...$this->incoming($screen, $data)]);
 
         $error = $this->check($answers, self::FIELDS[$screen]);
 
@@ -166,6 +184,29 @@ final class RegistrationForm
     }
 
     /**
+     * An exam chosen on the CHILD screen: the screen again with its classes -
+     * and the names typed so far, so choosing does not wipe them.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{screen: string, data: array<string, mixed>}
+     */
+    private function pickedCategory(WhatsappFlowSession $session, array $data): array
+    {
+        $typed = $this->incoming('CHILD', Arr::only($data, ['parent_name', 'student_name', 'exam_category_id']));
+        $answers = [...(array) $session->answers, ...$typed, 'grade_id' => null];
+
+        $error = $this->check($answers, ['exam_category_id']);
+
+        if ($error !== null) {
+            return $this->screen('CHILD', [...$answers, 'exam_category_id' => null], $error);
+        }
+
+        $session->forceFill(['answers' => $answers])->save();
+
+        return $this->screen('CHILD', $answers);
+    }
+
+    /**
      * @param  array<string, mixed>  $answers
      * @return array{screen: string, data: array<string, mixed>}
      */
@@ -203,8 +244,10 @@ final class RegistrationForm
     {
         // Not asked, as on the website: every sign-up studies in Malayalam medium.
         $password = Str::password(24);
-        $data = ['medium_preference' => 'ml', ...Arr::except($answers, ['password', 'password_confirmation']),
+        $data = ['medium_preference' => 'ml', 'exam_category_id' => self::impliedCategory(),
+            ...Arr::except($answers, ['password', 'password_confirmation']),
             'password' => $password, 'password_confirmation' => $password, 'phone' => $phone];
+        $data = self::withoutClassIfNone($data);
 
         if (User::query()->where('phone', $phone)->exists()) {
             return AssistantMessages::alreadyRegistered();
@@ -239,7 +282,7 @@ final class RegistrationForm
     {
         $map = [
             'parent_name' => 'name', 'student_name' => 'student_name', 'gender' => 'gender',
-            'dob' => 'dob', 'grade_id' => 'grade_id',
+            'dob' => 'dob', 'exam_category_id' => 'exam_category_id', 'grade_id' => 'grade_id',
             'district_id' => 'district_id', 'sub_district_id' => 'sub_district_id',
             'school_id' => 'school_id', 'school_name_other' => 'school_name_other',
         ];
@@ -250,6 +293,18 @@ final class RegistrationForm
                 $value = is_scalar($data[$from]) ? trim((string) $data[$from]) : null;
                 $out[$to] = $value === '' ? null : $value;
             }
+        }
+
+        // A dropdown's placeholder entry is no choice at all.
+        foreach (['exam_category_id', 'grade_id'] as $field) {
+            if (($out[$field] ?? null) === '0') {
+                $out[$field] = null;
+            }
+        }
+
+        // One exam open: nothing to choose, so nothing chosen - the class decides.
+        if (! self::asksCategory()) {
+            unset($out['exam_category_id']);
         }
 
         if ($screen === 'SCHOOL') {
@@ -275,7 +330,21 @@ final class RegistrationForm
         $prepared = $this->prepared($data);
         $rules = Arr::only($this->rules($prepared), $fields);
 
-        $validator = Validator::make($prepared, $rules, (new RegisterRequest)->messages());
+        // Which exam, asked only when more than one is open for sign-up - before
+        // the class, whose rules depend on it.
+        $category = isset($prepared['exam_category_id']) ? (int) $prepared['exam_category_id'] : null;
+
+        if (in_array('exam_category_id', $fields, true) && $category === null && self::asksCategory()) {
+            return 'Choose an exam from the list.';
+        }
+
+        $validator = Validator::make($prepared, $rules, [
+            ...(new RegisterRequest)->messages(),
+            // Chosen from lists here, not typed: say so in the lists' words.
+            'grade_id.required' => 'Choose a class from the list.',
+            'grade_id.exists' => 'Choose a class from the list.',
+            'exam_category_id.exists' => 'Choose an exam from the list.',
+        ]);
 
         if ($validator->fails()) {
             return (string) $validator->errors()->first();
@@ -287,8 +356,12 @@ final class RegistrationForm
             return 'Please check the date of birth.';
         }
 
-        // Only the classes the website's sign-up offers.
-        if (in_array('grade_id', $fields, true) && ! self::signUpGrades()->contains('id', (int) ($prepared['grade_id'] ?? 0))) {
+        // Only the classes the website's sign-up offers - the chosen exam's,
+        // and none at all for an exam without classes.
+        $category ??= self::impliedCategory();
+
+        if (in_array('grade_id', $fields, true) && ExamCategory::usesGrades($category)
+            && ! self::signUpGrades($category)->contains('id', (int) ($prepared['grade_id'] ?? 0))) {
             return 'Choose a class from the list.';
         }
 
@@ -296,19 +369,70 @@ final class RegistrationForm
     }
 
     /**
-     * The classes sign-up offers - those of the exam open for sign-up, as on the
-     * website (LSS, while the others are "coming soon"); every active class if
-     * that exam is not there.
+     * The exams open for sign-up (active and published), as the website shows
+     * them - LSS alone today, while the others are "coming soon".
+     *
+     * @return \Illuminate\Support\Collection<int, ExamCategory>
+     */
+    public static function signUpCategories(): \Illuminate\Support\Collection
+    {
+        return ExamCategory::query()->active()->where('is_published', true)->ordered()->get()->toBase();
+    }
+
+    /** Whether sign-up asks which exam: only when there is more than one to choose. */
+    public static function asksCategory(): bool
+    {
+        return self::signUpCategories()->count() > 1;
+    }
+
+    /**
+     * The exam a sign-up is for without asking: the only one open, when it has
+     * no classes. With classes the class decides, as on the website, so the
+     * child moves on with their class rather than being held to one exam.
+     */
+    public static function impliedCategory(): ?int
+    {
+        $open = self::signUpCategories();
+
+        return $open->count() === 1 && ! $open->first()->uses_grades ? (int) $open->first()->id : null;
+    }
+
+    /**
+     * The classes sign-up offers: the chosen exam's, or - before one is chosen -
+     * those of every exam open for sign-up; every active class if none has any.
      *
      * @return \Illuminate\Support\Collection<int, Grade>
      */
-    public static function signUpGrades(): \Illuminate\Support\Collection
+    public static function signUpGrades(?int $categoryId = null): \Illuminate\Support\Collection
     {
-        $exam = ExamCategory::query()->where('code', 'LSS')->where('is_published', true)->first();
-        $grades = $exam?->grades()->where('grades.is_active', true)->orderBy('number')->get();
+        $categories = $categoryId !== null ? [$categoryId] : self::signUpCategories()->pluck('id')->all();
 
-        return ($grades !== null && $grades->isNotEmpty() ? $grades : Grade::query()->where('is_active', true)->orderBy('number')->get())
-            ->values()->toBase();
+        $grades = Grade::query()->where('is_active', true)
+            ->whereIn('id', DB::table('exam_category_grade')->whereIn('exam_category_id', $categories)->select('grade_id'))
+            ->orderBy('number')->get();
+
+        if ($grades->isEmpty() && $categoryId === null) {
+            $grades = Grade::query()->where('is_active', true)->orderBy('number')->get();
+        }
+
+        return $grades->values()->toBase();
+    }
+
+    /**
+     * A chosen exam without classes takes no class, whatever a hidden field sent.
+     *
+     * @param  array<string, mixed>  $answers
+     * @return array<string, mixed>
+     */
+    private static function withoutClassIfNone(array $answers): array
+    {
+        $category = isset($answers['exam_category_id']) && is_numeric($answers['exam_category_id']) ? (int) $answers['exam_category_id'] : null;
+
+        if ($category !== null && ! ExamCategory::usesGrades($category)) {
+            $answers['grade_id'] = null;
+        }
+
+        return $answers;
     }
 
     /**
@@ -348,7 +472,7 @@ final class RegistrationForm
             }
         }
 
-        foreach (['grade_id', 'district_id', 'sub_district_id', 'school_id'] as $field) {
+        foreach (['exam_category_id', 'grade_id', 'district_id', 'sub_district_id', 'school_id'] as $field) {
             if (is_numeric($data[$field] ?? null)) {
                 $data[$field] = (int) $data[$field];
             }
@@ -369,9 +493,11 @@ final class RegistrationForm
         $data = ['error' => (string) $error, 'has_error' => $error !== null];
 
         $data += match ($screen) {
-            'CHILD' => [
+            'CHILD' => (self::current() ? $this->examAndClass($answers) : [
+                // The first layout: the class list alone, no exam.
                 'grades' => self::signUpGrades()
                     ->map(fn (Grade $g): array => ['id' => (string) $g->id, 'title' => 'Class '.$g->number])->values()->all(),
+            ]) + [
                 'dob_min' => self::dobRange()['min'],
                 'dob_max' => self::dobRange()['max'],
                 'parent_name' => (string) ($answers['name'] ?? ''),
@@ -381,6 +507,42 @@ final class RegistrationForm
         };
 
         return ['screen' => $screen, 'data' => $data];
+    }
+
+    /**
+     * The CHILD screen's exam and class dropdowns. The exam is shown only when
+     * there is more than one to choose; the class only for an exam with classes,
+     * listing that exam's. A hidden dropdown still holds one placeholder entry,
+     * because a dropdown may not be empty.
+     *
+     * @param  array<string, mixed>  $answers
+     * @return array<string, mixed>
+     */
+    private function examAndClass(array $answers): array
+    {
+        $category = isset($answers['exam_category_id']) && is_numeric($answers['exam_category_id'])
+            ? (int) $answers['exam_category_id'] : self::impliedCategory();
+        $asks = self::asksCategory();
+
+        // Asked, but not answered yet: no class list until the exam is known.
+        $grades = ($asks && $category === null) || ! ExamCategory::usesGrades($category) ? [] : self::signUpGrades($category)
+            ->map(fn (Grade $g): array => ['id' => (string) $g->id, 'title' => 'Class '.$g->number])->values()->all();
+
+        return [
+            'categories' => $asks
+                ? self::signUpCategories()->map(fn (ExamCategory $c): array => ['id' => (string) $c->id, 'title' => self::categoryTitle($c)])->values()->all()
+                : [['id' => '0', 'title' => 'Not needed']],
+            'has_categories' => $asks,
+            'exam_category_id' => $category === null ? '' : (string) $category,
+            'grades' => $grades ?: [['id' => '0', 'title' => $asks && $category === null ? 'Choose the exam first' : 'Not needed']],
+            'has_grades' => $grades !== [],
+        ];
+    }
+
+    /** An exam's name for a list - its short name, or its name, within 30 characters. */
+    public static function categoryTitle(ExamCategory $category, int $limit = 30): string
+    {
+        return AssistantMessages::limit((string) ($category->short_name ?: $category->translate('name') ?: $category->code), $limit);
     }
 
     /**
@@ -460,7 +622,11 @@ final class RegistrationForm
                     'id' => 'CHILD',
                     'title' => 'Sign up',
                     'data' => [
+                        'categories' => $list('1', 'LSS'),
+                        'has_categories' => ['type' => 'boolean', '__example__' => true],
+                        'exam_category_id' => ['type' => 'string', '__example__' => ''],
                         'grades' => $list('4', 'Class 4'),
+                        'has_grades' => ['type' => 'boolean', '__example__' => true],
                         'parent_name' => ['type' => 'string', '__example__' => ''],
                         'student_name' => ['type' => 'string', '__example__' => ''],
                         'dob_min' => ['type' => 'string', '__example__' => '2001-01-01'],
@@ -469,6 +635,15 @@ final class RegistrationForm
                     ],
                     'layout' => ['type' => 'SingleColumnLayout', 'children' => [
                         $errorLine,
+                        // Only when more than one exam is open. Choosing one asks
+                        // us for its classes at once, as the district list does.
+                        ['type' => 'Dropdown', 'name' => 'exam_category_id', 'label' => 'Exam', 'required' => false,
+                            'data-source' => '${data.categories}', 'visible' => '${data.has_categories}',
+                            'init-value' => '${data.exam_category_id}',
+                            'on-select-action' => ['name' => 'data_exchange', 'payload' => [
+                                'trigger' => 'category', 'exam_category_id' => '${form.exam_category_id}',
+                                'parent_name' => '${form.parent_name}', 'student_name' => '${form.student_name}',
+                            ]]],
                         ['type' => 'TextInput', 'name' => 'parent_name', 'label' => "Parent's name", 'input-type' => 'text',
                             'required' => true, 'init-value' => '${data.parent_name}', 'helper-text' => 'In English letters'],
                         ['type' => 'TextInput', 'name' => 'student_name', 'label' => "Child's name", 'input-type' => 'text',
@@ -477,8 +652,11 @@ final class RegistrationForm
                             'data-source' => [['id' => 'female', 'title' => 'A girl'], ['id' => 'male', 'title' => 'A boy']]],
                         ['type' => 'DatePicker', 'name' => 'dob', 'label' => 'Date of birth', 'required' => false,
                             'min-date' => '${data.dob_min}', 'max-date' => '${data.dob_max}', 'helper-text' => 'Optional'],
-                        ['type' => 'Dropdown', 'name' => 'grade_id', 'label' => 'Class', 'required' => true, 'data-source' => '${data.grades}'],
-                        $next(['parent_name', 'student_name', 'gender', 'dob', 'grade_id']),
+                        // Not required here: hidden for an exam without classes. The
+                        // check behind Next asks for it whenever the exam has classes.
+                        ['type' => 'Dropdown', 'name' => 'grade_id', 'label' => 'Class', 'required' => false,
+                            'data-source' => '${data.grades}', 'visible' => '${data.has_grades}'],
+                        $next(['parent_name', 'student_name', 'gender', 'dob', 'exam_category_id', 'grade_id']),
                     ]],
                 ],
                 [
