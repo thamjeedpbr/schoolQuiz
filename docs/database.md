@@ -120,8 +120,9 @@ Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
 | `school_id` | FK → `schools` | **nullable — school is not mandatory** |
 | `school_name_other` | varchar(255) | nullable — typed name when not in the list |
 | `sub_district_id`, `district_id`, `state_id` | FK nullable | **denormalised from the school** |
-| `exam_category_id` | FK nullable | **derived from the class** |
-| `exam_category_locked` | boolean | true when the child deliberately chose another exam |
+| `grade_id` (above) | | nullable in practice for a category **without classes**: a PSC candidate may sign up with none |
+| `exam_category_id` | FK nullable, default LSS | **derived from the class**, unless chosen |
+| `exam_category_locked` | boolean | true when the family chose the category (sign-up, adding a child or switching) |
 | `medium_preference` | enum | `ml, en` — per child, not per account |
 | `dob`, `gender`, `avatar` | | nullable; `gender` is `male` or `female` |
 | `status` | enum | `active, suspended, deleted` |
@@ -172,8 +173,9 @@ may be read by a child in Malayalam and their parent in English.
 ### `grades`
 `number` tinyint unique (1–10) · `name` **json¹** · `is_active`
 
-### `subjects` — global, not per grade
-`code` varchar(30) unique · `name` **json¹** · `icon` nullable · `order` smallint ·
+### `subjects` — per exam category, not per grade
+`exam_category_id` FK nullable (null = the default category) · `code` varchar(30),
+**unique `(exam_category_id, code)`** · `name` **json¹** · `icon` nullable · `order` smallint ·
 `is_active` · `in_timed_quiz` boolean, default true - listed in the Timed Quiz filters
 *(Malayalam, English, Maths, EVS, Basic Science, Social Science, GK …)*
 
@@ -182,7 +184,7 @@ may be read by a child in Malayalam and their parent in English.
 Drives the student's subject list across grades 1…N.
 
 ### `topics`
-`subject_id` FK · `grade_id` FK nullable · `parent_id` self-FK nullable (chapter →
+`exam_category_id` FK nullable (always its subject's) · `subject_id` FK · `grade_id` FK nullable · `parent_id` self-FK nullable (chapter →
 sub-topic) · `name` **json¹** · `order` · `is_active`. Index `(subject_id, grade_id)`.
 
 ### `exam_categories` — LSS, USS, NMMS, and anything added later
@@ -196,6 +198,7 @@ sub-topic) · `name` **json¹** · `order` · `is_active`. Index `(subject_id, g
 | `order` | unsigned smallint | **priority** — lowest wins when a class belongs to several categories |
 | `is_active` | boolean | usable at all: tagging, derivation, rankings |
 | `is_published` | boolean | offered on the registration form; unpublished renders as a "Coming soon" card |
+| `uses_grades` | boolean | default true. False (PSC, CAT): no class is asked for, nothing served is limited by class, no class board, and no class is ticked |
 | `in_timed_quiz` | boolean | default true — listed in the Timed Quiz filters |
 
 `is_published` is deliberately separate from `is_active`. An unpublished category is
@@ -215,7 +218,9 @@ derived from their class by `ExamCategory::forGrade()`, cached onto
 
 A student who deliberately prepares for a different exam sets `exam_category_id` **and**
 `exam_category_locked` together; while `exam_category_locked` is false the category always
-tracks the class. The lock is never inferred from a write.
+tracks the class. The lock is never inferred from a write. A category chosen at sign-up,
+when adding a child or when switching is locked; the class sent with it must be one ticked
+here (`Requests\Concerns\ChoosesExamCategory`), unless the category has no classes.
 
 ---
 
@@ -245,7 +250,7 @@ bilingual JSON: those are interface labels, not content.
 | `grade_id` | FK **nullable** | the class this question is pitched at. **Null means *any class*** — always eligible, whatever the student's own class. General knowledge and reasoning are not pitched at a year group. |
 | `subject_id` | FK | |
 | `topic_id` | FK | nullable |
-| `exam_category_id` | FK | nullable — optional tag, e.g. "LSS 2024 past paper" |
+| `exam_category_id` | FK | nullable, default LSS — **the track it is served in**; null = the default category, never every category |
 | `type` | enum | `mcq, true_false, image_identify, match, fill_blank` |
 | `difficulty` | enum | `easy, medium, hard` (enum exposes int level 1–3 for ordering) |
 | `body` | text | the question, in this row's medium |
@@ -425,8 +430,8 @@ worth repeating here:
 
 ### `levels`
 The curve is in **points** — there is no XP. A student's level is the highest whose
-`points_required` their `points_total` has reached.
-`level_number` smallint unique · `points_required` unsigned int (effective, derived) ·
+`points_required` their `points_total` has reached, on **their own category's ladder**.
+`exam_category_id` FK nullable · `level_number` smallint, **unique `(exam_category_id, level_number)`** · `points_required` unsigned int (effective, derived) ·
 `points_manual` unsigned int · `points_auto` bool · `title` **json¹** ·
 `reward` json nullable · `icon`
 
@@ -450,7 +455,7 @@ tinyint nullable · `payload` json (`{"coins":10,"badge_code":null}` — coins o
 **Unique `(student_id, reward_id, claimed_for_date)`** — idempotent claiming.
 
 ### `banners` — home-screen promotional cards
-`tag` **json¹** nullable · `title` **json¹** · `subtitle` **json¹** nullable ·
+`exam_category_id` FK nullable — each category has its own · `tag` **json¹** nullable · `title` **json¹** · `subtitle` **json¹** nullable ·
 `cta_label` **json¹** nullable · `link_url` varchar(500) nullable · `order` smallint ·
 `is_active` · `starts_at` / `ends_at` timestamps nullable.
 Indexes `(is_active, order)` and `(starts_at, ends_at)`.
@@ -466,8 +471,9 @@ serves.
 ## G. Ranking & reporting
 
 ### `daily_student_stats` — the rollup fact table
-One row per (user, date, subject), **plus** one per (student, date) with `subject_id = 0`
-meaning "all subjects".
+One row per (student, date, exam category, subject), **plus** one per (student, date,
+exam category) with `subject_id = 0` meaning "all subjects". Keyed by category so a
+same-day switch leaves the morning's points on the old category's boards.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -478,7 +484,7 @@ meaning "all subjects".
 | `time_spent_ms` | unsigned bigint | |
 | `student_grade_id`, `exam_category_id`, `school_id`, `sub_district_id`, `district_id`, `state_id` | FK nullable | denormalised at answer time |
 
-Indexes: **unique `(student_id, stat_date, subject_id)`** ·
+Indexes: **unique `(student_id, stat_date, exam_category_id, subject_id)`** ·
 `(stat_date, subject_id, school_id)` · `(stat_date, subject_id, district_id)` ·
 `(stat_date, subject_id, user_grade_id)`
 
@@ -491,7 +497,7 @@ aggregate this one table.
 |---|---|---|
 | `scope` | enum | `overall, subject, grade, school, sub_district, district, state` |
 | `scope_id` | unsigned bigint | **0 when not applicable** |
-| `exam_category_id` | unsigned bigint | **0 = all categories** (LSS / USS / NMMS board) |
+| `exam_category_id` | unsigned bigint | the category's board; **0 = every category together**, built only while no category exists |
 | `subject_id` | unsigned bigint | **0 = all subjects** |
 | `grade_id` | unsigned bigint | **0 = all grades** |
 | `period` | enum | `daily, weekly, monthly, yearly, all_time` |

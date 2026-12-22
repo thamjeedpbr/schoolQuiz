@@ -21,7 +21,7 @@ where no student is known (the public catalog), falling back to `ml`.
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/auth/register` | creates the account **and its first student**: name, password, grade_id, optional email/phone, `student_name` (required: the first student), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
+| POST | `/auth/register` | creates the account **and its first student**: name, password, `grade_id` (unless the chosen category has no classes), optional `exam_category_id` (see *Exam category and class* below), optional email/phone, `student_name` (required: the first student), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
 | POST | `/auth/login` | email or phone + password → token |
 | POST | `/auth/forgot-password` | `{login}` — email or phone. **Always the same reply**, so it cannot be used to discover which accounts exist |
 | POST | `/auth/reset-password` | `{email, code, password, password_confirmation}` → a fresh token; every other device is signed out |
@@ -31,7 +31,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | GET | `/plans` | the price list — public, because the pricing page must be crawlable |
 | GET | `/banners` | home-screen promotional cards, live ones in display order. An empty list is the normal answer |
 | GET | `/catalog/grades` | |
-| GET | `/catalog/exam-categories` | LSS / USS / NMMS with the classes that define each |
+| GET | `/catalog/exam-categories` | LSS / USS / NMMS / PSC with the classes that define each (`grades`), `uses_grades` (false: ask for no class) and `is_published` (open for sign-up) |
 | GET | `/catalog/mediums` | Malayalam / English, each labelled in its own language |
 | GET | `/catalog/states` | |
 | GET | `/catalog/districts?state_id=` | |
@@ -63,7 +63,7 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 |---|---|---|
 | GET | `/catalog/subjects` | **authenticated** — only subjects with at least one question the student could be served (their medium or none, classes 1…theirs or none, live, general, pinned to no level or the student's current one, premium only on a plan with it). Not tied to `grade_subject`: a new subject appears once its first question is published |
 | GET | `/feed/next?subject_id=&type=&mode=` | `mode` is `random` (default) or `timed`. Each filter is a plan feature — `FEATURE_LOCKED` if the plan leaves one out; see docs/subscriptions.md rule 6. **One question.** Answer it, then call again for the next. **Never contains `is_correct` or `explanation`.** `NO_QUESTIONS_AVAILABLE` when the pool is exhausted. With `mode=timed` also `exam_category_id=` and `difficulty=`; only subjects and categories listed for Timed Quiz are accepted |
-| GET | `/feed/timed-options` | what a Timed Quiz can be filtered by for this student: `subjects`, `exam_categories`, `types` and `difficulties` (`{value, label}`). Admin-listed, and only options with a question behind them. Locked with `timed_quiz` |
+| GET | `/feed/timed-options` | what a Timed Quiz can be filtered by for this student: `subjects`, `exam_categories` (at most the student's own - kept as a list for older builds), `types` and `difficulties` (`{value, label}`). Admin-listed, and only options with a question behind them. Locked with `timed_quiz` |
 | POST | `/answers` | `{question_id, answer, time_taken_ms}` |
 | GET | `/daily-quiz` | today's set for the student's class and medium — `total`, `answered`, `correct`, `points_earned`, `points_multiplier`, `is_complete`, `next_quiz_at`, and `questions` still to answer (feed shape, no answers). Builds the set on first request. `NO_DAILY_QUIZ` when there is nothing to build it from. See [daily-quiz.md](daily-quiz.md) |
 | POST | `/daily-quiz/answers` | `{question_id, answer, time_taken_ms}` — each question once; right answers × `points_multiplier`. Returns `{answer, daily_quiz}`: `answer` is the `POST /answers` verdict, `daily_quiz` the progress after it |
@@ -71,9 +71,9 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
 | GET | `/me/review` | wrong questions due for re-practice |
 | GET | `/me/badges` | every active badge (plus retired ones already earned) with `progress` / `target` / `percent`, `after_level` and `locked` |
-| GET | `/me/rank?period=&subject_id=&exam_category_id=` | rank, points and `out_of` for **every** scope in one call; `null` for scopes the student is not part of |
+| GET | `/me/rank?period=&subject_id=` | rank, points and `out_of` for **every** scope of the student's own exam category in one call; `null` for scopes the student is not part of (and for `grade` in a category without classes). An `exam_category_id` from old builds is ignored |
 | GET | `/me/top-ranks` | every **current** main board (all subjects, categories, classes) the student is in the top `quiz.ranking.certificate_max_rank` (10) of, with at least `quiz.ranking.title_min_board` students; widest scope, then longest period, then better rank first. Feeds the home topper banner and certificate (the app shows only the first, best one). `certificates_enabled`; while that is off (System → Settings → Certificates) `titles` is always empty. Feature `leaderboards` |
-| GET | `/me/certificate?scope=&period=&exam_category_id=` | the leaderboard's certificate: the student's own place on that one live board (same filters as `/leaderboards`), at any rank unless an admin set a limit (System → Settings → *Leaderboard certificates go down to place*, `certificate_rank_limit`, default -1 = no limit). `{certificates_enabled, title}`; `title` has the `/me/top-ranks` shape, null when ranked below that limit, not on the board, the board has fewer than `title_min_board` students, or certificates are switched off. Feature `leaderboards` |
+| GET | `/me/certificate?scope=&period=` | the leaderboard's certificate: the student's own place on that one live board (same filters as `/leaderboards`), at any rank unless an admin set a limit (System → Settings → *Leaderboard certificates go down to place*, `certificate_rank_limit`, default -1 = no limit). `{certificates_enabled, title}`; `title` has the `/me/top-ranks` shape, null when ranked below that limit, not on the board, the board has fewer than `title_min_board` students, or certificates are switched off. Feature `leaderboards` |
 | — | *profile edits moved* | use `PATCH /students/{id}` — class, school, medium and exam category belong to the child |
 
 ### Students on the account
@@ -81,16 +81,23 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/students` | every child with progress — the family dashboard |
-| POST | `/students` | add a child |
+| POST | `/students` | add a child. `exam_category_id` optional, as at registration |
 | GET · PATCH · DELETE | `/students/{id}` | one child; delete refuses the last (`LAST_STUDENT`) |
 | POST | `/students/{id}/token` | switch child — returns a token bound to them |
 | POST | `/students/{id}/default` | which child the app opens on |
 | GET | `/subscription` | plan, status, days left, slots used and free |
 
+**Exam category and class.** Registration, `POST /students` and `PATCH /students/{id}`
+take an optional `exam_category_id` (active and published). Chosen, it is kept whatever the
+class does later. `grade_id` is then required unless the category has `uses_grades: false`,
+and must be one of the category's `grades`. Left out, the class decides the category.
+`PATCH` with `exam_category_id: null` returns to automatic. Everything a student is served
+and ranked on is their own category's: a switch starts again on the new category's boards.
+
 Adding a child past the plan's limit returns **`STUDENT_LIMIT_REACHED`** (409) carrying
 `students_used` and `student_slots`, so the app can offer the extra slot rather than
 showing a dead end.
-| GET | `/leaderboards?scope=&period=&subject_id=&exam_category_id=&scope_id=` | Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope. Only the top `quiz.ranking.board_size` (10) places, one page (`page` ignored, `per_page` may ask for fewer); `meta.me` is the caller's own row when they are below those places (null when inside them or not on the board), `meta.out_of` the whole board's size |
+| GET | `/leaderboards?scope=&period=&subject_id=&scope_id=` | Always the student's own exam category's board; an `exam_category_id` from old builds is ignored. Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope, and for `grade` in a category without classes. Only the top `quiz.ranking.board_size` (10) places, one page (`page` ignored, `per_page` may ask for fewer); `meta.me` is the caller's own row when they are below those places (null when inside them or not on the board), `meta.out_of` the whole board's size |
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
 | POST | `/rewards/daily/claim` | grants today's coins (never points); idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |

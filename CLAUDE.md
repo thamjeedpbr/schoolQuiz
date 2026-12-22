@@ -55,6 +55,8 @@ single question bank and a continuous feed:
 - Within it, a student in grade *N* is served questions from **all grades ≤ N**, plus every
   question with **no class at all** — general knowledge and reasoning suit any child,
   so `questions.grade_id` is nullable and null means "any class", not missing data.
+  In a category **without classes** (PSC, CAT) there is no class limit at all:
+  `Student::classLimit()` is null, and every query that limits by class reads it.
 - A question retired for one child is still served to a sibling who has not seen it.
 - The feed hands out **one question at a time**; the student answers, sees the result,
   then asks for the next. Questions come from the student's current difficulty band,
@@ -154,7 +156,9 @@ anywhere** — an admin adds a category, moves a class between categories, or re
 without a deploy. A student's category is derived by `ExamCategory::forGrade()` and cached
 on `users.exam_category_id` by `StudentObserver`; overlapping categories are resolved by
 `order` (lowest wins). While `exam_category_locked` is false the category always tracks
-the class — a deliberate override sets the id and the lock together, never inferred.
+the class — a category the family chose (at sign-up, adding a child or switching) sets the
+id and the lock together, never inferred. The lock is what keeps a PSC candidate on PSC
+when their school class changes; it is not a leftover to drop.
 
 Each category is its own track ([`docs/exam-tracks-plan.md`](docs/exam-tracks-plan.md)):
 a student is served only their own category's questions (classes ≤ theirs within it),
@@ -335,7 +339,8 @@ it. The tests that must never be deleted or weakened:
 - a wrong question reappears after its interval and retires once answered correctly
 - the feed hands out one question at a time
 - a retry scores less than a first-time correct answer, and never zero
-- a grade-*N* student receives only grade ≤ *N* questions
+- a grade-*N* student receives only grade ≤ *N* questions - and, in a category without
+  classes, every class's questions of that category
 - a student is never served, and may never answer, another exam category's question -
   in the feed, in revision, in a group or in the daily quiz
 - a student receives only questions in their own medium, and answering one retires its
@@ -348,6 +353,10 @@ it. The tests that must never be deleted or weakened:
 - the incremental daily rollup equals a full recomputation from `question_responses`
 - a student is ranked only on their own exam category's boards, and points earned in one
   category never count on another's, even after a switch the same day
+- each category has its own subjects, level ladder and banners, and a student sees only
+  their own category's
+- a class chosen with a category must be one of that category's classes
+- the admin panel lists and saves only the category it is working on
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")
 

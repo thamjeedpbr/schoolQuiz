@@ -237,11 +237,27 @@ Each phase ships on its own, with tests, and leaves the app working.
   board where there is none. Points, level and streak are still one per student until
   per-category progress (decision 1) is built.
 
-### Phase 7 — Docs and cleanup
-- Update `CLAUDE.md` (the "grade ≤ N" rule becomes "same category, then grade ≤ N";
-  new must-never-delete tests), `docs/feed-engine.md`, `docs/ranking.md`,
-  `docs/database.md`, `docs/daily-quiz.md`, `docs/api.md`, `docs/admin-panel.md`.
-- Drop `exam_category_locked`.
+### Phase 7 — Docs and cleanup — **built**
+- `CLAUDE.md` (the class rule now reads "same category, then grade ≤ N, or no class limit
+  in a category without classes", and the must-never-delete tests cover content,
+  class choice and the panel's working category), `docs/feed-engine.md`,
+  `docs/ranking.md`, `docs/database.md`, `docs/daily-quiz.md`, `docs/api.md`,
+  `docs/admin-panel.md`.
+- `GET /feed/timed-options` lists only the student's own category, instead of asking
+  every active category a question whose answer is always no. Still a list, for old builds.
+- **Not dropped: `exam_category_locked`.** Phase 6 made it the record of a category the
+  family chose - it keeps a PSC candidate on PSC when their school class changes, and
+  `ResyncExamCategories` relies on it. Dropping it would put every chosen category back
+  on automatic.
+
+### Still to build
+- Per-category points, level and streak (decision 1, `student_category_progress`):
+  `students.points_total`, `level` and `streak_*` are still one per student. Boards are
+  already per category; the level a student sees after a switch is read from the new
+  ladder with their total points.
+- WhatsApp sign-up: ask the category, then the class only if it uses classes.
+- Frontend (`../schoolQuiz-Frontend`): category picker first, class picker only where
+  `uses_grades`, no class board where there is none.
 
 ## Risks
 
