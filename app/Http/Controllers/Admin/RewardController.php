@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\RewardType;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Reward;
+use App\Services\Reports\RewardOverview;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -80,5 +81,15 @@ final class RewardController extends AdminController
     protected function formData(): array
     {
         return ['types' => RewardType::options()];
+    }
+
+    /**
+     * The daily run as students see it, and how much it is claimed.
+     *
+     * @return array<string, mixed>
+     */
+    protected function indexData(): array
+    {
+        return app(RewardOverview::class)->summary();
     }
 }

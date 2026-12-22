@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\LeaderboardRefreshGroup;
 use App\Enums\PhoneVerificationMethod;
+use App\Services\Ranking\LeaderboardRefresher;
 use App\Support\AppSettings;
 use App\Support\WhatsappInbound;
-use Illuminate\Validation\Rule;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * System -> Settings: site-wide switches that take effect without a deploy.
@@ -21,13 +23,14 @@ use Illuminate\Http\Request;
  */
 final class SettingsController extends AdminController
 {
-    public function edit(): View
+    public function edit(LeaderboardRefresher $refresher): View
     {
         return $this->view('settings.edit', [
             'showAnswerExplanations' => AppSettings::showAnswerExplanations(),
             'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
             'certificatesEnabled' => AppSettings::certificatesEnabled(),
+            'certificateRankLimit' => AppSettings::certificateRankLimit() ?? -1,
             'whatsappAssistant' => AppSettings::whatsappAssistantChosen(),
             'whatsappCanConverse' => WhatsappInbound::canConverse(),
             'phoneVerificationMethod' => AppSettings::chosenPhoneVerificationMethod()->value,
@@ -38,7 +41,42 @@ final class SettingsController extends AdminController
             // Chosen, but off in practice until WhatsApp is connected again.
             'whatsappPaused' => AppSettings::chosenPhoneVerificationMethod() === PhoneVerificationMethod::Whatsapp
                 && ! WhatsappInbound::ready(),
+            'leaderboardGroups' => collect(LeaderboardRefreshGroup::cases())
+                ->map(fn (LeaderboardRefreshGroup $group): array => [
+                    'group' => $group,
+                    'interval' => $refresher->interval($group),
+                    'record' => $refresher->record($group),
+                    'next' => $refresher->nextUpdateAt($group),
+                ])
+                ->all(),
+            'leaderboardIntervals' => collect(LeaderboardRefresher::INTERVALS)
+                ->mapWithKeys(fn (int $m): array => [$m => self::intervalLabel($m)])
+                ->all(),
         ]);
+    }
+
+    /** Settings -> Leaderboards -> "Refresh now": the next scheduler minute rebuilds it. */
+    public function refreshLeaderboards(Request $request, LeaderboardRefresher $refresher): RedirectResponse
+    {
+        $data = $request->validate([
+            'group' => ['required', Rule::enum(LeaderboardRefreshGroup::class)],
+        ]);
+
+        $group = LeaderboardRefreshGroup::from($data['group']);
+        $refresher->request($group);
+
+        return $this->done('admin.settings.index', $group->label().' will be rebuilt within a minute.');
+    }
+
+    private static function intervalLabel(int $minutes): string
+    {
+        return match (true) {
+            $minutes === 0 => 'Nightly at '.LeaderboardRefresher::NIGHTLY_AT.' (quietest)',
+            $minutes === 1 => 'Every minute (live)',
+            $minutes < 60 => "Every {$minutes} minutes",
+            $minutes === 60 => 'Every hour',
+            default => 'Every '.intdiv($minutes, 60).' hours',
+        };
     }
 
     public function update(Request $request): RedirectResponse
@@ -48,6 +86,8 @@ final class SettingsController extends AdminController
             'extra_students_enabled' => ['sometimes', 'boolean'],
             'require_complete_profile' => ['sometimes', 'boolean'],
             'certificates_enabled' => ['sometimes', 'boolean'],
+            // 1st down to this place; -1 = no limit. 0 would offer nobody one.
+            'certificate_rank_limit' => ['sometimes', 'integer', 'min:-1', 'not_in:0'],
             'whatsapp_assistant' => [
                 'sometimes',
                 'boolean',
@@ -59,6 +99,8 @@ final class SettingsController extends AdminController
                     }
                 },
             ],
+            'leaderboard_refresh' => ['sometimes', 'array'],
+            'leaderboard_refresh.*' => ['integer', Rule::in(LeaderboardRefresher::INTERVALS)],
             'phone_verification_method' => [
                 'sometimes',
                 Rule::enum(PhoneVerificationMethod::class),
@@ -111,12 +153,30 @@ final class SettingsController extends AdminController
             );
         }
 
+        if (array_key_exists('certificate_rank_limit', $data)) {
+            AppSettings::set(
+                AppSettings::CERTIFICATE_RANK_LIMIT,
+                (int) $data['certificate_rank_limit'],
+                $request->user()?->id,
+            );
+        }
+
         if (array_key_exists('whatsapp_assistant', $data)) {
             AppSettings::set(
                 AppSettings::WHATSAPP_ASSISTANT,
                 (bool) $data['whatsapp_assistant'],
                 $request->user()?->id,
             );
+        }
+
+        foreach (LeaderboardRefreshGroup::cases() as $group) {
+            if (isset($data['leaderboard_refresh'][$group->value])) {
+                AppSettings::set(
+                    $group->settingKey(),
+                    (int) $data['leaderboard_refresh'][$group->value],
+                    $request->user()?->id,
+                );
+            }
         }
 
         return $this->done('admin.settings.index', 'Settings saved.');

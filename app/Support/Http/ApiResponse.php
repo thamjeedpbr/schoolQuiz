@@ -42,10 +42,11 @@ trait ApiResponse
      * Paginated list. `meta` is always the same four keys - Laravel's raw links
      * blob is deliberately dropped so clients never depend on it.
      *
-     * @param  LengthAwarePaginator<int, mixed>  $paginator
+     * @param  LengthAwarePaginator<array-key, mixed>  $paginator
      * @param  class-string<JsonResource>|null  $resource
+     * @param  array<string, mixed>  $meta  extra keys beside the pagination ones, e.g. a board's `me` or `updated_at`
      */
-    protected function paginated(LengthAwarePaginator $paginator, ?string $resource = null, ?string $message = null): JsonResponse
+    protected function paginated(LengthAwarePaginator $paginator, ?string $resource = null, ?string $message = null, array $meta = []): JsonResponse
     {
         $items = $resource !== null
             ? $resource::collection($paginator->getCollection())
@@ -60,6 +61,7 @@ trait ApiResponse
                 'per_page' => $paginator->perPage(),
                 'total' => $paginator->total(),
                 'last_page' => $paginator->lastPage(),
+                ...$meta,
             ],
         ]);
     }

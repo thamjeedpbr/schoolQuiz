@@ -30,7 +30,7 @@ return new class extends Migration
 
         User::query()
             ->whereHas('students')
-            ->whereDoesntHave('subscription')
+            ->whereDoesntHave('subscriptions')
             ->chunkById(200, function ($accounts) use ($startTrial): void {
                 foreach ($accounts as $account) {
                     $startTrial($account);

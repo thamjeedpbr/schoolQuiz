@@ -209,8 +209,9 @@ correctly usually has a mis-tagged difficulty or a wrong answer key, and this so
 worst-first.
 
 **Leaderboards** shows any scope and period. If a board looks empty, it has not been built
-yet — `php artisan quiz:rebuild-leaderboards` runs on a schedule, and the command reports
-which boards it skipped.
+yet. How often boards are rebuilt - up to every minute - is chosen under System → Settings
+→ Leaderboards, which also shows each group's last rebuild and has a Refresh now button
+(see [ranking.md](ranking.md)). `php artisan quiz:rebuild-leaderboards` rebuilds by hand.
 
 ## How it is built
 
