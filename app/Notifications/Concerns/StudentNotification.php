@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Concerns;
 
+use App\Enums\PushDestination;
 use App\Models\Student;
 use App\Notifications\Channels\FcmChannel;
 use App\Support\PushCredentials;
@@ -48,6 +49,7 @@ trait StudentNotification
             'title' => $title,
             'body' => $body,
             'icon' => $icon,
+            'destination' => PushDestination::forType($type)->value,
         ];
     }
 

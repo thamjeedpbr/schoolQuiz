@@ -52,6 +52,14 @@ final class AppSettings
 
     public const COMPRESS_FILES = 'compress_files';
 
+    public const DAILY_QUIZ_REMINDER = 'daily_quiz_reminder';
+
+    public const DAILY_QUIZ_REMINDER_TIME = 'daily_quiz_reminder_time';
+
+    public const DAILY_QUIZ_REMINDER_TITLE = 'daily_quiz_reminder_title';
+
+    public const DAILY_QUIZ_REMINDER_BODY = 'daily_quiz_reminder_body';
+
     private const CACHE_KEY = 'app_settings';
 
     /** Whether students see a question's explanation after answering it. */
@@ -201,6 +209,30 @@ final class AppSettings
     public static function compressFiles(): bool
     {
         return (bool) self::get(self::COMPRESS_FILES);
+    }
+
+    /** Whether families are reminded of a daily quiz not done yet - SendDailyQuizReminders. */
+    public static function dailyQuizReminderEnabled(): bool
+    {
+        return (bool) self::get(self::DAILY_QUIZ_REMINDER);
+    }
+
+    /** "19:00", India time. */
+    public static function dailyQuizReminderTime(): string
+    {
+        return (string) self::get(self::DAILY_QUIZ_REMINDER_TIME);
+    }
+
+    /** @return array<string, string> {"ml": ..., "en": ...} */
+    public static function dailyQuizReminderTitle(): array
+    {
+        return (array) self::get(self::DAILY_QUIZ_REMINDER_TITLE);
+    }
+
+    /** @return array<string, string> with `{names}` where the children's names go */
+    public static function dailyQuizReminderBody(): array
+    {
+        return (array) self::get(self::DAILY_QUIZ_REMINDER_BODY);
     }
 
     public static function get(string $key): mixed

@@ -26,9 +26,10 @@ final class PushMessage
      * @param  array<string, string|null>  $title
      * @param  array<string, string|null>  $body
      * @param  array<string, string>  $data
+     * @param  int|null  $ttl  seconds a switched-off phone may still get it for
      * @return array<string, mixed>
      */
-    public static function for(DeviceToken $device, array $title, array $body, array $data = []): array
+    public static function for(DeviceToken $device, array $title, array $body, array $data = [], ?int $ttl = null): array
     {
         $locale = Locale::isSupported($device->locale) ? $device->locale : Locale::fallback();
 
@@ -50,9 +51,16 @@ final class PushMessage
 
         $link = (string) config('quiz.push.web_link');
 
-        // FCM refuses a link that is not https, and refuses the whole message with it.
+        // Always the inbox: only a website version from before destinations reads
+        // it. A newer one goes by `data`. FCM refuses a link that is not https,
+        // and refuses the whole message with it.
         if (str_starts_with($link, 'https://')) {
             $message['webpush'] = ['fcm_options' => ['link' => $link]];
+        }
+
+        if ($ttl !== null) {
+            $message['android']['ttl'] = "{$ttl}s";
+            $message['webpush']['headers'] = ['TTL' => (string) $ttl];
         }
 
         return $message;
@@ -60,7 +68,8 @@ final class PushMessage
 
     /**
      * The part of a stored notification the app needs to act on a tap - which
-     * child, which ticket, which badge. FCM data values must be strings.
+     * child, which ticket, which badge, and where to go (`destination`). FCM data
+     * values must be strings, so a list (`student_ids`) goes as "3,5".
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, string>
@@ -70,6 +79,10 @@ final class PushMessage
         $data = [];
 
         foreach ($payload as $key => $value) {
+            if ($key === 'student_ids' && is_array($value)) {
+                $value = implode(',', $value);
+            }
+
             if (in_array($key, self::NOT_DATA, true) || ! is_scalar($value)) {
                 continue;
             }

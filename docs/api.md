@@ -130,13 +130,20 @@ values are percent-encoded UTF-8 (`Uri.encodeComponent`), cut at 60 characters:
 
 A browser sends none of them: it is read from its `User-Agent`.
 
-The inbox gets badges, level-ups, help-desk replies and announcements an
-administrator sends (`type: "announcement"`, no `student_id`). Once Firebase is
+The inbox gets badges, level-ups, help-desk replies, the daily quiz reminder and
+announcements an administrator sends (`type: "announcement"`, no `student_id`). Once Firebase is
 connected in the panel, each is also **pushed through FCM to the account's Android
 and web devices** (iOS devices register but are not sent to yet). A push arrives in
 the language of the `Accept-Language` the device last registered with, and its
-`data` carries `notification_id`, `type` and, where there is one, `student_id` /
-`support_ticket_id` — strings, as FCM requires. See
+`data` carries `notification_id`, `type`, `destination` and, where there is one,
+`student_id` / `support_ticket_id` / `destination_id` / `student_ids` (`"3,5"`) —
+strings, as FCM requires.
+
+A tap goes to `destination`, on an inbox row and a push alike: a key such as
+`daily_quiz`, or `question_group` with its `destination_id`. The app maps it to a screen
+and opens the inbox for one it does not know. `student_ids` (an array on the inbox row)
+are the children it is about; if whoever is answering is not among them, switch to the
+first before opening it. Empty means any child. The keys and the rules:
 [`push-notifications.md`](push-notifications.md).
 
 ### `POST /answers`

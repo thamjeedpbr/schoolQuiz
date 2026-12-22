@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -226,3 +227,38 @@ expect()->extend('toBeErrorEnvelope', function (?string $errorCode = null) {
 
     return $this;
 });
+
+/** A throwaway service account with a real key, so the JWT really gets signed. */
+function fakeServiceAccount(): string
+{
+    $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+    openssl_pkey_export($key, $pem);
+
+    return (string) json_encode([
+        'type' => 'service_account',
+        'project_id' => 'school-quiz-test',
+        'private_key_id' => 'abc',
+        'private_key' => $pem,
+        'client_email' => 'push@school-quiz-test.iam.gserviceaccount.com',
+        'token_uri' => 'https://oauth2.googleapis.com/token',
+    ]);
+}
+
+/** Google's token endpoint answers; FCM answers with whatever the test hands it. */
+function fakeFcm(Closure|array|null $send = null): void
+{
+    Http::fake([
+        'oauth2.googleapis.com/*' => Http::response(['access_token' => 'ya29.test', 'expires_in' => 3600]),
+        'fcm.googleapis.com/*' => $send ?? Http::response(['name' => 'projects/school-quiz-test/messages/1']),
+    ]);
+}
+
+/** @return list<array<string, mixed>> the FCM messages sent, in order */
+function fcmMessages(): array
+{
+    return Http::recorded()
+        ->filter(fn (array $pair): bool => str_contains($pair[0]->url(), 'fcm.googleapis.com'))
+        ->map(fn (array $pair): array => $pair[0]->data()['message'])
+        ->values()
+        ->all();
+}

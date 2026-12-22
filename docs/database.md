@@ -177,6 +177,17 @@ filters on `data->student_id` — which is why `data` is `json` rather than Lara
 default `text`. Titles and bodies are stored bilingually and resolved on read: one row
 may be read by a child in Malayalam and their parent in English.
 
+### `push_broadcasts` — announcements from the panel
+What was said (`title`, `body` json), where a tap goes (`destination`, `destination_id`),
+to whom (`grade_id`, `medium`, `plan_audience`, or one `user_id`), and how it went.
+`status`: `scheduled` → `queued` → sending → `sent`, or `cancelled` / `skipped` (`note` says
+why). A repeating one (`repeat`, `repeat_from`, `repeat_until`) writes its next row as it
+goes out. Index `(status, scheduled_at)`.
+
+### `daily_quiz_reminders`
+`date` · `user_id` · `student_ids` json · `created_at`. Unique `(date, user_id)`: one
+reminder per family per day.
+
 ## C. Content taxonomy
 
 ### `grades`

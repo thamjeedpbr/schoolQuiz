@@ -2,7 +2,7 @@
 
 @section('title', 'Push notifications')
 @section('heading', 'Push notifications')
-@section('subheading', 'Send announcements to families’ Android phones and browsers, through Firebase Cloud Messaging.')
+@section('subheading', 'Send announcements to families’ Android phones and browsers - now, later or on repeat - and set the daily quiz reminder.')
 
 @section('content')
     <div class="max-w-3xl space-y-5">
@@ -84,50 +84,9 @@
             </p>
         </div>
 
-        {{-- Compose --}}
-        <form method="POST" action="{{ route('admin.push.send') }}"
-              class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4"
-              onsubmit="return confirm('Send this notification now? It cannot be called back.')">
-            @csrf
-            <h2 class="font-medium text-slate-900">Send a notification</h2>
-            <p class="text-sm text-slate-500">
-                Write it in one language or both. Each phone gets the language its app is set to, and the other one
-                when that is left blank. It also appears in the app's notification inbox.
-            </p>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field name="title_en" label="Title (English)" help="Up to {{ $titleMax }} characters." />
-                <x-admin.field name="title_ml" label="Title (Malayalam)" />
-                <x-admin.field name="body_en" type="textarea" :rows="3" label="Message (English)" help="Up to {{ $bodyMax }} characters." />
-                <x-admin.field name="body_ml" type="textarea" :rows="3" label="Message (Malayalam)" />
-            </div>
-
-            <fieldset class="space-y-3 border-t border-slate-100 pt-4">
-                <legend class="text-sm font-medium text-slate-700">Send to</legend>
-                <label class="flex items-center gap-2 text-sm text-slate-700">
-                    <input type="radio" name="audience" value="everyone" @checked(old('audience', 'everyone') === 'everyone')>
-                    Families - every account with a child, narrowed by class and medium if chosen
-                </label>
-                <div class="grid gap-4 pl-6 sm:grid-cols-2">
-                    <x-admin.field name="grade_id" type="select" label="Class" :options="$grades" placeholder="Every class" />
-                    <x-admin.field name="medium" type="select" label="Medium" :options="$mediums" placeholder="Both mediums" />
-                </div>
-                <label class="flex items-center gap-2 text-sm text-slate-700">
-                    <input type="radio" name="audience" value="account" @checked(old('audience') === 'account')>
-                    One account - useful for a test on your own phone first
-                </label>
-                <div class="pl-6">
-                    <x-admin.field name="account" label="Email or phone number" />
-                </div>
-                @error('audience')
-                    <p class="text-xs text-rose-600">{{ $message }}</p>
-                @enderror
-            </fieldset>
-
-            <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-                Send
-            </button>
-        </form>
+        @include('admin.push.partials.reminder')
+        @include('admin.push.partials.compose')
+        @include('admin.push.partials.scheduled')
 
         {{-- History --}}
         <div class="bg-white border border-slate-200 rounded shadow-sm">
@@ -151,13 +110,17 @@
                                 <td class="px-5 py-3">
                                     <div class="font-medium text-slate-900">{{ $broadcast->title['en'] ?? $broadcast->title['ml'] ?? '' }}</div>
                                     <div class="text-slate-500">{{ \Illuminate\Support\Str::limit($broadcast->body['en'] ?? $broadcast->body['ml'] ?? '', 90) }}</div>
+                                    <div class="mt-1 text-xs text-slate-400">Opens: {{ $broadcast->destinationLabel() }}</div>
+                                    @if ($broadcast->note)
+                                        <div class="mt-1 text-xs text-amber-700">{{ $broadcast->note }}</div>
+                                    @endif
                                 </td>
                                 <td class="px-3 py-3 text-slate-700">{{ $broadcast->audienceLabel() }}</td>
                                 <td class="px-3 py-3 text-right">
                                     @if ($broadcast->status === \App\Models\PushBroadcast::SENT)
                                         {{ number_format($broadcast->accounts) }}
                                     @else
-                                        <span class="text-amber-600">{{ $broadcast->status === 'queued' ? 'Queued' : 'Sending' }}</span>
+                                        <span class="text-amber-600">{{ str($broadcast->status)->title() }}</span>
                                     @endif
                                 </td>
                                 <td class="px-3 py-3 text-right" title="Devices: {{ $broadcast->devices }} - delivered {{ $broadcast->delivered }}, failed {{ $broadcast->failed }}">
@@ -167,7 +130,7 @@
                                     @endif
                                 </td>
                                 <td class="px-5 py-3 text-slate-500">
-                                    {{ $broadcast->created_at?->format('j M, g:i a') }}
+                                    {{ ($broadcast->scheduled_at ?? $broadcast->created_at)?->format('j M, g:i a') }}
                                     <div class="text-xs">{{ $broadcast->sender?->name }}</div>
                                 </td>
                             </tr>

@@ -336,6 +336,8 @@ php artisan schools:import file.xlsx      # corrections to the school master lis
 php artisan questions:import file.xlsx    # a batch of past papers
 php artisan db:seed --class=DemoSeeder    # families, history, boards, mixed subscription states
 php artisan scribe:generate               # regenerate public/docs
+php artisan push:send-due                 # scheduled announcements (the scheduler runs it every minute)
+php artisan push:daily-quiz-reminders     # the daily quiz reminder, at the time set in the panel (same)
 php artisan queue:work                    # required for AI question generation (database driver)
 ```
 
@@ -440,6 +442,16 @@ an R2/S3/Supabase bucket from `storage_connections`). Never store an upload anot
 Pictures and help desk screenshots have separate defaults: **a bucket with a public address
 must never hold screenshots**, because media paths are guessable. Changing the default
 moves nothing. Design: [`docs/uploads-and-storage.md`](docs/uploads-and-storage.md).
+
+## Push notifications
+
+A notification says where a tap goes with a **key** (`Enums\PushDestination`) and an
+optional id, never a URL; each app maps it to a screen and opens the inbox for a key it
+does not know, so a released key is never renamed. `student_ids` name the children it is
+about, because a device belongs to the account. Announcements can be scheduled, repeated
+(daily / weekly / monthly) and aimed at paid or not-paid families; the daily quiz reminder
+is off until an administrator turns it on, one push per family per day. Design:
+[`docs/push-notifications.md`](docs/push-notifications.md).
 
 ## Help desk and the answer explanation switches
 

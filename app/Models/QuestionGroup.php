@@ -10,6 +10,7 @@ use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasOrdering;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\MediaLibrary\HasMedia;
@@ -35,7 +36,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property string|null $video_url
  * @property CarbonImmutable|null $starts_at
  * @property CarbonImmutable|null $ends_at
- * @property-read \Illuminate\Database\Eloquent\Collection<int, Question> $questions
+ * @property-read Collection<int, Question> $questions
  */
 final class QuestionGroup extends BaseModel implements HasMedia
 {
@@ -198,10 +199,10 @@ final class QuestionGroup extends BaseModel implements HasMedia
         return ExamCategory::narrow($query, 'question_groups.exam_category_id', $categoryId);
     }
 
-    /** The same rule as scopeLive, answered per row for the admin listing. */
-    public function isLive(): bool
+    /** The same rule as scopeLive, answered per row - now, or at another moment. */
+    public function isLive(?CarbonImmutable $at = null): bool
     {
-        $now = CarbonImmutable::now();
+        $now = $at ?? CarbonImmutable::now();
 
         return $this->is_active
             && ($this->starts_at === null || $this->starts_at->lessThanOrEqualTo($now))
