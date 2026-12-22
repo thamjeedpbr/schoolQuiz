@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\Models\Level;
 use App\Models\Student;
+use App\Services\Levels\LevelLadder;
 
 /**
- * Recomputes a student's level from their points.
+ * Recomputes a student's level from their XP.
  *
- * The level is derived, never incremented: it is the highest level whose
- * points_required they have reached. That means the curve can be re-costed or extended
- * at any time and everybody's level simply recalculates - no migration, no drift.
+ * The level is the highest one their XP has reached, so the ladder can be
+ * re-costed or extended at any time. It only ever goes up: a level that got
+ * dearer is still held by the children who had already reached it.
  *
  * Returns true when the student just went up, so the answer response can tell the
  * app to celebrate.
@@ -21,9 +21,7 @@ final class RecalculateLevel
 {
     public function __invoke(Student $student): bool
     {
-        // Null when no curve has been seeded yet - everybody stays at level 1.
-        $reached = Level::forPoints($student->points_total, $student->exam_category_id);
-        $level = $reached === null ? 1 : $reached->level_number;
+        $level = LevelLadder::for($student->exam_category_id)->levelFor($student->xp_total);
 
         if ($level <= $student->level) {
             return false;

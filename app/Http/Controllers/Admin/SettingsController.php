@@ -23,6 +23,9 @@ use Illuminate\Validation\Rule;
  */
 final class SettingsController extends AdminController
 {
+    /** Shared with the AI connector's set_xp_after_last_level. */
+    public const LEVEL_ENDLESS_STEP_RULES = ['required', 'integer', 'min:10', 'max:1000000'];
+
     public function edit(LeaderboardRefresher $refresher): View
     {
         return $this->view('settings.edit', [
@@ -31,6 +34,7 @@ final class SettingsController extends AdminController
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
             'certificatesEnabled' => AppSettings::certificatesEnabled(),
             'certificateRankLimit' => AppSettings::certificateRankLimit() ?? -1,
+            'levelEndlessStep' => AppSettings::levelEndlessStep(),
             'whatsappAssistant' => AppSettings::whatsappAssistantChosen(),
             'whatsappCanConverse' => WhatsappInbound::canConverse(),
             'phoneVerificationMethod' => AppSettings::chosenPhoneVerificationMethod()->value,
@@ -88,6 +92,7 @@ final class SettingsController extends AdminController
             'certificates_enabled' => ['sometimes', 'boolean'],
             // 1st down to this place; -1 = no limit. 0 would offer nobody one.
             'certificate_rank_limit' => ['sometimes', 'integer', 'min:-1', 'not_in:0'],
+            'level_endless_step' => ['sometimes', ...self::LEVEL_ENDLESS_STEP_RULES],
             'whatsapp_assistant' => [
                 'sometimes',
                 'boolean',
@@ -157,6 +162,14 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::CERTIFICATE_RANK_LIMIT,
                 (int) $data['certificate_rank_limit'],
+                $request->user()?->id,
+            );
+        }
+
+        if (array_key_exists('level_endless_step', $data)) {
+            AppSettings::set(
+                AppSettings::LEVEL_ENDLESS_STEP,
+                (int) $data['level_endless_step'],
                 $request->user()?->id,
             );
         }

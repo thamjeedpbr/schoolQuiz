@@ -7,6 +7,7 @@ namespace App\Services\Mcp\Tools;
 use App\Enums\ContentStatus;
 use App\Enums\Difficulty;
 use App\Enums\QuestionType;
+use App\Models\ExamCategory;
 use App\Models\Question;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\QuestionPresenter;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 final class SearchQuestions extends Tool
 {
-    private const EXACT = ['grade_id', 'subject_id', 'topic_id', 'level_id', 'exam_category_id', 'year'];
+    private const EXACT = ['grade_id', 'subject_id', 'topic_id', 'level_id', 'year'];
 
     public function name(): string
     {
@@ -49,6 +50,7 @@ final class SearchQuestions extends Tool
             'difficulty' => ['type' => 'string', 'enum' => array_column(Difficulty::cases(), 'value')],
             'status' => ['type' => 'string', 'enum' => [...array_column(ContentStatus::cases(), 'value'), 'current'], 'description' => '"current" = anything but archived.'],
             'verified' => ['type' => 'boolean'],
+            'is_new' => ['type' => 'boolean', 'description' => 'true = only questions that count as new now: served, and first published and verified within the new-question window. They pay extra XP to students who joined before that. false = the rest.'],
             'created_from' => ['type' => 'string', 'format' => 'date', 'description' => 'YYYY-MM-DD, India time. Added on or after this day.'],
             'created_to' => ['type' => 'string', 'format' => 'date', 'description' => 'YYYY-MM-DD. Added on or before this day.'],
             'updated_from' => ['type' => 'string', 'format' => 'date', 'description' => 'YYYY-MM-DD. Last changed on or after this day.'],
@@ -133,6 +135,17 @@ final class SearchQuestions extends Tool
 
         if (isset($args['verified'])) {
             (bool) $args['verified'] ? $query->whereNotNull('verified_at') : $query->whereNull('verified_at');
+        }
+
+        // As students are served: an untagged question is the default category's.
+        if (isset($args['exam_category_id'])) {
+            ExamCategory::narrow($query, 'questions.exam_category_id', (int) $args['exam_category_id']);
+        }
+
+        if (isset($args['is_new'])) {
+            $new = Question::query()->servable()->where('questions.first_live_at', '>', QuestionPresenter::newSince())->select('questions.id');
+            // By id: "not new" must also keep the rows that were never live.
+            (bool) $args['is_new'] ? $query->whereIn('questions.id', $new) : $query->whereNotIn('questions.id', $new);
         }
 
         if (isset($args['question_group_id'])) {

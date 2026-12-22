@@ -178,11 +178,33 @@ trait CrudController
         ]);
     }
 
+    /**
+     * Validates and writes one record - created when `$record` is null, else
+     * changed. The panel form and the AI connector (Services\Mcp\PanelForm) both
+     * save through here, so the two cannot drift.
+     */
+    public function save(Request $request, ?Model $record = null): Model
+    {
+        $validated = $request->validate($this->rules($request, $record));
+        $attributes = $this->attributes($validated, $request);
+
+        if ($record === null) {
+            $record = $this->model()::query()->create($this->creating($attributes));
+        } else {
+            $record->update($attributes);
+        }
+
+        $this->afterSave($record, $request);
+
+        return $record;
+    }
+
+    /** What is stored outside the row itself - an uploaded picture. */
+    protected function afterSave(Model $record, Request $request): void {}
+
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate($this->rules($request));
-
-        $this->model()::query()->create($this->creating($this->attributes($validated, $request)));
+        $this->save($request);
 
         return redirect()
             ->route("{$this->routeName()}.index")
@@ -216,11 +238,7 @@ trait CrudController
 
     public function update(Request $request): RedirectResponse
     {
-        $record = $this->record($request);
-
-        $validated = $request->validate($this->rules($request, $record));
-
-        $record->update($this->attributes($validated, $request));
+        $this->save($request, $this->record($request));
 
         return redirect()
             ->route("{$this->routeName()}.index")

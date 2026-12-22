@@ -41,6 +41,10 @@ return [
 
         'serve_grace_minutes' => 30,
 
+        // How long a question counts as new after it is first published and
+        // verified: the journey map announces it, and it pays extra XP.
+        'new_question_days' => 14,
+
         // When a student has answered everything available, hand back questions
         // they have already retired, at random, as revision. Set false to show
         // the finish line instead. Revision answers are graded and explained but
@@ -152,6 +156,8 @@ return [
         // On: the home screen congratulates a top-ten child with their best
         // certificate, and the leaderboard offers one for their own place.
         'certificates_enabled' => true,
+        // XP for every level past the last one set up under Levels.
+        'level_endless_step' => 2600,
         // The lowest place the leaderboard's certificate is offered for: 10 means
         // 1st to 10th. -1 means no limit - every place on the board earns one.
         'certificate_rank_limit' => -1,
@@ -259,19 +265,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Levels
+    | XP
     |--------------------------------------------------------------------------
-    | Levels climb on points - the same points the leaderboards count.
+    | XP decides a student's level and nothing else; points decide the
+    | leaderboards. Both correct and wrong shrink with scoring.attempt_decay, and
+    | a correct answer must stay worth more than twice a wrong one, or
+    | wrong-then-right would match right-first-time.
     |
-    | auto_points_per_question: for a level switched to "Auto" in the panel, the points
-    | needed to climb to it from the level below is the number of questions
-    | pinned to that lower level x this. Counted per medium (the larger of
-    | Malayalam and English, plus any-medium questions), published and verified
-    | only. A right answer is worth 5-15 points, so 5 is roughly half of them right.
+    | new_question_multiplier: a question that went live after the student joined
+    | and within feed.new_question_days, answered right first time.
     */
 
-    'levels' => [
-        'auto_points_per_question' => 5,
+    'xp' => [
+        'correct' => 10,
+        'wrong' => 2,
+        'new_question_multiplier' => 2,
     ],
 
     /*

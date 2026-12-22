@@ -140,10 +140,10 @@ Each phase ships on its own, with tests, and leaves the app working.
 - Subjects, topics, levels and banners carry `exam_category_id` and the
   `HasExamCategory` scope (`inExamCategory()`, same reading of null as the feed).
   A subject code and a level number are unique **within** a category.
-- Levels: each category has its own ladder. `Level::forPoints()` / `nextAfter()`
-  require the category; the journey, progress, level-up, badges' top level, level
+- Levels: each category has its own ladder. `LevelLadder::for()`
+  requires the category; the journey, progress, level-up, badges' top level, level
   replay, the Fix-it Box and level pinning in the feed all read the student's own
-  ladder. `RecalculateLevelCurve` runs one curve per category.
+  ladder.
 - Student reads: catalog subjects and timed-quiz subjects are the student's
   category's (`Question::availableTo()` now filters by category too); banners are
   the signed-in student's category's, else `?exam_category_id=`, else the default.

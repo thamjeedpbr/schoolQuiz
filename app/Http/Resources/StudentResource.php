@@ -41,6 +41,7 @@ final class StudentResource extends BaseApiResource
 
             'progress' => [
                 'points_total' => $this->resource->points_total,
+                'xp_total' => $this->resource->xp_total,
                 'level' => $this->resource->level,
                 'coins' => $this->resource->coins,
                 'streak_current' => $this->resource->streak_current,

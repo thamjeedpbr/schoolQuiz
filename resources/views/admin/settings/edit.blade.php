@@ -33,6 +33,15 @@
         </div>
 
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">Levels</h2>
+
+            <x-admin.field name="level_endless_step" type="number" required
+                           label="XP for each level past the last one"
+                           :value="$levelEndlessStep"
+                           help="Levels never run out. After the last level listed under Gamification → Levels, every further level costs this much XP. Raising it never takes a level away from a student." />
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Leaderboards</h2>
             <p class="text-sm text-slate-500">
                 Ranks are worked out in batches, not on every answer. Pick how often each group of boards is

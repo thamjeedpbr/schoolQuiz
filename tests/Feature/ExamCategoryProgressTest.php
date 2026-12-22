@@ -40,7 +40,7 @@ function progressedOnLss(): Student
 {
     $student = makeStudent(4);
     $student->forceFill([
-        'points_total' => 500, 'streak_current' => 6, 'streak_best' => 9,
+        'points_total' => 500, 'xp_total' => 700, 'level' => 4, 'streak_current' => 6, 'streak_best' => 9,
         'total_answered' => 40, 'total_correct' => 30, 'total_wrong' => 10, 'accuracy' => 75,
         'last_activity_date' => today(), 'coins' => 70,
     ])->save();
@@ -75,6 +75,7 @@ it('starts a new category from nothing and keeps the old one\'s points for later
     $student->refresh();
 
     expect($student->points_total)->toBe(0)
+        ->and($student->xp_total)->toBe(0)
         ->and($student->streak_current)->toBe(0)
         ->and($student->total_answered)->toBe(0)
         ->and($student->level)->toBe(1)
@@ -102,6 +103,8 @@ it('earns in the new category and finds the old points on coming back', function
     $student->refresh();
 
     expect($student->points_total)->toBe(500)
+        ->and($student->xp_total)->toBe(700)
+        ->and($student->level)->toBe(4)
         ->and($student->streak_best)->toBe(9)
         ->and($student->total_answered)->toBe(40);
 
@@ -112,7 +115,7 @@ it('earns in the new category and finds the old points on coming back', function
 
 it('shows the level from the new category\'s own ladder', function () {
     $student = progressedOnLss();
-    Level::query()->create(['exam_category_id' => $this->psc, 'level_number' => 1, 'points_required' => 0, 'points_manual' => 0, 'title' => ['ml' => 'PSC rookie', 'en' => 'PSC rookie']]);
+    Level::query()->create(['exam_category_id' => $this->psc, 'level_number' => 1, 'xp_required' => 0, 'title' => ['ml' => 'PSC rookie', 'en' => 'PSC rookie']]);
 
     switchTo($student, $this->psc);
 
@@ -168,4 +171,15 @@ it('clears parked progress with the scores', function () {
     $this->artisan('quiz:clear-questions', ['--scores' => true, '--force' => true])->assertSuccessful();
 
     expect(StudentCategoryProgress::query()->count())->toBe(0);
+});
+
+it('gives back the level held before, even if that ladder got dearer meanwhile', function () {
+    $student = progressedOnLss();
+    switchTo($student, $this->psc);
+
+    Level::query()->inExamCategory(null)->where('level_number', 4)->update(['xp_required' => 900]);
+    switchTo($student->refresh(), $this->lss);
+
+    expect($student->refresh()->level)->toBe(4)
+        ->and($student->xp_total)->toBe(700);
 });

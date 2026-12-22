@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Enums\QuestionType;
+use App\Models\Student;
+use App\Models\UserQuestionState;
+use App\Support\CurrentStudent;
 use Illuminate\Http\Request;
 
 /**
@@ -17,6 +20,8 @@ use Illuminate\Http\Request;
  */
 final class FeedQuestionResource extends BaseApiResource
 {
+    private const STUDENT = 'feed_question.student';
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -31,6 +36,10 @@ final class FeedQuestionResource extends BaseApiResource
             'grade_id' => $this->resource->grade_id,
             'subject_id' => $this->resource->subject_id,
             'points' => $this->resource->pointsValue(),
+
+            // Added recently, after this student joined: right first time pays
+            // extra XP. The app can put a NEW tag on it.
+            'is_new' => $this->isNew($request),
 
             // True when the bank is exhausted and this is one the student has
             // already retired, handed back as practice. Graded and explained,
@@ -52,6 +61,26 @@ final class FeedQuestionResource extends BaseApiResource
             // accepted answers for a fill-in-the-blank.
             'payload' => $this->studentPayload(),
         ];
+    }
+
+    private function isNew(Request $request): bool
+    {
+        // Once per request, not once per question: it is a query.
+        if (! $request->attributes->has(self::STUDENT)) {
+            $request->attributes->set(self::STUDENT, CurrentStudent::tryFrom($request));
+        }
+
+        $student = $request->attributes->get(self::STUDENT);
+
+        // Not on a second go: the extra XP is for right first time, and the tag
+        // must not promise it to a child who has already missed that.
+        return $student instanceof Student
+            && $this->resource->isNewTo($student)
+            && ! UserQuestionState::query()
+                ->where('student_id', $student->id)
+                ->where('question_id', $this->resource->id)
+                ->where('attempts', '>', 0)
+                ->exists();
     }
 
     /** @return array<string, mixed>|null */

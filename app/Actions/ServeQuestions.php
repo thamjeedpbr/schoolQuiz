@@ -117,7 +117,8 @@ final class ServeQuestions
      * and Level 3 the same thing.
      *
      * Priority, strictly in order:
-     *   1. pinned questions they never answered - usually ones they levelled past
+     *   1. pinned questions they never answered - usually ones they levelled past -
+     *      with the newly added ones first, since the map advertises those
      *   2. ones they got wrong, whether or not the review ladder says they are due
      *   3. ones they already got right, as revision (decayed points, stays retired)
      *
@@ -137,7 +138,7 @@ final class ServeQuestions
 
         $levels = static fn (Builder $q) => $q->where('questions.level_id', $levelId);
 
-        $questions = $this->unseen($student, $levels, $limit);
+        $questions = $this->unseen($student, $levels, $limit, newFirst: true);
 
         if ($questions->count() < $limit) {
             $questions = $questions->merge($this->wrongAnyTime($student, $levels, $limit - $questions->count()));
@@ -223,21 +224,78 @@ final class ServeQuestions
     }
 
     /**
+     * Only questions added recently that this student has never answered, from
+     * their own level, the ones they have passed and the unpinned bank.
+     *
+     * @return Collection<int, Question>
+     */
+    public function newOnly(Student $student, ?int $limit = null): Collection
+    {
+        $questions = $this->unseenNew($student)
+            ->inRandomOrder()
+            ->limit($this->clampLimit($limit))
+            ->get();
+
+        if ($questions->isEmpty()) {
+            throw new NoQuestionsAvailableException(null, 'You have finished all the new questions. Well done!');
+        }
+
+        $this->reserve($student, $questions);
+
+        return $questions->values();
+    }
+
+    /**
+     * How many new questions are waiting, for the journey map: in all, and on
+     * each level. Counted with the window `newOnly()` serves from, so the map
+     * never promises a question it cannot hand out.
+     *
+     * @return array{total: int, by_level: array<int, int>} by_level is keyed by level id
+     */
+    public function newCounts(Student $student): array
+    {
+        $counts = $this->unseenNew($student)
+            ->toBase()
+            ->selectRaw('questions.level_id, count(*) as total')
+            ->groupBy('questions.level_id')
+            ->get();
+
+        return [
+            'total' => (int) $counts->sum('total'),
+            'by_level' => $counts->whereNotNull('level_id')
+                ->mapWithKeys(fn (object $row): array => [(int) $row->level_id => (int) $row->total])
+                ->all(),
+        ];
+    }
+
+    /** @return Builder<Question> */
+    private function unseenNew(Student $student): Builder
+    {
+        return $this->pool($student, null, null, $this->reachedOrUnpinned($student))
+            ->newTo($student)
+            ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id));
+    }
+
+    /**
      * Never-answered questions inside a level window, at random.
      *
      * @return Collection<int, Question>
      */
-    private function unseen(Student $student, Closure $levels, int $limit): Collection
+    private function unseen(Student $student, Closure $levels, int $limit, bool $newFirst = false): Collection
     {
         if ($limit < 1) {
             return new Collection;
         }
 
-        return $this->pool($student, null, null, $levels)
+        $pool = fn (): Builder => $this->pool($student, null, null, $levels)
             ->whereDoesntHave('studentStates', fn (Builder $q) => $q->where('student_id', $student->id))
-            ->inRandomOrder()
-            ->limit($limit)
-            ->get();
+            ->inRandomOrder();
+
+        $questions = $newFirst ? $pool()->newTo($student)->limit($limit)->get() : new Collection;
+
+        return $questions->count() >= $limit
+            ? $questions
+            : $questions->merge($pool()->whereKeyNot($questions->modelKeys())->limit($limit - $questions->count())->get());
     }
 
     /**

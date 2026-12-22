@@ -15,15 +15,44 @@ use Illuminate\Support\Collection;
  * reports are that category's, and what is created lands in it. Chosen from the
  * sidebar and kept in the session; until then, the default category (LSS).
  *
- * The panel session only. The MCP server and the student API never read this - an
- * assistant names its category, and a student's comes from their own record.
+ * The panel session only. The MCP server and the student API never read it - an
+ * assistant names its category, which using() puts in place of the session's for
+ * one save, and a student's comes from their own record.
  */
 final class AdminCategory
 {
     private const SESSION_KEY = 'admin.exam_category_id';
 
+    /** The category named by using(), in place of the session's. */
+    private static ?int $named = null;
+
+    /**
+     * Runs the callback as if the panel were working on this category, without
+     * reading or changing anybody's session. Null means the default category.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function using(?int $categoryId, callable $callback): mixed
+    {
+        $before = self::$named;
+        self::$named = $categoryId ?? ExamCategory::defaultId();
+
+        try {
+            return $callback();
+        } finally {
+            self::$named = $before;
+        }
+    }
+
     public static function id(): ?int
     {
+        if (self::$named !== null) {
+            return self::$named;
+        }
+
         $chosen = session(self::SESSION_KEY);
 
         // A category switched off or deleted since it was chosen falls back to

@@ -121,13 +121,15 @@ it('awards no points for a wrong answer but still records it', function () {
     expect($user->fresh())->points_total->toBe(0)->total_wrong->toBe(1);
 });
 
-it('keeps the cached points total equal to the sum of the answers', function () {
+it('keeps the cached points and XP totals equal to the sum of the answers', function () {
     $user = makeStudent(4);
     $question = Question::factory()->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
     $response = serveAndAnswer($user, $question, ['option_id' => $question->options[0]->id])->assertOk();
 
-    expect($response->json('data'))->not->toHaveKey('xp_awarded')
+    expect($response->json('data.xp_awarded'))->toBeGreaterThan(0)
+        ->and($user->fresh()->xp_total)
+        ->toBe((int) QuestionResponse::query()->where('student_id', $user->id)->sum('xp_awarded'))
         ->and($user->fresh()->points_total)
         ->toBeGreaterThan(0)
         ->toBe((int) QuestionResponse::query()->where('student_id', $user->id)->sum('points_awarded'));

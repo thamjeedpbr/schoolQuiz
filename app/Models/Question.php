@@ -45,6 +45,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int|null $points
  * @property CarbonImmutable|null $verified_at
  * @property CarbonImmutable|null $approved_at
+ * @property CarbonImmutable|null $first_live_at when it could first be served; set once (QuestionObserver)
  */
 final class Question extends BaseModel implements HasMedia
 {
@@ -95,6 +96,7 @@ final class Question extends BaseModel implements HasMedia
             'year' => 'integer',
             'approved_at' => 'datetime',
             'verified_at' => 'datetime',
+            'first_live_at' => 'datetime',
             'served_count' => 'integer',
             'correct_count' => 'integer',
             'wrong_count' => 'integer',
@@ -245,6 +247,31 @@ final class Question extends BaseModel implements HasMedia
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Whether this question arrived recently, and after this student did.
+     *
+     * The second half matters: to a child who joined today the whole bank is
+     * unseen, and calling all of it new would double the XP of everything.
+     */
+    public function isNewTo(Student $student): bool
+    {
+        return $this->first_live_at !== null && $this->first_live_at->greaterThan(self::newSince($student));
+    }
+
+    /** @param  Builder<Question>  $query */
+    public function scopeNewTo(Builder $query, Student $student): void
+    {
+        $query->where('questions.first_live_at', '>', self::newSince($student));
+    }
+
+    private static function newSince(Student $student): CarbonImmutable
+    {
+        $window = CarbonImmutable::now()->subDays((int) config('quiz.feed.new_question_days'));
+        $joined = $student->created_at === null ? $window : CarbonImmutable::instance($student->created_at);
+
+        return $joined->greaterThan($window) ? $joined : $window;
     }
 
     public function isVerified(): bool

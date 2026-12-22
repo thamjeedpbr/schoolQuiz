@@ -61,9 +61,9 @@ describe('the journey (levels) screen', function () {
 
         $response->assertOk()
             ->assertSee('Students on the journey')
-            ->assertSee('Points curve')
+            ->assertSee('XP curve')
             ->assertSee('Level '.$second->level_number.': 2 students')
-            ->assertSee('+'.number_format($second->points_required - $levels[0]->points_required));
+            ->assertSee('+'.number_format($second->xp_required - $levels[0]->xp_required));
 
         expect($response->viewData('journey'))->toMatchArray(['levels' => $levels->count(), 'students' => 3]);
     });

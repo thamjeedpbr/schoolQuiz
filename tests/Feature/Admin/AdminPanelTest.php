@@ -212,12 +212,12 @@ describe('every screen loads', function () {
         $this->actingAs($this->admin)
             ->put(route('admin.levels.update', $level), [
                 'level_number' => $level->level_number,
-                'points_manual' => 4321,
+                'xp_required' => 42,
                 'title' => ['ml' => 'പുതിയ പേര്', 'en' => 'Renamed'],
             ])
             ->assertRedirect(route('admin.levels.index'));
 
-        expect($level->refresh()->points_required)->toBe(4321);
+        expect($level->refresh()->xp_required)->toBe(42);
 
         $this->actingAs($this->admin)
             ->delete(route('admin.levels.destroy', $level))

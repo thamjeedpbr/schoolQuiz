@@ -34,6 +34,8 @@ final class JourneyOverview
         $students = (int) $studentsAt->sum();
         $top = (int) ($levels->last()->level_number ?? 0);
 
+        $past = $top === 0 ? 0 : (int) $studentsAt->filter(fn (int $n, int $level): bool => $level > $top)->sum();
+
         return [
             'studentsAt' => $studentsAt,
             'journey' => [
@@ -44,7 +46,7 @@ final class JourneyOverview
                     1,
                 ),
                 'at_top' => $top === 0 ? 0 : (int) $studentsAt->filter(fn (int $n, int $level): bool => $level >= $top)->sum(),
-                'top_points' => (int) ($levels->last()->points_required ?? 0),
+                'top_xp' => (int) ($levels->last()->xp_required ?? 0),
             ],
             // One bar per level, quiet levels included, so the shape of the
             // ladder shows even where nobody stands yet.
@@ -52,11 +54,18 @@ final class JourneyOverview
                 'label' => (string) $level->level_number,
                 'value' => $studentsAt->get($level->level_number, 0),
                 'title' => "Level {$level->level_number}: ".number_format($studentsAt->get($level->level_number, 0)).' students',
-            ])->values()->all(),
+            ])
+                // The ladder goes on past the last row; its climbers share a bar.
+                ->when($past > 0, fn (Collection $bars) => $bars->push([
+                    'label' => ($top + 1).'+',
+                    'value' => $past,
+                    'title' => 'Level '.($top + 1).' and above: '.number_format($past).' students',
+                ]))
+                ->values()->all(),
             'curve' => $levels->map(fn (Level $level): array => [
                 'label' => (string) $level->level_number,
-                'value' => $level->points_required,
-                'title' => "Level {$level->level_number}: ".number_format($level->points_required).' points',
+                'value' => $level->xp_required,
+                'title' => "Level {$level->level_number}: ".number_format($level->xp_required).' XP',
             ])->values()->all(),
         ];
     }

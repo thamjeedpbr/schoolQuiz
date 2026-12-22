@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Mcp\Tools;
 
+use App\Models\Banner;
+use App\Models\Level;
 use App\Models\Question;
+use App\Models\Subject;
 use App\Services\Mcp\McpContext;
+use App\Services\Mcp\PanelForm;
 
 final class GetCurrentUser extends Tool
 {
@@ -21,7 +25,7 @@ final class GetCurrentUser extends Tool
 
     public function description(): string
     {
-        return 'The admin-panel user this assistant acts as: name, roles, whether this connection may make changes, and what the role allows (create/edit questions, publish, archive). Call it first if unsure what you can do.';
+        return 'The admin-panel user this assistant acts as: name, roles, whether this connection may make changes, and what the role allows (questions, publishing, subjects, banners, levels…). Call it first if unsure what you can do.';
     }
 
     public function inputSchema(): array
@@ -48,7 +52,9 @@ final class GetCurrentUser extends Tool
                 'verify_questions' => $user->can('verify', $probe),
                 'publish_and_unpublish' => $user->can('publish', $probe),
                 'archive' => $user->can('delete', $probe),
-                'manage_topics' => $user->hasAnyRole(['admin', 'super_admin', 'content_editor']),
+                'manage_classes_subjects_topics' => PanelForm::allows($user, Subject::class),
+                'manage_exam_categories_and_banners' => PanelForm::allows($user, Banner::class),
+                'manage_levels_badges_rewards' => PanelForm::allows($user, Level::class),
             ],
             'today' => now()->toDateString(),
             'timezone' => config('app.timezone'),

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Actions\RecalculateLevelCurve;
 use App\Contracts\PaymentGateway;
 use App\Models\Question;
 use App\Models\Student;
@@ -26,8 +25,6 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Scoped so its "already queued" flag resets per request and per job.
-        $this->app->scoped(RecalculateLevelCurve::class);
         $this->app->scoped(SiteRebuild::class);
 
         // Per request and per job, never per process: see the class.

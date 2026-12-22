@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\ServeQuestions;
 use App\Enums\RankPeriod;
 use App\Http\Resources\BadgeResource;
 use App\Http\Resources\SubjectResource;
@@ -11,6 +12,7 @@ use App\Models\Badge;
 use App\Models\Level;
 use App\Models\QuestionResponse;
 use App\Models\UserSubjectProgress;
+use App\Services\Levels\LevelLadder;
 use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * The profile screen: level, points and how each subject is going.
+ * The profile screen: level, XP, points and how each subject is going.
  *
  * @group Progress and rewards
  */
@@ -34,8 +36,7 @@ final class ProgressController extends BaseController
 
         $student = CurrentStudent::from($request);
 
-        $current = Level::forPoints($student->points_total, $student->exam_category_id);
-        $next = Level::nextAfter($student->points_total, $student->exam_category_id);
+        $ladder = LevelLadder::for($student->exam_category_id);
 
         /*
          * The per-subject rows are the expensive half of this endpoint - a query,
@@ -78,17 +79,10 @@ final class ProgressController extends BaseController
 
         return $this->ok([
             'points_total' => $student->points_total,
+            'xp_total' => $student->xp_total,
             'coins' => $student->coins,
 
-            'level' => [
-                'number' => $student->level,
-                'title' => $current?->translate('title'),
-                // Everything the app needs to draw the progress bar.
-                'points_into_level' => $current === null ? $student->points_total : $student->points_total - $current->points_required,
-                'points_for_next' => $next?->points_required,
-                'points_to_next' => $next === null ? null : max(0, $next->points_required - $student->points_total),
-                'is_max' => $next === null,
-            ],
+            'level' => $ladder->standing($student),
 
             'streak' => [
                 'current' => $student->streak_current,
@@ -138,6 +132,7 @@ final class ProgressController extends BaseController
             'wrong' => $answered - $correct,
             'accuracy' => $answered > 0 ? round($correct / $answered * 100, 2) : 0.0,
             'points' => (int) (clone $responses)->sum('points_awarded'),
+            'xp' => (int) (clone $responses)->sum('xp_awarded'),
             'time_spent_ms' => (int) (clone $responses)->sum('time_taken_ms'),
         ]);
     }
@@ -150,36 +145,34 @@ final class ProgressController extends BaseController
      * they are on, and the ones still locked - which needs the rungs above them,
      * and those are the one thing `me/progress` cannot say.
      *
-     * The curve is rows, not code (see the Level model), so this reads it rather
-     * than assuming ten levels: re-costing or adding one changes the map without
-     * a deploy on either side.
+     * The ladder has no top: past the last level an administrator set up, the
+     * next few are sent as bare numbers (see LevelLadder), so there is always
+     * somewhere further to go.
      */
-    public function journey(Request $request): JsonResponse
+    public function journey(Request $request, ServeQuestions $serve): JsonResponse
     {
         $student = CurrentStudent::from($request);
 
-        $levels = Level::query()->inExamCategory($student->exam_category_id)->orderBy('level_number')->get();
-        $current = Level::forPoints($student->points_total, $student->exam_category_id);
-        $next = Level::nextAfter($student->points_total, $student->exam_category_id);
+        $ladder = LevelLadder::for($student->exam_category_id);
+        $new = $serve->newCounts($student);
 
         return $this->ok([
             'points_total' => $student->points_total,
+            'xp_total' => $student->xp_total,
 
             // The same shape as me/progress `level`, so the app has one type for
             // "where this child stands" rather than two that must agree.
-            'level' => [
-                'number' => $student->level,
-                'title' => $current?->translate('title'),
-                'points_into_level' => $current === null ? $student->points_total : $student->points_total - $current->points_required,
-                'points_for_next' => $next?->points_required,
-                'points_to_next' => $next === null ? null : max(0, $next->points_required - $student->points_total),
-                'is_max' => $next === null,
-            ],
+            'level' => $ladder->standing($student),
 
-            'levels' => $levels->map(fn (Level $level): array => [
-                'number' => $level->level_number,
-                'title' => $level->translate('title'),
-                'points_required' => $level->points_required,
+            // Questions added recently and not answered yet, on levels they have
+            // reached or on none. `feed/next?new=1` serves exactly these.
+            'new_questions' => $new['total'],
+
+            'levels' => array_map(static fn (array $rung): array => [
+                'number' => $rung['number'],
+                // Null past the levels an administrator has named.
+                'title' => $rung['title'],
+                'xp_required' => $rung['xp_required'],
 
                 /*
                  * Three states, decided here rather than by the app comparing
@@ -188,18 +181,29 @@ final class ProgressController extends BaseController
                  * 5, not through it. That off-by-one is worth owning once.
                  */
                 'state' => match (true) {
-                    $level->level_number < $student->level => 'done',
-                    $level->level_number === $student->level => 'current',
+                    $rung['number'] < $student->level => 'done',
+                    $rung['number'] === $student->level => 'current',
                     default => 'locked',
                 },
 
-                // 0 on everything reached. What is still to earn, not the total.
-                'points_to_unlock' => max(0, $level->points_required - $student->points_total),
+                // 0 on everything reached - a level held is held, even if it has
+                // been made dearer since. What is still to earn, not the total.
+                'xp_to_unlock' => $toUnlock = $rung['number'] <= $student->level
+                    ? 0
+                    : max(0, $rung['xp_required'] - $student->xp_total),
+
+                // New questions pinned to this level; `feed/next?level=N` serves
+                // them first. Always 0 on a locked level.
+                'new_questions' => $rung['id'] === null ? 0 : ($new['by_level'][$rung['id']] ?? 0),
 
                 // What reaching it pays, when an admin has set one. Null is the
                 // common case and means "the level itself is the reward".
-                'reward' => $level->reward,
-            ])->all(),
+                'reward' => $rung['reward'],
+
+                // The XP figures under the names older app builds read.
+                'points_required' => $rung['xp_required'],
+                'points_to_unlock' => $toUnlock,
+            ], $ladder->rungsFor($student)),
         ]);
     }
 

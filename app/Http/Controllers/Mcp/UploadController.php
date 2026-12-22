@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Mcp;
 
 use App\Http\Controllers\Controller;
+use App\Models\Banner;
 use App\Models\Question;
 use App\Models\QuestionGroup;
+use App\Models\Subject;
 use App\Models\User;
 use App\Services\Mcp\ImageAttacher;
 use App\Services\Mcp\McpAccess;
+use App\Services\Mcp\PanelForm;
 use App\Services\Mcp\ToolError;
 use App\Services\Mcp\UploadLinks;
 use Illuminate\Http\JsonResponse;
@@ -25,7 +28,7 @@ use Illuminate\Http\UploadedFile;
  */
 final class UploadController extends Controller
 {
-    public function __invoke(Request $request, string $target, int $id, ImageAttacher $attach): Response|JsonResponse
+    public function __invoke(Request $request, string $target, int $id, ImageAttacher $attach, PanelForm $form): Response|JsonResponse
     {
         $user = User::query()->find($request->integer('user'));
         [$allowed, $reason] = McpAccess::check($user);
@@ -36,6 +39,8 @@ final class UploadController extends Controller
 
         if ($subject instanceof Question) {
             abort_unless($user->can('update', $subject), 403);
+        } elseif ($subject instanceof Banner || $subject instanceof Subject) {
+            abort_unless(PanelForm::allows($user, $subject::class), 403);
         }
 
         $error = null;
@@ -56,6 +61,9 @@ final class UploadController extends Controller
                     $subject instanceof Question => count($files) === 1
                         ? $attach->questionImage($subject, $files[0])
                         : throw new ToolError('A question has one picture - choose one file.'),
+                    $subject instanceof Banner, $subject instanceof Subject => count($files) === 1
+                        ? $form->setPicture($subject, $files[0])
+                        : throw new ToolError('Only one picture fits here - choose one file.'),
                     $target === 'group_icon' => count($files) === 1
                         ? $attach->groupFiles($subject, $files[0], [])
                         : throw new ToolError('A group has one icon - choose one file.'),
@@ -77,7 +85,12 @@ final class UploadController extends Controller
 
         return response()->view('admin.mcp.upload', [
             'target' => $target,
-            'label' => $subject instanceof QuestionGroup ? $subject->name : "Question #{$subject->id}",
+            'label' => match (true) {
+                $subject instanceof QuestionGroup => $subject->name,
+                $subject instanceof Banner => $subject->translate('title') ?? "Banner #{$subject->id}",
+                $subject instanceof Subject => $subject->translate('name') ?? "Subject #{$subject->id}",
+                default => "Question #{$subject->id}",
+            },
             'multiple' => $target === 'group_photos',
             'accept' => $target === 'group_icon' ? 'image/png,image/webp' : 'image/jpeg,image/png,image/webp',
             'done' => $done,
