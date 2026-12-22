@@ -48,6 +48,17 @@ trait CrudController
     }
 
     /**
+     * Anything only the listing shows - summary figures and charts. Kept apart
+     * from formData() so the create and edit forms never pay for it.
+     *
+     * @return array<string, mixed>
+     */
+    protected function indexData(): array
+    {
+        return [];
+    }
+
+    /**
      * The listing query. Screens that offer filters or a custom sort override this
      * and return their own builder - narrowing a parameter would be unsound, so the
      * hook returns a query rather than receiving one.
@@ -93,6 +104,7 @@ trait CrudController
             'label' => $this->label(),
             'routeName' => $this->routeName(),
             ...$this->formData(),
+            ...$this->indexData(),
         ]);
     }
 
