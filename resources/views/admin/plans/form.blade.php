@@ -18,7 +18,7 @@
 
         <x-admin.field name="trial_days" label="Trial days" type="number"
                        :value="$record->trial_days ?? 0"
-                       hint="Only the trial plan needs this. 0 for anything sold." />
+                       hint="How long a new account's free trial lasts, when this is the plan new accounts start on. A plan with prices stays for sale either way." />
 
         <x-admin.field name="includes_premium" label="Includes premium questions" type="checkbox"
                        :value="$record->includes_premium" />

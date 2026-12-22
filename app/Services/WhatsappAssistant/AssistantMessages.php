@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsappAssistant;
 
+use App\Models\Plan;
 use App\Models\Subscription;
 use Illuminate\Support\Str;
 
@@ -94,7 +95,7 @@ final class AssistantMessages
             $right * 2 >= $of => 'Well done! 👏',
             default => 'Good try! 💪',
         };
-        $days = (int) config('quiz.subscription.trial_days');
+        $days = Plan::trialLength();
 
         return implode("\n", [
             "*You got {$right} of {$of} right.* {$cheer}",
@@ -298,7 +299,7 @@ final class AssistantMessages
 
     public static function welcome(): string
     {
-        $days = (int) config('quiz.subscription.trial_days');
+        $days = Plan::trialLength();
 
         return '🎉 *Welcome to '.self::brand().'!*'.($days > 0 ? " Your {$days}-day free trial has started." : '');
     }
