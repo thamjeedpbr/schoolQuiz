@@ -780,6 +780,45 @@ describe('subscriptions in the panel', function () {
             ->and($subscription->plan_price_id)->toBeNull();
     });
 
+    it('preselects Active when opening an ended subscription, so extending it gives access', function () {
+        $this->family->subscription()->update([
+            'status' => 'expired',
+            'ends_at' => now()->subDays(3),
+        ]);
+
+        $html = $this->actingAs($this->admin)
+            ->get(route('admin.subscriptions.show', $this->family))
+            ->assertOk()
+            ->getContent();
+
+        expect($html)->toMatch('/<option value="active"\s+selected/');
+    });
+
+    it('refuses an expired status with a future end date', function () {
+        $this->actingAs($this->admin)->patch(route('admin.subscriptions.update', $this->family), [
+            'status' => 'expired',
+            'ends_at' => now()->addMonth()->toDateString(),
+            'reason' => 'Extending by hand',
+        ])->assertSessionHasErrors('status');
+
+        expect($this->family->fresh()->subscription->ends_at->isFuture())->toBeTrue()
+            ->and($this->family->fresh()->subscription->status->value)->toBe('trialing');
+    });
+
+    it('lists a trial past its end date as expired before the nightly sweep runs', function () {
+        $this->family->subscription()->update(['ends_at' => now()->subDay()]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.subscriptions.index', ['status' => 'expired']))
+            ->assertOk()
+            ->assertSee('Reshma Nair');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.subscriptions.index', ['status' => 'trialing']))
+            ->assertOk()
+            ->assertDontSee('Reshma Nair');
+    });
+
     it('offers a date on the form for an account with no subscription', function () {
         $account = User::factory()->create();
         $account->assignRole('student');
@@ -880,6 +919,25 @@ describe('subscriptions in the panel', function () {
         foreach (Feature::storable() as $feature) {
             expect($html)->toMatch('/value="'.$feature->value.'"\s+checked/');
         }
+    });
+
+    it('opens the edit form with the plan\'s saved name and description filled in', function () {
+        $plan = Plan::query()->create([
+            'code' => 'SCHOOL',
+            'name' => ['ml' => 'സ്കൂൾ', 'en' => 'School plan'],
+            'description' => ['ml' => 'ഒരു വർഷം', 'en' => 'One school year'],
+            'included_students' => 1,
+            'features' => ['random_quiz'],
+        ]);
+
+        // The fields used to open blank, so saving an unchanged plan failed
+        // ("name.ml is required") and retyping only the name wiped the description.
+        $this->actingAs($this->admin)
+            ->get(route('admin.plans.edit', $plan))
+            ->assertOk()
+            ->assertSee('value="സ്കൂൾ"', false)
+            ->assertSee('value="School plan"', false)
+            ->assertSee('value="One school year"', false);
     });
 
     it('refuses a feature code that does not exist', function () {
