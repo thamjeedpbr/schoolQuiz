@@ -23,11 +23,15 @@ leaderboard_entries ──(when a period closes)──────────�
 
 Periods: `daily`, `weekly`, `monthly`, `yearly`, `all_time`.
 
-Each scope can additionally be filtered by **exam category**, subject and grade, so
-"LSS topper in Maths at this school this month" is one row, not a special query.
-`exam_category_id = 0` means all categories, `subject_id = 0` all subjects and
-`grade_id = 0` all grades — **`0`, never `NULL`**, because MySQL unique indexes do not
-deduplicate NULLs.
+Each scope is kept per **exam category**, and can additionally be filtered by subject
+and grade, so "LSS topper in Maths at this school this month" is one row, not a special
+query. `subject_id = 0` means all subjects and `grade_id = 0` all grades — **`0`, never
+`NULL`**, because MySQL unique indexes do not deduplicate NULLs. `exam_category_id = 0`
+(every category together) is only built while no category exists.
+
+A category **without classes** (PSC, CAT) has no `grade` board: the class scope resolves
+to `0`, which the boards answer with `SCOPE_NOT_AVAILABLE`, `/me/rank` returns `null`
+for it, and toppers skip it.
 
 **Exam category is a filter, not a scope** - and for students it is not optional.
 Every board a student is shown is **their own category's** (`ExamCategory::boardId()`):

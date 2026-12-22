@@ -133,7 +133,16 @@ changes.
 Tick the classes that belong to LSS, USS, NMMS or anything you add. **That is the whole
 rule** — a student's category follows from their class, so someone moving from class 4 to
 class 5 moves from LSS to USS on their own. Where a class is ticked against more than one
-category, the lowest order wins.
+category, the lowest order wins. A family that chose a category keeps it.
+
+**Uses classes** is off for an exam with no school class (PSC, CAT): no class is asked
+for, nothing is limited by class, and there is no class leaderboard. Turning it off
+clears the ticked classes.
+
+Each category is its own track. The sidebar's **Working on** picks the one the panel works
+on (LSS by default): questions, sets, subjects, topics, levels, banners, the dashboard,
+students and reports show and save only that category. Schools, geography, plans and the
+help desk are shared.
 
 ## Timed Quiz lists
 

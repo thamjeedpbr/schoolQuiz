@@ -12,7 +12,11 @@ This is the heart of the product. There are **no quizzes**: one bank, one feed.
    `RecordAnswer` refuses another category's question even if it was served before
    the student switched.
 1. A student in grade *N* is eligible for questions of **all grades ≤ N**. A grade-6
-   student sees grades 1–6 — old content stays available for revision.
+   student sees grades 1–6 — old content stays available for revision. In a category
+   **without classes** (`exam_categories.uses_grades` false - PSC, CAT) there is no class
+   limit: `Student::classLimit()` is null, and the pool, `Question::availableTo`, groups
+   and the daily quiz all skip the class condition. A class the student may still have
+   on record is kept for switching back, and ignored.
 2. Only `questions.status = 'active'` is ever served.
 3. Only questions whose `medium` matches the student's `medium_preference` are served.
    The Malayalam and English versions of a question are separate rows; a student sees only

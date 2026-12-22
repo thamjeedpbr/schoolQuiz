@@ -1,7 +1,7 @@
 # Daily quiz
 
-One fixed set of questions a day, the same for every student in a class and
-medium. Each question in it is answered **once**, right or wrong; when every
+One fixed set of questions a day, the same for every student in an exam category,
+class and medium (in a category without classes, the whole category and medium). Each question in it is answered **once**, right or wrong; when every
 question is answered, the day's quiz is done. A right answer earns **double**
 its ordinary value.
 
@@ -26,7 +26,7 @@ or the feed, not extend this.
 
 | Table | What it holds |
 |---|---|
-| `daily_quizzes` | one row per `(date, grade_id, medium)` — unique |
+| `daily_quizzes` | one row per `(date, exam_category_id, grade_key, medium)` — unique. `grade_id` is null in a category without classes; `grade_key` is the class or `0`, kept by the model, because MySQL unique indexes do not deduplicate NULLs |
 | `daily_quiz_question` | the set, with `position` |
 | `daily_quiz_answers` | one row per `(daily_quiz_id, student_id, question_id)` — unique; links the `question_responses` row |
 
@@ -38,18 +38,18 @@ The first request of the day for a class and medium builds the set; everyone
 after that gets the same one. Two concurrent first requests both try to insert,
 the unique index lets one win, and the other reads the winner's set.
 
-Chosen from active, `is_general` questions in the medium (or with no medium),
-**excluding** premium and level-pinned questions — both would make the set
-differ between children. The student's own class first; if it has fewer than
-`quiz.daily_quiz.size` questions, topped up from lower classes and class-less
-questions. Subjects are taken in turn, then the set is ordered easy → hard.
+Chosen from the student's exam category's active, `is_general` questions in the
+medium (or with no medium), **excluding** premium and level-pinned questions — both
+would make the set differ between children. The student's own class first; if it
+has fewer than `quiz.daily_quiz.size` questions, topped up from lower classes and
+class-less questions. In a category without classes, the whole category's pool. Subjects are taken in turn, then the set is ordered easy → hard.
 
 A student who has answered anything today **keeps that set** until midnight, even
 if their class or medium changes - otherwise switching would open a second quiz
 on the same day.
 
-A student with no class, or a class with nothing in the bank, gets
-`NO_DAILY_QUIZ`.
+A student with no class (in a category that uses classes), or with nothing in the
+bank, gets `NO_DAILY_QUIZ`.
 
 ## Answering — `RecordDailyQuizAnswer`
 

@@ -57,9 +57,13 @@ final class TimedQuizFilters
                     ->get()
                 : new Collection,
 
+            // Only ever the student's own category: nothing else can be served to
+            // them (docs/exam-tracks-plan.md). Kept as a list, because app builds
+            // read it as one; asking every other category was a query each for
+            // an answer that is always no.
             'exam_categories' => ExamCategory::query()->active()
+                ->whereKey($student->exam_category_id ?? ExamCategory::defaultId())
                 ->where('in_timed_quiz', true)
-                ->ordered()
                 ->get()
                 ->filter(fn (ExamCategory $category): bool => $available()->forExamCategory($category->id)->exists())
                 ->values(),
