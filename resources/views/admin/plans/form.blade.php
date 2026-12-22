@@ -29,6 +29,7 @@
             <p class="text-xs text-slate-500">
                 Anything left unticked shows a lock in the app and opens the plans page.
                 A paid plan always includes the FREE plan's features as well.
+                The Daily Quiz is always included: it is open to everyone, once a day.
             </p>
 
             {{-- A new plan starts with every box ticked: forgetting to tick them
@@ -41,11 +42,14 @@
 
             <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 @foreach (\App\Enums\Feature::storable() as $feature)
+                    {{-- Every plan has the Daily Quiz (Plan::allows): shown ticked, not a choice. --}}
+                    @php $always = $feature === \App\Enums\Feature::DailyQuiz; @endphp
                     <label class="flex items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
                         <input type="checkbox" name="features[]" value="{{ $feature->value }}"
-                               @checked(in_array($feature->value, $selected, true))
+                               @checked($always || in_array($feature->value, $selected, true))
+                               @if ($always) onclick="return false" aria-disabled="true" @endif
                                class="rounded border-slate-300 text-slate-800 focus:ring-slate-400">
-                        {{ $feature->label() }}
+                        {{ $feature->label() }}@if ($always) <span class="text-xs text-slate-500">(always)</span>@endif
                     </label>
                 @endforeach
             </div>

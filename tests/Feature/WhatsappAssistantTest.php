@@ -129,13 +129,13 @@ function bodyOf(array $message): string
 
 /**
  * Whether a message is the menu - a list whose button opens the options at
- * once - with Answer questions among them.
+ * once - with the Daily Quiz among them, which every child has.
  */
 function isMenu(array $message): bool
 {
     return ($message['interactive']['type'] ?? null) === 'list'
         && $message['interactive']['action']['button'] === '☰ Menu'
-        && in_array('quiz', collect($message['interactive']['action']['sections'][0]['rows'])->pluck('id')->all(), true);
+        && in_array('daily', collect($message['interactive']['action']['sections'][0]['rows'])->pluck('id')->all(), true);
 }
 
 /**
@@ -186,7 +186,7 @@ describe('the menu', function () {
             ->and($menu['interactive']['body']['text'])->toContain('Hi Ammu!')
             ->and($menu['interactive']['body']['text'])->toContain('free trial ends')
             // On a trial: offered the plans. No titles yet: no certificate.
-            ->and($rows)->toBe(['quiz', 'subscribe', 'login', 'reset']);
+            ->and($rows)->toBe(['daily', 'subscribe', 'login', 'reset']);
 
         expect(WhatsappChat::query()->where('phone', '9847000501')->first())
             ->user_id->toBe($this->account->id)
@@ -934,6 +934,7 @@ function quizScreen(string $token, array $payload): array
 
 describe('questions in the chat', function () {
     it('serves a set from the child\'s own feed and records every answer like the app', function () {
+        config()->set('quiz.whatsapp_assistant.free_questions_per_day', 5);
         bank();
 
         says('919847000501', tap: 'quiz');
@@ -950,7 +951,7 @@ describe('questions in the chat', function () {
         $texts = collect(sent())->where('type', 'text')->pluck('text.body');
         expect($texts->first(fn ($t) => str_contains($t, 'Right!')))->toMatch('/\+\d+ points/');
 
-        // A trial is not paid: five free questions a day, then the summary with
+        // A trial is not paid: the free questions set above, then the summary with
         // one button - Subscribe, signed in on the subscription page.
         $summary = collect(sent())->last();
         expect(bodyOf($summary))->toContain('4 of 5 right')->toContain("today's free questions")
@@ -1021,9 +1022,134 @@ describe('questions in the chat', function () {
     });
 
     it('says so when there is nothing left to serve', function () {
+        payYearly($this->account);
         says('919847000501', tap: 'quiz');
 
         expect(collect(sent())->last()['interactive']['body']['text'])->toContain("You've answered everything");
+    });
+});
+
+describe('the daily quiz', function () {
+    beforeEach(fn () => test()->travelTo(now()->setTime(18, 40)));
+
+    /** The menu's rows as id => description. */
+    function menuRows(): array
+    {
+        says('919847000501', 'Hi');
+
+        return collect(collect(sent())->last()['interactive']['action']['sections'][0]['rows'])->pluck('description', 'id')->all();
+    }
+
+    function expirePlan(User $account): void
+    {
+        subscriptionOf($account)->forceFill(['status' => SubscriptionStatus::Expired, 'ends_at' => now()->subDay()])->save();
+    }
+
+    it('is all an unpaid child plays, on a trial or with no plan, once a day', function (bool $expired) {
+        bank();
+
+        if ($expired) {
+            expirePlan($this->account);
+        }
+
+        expect(menuRows())->toHaveKey('daily', '5 questions left today - double points')->not->toHaveKey('quiz');
+
+        says('919847000501', tap: 'daily');
+        foreach (range(1, 5) as $i) {
+            answerOut();
+        }
+
+        $done = collect(sent())->last();
+        expect(bodyOf($done))->toContain('5 of 5 right')->toContain('opens in *5 hours 20 minutes*')
+            ->and(isSubscribeLink($done))->toBeTrue()
+            ->and(App\Models\DailyQuizAnswer::query()->count())->toBe(5)
+            ->and(App\Models\UserQuestionState::query()->count())->toBe(0);
+
+        // Trying again - from the menu, or an old "Answer questions" row - only
+        // says how long is left, worked out afresh.
+        test()->travel(5)->hours();
+
+        foreach (['daily', 'quiz'] as $tap) {
+            says('919847000501', tap: $tap);
+            expect(bodyOf(collect(sent())->last()))->toContain('once a day')->toContain('opens in *20 minutes*')
+                ->and(isSubscribeLink(collect(sent())->last()))->toBeTrue();
+        }
+
+        expect(App\Models\QuestionResponse::query()->count())->toBe(5)
+            ->and(menuRows()['daily'])->toBe('Done today - next in 20 minutes');
+
+        // Midnight in India: a new one.
+        test()->travel(30)->minutes();
+        expect(menuRows()['daily'])->toContain('5 questions left today');
+    })->with(['on a trial' => false, 'with no plan' => true]);
+
+    it('is there for a paid child too, beside the feed', function () {
+        payYearly($this->account);
+        bank(12);
+
+        expect(menuRows())->toHaveKeys(['daily', 'quiz']);
+
+        says('919847000501', tap: 'daily');
+        foreach (range(1, 5) as $i) {
+            answerOut();
+        }
+
+        $done = collect(sent())->last();
+        expect(bodyOf($done))->toContain('5 of 5 right')->toContain('opens in *5 hours 20 minutes*')
+            ->and(buttonIds($done))->toBe(['quiz', 'menu'])
+            ->and(App\Models\DailyQuizAnswer::query()->count())->toBe(5);
+
+        // The feed is still theirs, and is not the daily quiz.
+        says('919847000501', tap: 'quiz');
+        answerOut();
+        expect(App\Models\DailyQuizAnswer::query()->count())->toBe(5)
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(6);
+    });
+
+    it('runs in the form, once', function (bool $paid) {
+        if ($paid) {
+            payYearly($this->account);
+        }
+
+        publishQuizForm();
+        bank();
+
+        says('919847000501', tap: 'daily');
+        $flow = collect(sent())->last()['interactive'];
+        expect($flow['type'])->toBe('flow')->and($flow['body']['text'])->toContain('Daily Quiz');
+
+        // A second form, opened only after the first has been played.
+        says('919847000501', tap: 'daily');
+        $second = collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+
+        $token = $flow['action']['parameters']['flow_token'];
+        $set = quizScreen($token, ['action' => 'INIT']);
+        $summary = quizScreen($token, ['action' => 'data_exchange', 'screen' => 'QUESTION_FIVE', 'data' => collect(range(1, 5))
+            ->mapWithKeys(fn ($n) => ["a{$n}" => $set['data']["o{$n}"][0]['id']])->all()]);
+
+        expect($summary['data']['score'])->toBe('5 of 5 right')
+            ->and($summary['data']['summary'])->toContain('opens in *5 hours 20 minutes*')
+            ->and(App\Models\DailyQuizAnswer::query()->count())->toBe(5)
+            ->and(bodyOf(collect(sent())->last()))->toContain('5 of 5 right')->toContain('opens in');
+
+        expect(quizScreen($second, ['action' => 'INIT'])['data']['summary'])->toContain('once a day')
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
+
+        says('919847000501', tap: 'daily');
+        expect(bodyOf(collect(sent())->last()))->toContain('once a day');
+    })->with(['on a trial' => false, 'paid' => true]);
+
+    it('sends a child to the app for the questions WhatsApp cannot ask', function () {
+        bank(4);
+        App\Models\Question::factory()->inGrade(4)->subject('MATHS')->create(['type' => App\Enums\QuestionType::FillBlank]);
+
+        says('919847000501', tap: 'daily');
+        foreach (range(1, 4) as $i) {
+            answerOut();
+        }
+
+        expect(bodyOf(collect(sent())->last()))->toContain('One question of today')->toContain('in the app')
+            ->and(menuRows()['daily'])->toBe('1 left today, in the app');
     });
 });
 
@@ -1041,6 +1167,7 @@ describe('the questions form', function () {
     });
 
     it('loads a registered child\'s whole set at once, and records the answers like the app', function () {
+        config()->set('quiz.whatsapp_assistant.free_questions_per_day', 5);
         publishQuizForm();
         bank();
 
@@ -1110,6 +1237,7 @@ describe('the questions form', function () {
     });
 
     it('hides the review slots a short set does not use', function () {
+        config()->set('quiz.whatsapp_assistant.free_questions_per_day', 5);
         publishQuizForm();
         bank();
 
@@ -1148,6 +1276,7 @@ describe('the questions form', function () {
     });
 
     it('shortens a set to the free questions left, ending on Finish', function () {
+        config()->set('quiz.whatsapp_assistant.free_questions_per_day', 5);
         publishQuizForm();
         bank();
 

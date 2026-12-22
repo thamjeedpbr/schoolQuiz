@@ -268,7 +268,8 @@ child to the plans page.
   `Feature::freeDefaults()`.
 
 **Defaults.** Free: Daily Quiz, progress, journey, badges, leaderboards, daily reward.
-Trial and Family: everything. All of it is editable in the admin panel.
+Trial and Family: everything. All of it is editable in the admin panel, except the
+Daily Quiz, which every plan has (`Plan::allows()`).
 
 **The daily quiz is outside the lapsed allowance.** It neither spends nor is refused by
 `lapsed_daily_limit` — it is already one set a day, and a child allowed five of its ten

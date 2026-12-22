@@ -251,6 +251,35 @@ final class WhatsappAssistant
     }
 
     /**
+     * Nothing left to answer here today. The daily quiz is done: when the next
+     * one opens, then more questions for a paid child or the plans for anyone
+     * else. Free feed questions spent: the plans. $score is the set's score when
+     * one just ended.
+     */
+    public function nothingLeft(string $to, User $user, Student $student, bool $daily, ?string $score = null): void
+    {
+        $body = ($score === null ? '' : $score."\n\n").self::nothingLeftText($student, $daily);
+
+        if ($daily && ! QuizQuestions::dailyOnly($student)) {
+            $this->sender()->sendButtons($to, $body, [
+                ['id' => ChatQuiz::START, 'title' => '📝 Answer questions'],
+                ...self::menuButton(),
+            ]);
+
+            return;
+        }
+
+        $this->outOfFree($to, $user, $body, $student);
+    }
+
+    public static function nothingLeftText(Student $student, bool $daily): string
+    {
+        return $daily || QuizQuestions::dailyOnly($student)
+            ? AssistantMessages::dailyDone(QuizQuestions::dailyStatus($student), ! QuizQuestions::dailyOnly($student))
+            : AssistantMessages::quizFreeUsed();
+    }
+
+    /**
      * Just registered through the WhatsApp form or the chat: welcome, and the
      * menu. Signed up in the chat, no password was ever chosen, so a button to
      * choose one comes first.
@@ -365,10 +394,12 @@ final class WhatsappAssistant
             return;
         }
 
-        if ($choice === ChatQuiz::START && $this->usesForm('quiz')) {
-            QuizQuestions::freeLeft($student) === 0
-                ? $this->outOfFree($chat->wa_id, $user, student: $student)
-                : $this->quizForm->send($this->sender(), $chat, $user, $student);
+        if (in_array($choice, [ChatQuiz::START, ChatQuiz::DAILY], true) && $this->usesForm('quiz')) {
+            $daily = ChatQuiz::isDaily($choice, $student);
+
+            QuizQuestions::freeLeft($student, $daily) === 0
+                ? $this->nothingLeft($chat->wa_id, $user, $student, $daily)
+                : $this->quizForm->send($this->sender(), $chat, $user, $student, daily: $daily);
 
             return;
         }
@@ -401,13 +432,15 @@ final class WhatsappAssistant
         $title = $this->bestTitle($user, $student);
 
         if ($student !== null) {
-            $free = QuizQuestions::freeLeft($student);
-            $rows[] = ['id' => ChatQuiz::START, 'title' => '📝 Answer questions', 'description' => match (true) {
-                $free === null => 'A set of '.QuizQuestions::setSize().', one at a time',
-                // No plan: the questions are today's daily quiz.
-                QuizQuestions::dailyOnly($student) => $free === 0 ? "Today's Daily Quiz is done" : "Today's Daily Quiz - {$free} left",
-                default => "{$free} free ".($free === 1 ? 'question' : 'questions').' left today',
-            }];
+            // The daily quiz is everyone's; the feed only for a paid child.
+            $rows[] = ['id' => ChatQuiz::DAILY, 'title' => '📅 Daily Quiz', 'description' => AssistantMessages::dailyRow(QuizQuestions::dailyStatus($student))];
+
+            if (! QuizQuestions::dailyOnly($student)) {
+                $free = QuizQuestions::freeLeft($student);
+                $rows[] = ['id' => ChatQuiz::START, 'title' => '📝 Answer questions', 'description' => $free === null
+                    ? 'A set of '.QuizQuestions::setSize().', one at a time'
+                    : "{$free} free ".($free === 1 ? 'question' : 'questions').' left today'];
+            }
         }
 
         if ($title !== null) {

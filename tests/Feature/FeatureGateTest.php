@@ -161,9 +161,20 @@ describe('fixed routes', function () {
 
         Plan::free()->forceFill(['features' => []])->save();
 
-        expect(actingAsStudent($student)->getJson('/api/v1/daily-quiz'))
+        expect(actingAsStudent($student)->getJson('/api/v1/me/journey'))
             ->toBeErrorEnvelope('FEATURE_LOCKED');
     });
+
+    it('keeps the daily quiz open to everyone, whatever a plan ticks', function (bool $lapsed) {
+        $student = $lapsed ? lapsedStudent() : makeStudent(4);
+
+        Plan::query()->update(['features' => []]);
+
+        actingAsStudent($student)->getJson('/api/v1/daily-quiz')->assertOk();
+
+        expect(actingAsStudent($student)->getJson('/api/v1/auth/me')->json('data.features'))
+            ->toContain(Feature::DailyQuiz->value);
+    })->with(['no plan' => true, 'on a plan' => false]);
 });
 
 describe('question groups', function () {

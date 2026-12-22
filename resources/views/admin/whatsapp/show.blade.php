@@ -123,7 +123,8 @@
                     <h3 class="font-medium text-slate-900">A registered family says "hi"</h3>
                     <ul class="mt-1 list-disc pl-5 space-y-1">
                         <li>Greeted by the child's name, with a menu.</li>
-                        <li><strong>Answer questions</strong> - sets of {{ \App\Services\WhatsappAssistant\QuizQuestions::setSize() }} from the child's own feed, scored like the app. Without a paid plan: {{ config('quiz.whatsapp_assistant.free_questions_per_day') }} a day, then Subscribe.</li>
+                        <li><strong>Daily Quiz</strong> - for every child, paid or not, once a day. Afterwards they are told how long until the next one.</li>
+                        <li><strong>Answer questions</strong> - sets of {{ \App\Services\WhatsappAssistant\QuizQuestions::setSize() }} from the child's own feed, scored like the app. @if (\App\Services\WhatsappAssistant\QuizQuestions::freeLimit() > 0) Without a paid plan: {{ \App\Services\WhatsappAssistant\QuizQuestions::freeLimit() }} a day, then Subscribe. @else Paid plans only: a trial or no plan has the Daily Quiz. @endif</li>
                         <li><strong>My certificate</strong> - while the child is in a top ten.</li>
                         <li><strong>Subscribe</strong> - on a trial or after the plan ends.</li>
                         <li><strong>Open the app</strong> and <strong>Reset password</strong>.</li>

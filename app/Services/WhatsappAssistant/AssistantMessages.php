@@ -7,6 +7,7 @@ namespace App\Services\WhatsappAssistant;
 use App\Models\Plan;
 use App\Models\Student;
 use App\Models\Subscription;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
 /**
@@ -160,7 +161,8 @@ final class AssistantMessages
         return self::limit(implode("\n\n", ['*Your answers*', ...$blocks]), 4096);
     }
 
-    public static function quizSummary(int $right, int $of, int $points, ?int $freeLeft): string
+    /** "*4 of 5 right* - 80 points. Well done! 👏" */
+    public static function quizScore(int $right, int $of, int $points): string
     {
         $cheer = match (true) {
             $of > 0 && $right === $of => 'Perfect! 🌟',
@@ -168,17 +170,86 @@ final class AssistantMessages
             default => 'Keep going! 💪',
         };
 
-        $lines = ["*{$right} of {$of} right* - {$points} points. {$cheer}"];
+        return "*{$right} of {$of} right* - {$points} points. {$cheer}";
+    }
 
-        if ($freeLeft === 0) {
-            $lines[] = '';
-            $lines[] = self::quizFreeUsed();
-        } elseif ($freeLeft !== null) {
-            $lines[] = '';
-            $lines[] = "{$freeLeft} free ".($freeLeft === 1 ? 'question' : 'questions').' left today.';
+    /** The score, and how many questions are left today when they are counted. */
+    public static function quizSummary(string $score, ?int $freeLeft, bool $daily = false): string
+    {
+        if ($freeLeft === null) {
+            return $score;
         }
 
+        $questions = $freeLeft === 1 ? 'question' : 'questions';
+
+        return $score."\n\n".($daily
+            ? "{$freeLeft} {$questions} left in today's Daily Quiz."
+            : "{$freeLeft} free {$questions} left today.");
+    }
+
+    /**
+     * Nothing left of today's daily quiz here: done, and how long until the
+     * next one. WhatsApp cannot tick a clock, so the time left is worked out
+     * when the message is sent - asking again gives a fresh figure.
+     *
+     * @param  array{here: int, left: int, next_at: CarbonInterface}|null  $status  QuizQuestions::dailyStatus()
+     */
+    public static function dailyDone(?array $status, bool $paid): string
+    {
+        $lines = match (true) {
+            $status === null => ["There's no Daily Quiz for your class today. Check back tomorrow!"],
+            // Pictures and typed answers: WhatsApp cannot ask them.
+            $status['left'] > 0 => [
+                $status['left'] === 1
+                    ? "One question of today's *Daily Quiz* is waiting in the app - it can't be answered here."
+                    : "{$status['left']} questions of today's *Daily Quiz* are waiting in the app - they can't be answered here.",
+                '⏳ The next quiz opens in *'.self::timeLeft($status['next_at']).'*, at 12 midnight.',
+            ],
+            default => [
+                "✅ Today's *Daily Quiz* is done - it's once a day.",
+                '⏳ The next one opens in *'.self::timeLeft($status['next_at']).'*, at 12 midnight.',
+            ],
+        };
+
+        $lines[] = '';
+        $lines[] = $paid
+            ? 'Want more? Tap below to keep practising.'
+            : "Don't want to wait? Subscribe for unlimited questions - tap below, you'll be signed in and taken straight to the plans.";
+
         return implode("\n", $lines);
+    }
+
+    /**
+     * The menu's line under "Daily Quiz", within a row's 72 characters.
+     *
+     * @param  array{here: int, left: int, next_at: CarbonInterface}|null  $status
+     */
+    public static function dailyRow(?array $status): string
+    {
+        return match (true) {
+            $status === null => 'No quiz for your class today',
+            $status['here'] > 0 => $status['here'].($status['here'] === 1 ? ' question' : ' questions').' left today - double points',
+            $status['left'] > 0 => $status['left'].' left today, in the app',
+            default => 'Done today - next in '.self::timeLeft($status['next_at']),
+        };
+    }
+
+    /** "5 hours 20 minutes" - rounded up, so it never says zero. */
+    public static function timeLeft(CarbonInterface $until): string
+    {
+        $minutes = max(1, (int) ceil(now()->diffInSeconds($until, false) / 60));
+        $hours = intdiv($minutes, 60);
+        $minutes %= 60;
+
+        return implode(' ', array_filter([
+            $hours > 0 ? $hours.($hours === 1 ? ' hour' : ' hours') : null,
+            $minutes > 0 ? $minutes.($minutes === 1 ? ' minute' : ' minutes') : null,
+        ]));
+    }
+
+    public static function dailyForm(int $questions): string
+    {
+        return "📅 Today's *Daily Quiz*: {$questions} ".($questions === 1 ? 'question' : 'questions').', one try each, double points. Tap below to start.';
     }
 
     public static function quizFreeUsed(): string

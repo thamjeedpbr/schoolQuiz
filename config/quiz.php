@@ -260,10 +260,11 @@ return [
         'form_hours' => 24,
         // Questions in one set, in the chat or the form, before a summary.
         'set_size' => 5,
-        // Questions a day a child on a trial or with no plan may answer here.
-        // Paid families are not counted. A lapsed account is also held to
-        // subscription.lapsed_daily_limit, like everywhere else.
-        'free_questions_per_day' => 5,
+        // Feed questions a day a child who has not paid (a trial, or no plan)
+        // may answer here. 0: they play the daily quiz, once a day, and nothing
+        // else. Paid families are not counted. Above 0, a lapsed account is
+        // also held to subscription.lapsed_daily_limit, like everywhere else.
+        'free_questions_per_day' => 0,
         // Registration in the chat: rows per page of districts / sub-districts.
         'list_page' => 9,
         // WhatsApp lets us send free-form messages this long after the family's

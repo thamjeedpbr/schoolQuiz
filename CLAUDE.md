@@ -161,6 +161,8 @@ the only place a "done today" record exists. Full design:
   question nor schedules a review.
 - The set excludes premium and level-pinned questions, because both would make it differ
   between children.
+- It is **open to every child, paid or not** (`Plan::allows()`), and once done the apps
+  and WhatsApp say how long until the next one (`DailyQuiz::nextOpensAt()`).
 - Do not grow this into a general quiz system. A second quiz-like feature belongs on
   question groups or the feed.
 
@@ -398,8 +400,8 @@ webhook secret (`Support\WhatsappInbound::ready()`), and counts as off if they g
 
 Families who message our number get answered (System → WhatsApp, off by default):
 a menu with sign-in links behind buttons, questions from the child's own feed
-(`ServeQuestions`/`RecordAnswer`, never a second scoring path; five a day unless
-paid), and for numbers with no account a free demo and sign-up. Questions and
+(`ServeQuestions`/`RecordAnswer`, never a second scoring path; paid children only -
+a trial or no plan plays just the Daily Quiz there, which every child has), and for numbers with no account a free demo and sign-up. Questions and
 sign-up run as a WhatsApp Flow form or in the chat - the admin's choice, with the
 chat used until Meta publishes the form. **Who is asking is the number the
 signed webhook says the message came from**, and a form's number comes from our own
