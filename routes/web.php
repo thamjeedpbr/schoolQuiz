@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\RewardController;
 use App\Http\Controllers\Admin\SchoolController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\StateController;
+use App\Http\Controllers\Admin\StorageConnectionController;
 use App\Http\Controllers\Admin\SubDistrictController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\SubscriptionController as AdminSubscriptionController;
@@ -257,6 +258,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::middleware('can:manage-settings')->group(function (): void {
             Route::get('settings', [SettingsController::class, 'edit'])->name('settings.index');
             Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+            // Cloud buckets for uploads; the list itself is on the settings screen.
+            Route::resource('settings/storage', StorageConnectionController::class)
+                ->except('show')->names('settings.storage')->parameters(['storage' => 'connection']);
+            Route::post('settings/storage/{connection}/test', [StorageConnectionController::class, 'test'])->name('settings.storage.test');
             Route::post('settings/leaderboards/refresh', [SettingsController::class, 'refreshLeaderboards'])->name('settings.leaderboards.refresh');
 
             // Connect with QuikPair (WhatsApp sender + inbound verification).

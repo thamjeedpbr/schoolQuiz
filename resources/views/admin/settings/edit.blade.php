@@ -94,6 +94,8 @@
             </p>
         </div>
 
+        @include('admin.settings._uploads')
+
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-3">
             <h2 class="font-medium text-slate-900">Phone verification</h2>
             <p class="text-sm text-slate-500">

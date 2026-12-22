@@ -22,7 +22,8 @@ both ways - until it is resolved. It is a chat, not a contact form.
 ## Screenshots are private
 
 A child's screen can show their name, school or anything else, so attachments live on
-the **private `local` disk** and are reachable only through signed links that expire
+private storage - the `local` disk, or a private bucket chosen under Settings
+([uploads-and-storage.md](uploads-and-storage.md)) - and are reachable only through signed links that expire
 after `quiz.support.attachment_url_minutes` (`SupportMessage::attachmentUrls()`,
 served by `SupportAttachmentController`). An `<img>` cannot send a bearer token; the
 signature is the permission. JPEG, PNG and WebP only, `quiz.support.max_attachments`

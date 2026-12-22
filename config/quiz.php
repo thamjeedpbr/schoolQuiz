@@ -175,6 +175,31 @@ return [
         'leaderboard_refresh_today' => 10,
         'leaderboard_refresh_today_detail' => 30,
         'leaderboard_refresh_longer' => 0,
+        // Where new uploads are kept: 'public'/'local' are this server, 'cloud_<id>'
+        // a bucket set up under Settings -> Uploads and storage. See
+        // docs/uploads-and-storage.md. Files already saved stay where they are.
+        'storage_disk' => env('MEDIA_DISK', 'public'),
+        'private_storage_disk' => 'local',
+        // Compression of every picture kept: longest side in pixels, quality out
+        // of 100, and 'webp' (smallest) or 'keep' (same format as uploaded).
+        'compress_images' => true,
+        'image_format' => 'webp',
+        'image_quality' => 82,
+        'image_max_side' => 1920,
+        // Everything else kept - today that is SVG artwork.
+        'compress_files' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Uploads
+    |--------------------------------------------------------------------------
+    | A picture already this small is stored as it is: re-encoding it would cost
+    | quality and save nothing anyone could notice.
+    */
+
+    'uploads' => [
+        'skip_below_kb' => 10,
     ],
 
     /*

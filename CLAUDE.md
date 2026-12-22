@@ -329,6 +329,7 @@ php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves
 php artisan quiz:shift-timestamps --dry-run   # one-off UTC -> IST repair, see docs/timezone.md
 php artisan quiz:clear-questions --dry-run   # empty the bank + answer history; --scores resets what it earned
+php artisan uploads:optimize --dry-run    # compress old uploads and move them to the chosen storage
 php artisan backup:run                    # DB + uploads to every BACKUP_DESTINATION_DISKS
 php artisan db:seed --class=SchoolSeeder  # all 12,760 Kerala schools (in migrate:fresh --seed)
 php artisan schools:import file.xlsx      # corrections to the school master list
@@ -431,10 +432,19 @@ tokens for Claude Code. Adapted from QuikPair's MCP server. Rules:
 
 Design: [`docs/ai-connectors.md`](docs/ai-connectors.md).
 
+## Uploads and storage
+
+Every kept upload goes through `addMedia()`, where `Services\Uploads\UploadFileAdder`
+compresses it and files it on the storage chosen under System → Settings (this server, or
+an R2/S3/Supabase bucket from `storage_connections`). Never store an upload another way.
+Pictures and help desk screenshots have separate defaults: **a bucket with a public address
+must never hold screenshots**, because media paths are guessable. Changing the default
+moves nothing. Design: [`docs/uploads-and-storage.md`](docs/uploads-and-storage.md).
+
 ## Help desk and the answer explanation switches
 
 - **Help desk** (`support_tickets` / `support_messages`) is a student ↔ admin chat with
-  screenshots, tied to a question when there is one. Screenshots are on the private disk
+  screenshots, tied to a question when there is one. Screenshots are on private storage
   and only ever handed out as signed, expiring URLs. Full design:
   [`docs/help-desk.md`](docs/help-desk.md).
 - **Explanations** (the "instruction" shown under a question after answering) need two
