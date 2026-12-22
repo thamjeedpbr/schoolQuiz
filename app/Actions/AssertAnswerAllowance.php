@@ -12,13 +12,14 @@ use App\Support\CurrentSubscription;
 use App\Support\PeriodKey;
 
 /**
- * A lapsed account keeps answering, just less.
+ * What a lapsed account may still answer outside the daily quiz.
  *
- * Checked when an answer is recorded rather than when a question is served, on
- * purpose: a family whose subscription ran out should see the question and be
- * told afterwards, not find a paywall where a question should be. The
- * allowance counts answers, not serves, so a question handed out and abandoned
- * costs nothing.
+ * `quiz.subscription.lapsed_daily_limit` is 0 by default: a family with no plan
+ * plays the daily quiz once a day and nothing else. Checked when an answer is
+ * recorded, and also before a question is served (FeedController::next, a
+ * group's show) so a child is told before a question appears rather than after
+ * answering it. The allowance counts answers, not serves, so a question handed
+ * out and abandoned costs nothing.
  *
  * It counts the WHOLE account's answers, not one child's - the allowance is
  * what the family is entitled to, and splitting it per child would hand a

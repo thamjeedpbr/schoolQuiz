@@ -984,6 +984,35 @@ describe('questions in the chat', function () {
         expect(collect(sent())->last()['interactive']['body']['text'])->toContain('Question 1 of 5');
     });
 
+    it('gives a family with no plan today\'s daily quiz, once, then the way to subscribe', function () {
+        bank();
+        $this->account->subscription->forceFill([
+            'status' => App\Enums\SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        says('919847000501', tap: 'quiz');
+        expect(bodyOf(collect(sent())->last()))->toContain('Question 1 of 5');
+
+        foreach (range(1, 5) as $i) {
+            answerOut();
+        }
+
+        // Every answer is a daily-quiz answer - nothing from the feed.
+        expect(App\Models\DailyQuizAnswer::query()->count())->toBe(5)
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(5)
+            ->and(App\Models\UserQuestionState::query()->count())->toBe(0);
+
+        $summary = collect(sent())->last();
+        expect(bodyOf($summary))->toContain('5 of 5 right')
+            ->and(isSubscribeLink($summary))->toBeTrue();
+
+        // Again the same day: straight to the plans, nothing served.
+        says('919847000501', tap: 'quiz');
+        expect(isSubscribeLink(collect(sent())->last()))->toBeTrue()
+            ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
+    });
+
     it('says so when there is nothing left to serve', function () {
         says('919847000501', tap: 'quiz');
 

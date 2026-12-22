@@ -154,6 +154,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('question-groups.questions.detach');
         Route::post('question-groups/{questionGroup}/reorder', [QuestionGroupController::class, 'reorderQuestions'])
             ->name('question-groups.questions.reorder');
+        Route::post('question-groups/{questionGroup}/questions/{question}/general', [QuestionGroupController::class, 'toggleGeneral'])
+            ->name('question-groups.questions.general');
         Route::delete('question-groups/{questionGroup}/icon', [QuestionGroupController::class, 'deleteIcon'])
             ->name('question-groups.icon.destroy');
         Route::delete('question-groups/{questionGroup}/photos/{media}', [QuestionGroupController::class, 'deletePhoto'])
