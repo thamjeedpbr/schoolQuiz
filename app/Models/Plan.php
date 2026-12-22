@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\Feature;
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasOrdering;
+use App\Support\SiteRebuild;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -22,6 +23,20 @@ final class Plan extends BaseModel
 {
     use HasActiveFlag;
     use HasOrdering;
+
+    /**
+     * The landing page's prices are pre-rendered: a change here rebuilds the
+     * public website so its HTML carries the new figures. See SiteRebuild.
+     */
+    protected static function booted(): void
+    {
+        self::saved(function (self $model): void {
+            if ($model->wasRecentlyCreated || $model->wasChanged()) {
+                SiteRebuild::request();
+            }
+        });
+        self::deleted(fn () => SiteRebuild::request());
+    }
 
     protected $fillable = [
         'code', 'name', 'description', 'included_students', 'trial_days',
