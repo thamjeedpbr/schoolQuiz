@@ -45,7 +45,11 @@ trait ApiResponse
      * @param  LengthAwarePaginator<int, mixed>  $paginator
      * @param  class-string<JsonResource>|null  $resource
      */
-    protected function paginated(LengthAwarePaginator $paginator, ?string $resource = null, ?string $message = null): JsonResponse
+    /**
+     * @param  LengthAwarePaginator<array-key, mixed>  $paginator
+     * @param  array<string, mixed>  $meta  extra keys beside the pagination ones, e.g. a board's `updated_at`
+     */
+    protected function paginated(LengthAwarePaginator $paginator, ?string $resource = null, ?string $message = null, array $meta = []): JsonResponse
     {
         $items = $resource !== null
             ? $resource::collection($paginator->getCollection())
@@ -60,6 +64,7 @@ trait ApiResponse
                 'per_page' => $paginator->perPage(),
                 'total' => $paginator->total(),
                 'last_page' => $paginator->lastPage(),
+                ...$meta,
             ],
         ]);
     }

@@ -250,6 +250,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::middleware('can:manage-settings')->group(function (): void {
             Route::get('settings', [SettingsController::class, 'edit'])->name('settings.index');
             Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+            Route::post('settings/leaderboards/refresh', [SettingsController::class, 'refreshLeaderboards'])->name('settings.leaderboards.refresh');
 
             // Connect with QuikPair (WhatsApp sender + inbound verification).
             Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
