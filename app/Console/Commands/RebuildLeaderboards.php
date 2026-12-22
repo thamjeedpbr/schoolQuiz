@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Enums\RankPeriod;
-use App\Enums\RankScope;
-use App\Models\DailyUserStat;
-use App\Models\ExamCategory;
-use App\Services\Ranking\LeaderboardBuilder;
+use App\Services\Ranking\LeaderboardRefresher;
 use Illuminate\Console\Command;
 
 /**
@@ -24,6 +21,9 @@ use Illuminate\Console\Command;
  *
  * Anything outside that set has no rows, which is why the count is logged: a
  * silently missing board looks identical to an empty one.
+ *
+ * The scheduler does not call this - it runs quiz:refresh-leaderboards, on the
+ * intervals set in the panel. This is the by-hand rebuild.
  */
 final class RebuildLeaderboards extends Command
 {
@@ -34,7 +34,7 @@ final class RebuildLeaderboards extends Command
 
     protected $description = 'Rebuild leaderboard entries from the daily rollup';
 
-    public function handle(LeaderboardBuilder $builder): int
+    public function handle(LeaderboardRefresher $refresher): int
     {
         $periods = $this->periods();
 
@@ -44,28 +44,16 @@ final class RebuildLeaderboards extends Command
             return self::FAILURE;
         }
 
-        $subjectIds = $this->option('subjects') ? $this->activeSubjectIds() : [];
-        $categoryIds = $this->option('categories') ? $this->activeCategoryIds() : [];
+        $subjectIds = $this->option('subjects') ? $refresher->activeSubjectIds() : [];
+        $categoryIds = $this->option('categories') ? $refresher->activeCategoryIds() : [];
 
         $boards = 0;
         $rows = 0;
 
         foreach ($periods as $period) {
-            foreach (RankScope::cases() as $scope) {
-                // The main board: everyone, all subjects, all categories.
-                $rows += $builder->build($scope, $period);
-                $boards++;
-
-                foreach ($subjectIds as $subjectId) {
-                    $rows += $builder->build($scope, $period, subjectId: $subjectId);
-                    $boards++;
-                }
-
-                foreach ($categoryIds as $categoryId) {
-                    $rows += $builder->build($scope, $period, examCategoryId: $categoryId);
-                    $boards++;
-                }
-            }
+            [$b, $r] = $refresher->buildPeriod($period, true, $subjectIds, $categoryIds);
+            $boards += $b;
+            $rows += $r;
         }
 
         $this->info(sprintf(
@@ -98,27 +86,5 @@ final class RebuildLeaderboards extends Command
             static fn (string $value): ?RankPeriod => RankPeriod::tryFrom($value),
             $given,
         )));
-    }
-
-    /**
-     * Only subjects anyone has actually answered - building empty boards for the
-     * rest is pure waste.
-     *
-     * @return list<int>
-     */
-    private function activeSubjectIds(): array
-    {
-        return DailyUserStat::query()
-            ->where('subject_id', '!=', 0)
-            ->distinct()
-            ->pluck('subject_id')
-            ->map(fn (int $id): int => $id)
-            ->all();
-    }
-
-    /** @return list<int> */
-    private function activeCategoryIds(): array
-    {
-        return ExamCategory::query()->active()->pluck('id')->map(fn (int $id): int => $id)->all();
     }
 }

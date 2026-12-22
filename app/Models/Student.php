@@ -38,10 +38,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $total_time_ms
  * @property float|string $accuracy
  * @property \Carbon\CarbonImmutable|null $last_activity_date
+ * @property \Carbon\CarbonImmutable|null $last_active_at
  * @property \Carbon\CarbonImmutable|null $dob
  */
 final class Student extends BaseModel
 {
+    /** Per-instance memo for currentSubscription(); never persisted. */
+    private bool $subscriptionResolved = false;
+
+    private ?Subscription $resolvedSubscription = null;
+
+    private ?int $resolvedCategory = null;
+
     protected $fillable = [
         'user_id', 'name', 'grade_id', 'school_id', 'school_name_other',
         'sub_district_id', 'district_id', 'state_id',
@@ -138,6 +146,62 @@ final class Student extends BaseModel
     public function examCategory(): BelongsTo
     {
         return $this->belongsTo(ExamCategory::class);
+    }
+
+    /**
+     * Every subscription this student has held - one per exam category they have
+     * been in. What they may do NOW is currentSubscription().
+     *
+     * @return HasMany<Subscription, $this>
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * The subscription for the exam category this student is in now, or null
+     * (lapsed). Remembered on the instance so a request asking several times
+     * pays for one query; forgetSubscription() after changing it.
+     *
+     * Deliberately not an eager-loadable relation: the row depends on this
+     * student's own category, which a relation eager-loaded across many students
+     * cannot see. Lists load `subscriptions` and call this, which reads them.
+     */
+    public function currentSubscription(): ?Subscription
+    {
+        $categoryId = $this->exam_category_id;
+
+        // A class change on this same instance moves the student to another
+        // category, and so to another row.
+        if ($this->subscriptionResolved && $this->resolvedCategory === $categoryId) {
+            return $this->resolvedSubscription;
+        }
+
+        $subscription = $this->relationLoaded('subscriptions')
+            ? $this->subscriptions
+                ->filter(fn (Subscription $s): bool => $s->exam_category_id === $categoryId)
+                ->sortByDesc('id')
+                ->first()
+            : $this->subscriptions()
+                ->where(fn ($q) => $categoryId === null
+                    ? $q->whereNull('exam_category_id')
+                    : $q->where('exam_category_id', $categoryId))
+                ->with(['plan', 'price'])
+                ->latest('id')
+                ->first();
+
+        $this->resolvedSubscription = $subscription;
+        $this->resolvedCategory = $categoryId;
+        $this->subscriptionResolved = true;
+
+        return $subscription;
+    }
+
+    public function forgetSubscription(): void
+    {
+        $this->subscriptionResolved = false;
+        $this->resolvedSubscription = null;
     }
 
     /** @return HasMany<QuestionResponse, $this> */

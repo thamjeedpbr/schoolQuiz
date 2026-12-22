@@ -8,6 +8,7 @@ use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Models\LeaderboardEntry;
 use App\Models\Student;
+use App\Support\AppSettings;
 use App\Support\PeriodKey;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -105,10 +106,11 @@ final class FindTopperTitles
     }
 
     /**
-     * The certificate for the student's place on ONE live board, at any rank -
-     * the leaderboard screen's "get your certificate", where 57th of 300 is
-     * still worth printing. Null when they are not on that board, or it holds
-     * fewer than `quiz.ranking.title_min_board` students.
+     * The certificate for the student's place on ONE live board - the
+     * leaderboard screen's "get your certificate". How far down the board it
+     * goes is the admin's choice (AppSettings::certificateRankLimit(), no limit
+     * by default). Null when they are below that limit, not on that board, or
+     * it holds fewer than `quiz.ranking.title_min_board` students.
      *
      * The board is the one the leaderboard shows: scope and period, filtered
      * by exam category (0 = every category), never by subject or class.
@@ -128,6 +130,7 @@ final class FindTopperTitles
         $entry = LeaderboardEntry::query()
             ->board($scope, $period, PeriodKey::for($period), $scopeId, $examCategoryId)
             ->where('student_id', $student->id)
+            ->when(AppSettings::certificateRankLimit(), fn (Builder $q, int $limit) => $q->where('rank', '<=', $limit))
             ->first();
 
         return $entry === null ? null : $this->titleFor($student, $entry);

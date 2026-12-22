@@ -11,20 +11,45 @@
 @endsection
 
 @section('content')
+    {{-- Each child has their own plan: pick whose to manage. --}}
+    @if ($account->students->count() > 1)
+        <nav class="mb-4 flex flex-wrap gap-2">
+            @foreach ($account->students as $child)
+                <a href="{{ route('admin.subscriptions.show', ['user' => $account, 'student' => $child->id]) }}"
+                   @class([
+                       'rounded-full border px-3 py-1 text-sm',
+                       'border-slate-900 bg-slate-900 text-white' => $child->id === $student?->id,
+                       'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' => $child->id !== $student?->id,
+                   ])>
+                    {{ $child->name }} · {{ $child->examCategory?->code ?? 'No category' }}
+                </a>
+            @endforeach
+        </nav>
+    @endif
+
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="lg:col-span-2 space-y-6">
+            @if ($student === null)
+                <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-500">
+                    This account has no children yet. A child gets a free trial the moment they are added.
+                </div>
+            @else
             {{-- Granting by hand. Support needs this before any gateway exists. --}}
             <div class="rounded-lg border border-slate-200 bg-white p-5">
                 <h2 class="mb-1 text-base font-semibold text-slate-900">
-                    {{ $subscription ? 'Grant or change access' : 'Add a subscription' }}
+                    {{ $subscription ? 'Grant or change access' : 'Add a subscription' }} for {{ $student->name }}
+                    <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-600">
+                        {{ $student->examCategory?->code ?? 'No category' }}
+                    </span>
                 </h2>
                 <p class="mb-4 text-sm text-slate-500">
-                    Every change is recorded below with your name and your reason.
+                    Only this child, in this exam category. Every change is recorded below with your name and your reason.
                 </p>
 
                 <form method="POST" action="{{ route('admin.subscriptions.update', $account) }}" class="space-y-4">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="student_id" value="{{ $student->id }}">
 
                     <div class="grid gap-4 sm:grid-cols-2">
                         <label class="block">
@@ -34,7 +59,7 @@
                                 @foreach ($plans as $plan)
                                     <option value="{{ $plan->id }}"
                                         @selected(old('plan_id', $subscription?->plan_id) == $plan->id)>
-                                        {{ $plan->translate('name') }} ({{ $plan->included_students }} children)
+                                        {{ $plan->translate('name') }} ({{ $plan->examCategory?->code ?? 'every category' }})
                                     </option>
                                 @endforeach
                             </select>
@@ -68,7 +93,10 @@
                             <select name="status" class="w-full rounded border-slate-300 text-sm shadow-sm">
                                 @foreach ($statuses as $value => $label)
                                     <option value="{{ $value }}"
-                                        @selected(old('status', $subscription?->status->value ?? 'active') === $value)>
+                                        {{-- An ended subscription preselects Active: the usual reason to open
+                                         this form for one is to extend it, and leaving "Expired"
+                                         selected would save a new date that still grants nothing. --}}
+                                        @selected(old('status', $subscription?->isEntitled() ? $subscription->status->value : 'active') === $value)>
                                         {{ $label }}
                                     </option>
                                 @endforeach
@@ -115,6 +143,9 @@
                     @error('reason')
                         <p class="text-sm text-rose-600">{{ $message }}</p>
                     @enderror
+                    @error('plan_id')
+                        <p class="text-sm text-rose-600">{{ $message }}</p>
+                    @enderror
 
                     <button class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
                         Save
@@ -123,7 +154,7 @@
             </div>
 
             <div class="rounded-lg border border-slate-200 bg-white p-5">
-                <h2 class="mb-4 text-base font-semibold text-slate-900">History</h2>
+                <h2 class="mb-4 text-base font-semibold text-slate-900">{{ $student->name }}'s history</h2>
 
                 @forelse ($subscription?->events ?? [] as $event)
                     <div class="flex gap-3 border-b border-slate-100 py-3 last:border-0">
@@ -143,17 +174,18 @@
                     <p class="text-sm text-slate-500">Nothing recorded yet.</p>
                 @endforelse
             </div>
+            @endif
         </div>
 
         <div class="space-y-6">
             <div class="rounded-lg border border-slate-200 bg-white p-5">
-                <h2 class="mb-3 text-base font-semibold text-slate-900">Right now</h2>
+                <h2 class="mb-3 text-base font-semibold text-slate-900">Right now{{ $student ? ' — '.$student->name : '' }}</h2>
 
                 @if ($subscription)
                     <dl class="space-y-2 text-sm">
                         <div class="flex justify-between">
                             <dt class="text-slate-500">Status</dt>
-                            <dd class="font-medium">{{ $subscription->status->label() }}</dd>
+                            <dd class="font-medium">{{ $subscription->isEntitled() || ! $subscription->status->grantsAccess() ? $subscription->status->label() : 'Expired (was '.$subscription->status->label().')' }}</dd>
                         </div>
                         <div class="flex justify-between">
                             <dt class="text-slate-500">Entitled</dt>
@@ -173,10 +205,8 @@
                             </dd>
                         </div>
                         <div class="flex justify-between">
-                            <dt class="text-slate-500">Child slots</dt>
-                            <dd class="font-medium">
-                                {{ $account->students->count() }} / {{ $subscription->studentSlots() }}
-                            </dd>
+                            <dt class="text-slate-500">Exam category</dt>
+                            <dd class="font-medium">{{ $subscription->examCategory?->code ?? '—' }}</dd>
                         </div>
                         <div class="flex justify-between">
                             <dt class="text-slate-500">Days left</dt>
@@ -185,9 +215,9 @@
                     </dl>
                 @else
                     <p class="text-sm text-slate-500">
-                        This account has no subscription, which counts as lapsed — they are
+                        No subscription in this exam category, which counts as lapsed — they are
                         capped at {{ config('quiz.subscription.lapsed_daily_limit') }} answers a
-                        day. Use the form to give them one.
+                        day outside the daily quiz. Use the form to give them one.
                     </p>
                 @endif
             </div>
@@ -196,10 +226,18 @@
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Children</h2>
 
                 <ul class="space-y-2 text-sm">
-                    @forelse ($account->students as $student)
-                        <li class="flex justify-between">
-                            <span class="font-medium text-slate-800">{{ $student->name }}</span>
-                            <span class="text-slate-500">Class {{ $student->grade?->number ?? '—' }}</span>
+                    @forelse ($account->students as $child)
+                        @php($childSubscription = $child->currentSubscription())
+                        <li>
+                            <div class="flex justify-between">
+                                <a href="{{ route('admin.subscriptions.show', ['user' => $account, 'student' => $child->id]) }}"
+                                   class="font-medium text-slate-800 hover:underline">{{ $child->name }}</a>
+                                <span class="text-slate-500">Class {{ $child->grade?->number ?? '—' }} · {{ $child->examCategory?->code ?? '—' }}</span>
+                            </div>
+                            <div class="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
+                                {{ $childSubscription?->plan?->translate('name') ?? 'No plan' }}
+                                @include('admin.subscriptions.partials.status', ['subscription' => $childSubscription])
+                            </div>
                         </li>
                     @empty
                         <li class="text-slate-500">No children.</li>

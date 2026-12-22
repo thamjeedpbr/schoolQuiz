@@ -18,8 +18,8 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
 
 /**
- * GET /me/certificate - the leaderboard's certificate for the child's own place
- * at any rank - and the System -> Settings switch that turns certificates off
+ * GET /me/certificate - the leaderboard's certificate for the child's own place,
+ * down to the admin's rank limit (none by default) - and the System -> Settings switch that turns certificates off
  * on the home screen and the leaderboard alike.
  */
 beforeEach(function () {
@@ -52,18 +52,27 @@ it('is on by default', function () {
     expect(AppSettings::certificatesEnabled())->toBeTrue();
 });
 
-it('gives a certificate for any place on the board, not only the top ten', function () {
+/** Me in 12th place of 12 on my school's monthly board. */
+function twelfthOfTwelve(LeaderboardBuilder $builder): Student
+{
     $school = School::factory()->create(['name_en' => 'GUPS Kottooli']);
     $me = makeStudent(4, ['school_id' => $school->id]);
 
-    // Eleven classmates ahead of me puts me twelfth - no home-screen title.
     foreach (range(1, 11) as $i) {
         certificateScore(makeStudent(4, ['school_id' => $school->id]), 1000 - $i);
     }
     certificateScore($me, 10);
-    $this->builder->build(RankScope::School, RankPeriod::Monthly);
+    $builder->build(RankScope::School, RankPeriod::Monthly);
 
-    expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
+    return $me;
+}
+
+it('gives a certificate for any place on the board by default', function () {
+    $me = twelfthOfTwelve($this->builder);
+
+    expect(AppSettings::certificateRankLimit())->toBeNull()
+        // The home screen still only congratulates the top ten.
+        ->and(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
 
     $response = actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=monthly');
 
@@ -78,6 +87,19 @@ it('gives a certificate for any place on the board, not only the top ten', funct
             'points' => 10,
             'out_of' => 12,
         ]);
+});
+
+it('gives no certificate below the rank limit an admin set', function () {
+    $me = twelfthOfTwelve($this->builder);
+
+    AppSettings::set(AppSettings::CERTIFICATE_RANK_LIMIT, 11);
+    expect(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=monthly')->json('data.title'))->toBeNull();
+
+    AppSettings::set(AppSettings::CERTIFICATE_RANK_LIMIT, 12);
+    expect(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=monthly')->json('data.title.rank'))->toBe(12);
+
+    AppSettings::set(AppSettings::CERTIFICATE_RANK_LIMIT, -1);
+    expect(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=monthly')->json('data.title.rank'))->toBe(12);
 });
 
 it('reads the exam-category board the leaderboard shows', function () {
@@ -153,4 +175,30 @@ it('is switched on and off from Settings', function () {
     ])->assertRedirect();
 
     expect(AppSettings::certificatesEnabled())->toBeTrue();
+});
+
+it('sets the certificate rank limit from Settings, -1 for no limit', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->get(route('admin.settings.index'))
+        ->assertOk()->assertSee('certificate_rank_limit');
+
+    $this->actingAs($admin)->put(route('admin.settings.update'), [
+        'show_answer_explanations' => '0',
+        'certificate_rank_limit' => '10',
+    ])->assertRedirect();
+
+    expect(AppSettings::certificateRankLimit())->toBe(10);
+
+    $this->actingAs($admin)->put(route('admin.settings.update'), [
+        'show_answer_explanations' => '0',
+        'certificate_rank_limit' => '0',
+    ])->assertSessionHasErrors('certificate_rank_limit');
+
+    $this->actingAs($admin)->put(route('admin.settings.update'), [
+        'show_answer_explanations' => '0',
+        'certificate_rank_limit' => '-1',
+    ])->assertRedirect();
+
+    expect(AppSettings::certificateRankLimit())->toBeNull();
 });

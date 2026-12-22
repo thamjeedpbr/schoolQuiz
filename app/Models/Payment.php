@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 final class Payment extends BaseModel
 {
     protected $fillable = [
-        'user_id', 'subscription_id', 'gateway',
+        'user_id', 'student_id', 'exam_category_id', 'subscription_id', 'gateway',
         'gateway_order_id', 'gateway_payment_id',
         'amount', 'currency', 'status', 'plan_price_id', 'extra_students',
         'paid_at', 'payload',
@@ -47,6 +47,13 @@ final class Payment extends BaseModel
     public function account(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** The child this payment buys access for. */
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
     }
 
     /** @return BelongsTo<Subscription, $this> */

@@ -54,7 +54,7 @@ it('adds another child to the account', function () {
     // Two children fill the included slots, so a third needs one bought. The
     // limit itself is covered in SubscriptionTest; this is about what happens
     // once there is room.
-    $this->parent->subscription->forceFill(['extra_students' => 1])->save();
+    subscriptionOf($this->parent)->forceFill(['extra_students' => 1])->save();
 
     $response = actingAsStudent($this->elder)->postJson('/api/v1/students', [
         'name' => 'Devika',
