@@ -157,14 +157,24 @@ Each phase ships on its own, with tests, and leaves the app working.
   generation and admin forms still list every category's subjects (Phase 5, with
   the admin switcher).
 
-### Phase 4 — Rankings
-- `LeaderboardController`: force `exam_category_id` to the student's category; drop the
-  query parameter (keep accepting it for old app builds, ignore it).
-- `LeaderboardBuilder` / `RebuildLeaderboards`: stop building the category-`0` boards
-  for student scopes (keep them for admin reports if wanted).
-- Hide the `grade` scope for no-class categories (scope list in the API reflects it).
-- Toppers (`ArchiveToppers`, `FindTopperTitles`) per category.
-- Test: a scoped board never contains a student from another category.
+### Phase 4 — Rankings — **built**
+- Every board a student sees is their own category's: `GET /leaderboards`, `me/rank`,
+  `me/certificate`, `me/top-ranks` and `toppers` read `ExamCategory::boardId()` of the
+  student. `exam_category_id` in the query is still accepted from old builds, and ignored.
+- `daily_student_stats` is keyed `(student, day, exam category, subject)`, so points stay
+  in the category they were earned in even when a child switches mid-day (before, the
+  next answer re-filed the whole day under the new category). `RollupDailyStats` and its
+  rebuild both follow the new key.
+- `quiz:rebuild-leaderboards` always builds every active category's main boards; subject
+  boards are filed under the subject's category. The category-`0` boards are still built
+  for the admin reports. `ArchiveToppers` already archived every board, so toppers are
+  per category with no change.
+- A rollup row with category `0` counts on the default category's boards.
+- Tests: `tests/Feature/ExamCategoryRankingTest.php`.
+- Not done here: hiding the `grade` scope for categories without classes waits for
+  `uses_grades` (phase 6). `students.points_total`, level and streak are still one number
+  per child - per-category progress (`student_category_progress`) is still to build.
+  The admin reports still read the category-`0` boards (phase 5's switcher).
 
 ### Phase 5 — Admin panel working-category switcher
 - Header dropdown on every page: "Working on: LSS ▾". Stored in session,

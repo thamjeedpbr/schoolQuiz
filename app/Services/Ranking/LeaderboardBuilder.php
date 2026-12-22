@@ -6,6 +6,7 @@ namespace App\Services\Ranking;
 
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
+use App\Models\ExamCategory;
 use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -65,14 +66,13 @@ final class LeaderboardBuilder
         $filterBindings = [$from->toDateString(), $to->toDateString(), $subjectId];
         $filters = 'stat_date BETWEEN ? AND ? AND subject_id = ?';
 
-        // An exam board ranks the children who sit that exam NOW, on everything
-        // they have answered - the same points the all-exams board gives them.
-        // Filtering the rollup's own exam_category_id instead would count only the
-        // days spent in the category, so a child who changed class (or answered
-        // before their category was set) would show fewer points here than on the
-        // main board.
+        // Points stay in the category they were earned in (docs/ranking.md).
         if ($examCategoryId !== 0) {
-            $filters .= ' AND student_id IN (SELECT id FROM students WHERE exam_category_id = ?)';
+            // A student with no category is the default category's (the same
+            // reading as everywhere else), and their rows carry 0.
+            $filters .= $examCategoryId === ExamCategory::defaultId()
+                ? ' AND exam_category_id IN (?, 0)'
+                : ' AND exam_category_id = ?';
             $filterBindings[] = $examCategoryId;
         }
 

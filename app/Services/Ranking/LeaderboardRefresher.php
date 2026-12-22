@@ -10,6 +10,7 @@ use App\Enums\RankScope;
 use App\Models\DailyUserStat;
 use App\Models\ExamCategory;
 use App\Models\LeaderboardRefresh;
+use App\Models\Subject;
 use App\Support\AppSettings;
 use Carbon\CarbonImmutable;
 
@@ -125,11 +126,11 @@ final class LeaderboardRefresher
         $boards = 0;
         $rows = 0;
 
-        $subjectIds = $group->buildsSubjects() ? $this->activeSubjectIds() : [];
+        $subjects = $group->buildsSubjects() ? $this->activeSubjects() : [];
         $categoryIds = $group->buildsCategories() ? $this->activeCategoryIds() : [];
 
         foreach ($group->periods() as $period) {
-            [$b, $r] = $this->buildPeriod($period, $group->buildsMain(), $subjectIds, $categoryIds);
+            [$b, $r] = $this->buildPeriod($period, $group->buildsMain(), $subjects, $categoryIds);
             $boards += $b;
             $rows += $r;
         }
@@ -151,11 +152,11 @@ final class LeaderboardRefresher
      * Every scope for one period: the main board and/or one per subject and
      * exam category.
      *
-     * @param  list<int>  $subjectIds
+     * @param  array<int, int>  $subjects  subject id => the category its board is kept under
      * @param  list<int>  $categoryIds
      * @return array{0: int, 1: int} boards, rows
      */
-    public function buildPeriod(RankPeriod $period, bool $main, array $subjectIds, array $categoryIds): array
+    public function buildPeriod(RankPeriod $period, bool $main, array $subjects, array $categoryIds): array
     {
         $boards = 0;
         $rows = 0;
@@ -166,8 +167,8 @@ final class LeaderboardRefresher
                 $boards++;
             }
 
-            foreach ($subjectIds as $subjectId) {
-                $rows += $this->builder->build($scope, $period, subjectId: $subjectId);
+            foreach ($subjects as $subjectId => $categoryId) {
+                $rows += $this->builder->build($scope, $period, subjectId: $subjectId, examCategoryId: $categoryId);
                 $boards++;
             }
 
@@ -182,18 +183,22 @@ final class LeaderboardRefresher
 
     /**
      * Only subjects anyone has actually answered - building empty boards for the
-     * rest is pure waste.
+     * rest is pure waste - each with the category its board belongs to: a
+     * subject is one category's, so its board is that category's too.
      *
-     * @return list<int>
+     * @return array<int, int> subject id => board category id
      */
-    public function activeSubjectIds(): array
+    public function activeSubjects(): array
     {
-        return DailyUserStat::query()
+        $ids = DailyUserStat::query()
             ->where('subject_id', '!=', 0)
             ->distinct()
-            ->pluck('subject_id')
-            ->map(fn (int $id): int => $id)
-            ->values()
+            ->pluck('subject_id');
+
+        return Subject::query()
+            ->whereIn('id', $ids)
+            ->pluck('exam_category_id', 'id')
+            ->map(fn (?int $categoryId): int => ExamCategory::boardId($categoryId))
             ->all();
     }
 

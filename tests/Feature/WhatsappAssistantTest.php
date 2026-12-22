@@ -113,7 +113,7 @@ function topOfHywill(User $account): App\Models\Student
     $student = $account->students()->firstOrFail();
 
     App\Models\LeaderboardEntry::query()->create([
-        'scope' => App\Enums\RankScope::Overall, 'scope_id' => 0, 'exam_category_id' => 0, 'subject_id' => 0, 'grade_id' => 0,
+        'scope' => App\Enums\RankScope::Overall, 'scope_id' => 0, 'exam_category_id' => App\Models\ExamCategory::boardId($student->exam_category_id), 'subject_id' => 0, 'grade_id' => 0,
         'period' => App\Enums\RankPeriod::AllTime, 'period_key' => App\Support\PeriodKey::for(App\Enums\RankPeriod::AllTime),
         'student_id' => $student->id, 'points' => 12450, 'answered' => 100, 'correct' => 90, 'accuracy' => 90, 'rank' => 1, 'computed_at' => now(),
     ]);
@@ -350,7 +350,7 @@ describe('the links', function () {
         config(['quiz.ranking.title_min_board' => 1]);
         $student = $this->account->students()->firstOrFail();
         $entry = fn (App\Enums\RankScope $scope, int $scopeId, App\Enums\RankPeriod $period, int $rank) => App\Models\LeaderboardEntry::query()->create([
-            'scope' => $scope, 'scope_id' => $scopeId, 'exam_category_id' => 0, 'subject_id' => 0, 'grade_id' => 0,
+            'scope' => $scope, 'scope_id' => $scopeId, 'exam_category_id' => App\Models\ExamCategory::boardId($student->exam_category_id), 'subject_id' => 0, 'grade_id' => 0,
             'period' => $period, 'period_key' => App\Support\PeriodKey::for($period),
             'student_id' => $student->id, 'points' => 500, 'answered' => 50, 'correct' => 40, 'accuracy' => 80, 'rank' => $rank, 'computed_at' => now(),
         ]);

@@ -218,33 +218,6 @@ describe('boards', function () {
         expect($board->pluck('student_id')->all())->toBe([$lssStudent->id]);
     });
 
-    it("counts a child's whole history on the exam board they sit now", function () {
-        // Answered while in a USS class yesterday, moved to an LSS class today.
-        $child = makeStudent(4);   // LSS now
-        $ussId = (int) ExamCategory::query()->where('code', 'USS')->value('id');
-        $lssId = (int) ExamCategory::query()->where('code', 'LSS')->value('id');
-        $yesterday = CarbonImmutable::parse(PeriodKey::day())->subDay()->toDateString();
-
-        scoreOn($child, 100, date: $yesterday);
-        DailyUserStat::query()->where('student_id', $child->id)->where('stat_date', $yesterday)
-            ->update(['exam_category_id' => $ussId]);
-        scoreOn($child, 50);
-
-        foreach ([0, $lssId, $ussId] as $categoryId) {
-            $this->builder->build(RankScope::Overall, RankPeriod::AllTime, examCategoryId: $categoryId);
-        }
-
-        $points = fn (int $categoryId) => LeaderboardEntry::query()
-            ->where('period', RankPeriod::AllTime)->where('exam_category_id', $categoryId)
-            ->where('student_id', $child->id)->value('points');
-
-        // The same 150 on the LSS board as on the all-exams board, and no longer on
-        // a USS board for a child who does not sit USS.
-        expect($points(0))->toBe(150)
-            ->and($points($lssId))->toBe(150)
-            ->and($points($ussId))->toBeNull();
-    });
-
     it('separates the per-subject boards', function () {
         $mathsId = Subject::query()->where('code', 'MATHS')->value('id');
         $englishId = Subject::query()->where('code', 'ENGLISH')->value('id');
@@ -299,8 +272,9 @@ describe('endpoints', function () {
         scoreOn($this->rival, 300);
         scoreOn($this->me, 200);
 
+        // The boards the app shows: the students' own exam category's.
         foreach (RankScope::cases() as $scope) {
-            $this->builder->build($scope, RankPeriod::Weekly);
+            $this->builder->build($scope, RankPeriod::Weekly, examCategoryId: (int) $this->me->exam_category_id);
         }
     });
 
@@ -394,7 +368,7 @@ describe('endpoints', function () {
     it('reports null for a scope the student is not part of', function () {
         $noSchool = makeStudent(4);
         scoreOn($noSchool, 10);
-        $this->builder->build(RankScope::Overall, RankPeriod::Weekly);
+        $this->builder->build(RankScope::Overall, RankPeriod::Weekly, examCategoryId: (int) $noSchool->exam_category_id);
 
         $response = actingAsStudent($noSchool)->getJson('/api/v1/me/rank?period=weekly');
 
@@ -421,9 +395,12 @@ describe('a board lists the top places only', function () {
             return $student;
         });
 
+        // The everybody board and the children's own category board, the one
+        // the app reads.
         $this->build = function (): void {
             foreach ([RankScope::Overall, RankScope::School] as $scope) {
                 $this->builder->build($scope, RankPeriod::Weekly);
+                $this->builder->build($scope, RankPeriod::Weekly, examCategoryId: (int) $this->others->first()->exam_category_id);
             }
         };
     });
@@ -502,7 +479,8 @@ describe('a board lists the top places only', function () {
                 'period' => RankPeriod::Monthly,
                 'period_key' => '2026-01',
                 'subject_id' => 0,
-                'exam_category_id' => 0,
+                // The children's own category: the toppers a student is shown.
+                'exam_category_id' => (int) $student->exam_category_id,
                 'grade_id' => 0,
                 'rank' => $i + 1,
                 'points' => 1000 - $i,
@@ -548,7 +526,7 @@ describe('toppers', function () {
         $yesterday = CarbonImmutable::yesterday();
         scoreOn($winner, 500, date: $yesterday->toDateString());
 
-        $this->builder->build(RankScope::Overall, RankPeriod::Daily, $yesterday);
+        $this->builder->build(RankScope::Overall, RankPeriod::Daily, $yesterday, examCategoryId: (int) $winner->exam_category_id);
         $this->artisan('quiz:archive-toppers', ['--period' => 'daily'])->assertSuccessful();
 
         $response = actingAsStudent($winner)->getJson('/api/v1/toppers?scope=overall&period=daily');
@@ -563,8 +541,12 @@ describe('scheduled commands', function () {
         $user = makeStudent(4);
         scoreOn($user, 100);
 
+        // Six scopes for the board of everybody, and six for each active exam
+        // category - the boards students see are always built.
+        $boards = 6 * (1 + ExamCategory::query()->active()->count());
+
         $this->artisan('quiz:rebuild-leaderboards', ['--period' => ['daily']])
-            ->expectsOutputToContain('Built 6 boards')
+            ->expectsOutputToContain("Built {$boards} boards")
             ->expectsOutputToContain('Skipped')
             ->assertSuccessful();
     });

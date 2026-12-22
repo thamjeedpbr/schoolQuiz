@@ -30,7 +30,7 @@ final class RebuildLeaderboards extends Command
     protected $signature = 'quiz:rebuild-leaderboards
                             {--period=* : daily, weekly, monthly, yearly, all_time. Defaults to all.}
                             {--subjects : also build the per-subject boards}
-                            {--categories : also build the per-exam-category boards}';
+                            {--categories : no longer needed - every category\'s boards are always built}';
 
     protected $description = 'Rebuild leaderboard entries from the daily rollup';
 
@@ -44,14 +44,15 @@ final class RebuildLeaderboards extends Command
             return self::FAILURE;
         }
 
-        $subjectIds = $this->option('subjects') ? $refresher->activeSubjectIds() : [];
-        $categoryIds = $this->option('categories') ? $refresher->activeCategoryIds() : [];
+        $subjects = $this->option('subjects') ? $refresher->activeSubjects() : [];
+        // Every category's boards are always built: they are the boards students see.
+        $categoryIds = $refresher->activeCategoryIds();
 
         $boards = 0;
         $rows = 0;
 
         foreach ($periods as $period) {
-            [$b, $r] = $refresher->buildPeriod($period, true, $subjectIds, $categoryIds);
+            [$b, $r] = $refresher->buildPeriod($period, true, $subjects, $categoryIds);
             $boards += $b;
             $rows += $r;
         }
@@ -63,11 +64,8 @@ final class RebuildLeaderboards extends Command
             implode(', ', array_map(fn (RankPeriod $p): string => $p->value, $periods)),
         ));
 
-        if ($subjectIds === [] || $categoryIds === []) {
-            $this->comment('Skipped: '
-                .($subjectIds === [] ? 'per-subject boards ' : '')
-                .($categoryIds === [] ? 'per-category boards' : '')
-                .' - pass --subjects / --categories to include them.');
+        if ($subjects === []) {
+            $this->comment('Skipped: per-subject boards - pass --subjects to include them.');
         }
 
         return self::SUCCESS;
