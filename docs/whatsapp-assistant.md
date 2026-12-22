@@ -59,8 +59,8 @@ number stops two bots answering each other forever.
 link always sits behind a button, never in the text, and a message that would
 otherwise end the conversation ("no certificate yet", "you're subscribed",
 "payment received", "too many links", "this number already has an account")
-**is the menu** - a list whose *☰ Menu* button opens the options at once (Answer
-questions, My certificate, Subscribe, Open Hywill, Reset password), with that
+**is the menu** - a list whose *☰ Menu* button opens the options at once (Daily
+Quiz, Answer questions, My certificate, Subscribe, Open Hywill, Reset password), with that
 message as its text. Never a Menu button that only sends the menu. Sign-up in the chat puts **✖ Cancel** under every question that wants a
 typed answer, and a cancelled sign-up offers *Try 5 questions* and *Register*. The
 certificate comes as the picture with the words and buttons under it (a button
@@ -91,7 +91,7 @@ Any text that is not a verification code, and any tap on one of our buttons:
      PHP may see the request as http); the admin's WhatsApp page asks for
      **Reconnect** until the key can upload.
    - **Subscribe** - while the family is not on a paid plan (trial or lapsed).
-     Lapsed families are reminded they still have their free questions a day.
+     Lapsed families are reminded they still have the Daily Quiz.
    - **Log in** - open Hywill signed in.
    - **Reset password** - choose a new password, signed in afterwards.
 
@@ -142,16 +142,19 @@ choice or true/false, no picture, two to ten options).
   question screen knows whether it is the last (`e<n>`) and says Finish, not Next.
   When a set ends, a paid child's chat gets the summary **with the next set's form**
   straight away, ready while the summary is read.
-- **Not paid** (a trial, or no plan): `free_questions_per_day` (5) a day, counted
-  per account on India's day. Once they are spent, the set's summary - and any
-  later *Answer questions* that day, in the chat or the form - comes with **one
-  button, ⭐ Subscribe**, which signs the family in on the subscription page
-  (`/app/subscription`, a sign-in link within `links_per_hour`). Nothing else is
-  offered until tomorrow. Paid families are not counted.
-- **No plan** (expired, or never subscribed) with `lapsed_daily_limit` at 0: the
-  questions are **today's daily quiz** (the ones WhatsApp can show), answered
-  through `RecordDailyQuizAnswer`, once each - then the same Subscribe button.
-  See `QuizQuestions::dailyOnly()`.
+- **📅 Daily Quiz** (`daily`) is in every child's menu, paid or not: today's set
+  (the ones WhatsApp can show - the rest are pointed to the app), answered through
+  `RecordDailyQuizAnswer`, once each. When it is done, and whenever it is asked
+  for again that day, the reply says how long until the next one opens
+  (`AssistantMessages::dailyDone()`).
+- **Not paid** (a trial, or no plan): the Daily Quiz is **all** they play here -
+  no *Answer questions* row, and an old one still in the chat opens the Daily
+  Quiz. When it is done the reply has **one button, ⭐ Subscribe**, which signs
+  the family in on the subscription page (`/app/subscription`, a sign-in link
+  within `links_per_hour`). See `QuizQuestions::dailyOnly()`. Setting
+  `free_questions_per_day` above 0 gives them that many feed questions a day
+  as well (a child with no plan also needs `lapsed_daily_limit` above 0).
+- **Paid**: *Answer questions* too, not counted.
 - A tap on an old question, or a second tap, counts for nothing.
 
 ## A number with no account

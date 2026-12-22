@@ -67,6 +67,16 @@ bank, gets `NO_DAILY_QUIZ`.
   badges through the same helpers as `RecordAnswer`. Question stats are not
   updated.
 
+## Open to everyone, once a day
+
+Every child has it, paid or not. `Plan::allows()` answers yes for `daily_quiz` on
+every plan, so no tick-box can take it away; the plan form shows it ticked and fixed.
+
+Once today's is done, every place that leads to it says so and counts down to
+`next_quiz_at` (midnight, India): the play screen, the home screen's card and the
+Quizzes tile in the web and Flutter apps, and WhatsApp - where a message cannot
+tick, so the time left ("5 hours 20 minutes") is worked out each time it is sent.
+
 ## Configuration
 
 ```php

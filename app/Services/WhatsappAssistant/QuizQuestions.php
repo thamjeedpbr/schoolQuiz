@@ -8,7 +8,6 @@ use App\Actions\RecordAnswer;
 use App\Actions\RecordDailyQuizAnswer;
 use App\Actions\ResolveDailyQuiz;
 use App\Actions\ServeQuestions;
-use App\Enums\Feature;
 use App\Enums\QuestionType;
 use App\Exceptions\DailyQuizAlreadyAnsweredException;
 use App\Exceptions\NoDailyQuizException;
@@ -24,6 +23,7 @@ use App\Models\Student;
 use App\Models\Subscription;
 use App\Support\CurrentSubscription;
 use App\Support\PeriodKey;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\RateLimiter;
@@ -34,14 +34,13 @@ use Illuminate\Support\Facades\RateLimiter;
  * A registered child is served by ServeQuestions and answers through
  * RecordAnswer, exactly as in the app: the same pool, retirement, decaying
  * points, lapsed allowance and leaderboards. Nothing here grades or scores. The
- * one addition is which questions WhatsApp can show (showable()) and the daily
- * free allowance for families who have not paid.
+ * one addition is which questions WhatsApp can show (showable()).
  *
- * A family with no plan (never subscribed, or expired) may play nothing but
- * the daily quiz - `quiz.subscription.lapsed_daily_limit` is 0 - so for them
- * the questions here ARE today's daily quiz: served from its set (the ones
- * WhatsApp can show), answered through RecordDailyQuizAnswer, once each, and
- * "free left" is what remains of it. See dailyOnly().
+ * The daily quiz is open to every child here, as in the app ($daily): served
+ * from today's set (the ones WhatsApp can show), answered through
+ * RecordDailyQuizAnswer, once each, and "free left" is what remains of it. A
+ * child who has not paid - a trial, an expired plan or none - plays that and
+ * nothing else in WhatsApp. See dailyOnly().
  *
  * The demo (no account) uses demoPool() and grade(): graded here, recorded
  * nowhere.
@@ -110,13 +109,13 @@ final class QuizQuestions
      *
      * @return list<Question>
      */
-    public function nextSet(Student $student, int $limit): array
+    public function nextSet(Student $student, int $limit, bool $daily = false): array
     {
         if ($limit < 1) {
             return [];
         }
 
-        if (self::dailyOnly($student)) {
+        if ($daily || self::dailyOnly($student)) {
             return array_slice(self::dailyLeft($student), 0, $limit);
         }
 
@@ -143,9 +142,9 @@ final class QuizQuestions
     }
 
     /** The child's next question from the feed, or null when there is none. */
-    public function next(Student $student): ?Question
+    public function next(Student $student, bool $daily = false): ?Question
     {
-        if (self::dailyOnly($student)) {
+        if ($daily || self::dailyOnly($student)) {
             return self::dailyLeft($student)[0] ?? null;
         }
 
@@ -166,7 +165,7 @@ final class QuizQuestions
      *
      * @throws \App\Exceptions\SubscriptionRequiredException a lapsed family's daily allowance is spent
      */
-    public function answer(Student $student, Question $question, int $optionId): ?array
+    public function answer(Student $student, Question $question, int $optionId, bool $daily = false): ?array
     {
         $question->loadMissing('options');
 
@@ -174,7 +173,7 @@ final class QuizQuestions
             return null;
         }
 
-        if (self::dailyOnly($student)) {
+        if ($daily || self::dailyOnly($student)) {
             return $this->answerDaily($student, $question, $optionId);
         }
 
@@ -193,7 +192,7 @@ final class QuizQuestions
     }
 
     /**
-     * A daily-quiz answer, for a family with no plan.
+     * A daily-quiz answer.
      *
      * @return array{correct: bool, answer: string|null, explanation: string|null, points: int}|null
      */
@@ -220,13 +219,42 @@ final class QuizQuestions
     }
 
     /**
-     * True for a child who may play only the daily quiz: no entitled plan, and
-     * no lapsed allowance in the feed (the default). Raising
-     * `lapsed_daily_limit` above 0 gives them feed questions here again.
+     * True for a child who plays only the daily quiz in WhatsApp: anyone who has
+     * not paid, a trial included, while `free_questions_per_day` is 0 (the
+     * default). Raising it gives them feed questions here again - a child with
+     * no plan at all also needs `lapsed_daily_limit` above 0.
      */
     public static function dailyOnly(?Student $student): bool
     {
-        return $student !== null && CurrentSubscription::dailyLimitFor($student) === 0;
+        if ($student === null || self::paid(CurrentSubscription::forStudent($student))) {
+            return false;
+        }
+
+        return self::freeLimit() === 0 || CurrentSubscription::dailyLimitFor($student) === 0;
+    }
+
+    /**
+     * Where this child is in today's daily quiz: `here` left to answer in
+     * WhatsApp, `left` altogether (the rest need the app), and when the next one
+     * opens. Null when there is no quiz for them today.
+     *
+     * @return array{here: int, left: int, next_at: CarbonImmutable}|null
+     */
+    public static function dailyStatus(Student $student): ?array
+    {
+        $quiz = self::todaysQuiz($student);
+
+        if ($quiz === null) {
+            return null;
+        }
+
+        $answered = $quiz->answers()->where('student_id', $student->id)->count();
+
+        return [
+            'here' => count(self::dailyLeft($student)),
+            'left' => max(0, $quiz->questions()->count() - $answered),
+            'next_at' => $quiz->nextOpensAt(),
+        ];
     }
 
     /**
@@ -257,13 +285,9 @@ final class QuizQuestions
             ->all();
     }
 
-    /** Today's set for this child, or null - no class, nothing to build it from, or not on their plan. */
+    /** Today's set for this child, or null - no class, or nothing to build it from. */
     private static function todaysQuiz(Student $student): ?DailyQuiz
     {
-        if (! CurrentSubscription::allows($student, Feature::DailyQuiz)) {
-            return null;
-        }
-
         try {
             return app(ResolveDailyQuiz::class)($student);
         } catch (NoDailyQuizException) {
@@ -346,32 +370,33 @@ final class QuizQuestions
     }
 
     /**
-     * Free questions left today for this child, or null when unlimited. For a
-     * child with no plan, what is left of today's daily quiz. Each child has
-     * their own: plans, and so allowances, belong to the student.
+     * Questions left today for this child, or null when unlimited. In the daily
+     * quiz - the only thing an unpaid child plays here - what is left of today's
+     * set. Each child has their own: plans, and so allowances, belong to the
+     * student.
      */
-    public static function freeLeft(?Student $student): ?int
+    public static function freeLeft(?Student $student, bool $daily = false): ?int
     {
         if ($student === null) {
             return 0;
+        }
+
+        if ($daily || self::dailyOnly($student)) {
+            return count(self::dailyLeft($student));
         }
 
         if (self::paid(CurrentSubscription::forStudent($student))) {
             return null;
         }
 
-        if (self::dailyOnly($student)) {
-            return count(self::dailyLeft($student));
-        }
-
         return max(0, self::freeLimit() - RateLimiter::attempts(self::freeKey($student)));
     }
 
     /** Count one free question against today. */
-    public static function spendFree(Student $student): void
+    public static function spendFree(Student $student, bool $daily = false): void
     {
         // The daily quiz counts itself: each question is answerable once.
-        if (self::dailyOnly($student)) {
+        if ($daily || self::dailyOnly($student)) {
             return;
         }
 

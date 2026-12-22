@@ -20,11 +20,16 @@ use App\Services\WhatsApp\Drivers\QuikpairWhatsappService;
  * nothing about it is stored beyond where the child is in it
  * (`whatsapp_chats.state['quiz']`).
  *
- * Choice ids: `quiz` (a new set), `quiz:answer:<question>:<option>`.
+ * Choice ids: `quiz` (a new set), `daily` (today's daily quiz),
+ * `quiz:answer:<question>:<option>`. Which of the two is being played is in the
+ * state, not in the answer's id, so a tap cannot choose how it is scored.
  */
 final class ChatQuiz
 {
     public const START = 'quiz';
+
+    /** Today's daily quiz - open to every child, paid or not. */
+    public const DAILY = 'daily';
 
     public function __construct(
         private readonly QuikpairWhatsappService $send,
@@ -33,7 +38,7 @@ final class ChatQuiz
 
     public static function owns(?string $choice): bool
     {
-        return $choice === self::START || str_starts_with((string) $choice, self::START.':');
+        return $choice === self::START || $choice === self::DAILY || str_starts_with((string) $choice, self::START.':');
     }
 
     public function handle(WhatsappChat $chat, User $user, Student $student, string $choice): void
@@ -46,14 +51,22 @@ final class ChatQuiz
             return;
         }
 
-        if (QuizQuestions::freeLeft($student) === 0) {
-            app(WhatsappAssistant::class)->outOfFree($chat->wa_id, $user, student: $student);
+        $daily = self::isDaily($choice, $student);
+
+        if (QuizQuestions::freeLeft($student, $daily) === 0) {
+            app(WhatsappAssistant::class)->nothingLeft($chat->wa_id, $user, $student, $daily);
 
             return;
         }
 
-        $this->remember($chat, ['current' => null, 'at' => 0, 'right' => 0, 'points' => 0]);
+        $this->remember($chat, ['daily' => $daily, 'current' => null, 'at' => 0, 'right' => 0, 'points' => 0]);
         $this->ask($chat, $user, $student);
+    }
+
+    /** Whether a tap starts the daily quiz: asked for, or all this child may play here. */
+    public static function isDaily(string $choice, Student $student): bool
+    {
+        return $choice === self::DAILY || QuizQuestions::dailyOnly($student);
     }
 
     private function answer(WhatsappChat $chat, User $user, Student $student, int $questionId, int $optionId): void
@@ -65,10 +78,11 @@ final class ChatQuiz
             return;
         }
 
+        $daily = (bool) ($quiz['daily'] ?? false);
         $question = Question::query()->with('options')->find($questionId);
 
         try {
-            $result = $question === null ? null : $this->questions->answer($student, $question, $optionId);
+            $result = $question === null ? null : $this->questions->answer($student, $question, $optionId, $daily);
         } catch (SubscriptionRequiredException) {
             // The family's daily allowance across the app ran out mid-set.
             $this->remember($chat, [...$quiz, 'current' => null]);
@@ -85,9 +99,10 @@ final class ChatQuiz
             return;
         }
 
-        QuizQuestions::spendFree($student);
+        QuizQuestions::spendFree($student, $daily);
 
         $quiz = [
+            'daily' => $daily,
             'current' => null,
             'at' => (int) ($quiz['at'] ?? 0) + 1,
             'right' => (int) ($quiz['right'] ?? 0) + ($result['correct'] ? 1 : 0),
@@ -105,10 +120,11 @@ final class ChatQuiz
     {
         $quiz = (array) ($chat->state['quiz'] ?? []);
         $at = (int) ($quiz['at'] ?? 0);
+        $daily = (bool) ($quiz['daily'] ?? false);
         $size = QuizQuestions::setSize();
-        $freeLeft = QuizQuestions::freeLeft($student);
+        $freeLeft = QuizQuestions::freeLeft($student, $daily);
 
-        $question = $at < $size && $freeLeft !== 0 ? $this->questions->next($student) : null;
+        $question = $at < $size && $freeLeft !== 0 ? $this->questions->next($student, $daily) : null;
 
         if ($question === null) {
             $this->finish($chat, $user, $student, $at === 0 && $freeLeft !== 0);
@@ -132,16 +148,15 @@ final class ChatQuiz
     private function finish(WhatsappChat $chat, User $user, Student $student, bool $empty): void
     {
         $quiz = (array) ($chat->state['quiz'] ?? []);
-        $freeLeft = QuizQuestions::freeLeft($student);
+        $daily = (bool) ($quiz['daily'] ?? false);
+        $freeLeft = QuizQuestions::freeLeft($student, $daily);
+        $at = (int) ($quiz['at'] ?? 0);
+        $score = AssistantMessages::quizScore((int) ($quiz['right'] ?? 0), $at, (int) ($quiz['points'] ?? 0));
 
-        // Today's free questions just ran out: the summary, and the way to more.
+        // Today's free questions, or the daily quiz, just ran out: the score,
+        // and what comes next.
         if (! $empty && $freeLeft === 0) {
-            app(WhatsappAssistant::class)->outOfFree(
-                $chat->wa_id,
-                $user,
-                AssistantMessages::quizSummary((int) ($quiz['right'] ?? 0), (int) ($quiz['at'] ?? 0), (int) ($quiz['points'] ?? 0), 0),
-                $student,
-            );
+            app(WhatsappAssistant::class)->nothingLeft($chat->wa_id, $user, $student, $daily, $at > 0 ? $score : null);
 
             return;
         }
@@ -156,8 +171,8 @@ final class ChatQuiz
 
         $this->send->sendButtons(
             $chat->wa_id,
-            AssistantMessages::quizSummary((int) ($quiz['right'] ?? 0), (int) ($quiz['at'] ?? 0), (int) ($quiz['points'] ?? 0), $freeLeft),
-            self::nextButtons($freeLeft),
+            AssistantMessages::quizSummary($score, $freeLeft, $daily),
+            self::nextButtons($freeLeft, $daily),
         );
     }
 
@@ -166,12 +181,12 @@ final class ChatQuiz
      *
      * @return list<array{id: string, title: string}>
      */
-    public static function nextButtons(?int $freeLeft): array
+    public static function nextButtons(?int $freeLeft, bool $daily = false): array
     {
         return [
             $freeLeft === 0
                 ? ['id' => WhatsappAssistant::SUBSCRIBE, 'title' => '⭐ Subscribe']
-                : ['id' => self::START, 'title' => '▶️ Next '.QuizQuestions::setSize()],
+                : ['id' => $daily ? self::DAILY : self::START, 'title' => '▶️ Next '.min(QuizQuestions::setSize(), $freeLeft ?? PHP_INT_MAX)],
             ['id' => WhatsappAssistant::MENU, 'title' => 'Menu'],
         ];
     }

@@ -195,6 +195,12 @@ final class Plan extends BaseModel
             return $this->includes_premium;
         }
 
+        // Free for everyone, paid or not, on every plan - never a tick-box an
+        // administrator can lose. Once a day is what limits it.
+        if ($feature === Feature::DailyQuiz) {
+            return true;
+        }
+
         // Null is "never configured", not "nothing": a plan row from before
         // features existed, or a server where the features migration has not
         // run yet. Reading that as an empty list locked every paying family

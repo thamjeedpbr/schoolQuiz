@@ -67,6 +67,15 @@ final class DailyQuiz extends BaseModel
         return $this->hasMany(DailyQuizAnswer::class);
     }
 
+    /**
+     * When tomorrow's set opens: midnight India time, the same boundary as every
+     * other "today" (PeriodKey). Every countdown reads this.
+     */
+    public function nextOpensAt(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->date)->addDay()->startOfDay();
+    }
+
     /** Whether this is still the set being played - yesterday's is closed. */
     public function isOpen(): bool
     {

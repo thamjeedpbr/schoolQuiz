@@ -7,7 +7,6 @@ namespace App\Http\Resources;
 use App\Models\DailyQuiz;
 use App\Models\DailyQuizAnswer;
 use App\Models\Question;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -50,9 +49,7 @@ final class DailyQuizResource extends BaseApiResource
             'points_earned' => (int) $this->answers->sum('points_awarded'),
             'points_multiplier' => (int) config('quiz.daily_quiz.points_multiplier'),
             'is_complete' => $this->total > 0 && $answered >= $this->total,
-            // When tomorrow's set opens - the same boundary as every other
-            // "today" in the system (PeriodKey).
-            'next_quiz_at' => CarbonImmutable::parse($this->resource->date)->addDay()->startOfDay()->toIso8601String(),
+            'next_quiz_at' => $this->resource->nextOpensAt()->toIso8601String(),
         ];
 
         if ($this->remaining !== null) {
