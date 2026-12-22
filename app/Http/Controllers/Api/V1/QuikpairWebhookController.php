@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\ClaimPhoneVerification;
+use App\Actions\SendPhoneVerifiedReply;
 use App\Models\QuikpairConnection;
 use App\Services\WhatsappAssistant\WhatsappAssistant;
 use App\Support\AfterResponse;
@@ -65,9 +66,12 @@ final class QuikpairWebhookController extends BaseController
         $messageId = is_string($message['id'] ?? null) ? $message['id'] : null;
 
         if (($message['type'] ?? null) === 'text' && is_string($text = $message['text']['body'] ?? null)) {
-            // A verification code is answered by the app that is waiting for it;
-            // anything else is somebody talking to us.
-            if (! $claim($from, $text)) {
+            // A verification code is answered by the app that is waiting for it,
+            // and in the chat by a "verified" reply with an Open app button (sent
+            // after QuikPair has had its 200); anything else is somebody talking to us.
+            if (($verification = $claim($from, $text)) !== null) {
+                AfterResponse::run(static fn () => app(SendPhoneVerifiedReply::class)($verification, $from));
+            } else {
                 $this->converse($from, $messageId, null, $text);
             }
         } elseif (($message['type'] ?? null) === 'interactive') {

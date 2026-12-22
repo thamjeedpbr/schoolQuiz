@@ -31,9 +31,13 @@ deduplicate NULLs.
 
 **Exam category is a filter, not a scope.** Keeping it orthogonal is what lets it combine
 with every scope: `scope=overall, exam_category=LSS` is the plain LSS board, while
-`scope=district, scope_id=EKM, exam_category=USS` is the USS board for that district. A
-student's category is denormalised onto `daily_student_stats` at answer time, so it is a
-group-by column like any other.
+`scope=district, scope_id=EKM, exam_category=USS` is the USS board for that district.
+An exam board ranks the children **currently** in that category (`students.exam_category_id`)
+on **everything they have answered** - the same points the all-exams board gives them. The
+category stamped on `daily_student_stats` at answer time is history, not the filter: using
+it would count only the days spent in the category, so a child who changed class, or
+answered before their category was set, would rank lower in the app (which always shows
+the child's own exam board) than on the all-exams board.
 
 Period keys come from `Support\PeriodKey`, the single source of truth for what "this week"
 means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
@@ -88,24 +92,57 @@ periods for all-subjects/all-categories, plus per-subject and per-category board
 runs to thousands of boards nobody asks for, so what was skipped is printed rather than
 silently omitted — a missing board and an empty board look identical otherwise.
 
-Schedule:
+### How fresh a board is - set in the panel
+
+The boards are rebuilt in three groups (`Enums\LeaderboardRefreshGroup`), each on an
+interval an administrator picks under **System → Settings → Leaderboards**:
+
+| Group | Builds | Default |
+|---|---|---|
+| `today` | today, main boards and one per exam category (a few cheap queries) | every 10 minutes |
+| `today_detail` | today, per subject (~10× the work) | every 30 minutes |
+| `longer` | week, month, year, all time - main, subject and category boards | nightly, 01:15 |
+
+The choices are `LeaderboardRefresher::INTERVALS` - 1, 5, 10, 15, 30 minutes, 1, 3, 6
+or 12 hours, or nightly (stored as `0`). **"Every minute" is the live option**: the
+scheduler fires once a minute, so that is the freshest a board can be. Ranks are
+never computed on read - see below for why.
+
+The scheduler runs `quiz:refresh-leaderboards <group>` **every minute, once per
+group, in the background**; the command exits at once unless the group is due, so a
+slow all-time rebuild never holds up today's board. `leaderboard_refreshes` records
+each group's last rebuild (`built_at`, board and row counts, duration); the panel shows
+it and has a **Refresh now** button per group, which sets `requested_at` so the next
+minute rebuilds it. Due means: never built, refresh requested, the interval has passed
+(counted in whole minutes), or - for nightly - past today's 01:15 and not built since.
+
+Every board tells the client when it is as of. `GET /leaderboards` adds
+`meta.updated_at` and `meta.next_update_at` (ISO 8601, IST); `GET /me/rank` adds the
+same two keys to `data`. They come from the group the board belongs to
+(`LeaderboardRefreshGroup::forBoard`). The apps show "Updated 5 minutes ago · next
+update in 5 minutes" from them. Null `updated_at` means not built on this schedule
+yet; null `next_update_at` means due now.
+
+`quiz:rebuild-leaderboards` is still there for rebuilding by hand; it does not move
+`updated_at`.
+
+Other scheduled jobs that touch ranking:
 
 | Job | Cadence |
 |---|---|
-| `quiz:rebuild-leaderboards --period=daily` | every 10 minutes (the live day, main boards) |
-| `quiz:rebuild-leaderboards --period=daily --subjects --categories` | every 30 minutes |
-| `quiz:rebuild-leaderboards --period=weekly,monthly,yearly,all_time --subjects --categories` | nightly, 01:15 |
 | `quiz:archive-toppers` | when a period closes |
 | `quiz:repair-daily-stats` | nightly, 01:00 |
 | `quiz:release-stale-serves` | every 15 minutes |
 
-**Today's per-subject and per-category boards need their own entry**, and it is easy
-to leave out: the ten-minute job builds only the main boards, and the overnight job
-covers every period *except* daily. Without the middle row above, "today's Maths
-board" and "today's LSS board" are built by nothing at all and sit frozen at whenever
-they were last built by hand — which looks identical to a quiet day on the board.
-It runs half-hourly rather than every ten minutes because it is roughly twelve times
-the work, and a subject board moves slowly enough that nobody notices.
+**Today's per-subject boards are a group of their own** for a reason: the `today`
+group builds only the main and exam boards, and the longer group covers every period
+*except* daily. Without `today_detail`, "today's Maths board" is built by nothing at
+all and sits frozen - which looks identical to a quiet day on the board.
+
+**Today's exam boards ride with the main boards**, not the subject boards. The app
+always shows a child their own exam's board while the panel's report defaults to the
+all-exams board; if the exam boards refreshed on the slower subject interval, the app
+and the panel would show different "today" for up to half an hour.
 
 Because the read path never computes, **a board that is not built does not exist**.
 That is the trade the whole design makes: sub-millisecond reads, in exchange for
@@ -124,6 +161,12 @@ GET /api/v1/leaderboards?scope=school&period=monthly&exam_category_id=&subject_i
 GET /api/v1/toppers?scope=district&period=monthly&exam_category_id=
 GET /api/v1/me/rank?period=weekly&subject_id=
 ```
+
+A board lists the top `quiz.ranking.board_size` (10) places and nothing more — no second
+page, whatever `page` asks for (`per_page` may only ask for fewer), and `/toppers` is held to the same size. A
+child below those places gets their own row in `meta.me` (the row shape, `is_me` true) to
+show under the list; inside them, or not on the board at all, `meta.me` is null.
+`meta.out_of` is the size of the whole board.
 
 `/me/rank` returns the student's rank in **every** scope for that period in one call —
 class, school, sub-district, district, state, overall, and per subject — so the app's

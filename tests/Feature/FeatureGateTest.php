@@ -30,7 +30,7 @@ function lapsedStudent(): Student
 {
     $student = makeStudent(4);
 
-    $student->account->subscription()->firstOrFail()->forceFill([
+    subscriptionOf($student->account)->forceFill([
         'status' => SubscriptionStatus::Expired,
         'ends_at' => now()->subDay(),
     ])->save();
@@ -194,7 +194,7 @@ describe('question groups', function () {
 describe('where the free list comes from', function () {
     it('gives a paid plan the free features even when they are unticked', function () {
         $student = makeStudent(4);
-        $plan = $student->account->subscription()->firstOrFail()->plan;
+        $plan = subscriptionOf($student->account)->plan;
         $plan->forceFill(['features' => [Feature::RandomQuiz->value]])->save();
 
         $features = actingAsStudent($student)->getJson('/api/v1/auth/me')->json('data.features');
@@ -217,7 +217,7 @@ describe('where the free list comes from', function () {
         actingAsStudent($student)->getJson('/api/v1/feed/next?mode=timed')->assertOk();
 
         // And the free tier stays at its defaults, not everything.
-        expect(CurrentSubscription::featuresFor(lapsedStudent()->account))
+        expect(CurrentSubscription::featuresFor(lapsedStudent()))
             ->toEqualCanonicalizing(Feature::freeDefaults());
     });
 
@@ -232,7 +232,7 @@ describe('where the free list comes from', function () {
 
     it('honours a plan an admin deliberately left with no features', function () {
         $student = makeStudent(4);
-        $student->account->subscription()->firstOrFail()->plan->forceFill(['features' => []])->save();
+        subscriptionOf($student->account)->plan->forceFill(['features' => []])->save();
 
         expect(actingAsStudent($student)->getJson('/api/v1/feed/next'))->toBeErrorEnvelope('FEATURE_LOCKED');
     });
@@ -240,14 +240,16 @@ describe('where the free list comes from', function () {
     it('falls back to the built-in list when the FREE row is gone', function () {
         Plan::free()->delete();
 
-        expect(CurrentSubscription::featuresFor(lapsedStudent()->account))
+        expect(CurrentSubscription::featuresFor(lapsedStudent()))
             ->toBe(Feature::freeDefaults());
     });
 
-    it('treats an account with no subscription at all as free, never as paid', function () {
-        $account = User::factory()->create();
+    it('treats a student with no subscription at all, or no student, as free, never as paid', function () {
+        $student = Student::factory()->forAccount(User::factory()->create())->inGrade(4)->create();
 
-        expect(CurrentSubscription::featuresFor($account))
+        expect(CurrentSubscription::featuresFor($student))
+            ->toEqualCanonicalizing(Feature::freeDefaults())
+            ->and(CurrentSubscription::featuresFor(null))
             ->toEqualCanonicalizing(Feature::freeDefaults());
     });
 });

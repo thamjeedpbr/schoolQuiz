@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\FindTopperTitles;
 use App\Enums\UserStatus;
+use App\Http\Controllers\Whatsapp\CertificateController;
 use App\Models\District;
 use App\Models\Grade;
-use App\Models\QuestionResponse;
 use App\Models\Student;
-use App\Models\UserSubjectProgress;
+use App\Services\Certificates\CertificateImage;
+use App\Services\Reports\StudentOverview;
+use App\Support\AppSettings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -44,6 +49,15 @@ final class UserController extends AdminController
             ->when($request->integer('grade_id'), fn ($q, $id) => $q->where('grade_id', $id))
             ->when($request->integer('district_id'), fn ($q, $id) => $q->where('district_id', $id))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->when(
+                $request->string('sort')->value() === 'active',
+                // The later of answering and signing in - the same moment the
+                // "Last active" column shows. Never-active students sort last.
+                fn ($q) => $q->orderByDesc(DB::raw(
+                    "greatest(coalesce(students.last_active_at, '1000-01-01'),"
+                    ." coalesce((select users.last_active_at from users where users.id = students.user_id), '1000-01-01'))"
+                )),
+            )
             ->latest('id')
             ->paginate(25)
             ->withQueryString();
@@ -57,24 +71,34 @@ final class UserController extends AdminController
         ]);
     }
 
-    public function show(Student $student): View
+    /**
+     * Everything about one child on one page: profile, account, when they were
+     * last seen and how they sign in, progress, certificates and help-desk
+     * history. Gathered by StudentOverview.
+     */
+    public function show(Student $student, StudentOverview $overview): View
     {
         return $this->view('users.show', [
-            'student' => $student->load(['grade', 'school.district', 'examCategory', 'account']),
-
-            'subjects' => UserSubjectProgress::query()
-                ->where('student_id', $student->id)
-                ->with('subject')
-                ->get(),
-
-            'recent' => QuestionResponse::query()
-                ->where('student_id', $student->id)
-                ->with('question')
-                ->latest('answered_at')
-                ->limit(25)
-                ->get(),
-
+            ...$overview->for($student),
             'statuses' => UserStatus::options(),
+        ]);
+    }
+
+    /**
+     * One of the certificates the child holds right now, as the picture the
+     * app and WhatsApp hand them - `index` is its place in FindTopperTitles.
+     */
+    public function certificate(Student $student, int $index, FindTopperTitles $titles, CertificateImage $image): Response
+    {
+        abort_unless(AppSettings::certificatesEnabled(), 404);
+
+        $title = $titles($student)[$index] ?? null;
+        abort_if($title === null, 404);
+
+        return response($image->forStudent($student, $title), 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="'.CertificateController::fileName((string) $student->name).'"',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

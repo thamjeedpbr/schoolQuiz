@@ -5,8 +5,9 @@
 @section('subheading', 'Children on parent accounts. Look one up, see their activity, suspend them. Progress is derived from what they actually did and is not editable.')
 
 @section('content')
-    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <x-admin.field name="search" label="Name, email or phone" :value="request('search')" />
+        <x-admin.field name="sort" label="Order" type="select" :options="['active' => 'Recently active']" :value="request('sort')" placeholder="Newest first" />
         <x-admin.field name="grade_id" label="Class" type="select" :options="$grades" :value="request('grade_id')" placeholder="Any class" />
         <x-admin.field name="district_id" label="District" type="select" :options="$districts" :value="request('district_id')" placeholder="Any district" />
         <x-admin.field name="status" label="Status" type="select" :options="$statuses" :value="request('status')" placeholder="Any status" />
@@ -29,6 +30,7 @@
                     <th class="px-4 py-2.5 font-medium">School</th>
                     <th class="px-4 py-2.5 font-medium text-right">Points</th>
                     <th class="px-4 py-2.5 font-medium text-right">Answered</th>
+                    <th class="px-4 py-2.5 font-medium">Last active</th>
                     <th class="px-4 py-2.5 font-medium">Status</th>
                     <th class="px-4 py-2.5 font-medium text-right">Actions</th>
                 </tr>
@@ -47,6 +49,17 @@
                         <td class="px-4 py-2.5 min-w-48 whitespace-normal">{{ $student->schoolLabel() ?? '—' }}</td>
                         <td class="px-4 py-2.5 text-right">{{ number_format($student->points_total) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ number_format($student->total_answered) }}</td>
+                        @php
+                            // Answering or signing in - whichever was later.
+                            $seen = collect([$student->last_active_at, $student->account?->last_active_at])->filter()->max();
+                        @endphp
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            @if ($seen)
+                                <span title="{{ $seen->format('d M Y, h:i A') }}">{{ $seen->diffForHumans() }}</span>
+                            @else
+                                <span class="text-slate-400">Never</span>
+                            @endif
+                        </td>
                         <td class="px-4 py-2.5">
                             <span class="rounded px-2 py-0.5 text-xs font-medium {{ $student->status->value === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700' }}">
                                 {{ $student->status->label() }}
@@ -58,7 +71,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">No students match those filters.</td></tr>
+                    <tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">No students match those filters.</td></tr>
                 @endforelse
                 </tbody>
             </table>

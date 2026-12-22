@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\BillingPeriod;
+use App\Support\SiteRebuild;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -21,6 +22,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class PlanPrice extends BaseModel
 {
+    /**
+     * The landing page's prices are pre-rendered: a change here rebuilds the
+     * public website so its HTML carries the new figures. See SiteRebuild.
+     */
+    protected static function booted(): void
+    {
+        self::saved(function (self $model): void {
+            if ($model->wasRecentlyCreated || $model->wasChanged()) {
+                SiteRebuild::request();
+            }
+        });
+        self::deleted(fn () => SiteRebuild::request());
+    }
+
     protected $fillable = [
         'plan_id', 'period', 'amount', 'base_amount',
         'extra_student_amount', 'base_extra_student_amount', 'currency', 'is_active',

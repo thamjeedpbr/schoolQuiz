@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\RecalculateLevelCurve;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Level;
+use App\Services\Reports\JourneyOverview;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -74,5 +75,16 @@ final class LevelController extends AdminController
             'pointsPerQuestion' => (int) config('quiz.levels.auto_points_per_question'),
             'levelsByNumber' => Level::query()->orderBy('level_number')->get()->keyBy('level_number'),
         ];
+    }
+
+    /**
+     * The journey as a whole: where students stand on the ladder and how
+     * steep it is.
+     *
+     * @return array<string, mixed>
+     */
+    protected function indexData(): array
+    {
+        return app(JourneyOverview::class)->summary();
     }
 }

@@ -565,12 +565,10 @@ final class ServeQuestions
         return $this->levelIds[$student->id];
     }
 
-    /** Whether this student's account may be served `is_premium` questions. */
+    /** Whether this student's plan may serve `is_premium` questions. */
     private function allowsPremium(Student $student): bool
     {
-        $account = $student->loadMissing('account')->account;
-
-        return $account !== null && CurrentSubscription::allowsPremium($account);
+        return CurrentSubscription::allowsPremium($student);
     }
 
     /**

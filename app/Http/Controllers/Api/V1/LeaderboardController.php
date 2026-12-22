@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\FindTopperTitles;
+use App\Enums\LeaderboardRefreshGroup;
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Http\Resources\LeaderboardEntryResource;
@@ -12,12 +13,14 @@ use App\Http\Resources\StudentSummaryResource;
 use App\Models\LeaderboardEntry;
 use App\Models\Student;
 use App\Models\TopperAward;
+use App\Services\Ranking\LeaderboardRefresher;
 use App\Support\AppSettings;
 use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 
 /**
@@ -33,12 +36,21 @@ final class LeaderboardController extends BaseController
 {
     private const STUDENT_RELATIONS = ['student.grade', 'student.school', 'student.examCategory'];
 
+    public function __construct(private readonly LeaderboardRefresher $refresher) {}
+
     /**
      * One board. Scope decides who a student is ranked against; subject, exam
      * category and class are filters that combine with any scope.
      *
      * The scope id defaults to the caller's own school, district and so on, so the
      * app can ask for "my school this month" without knowing any ids.
+     *
+     * Only the top `quiz.ranking.board_size` places are ever listed, and there is no
+     * second page: `page` is ignored, `per_page` can only ask for fewer, and
+     * `meta.last_page` is always 1. A caller further down the board gets their own place in
+     * `meta.me` (same shape as a row) to show beneath the list; inside the top
+     * places it is null and their row carries `is_me` instead, as it is when
+     * they are not on the board at all. `meta.out_of` counts the whole board.
      */
     public function index(Request $request): JsonResponse
     {
@@ -49,6 +61,8 @@ final class LeaderboardController extends BaseController
             'subject_id' => ['nullable', 'integer'],
             'exam_category_id' => ['nullable', 'integer'],
             'grade_id' => ['nullable', 'integer'],
+            // Fewer places for a preview (the home screen's top three), never more.
+            'per_page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $student = CurrentStudent::from($request);
@@ -67,19 +81,40 @@ final class LeaderboardController extends BaseController
         }
 
         $periodKey = PeriodKey::for($period);
+        $size = min($request->integer('per_page') ?: self::boardSize(), self::boardSize());
 
-        $entries = LeaderboardEntry::query()
-            ->board(
-                $scope, $period, $periodKey, $scopeId,
-                $request->integer('exam_category_id'),
-                $request->integer('subject_id'),
-                $request->integer('grade_id'),
-            )
+        $board = fn () => LeaderboardEntry::query()->board(
+            $scope, $period, $periodKey, $scopeId,
+            $request->integer('exam_category_id'),
+            $request->integer('subject_id'),
+            $request->integer('grade_id'),
+        );
+
+        $entries = $board()
             ->with(self::STUDENT_RELATIONS)
             ->orderBy('rank')
-            ->paginate(min($request->integer('per_page', (int) config('quiz.ranking.page_size')), 100));
+            ->limit($size)
+            ->get();
 
-        return $this->paginated($entries, LeaderboardEntryResource::class);
+        // Their own place, only when it is not already among the rows listed.
+        $me = $entries->contains('student_id', $student->id) ? null : $board()
+            ->where('student_id', $student->id)
+            ->with(self::STUDENT_RELATIONS)
+            ->first();
+
+        // One page, however long the board: an older client asking for page 2
+        // must not be handed rank eleven onwards.
+        $page = new LengthAwarePaginator($entries, $entries->count(), $size, 1);
+
+        return $this->paginated($page, LeaderboardEntryResource::class, meta: [
+            'out_of' => $board()->count(),
+            'me' => $me === null ? null : new LeaderboardEntryResource($me),
+            ...$this->freshness(
+                $period,
+                $request->integer('subject_id'),
+                $request->integer('exam_category_id'),
+            ),
+        ]);
     }
 
     /**
@@ -140,6 +175,7 @@ final class LeaderboardController extends BaseController
             'period_key' => $periodKey,
             'subject_id' => $subjectId,
             'exam_category_id' => $examCategoryId,
+            ...$this->freshness($period, $subjectId, $examCategoryId),
             'ranks' => $ranks,
         ]);
     }
@@ -170,13 +206,14 @@ final class LeaderboardController extends BaseController
     }
 
     /**
-     * The certificate for the student's own place on one board, at ANY rank -
-     * the leaderboard's "get your certificate". The home screen only celebrates
-     * the top ten; here 57th is worth a certificate too.
+     * The certificate for the student's own place on one board - the
+     * leaderboard's "get your certificate", for every place on the board
+     * unless an admin set a rank limit under System -> Settings.
      *
      * Same board as `GET /leaderboards` with the same scope, period and exam
-     * category. `title` is null when the student is not on that board (or it is
-     * too small to count), and always null while certificates are switched off.
+     * category. `title` is null when the student is below that limit, not on
+     * that board (or it is too small to count), and always null while
+     * certificates are switched off.
      */
     public function certificate(Request $request, FindTopperTitles $titles): JsonResponse
     {
@@ -228,7 +265,7 @@ final class LeaderboardController extends BaseController
             )
             ->with(['student.grade', 'student.school', 'student.examCategory'])
             ->orderBy('rank')
-            ->limit((int) config('quiz.ranking.topper_count'))
+            ->limit(min((int) config('quiz.ranking.topper_count'), self::boardSize()))
             ->get();
 
         return $this->ok([
@@ -241,6 +278,30 @@ final class LeaderboardController extends BaseController
                 'student' => new StudentSummaryResource($award->student),
             ]),
         ]);
+    }
+
+    /** The most places any board lists. */
+    private static function boardSize(): int
+    {
+        return max(1, (int) config('quiz.ranking.board_size'));
+    }
+
+    /**
+     * When the board's numbers are as of, and when they next change - for the
+     * app's "Updated 5 minutes ago". Boards are rebuilt in batches on intervals
+     * set in the panel, so a rank is never more current than `updated_at`.
+     * Null `updated_at`: not rebuilt yet. Null `next_update_at`: due now.
+     *
+     * @return array{updated_at: ?string, next_update_at: ?string}
+     */
+    private function freshness(RankPeriod $period, int $subjectId, int $examCategoryId): array
+    {
+        $group = LeaderboardRefreshGroup::forBoard($period, $subjectId, $examCategoryId);
+
+        return [
+            'updated_at' => $this->refresher->updatedAt($group)?->toIso8601String(),
+            'next_update_at' => $this->refresher->nextUpdateAt($group)?->toIso8601String(),
+        ];
     }
 
     /** Which school, district and so on this student belongs to for a given scope. */
