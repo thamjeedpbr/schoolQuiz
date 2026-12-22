@@ -62,16 +62,16 @@ final class QuestionImporter
     /** @var array<int, int> class number => grade id */
     private array $grades = [];
 
-    /** @var array<string, int> normalised code or name => subject id */
+    /** @var array<string, int> "category|normalised code or name" => subject id */
     private array $subjects = [];
 
     /** @var array<string, int> normalised code => exam category id */
     private array $examCategories = [];
 
-    /** @var array<string, int> "medium|normalised name" => question group id */
+    /** @var array<string, int> "category|medium|normalised name" => question group id */
     private array $questionGroups = [];
 
-    /** @var array<int, int> level number => level id */
+    /** @var array<string, int> "category|level number" => level id */
     private array $levels = [];
 
     /**
@@ -158,11 +158,15 @@ final class QuestionImporter
         $type = QuestionType::tryFrom(mb_strtolower((string) ($data['type'] ?? 'mcq')))
             ?? throw new \RuntimeException("Unknown question type: {$data['type']}");
 
+        // First: the subject, level and set are looked up inside the row's own
+        // exam category, since each category has its own.
+        $category = $this->examCategory($data);
+
         $attributes = [
             'medium' => $this->medium($data)?->value,
             'grade_id' => $this->grade($data),
-            'subject_id' => $this->subject($data),
-            'exam_category_id' => $this->examCategory($data),
+            'subject_id' => $this->subject($data, $category),
+            'exam_category_id' => $category,
             'type' => $type->value,
             'difficulty' => (Difficulty::tryFrom(mb_strtolower((string) ($data['difficulty'] ?? 'easy')))
                 ?? Difficulty::Easy)->value,
@@ -170,7 +174,7 @@ final class QuestionImporter
                 ?? throw new \RuntimeException('Missing question text.'),
             'explanation' => Sanitizer::text($data['explanation'] ?? null),
             'is_general' => $this->isGeneral($data),
-            'level_id' => $this->levelId($data),
+            'level_id' => $this->levelId($data, $category),
             'year' => isset($data['year']) ? (int) $data['year'] : null,
             'source' => Sanitizer::text($data['source'] ?? null),
             // ALWAYS a draft, whatever the sheet says. Editors can upload
@@ -356,20 +360,41 @@ final class QuestionImporter
     }
 
     /** @param array<string, string|null> $data */
-    private function subject(array $data): int
+    private function subject(array $data, ?int $category): int
     {
         $key = $this->key($data['subject'] ?? null);
 
-        return $this->subjects[$key]
+        return $this->subjects[$this->inCategory($category, $key)]
             ?? throw new \RuntimeException("Unknown subject: {$data['subject']}.");
     }
 
-    /** @param array<string, string|null> $data */
+    /**
+     * The row's exam category. Blank means the default category; an unknown
+     * code is an error - quietly reading a misspelt "PSC" as LSS would file the
+     * row in the wrong world.
+     *
+     * @param  array<string, string|null>  $data
+     */
     private function examCategory(array $data): ?int
     {
-        $key = $this->key($data['exam'] ?? $data['exam_category'] ?? null);
+        $raw = $data['exam'] ?? $data['exam_category'] ?? null;
+        $key = $this->key($raw);
 
-        return $key === null ? null : ($this->examCategories[$key] ?? null);
+        if ($key === null) {
+            return null;
+        }
+
+        return $this->examCategories[$key]
+            ?? throw new \RuntimeException("Unknown exam category: {$raw}.");
+    }
+
+    /**
+     * A lookup key inside one exam category. Rows with no category are the
+     * default category's, the same reading the feed uses.
+     */
+    private function inCategory(?int $category, string|int|null $key): string
+    {
+        return ($category ?? ExamCategory::defaultId() ?? 0).'|'.$key;
     }
 
     private function cacheLookups(): void
@@ -379,10 +404,10 @@ final class QuestionImporter
         }
 
         foreach (Subject::query()->get() as $subject) {
-            $this->subjects[$this->key($subject->code)] = $subject->id;
+            $this->subjects[$this->inCategory($subject->exam_category_id, $this->key($subject->code))] = $subject->id;
 
             foreach (config('quiz.locales') as $locale) {
-                $this->subjects[$this->key($subject->translate('name', $locale))] ??= $subject->id;
+                $this->subjects[$this->inCategory($subject->exam_category_id, $this->key($subject->translate('name', $locale)))] ??= $subject->id;
             }
         }
 
@@ -393,11 +418,11 @@ final class QuestionImporter
         // Keyed by medium too: two sets may share a name across languages, and a
         // row must land in the one written in its own.
         foreach (QuestionGroup::query()->get() as $group) {
-            $this->questionGroups[$group->medium->value.'|'.$this->key($group->name)] = $group->id;
+            $this->questionGroups[$this->inCategory($group->exam_category_id, $group->medium->value.'|'.$this->key($group->name))] = $group->id;
         }
 
         foreach (Level::query()->get() as $level) {
-            $this->levels[$level->level_number] = $level->id;
+            $this->levels[$this->inCategory($level->exam_category_id, $level->level_number)] = $level->id;
         }
     }
 
@@ -411,7 +436,7 @@ final class QuestionImporter
      *
      * @param  array<string, string|null>  $data
      */
-    private function levelId(array $data): ?int
+    private function levelId(array $data, ?int $category): ?int
     {
         $value = trim((string) ($data['level'] ?? $data['level_number'] ?? ''));
 
@@ -419,7 +444,7 @@ final class QuestionImporter
             return null;
         }
 
-        $id = $this->levels[(int) $value] ?? null;
+        $id = $this->levels[$this->inCategory($category, (int) $value)] ?? null;
 
         if ($id === null) {
             throw new \RuntimeException("No level numbered \"{$value}\". Check the levels screen.");
@@ -455,7 +480,7 @@ final class QuestionImporter
         $id = null;
 
         foreach ($mediums as $candidate) {
-            $id ??= $this->questionGroups[$candidate.'|'.$key] ?? null;
+            $id ??= $this->questionGroups[$this->inCategory($question->exam_category_id, $candidate.'|'.$key)] ?? null;
         }
 
         if ($id === null) {

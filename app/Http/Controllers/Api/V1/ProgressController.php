@@ -34,8 +34,8 @@ final class ProgressController extends BaseController
 
         $student = CurrentStudent::from($request);
 
-        $current = Level::forPoints($student->points_total);
-        $next = Level::nextAfter($student->points_total);
+        $current = Level::forPoints($student->points_total, $student->exam_category_id);
+        $next = Level::nextAfter($student->points_total, $student->exam_category_id);
 
         /*
          * The per-subject rows are the expensive half of this endpoint - a query,
@@ -158,9 +158,9 @@ final class ProgressController extends BaseController
     {
         $student = CurrentStudent::from($request);
 
-        $levels = Level::query()->orderBy('level_number')->get();
-        $current = Level::forPoints($student->points_total);
-        $next = Level::nextAfter($student->points_total);
+        $levels = Level::query()->inExamCategory($student->exam_category_id)->orderBy('level_number')->get();
+        $current = Level::forPoints($student->points_total, $student->exam_category_id);
+        $next = Level::nextAfter($student->points_total, $student->exam_category_id);
 
         return $this->ok([
             'points_total' => $student->points_total,
@@ -217,7 +217,7 @@ final class ProgressController extends BaseController
         $held = $student->badges()->get()->keyBy('id');
 
         $earnedIds = $held->filter(fn (Badge $badge): bool => $badge->pivot?->getAttribute('earned_at') !== null)->keys()->all();
-        $topLevel = (int) Level::query()->max('level_number');
+        $topLevel = (int) Level::query()->inExamCategory($student->exam_category_id)->max('level_number');
 
         // A badge switched off in the panel stops being offered, but a child who
         // already earned it keeps it.

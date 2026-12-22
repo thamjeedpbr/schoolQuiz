@@ -364,6 +364,7 @@ final class Question extends BaseModel implements HasMedia
 
         return $query
             ->servable()
+            ->inExamCategory($student->exam_category_id)
             ->forMedium($student->medium_preference)
             ->where(fn (Builder $q) => $q
                 ->whereNull('questions.grade_id')
@@ -371,7 +372,10 @@ final class Question extends BaseModel implements HasMedia
             ->where('questions.is_general', true)
             ->where(fn (Builder $q) => $q
                 ->whereNull('questions.level_id')
-                ->orWhereIn('questions.level_id', Level::query()->where('level_number', $student->level)->select('id')))
+                ->orWhereIn('questions.level_id', Level::query()
+                    ->inExamCategory($student->exam_category_id)
+                    ->where('level_number', $student->level)
+                    ->select('id')))
             ->when(! $premium, fn (Builder $q) => $q->where('questions.is_premium', false));
     }
 

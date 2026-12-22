@@ -48,6 +48,7 @@ final class TimedQuizFilters
             // Each filter is its own plan feature, the same rule as the feed.
             'subjects' => $allows(Feature::SubjectPractice)
                 ? Subject::query()->active()
+                    ->inExamCategory($student->exam_category_id)
                     ->where('in_timed_quiz', true)
                     ->whereIn('id', $available()->select('questions.subject_id'))
                     ->with('media')

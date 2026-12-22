@@ -129,7 +129,7 @@ final class ServeQuestions
     public function replay(Student $student, int $levelNumber, ?int $limit = null): Collection
     {
         $limit = $this->clampLimit($limit);
-        $levelId = Level::query()->where('level_number', $levelNumber)->value('id');
+        $levelId = Level::query()->inExamCategory($student->exam_category_id)->where('level_number', $levelNumber)->value('id');
 
         if ($levelId === null) {
             throw new NoQuestionsAvailableException(null, 'Nothing has been added to this level yet.');
@@ -280,7 +280,7 @@ final class ServeQuestions
     /** Questions pinned to a level strictly below the student's own. */
     private function passedLevels(Student $student): Closure
     {
-        $levelIds = Level::query()->where('level_number', '<', $student->level)->pluck('id')->all();
+        $levelIds = Level::query()->inExamCategory($student->exam_category_id)->where('level_number', '<', $student->level)->pluck('id')->all();
 
         return static fn (Builder $q) => $q->whereIn('questions.level_id', $levelIds);
     }
@@ -291,7 +291,7 @@ final class ServeQuestions
      */
     private function reachedOrUnpinned(Student $student): Closure
     {
-        $levelIds = Level::query()->where('level_number', '<=', $student->level)->pluck('id')->all();
+        $levelIds = Level::query()->inExamCategory($student->exam_category_id)->where('level_number', '<=', $student->level)->pluck('id')->all();
 
         return static fn (Builder $q) => $q
             ->whereNull('questions.level_id')
@@ -558,6 +558,7 @@ final class ServeQuestions
         // answer worth remembering, and ?? would re-query for it every time.
         if (! array_key_exists($student->id, $this->levelIds)) {
             $this->levelIds[$student->id] = Level::query()
+                ->inExamCategory($student->exam_category_id)
                 ->where('level_number', $student->level)
                 ->value('id');
         }

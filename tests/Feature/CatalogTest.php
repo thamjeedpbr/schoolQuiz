@@ -53,7 +53,9 @@ it('gives a student the subjects for their class and every class below it', func
     questionIn('BASIC_SCIENCE', 5);
 
     $classThree = makeStudent(3);
-    $classSix = makeStudent(6);
+    // On the same exam category as the class-3 child: lower classes are only
+    // offered within a category.
+    $classSix = onExamCategory(makeStudent(6), 'LSS');
 
     $forClassThree = collect(
         actingAsStudent($classThree)->getJson('/api/v1/catalog/subjects')->json('data')

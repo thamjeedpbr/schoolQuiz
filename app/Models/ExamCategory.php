@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasOrdering;
+use App\Support\DefaultExamCategory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -43,6 +44,13 @@ final class ExamCategory extends BaseModel
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Which category is the default can change with any save.
+        self::saved(fn () => app(DefaultExamCategory::class)->forget());
+        self::deleted(fn () => app(DefaultExamCategory::class)->forget());
+    }
+
     /**
      * The classes that make up this category - the whole rule, as data.
      *
@@ -65,11 +73,7 @@ final class ExamCategory extends BaseModel
      */
     public static function defaultId(): ?int
     {
-        return once(static function (): ?int {
-            $id = self::query()->active()->ordered()->value('id');
-
-            return $id === null ? null : (int) $id;
-        });
+        return app(DefaultExamCategory::class)->id();
     }
 
     /**

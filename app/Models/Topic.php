@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasActiveFlag;
+use App\Models\Concerns\HasExamCategory;
 use App\Models\Concerns\HasOrdering;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,9 +17,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 final class Topic extends BaseModel
 {
     use HasActiveFlag;
+    use HasExamCategory;
     use HasOrdering;
 
-    protected $fillable = ['subject_id', 'grade_id', 'parent_id', 'name', 'order', 'is_active'];
+    protected $fillable = ['exam_category_id', 'subject_id', 'grade_id', 'parent_id', 'name', 'order', 'is_active'];
 
     /** @var list<string> */
     protected array $translatable = ['name'];

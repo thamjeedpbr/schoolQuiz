@@ -84,6 +84,10 @@ it('gives each child their own class, medium and exam board', function () {
     questionIn('MATHS', 3);
     questionIn('BASIC_SCIENCE', 5);
 
+    // Compared on one exam category: subjects never cross categories, so a USS
+    // child and an LSS child would share none to compare.
+    onExamCategory($this->elder, 'LSS');
+
     $elderSubjects = actingAsStudent($this->elder)->getJson('/api/v1/catalog/subjects');
     $youngerSubjects = actingAsStudent($this->younger->fresh())->getJson('/api/v1/catalog/subjects');
 

@@ -52,7 +52,9 @@ final class TaxonomySeeder extends Seeder
         $gradeIds = Grade::query()->pluck('id', 'number');
 
         foreach (self::SUBJECTS as $code => [$name, $order, $gradeNumbers]) {
-            $subject = Subject::query()->updateOrCreate(
+            // The default category's subjects: a code is unique only within a
+            // category, and a re-run must not rewrite another category's.
+            $subject = Subject::query()->inExamCategory(null)->updateOrCreate(
                 ['code' => $code],
                 ['name' => $name, 'order' => $order, 'is_active' => true],
             );

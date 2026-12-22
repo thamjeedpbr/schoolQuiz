@@ -9,7 +9,12 @@ use App\Enums\Difficulty;
 use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Http\Requests\BaseFormRequest;
+use App\Models\ExamCategory;
+use App\Models\Level;
 use App\Models\Question;
+use App\Models\QuestionGroup;
+use App\Models\Subject;
+use App\Models\Topic;
 use App\Rules\ValidQuestionPayload;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -198,6 +203,8 @@ class StoreQuestionRequest extends BaseFormRequest
 
     public function withValidator(Validator $validator): void
     {
+        $validator->after(fn (Validator $validator) => $this->checkExamCategory($validator));
+
         $validator->after(function (Validator $validator): void {
             $type = $this->questionType();
 
@@ -234,6 +241,56 @@ class StoreQuestionRequest extends BaseFormRequest
                 $validator->errors()->add('options', 'A true/false question must have exactly one correct option.');
             }
         });
+    }
+
+    /**
+     * The subject, topic, level and set must all be in the question's own exam
+     * category - each category is its own world, and a USS question filed under
+     * an LSS subject would be served to nobody who could find it.
+     *
+     * On an update, a field not sent keeps the question's current value, so
+     * moving a question to another category without moving its subject is
+     * refused too. Rows with no category are the default category's, the same
+     * reading the feed uses (ExamCategory::holds()).
+     */
+    private function checkExamCategory(Validator $validator): void
+    {
+        $question = $this->route('question');
+        $question = $question instanceof Question ? $question : null;
+
+        // A set is not a column on the question - it arrives in the request or
+        // not at all. The others fall back to what the question already has.
+        $value = function (string $field) use ($question): ?int {
+            $raw = $this->has($field) || $field === 'question_group_id'
+                ? $this->input($field)
+                : $question?->getAttribute($field);
+
+            return $raw === null || $raw === '' ? null : (int) $raw;
+        };
+
+        $category = $value('exam_category_id');
+
+        $related = [
+            'subject_id' => Subject::class,
+            'topic_id' => Topic::class,
+            'level_id' => Level::class,
+            'question_group_id' => QuestionGroup::class,
+        ];
+
+        foreach ($related as $field => $model) {
+            $id = $value($field);
+
+            // Absent, or already reported (say, by the exists rule).
+            if ($id === null || $validator->errors()->has($field)) {
+                continue;
+            }
+
+            $rowCategory = $model::query()->whereKey($id)->value('exam_category_id');
+
+            if (! ExamCategory::holds($category, $rowCategory === null ? null : (int) $rowCategory)) {
+                $validator->errors()->add($field, 'This belongs to a different exam category from the question.');
+            }
+        }
     }
 
     /** @return array<string, string> */
