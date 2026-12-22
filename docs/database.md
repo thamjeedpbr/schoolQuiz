@@ -148,7 +148,8 @@ nothing else.
 `device` **json** · `ip_address` · `user_agent` say what the token is signed in on, for
 the admin student page. The `RememberDevice` middleware updates them when a request says
 something new. `sign_ins.device` holds the same JSON as it was at sign-in. The client's
-own word, so never a basis for deciding anything.
+own word, so never a basis for deciding anything. Expired tokens (90 days,
+`sanctum.expiration`) are deleted nightly by `sanctum:prune-expired`.
 
 ### `device_tokens`
 `user_id` FK · `token` varchar(255) unique · `platform` enum(`android`,`ios`,`web`) ·

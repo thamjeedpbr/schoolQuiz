@@ -76,6 +76,11 @@ Schedule::command('mcp:prune')->dailyAt('03:40')->withoutOverlapping();
 // Sign-in history older than `quiz.sign_ins.retention_days`.
 Schedule::command('model:prune', ['--model' => [SignIn::class]])->dailyAt('03:50')->withoutOverlapping();
 
+// Sign-ins past `sanctum.expiration` (90 days), a day after they stopped working.
+// Each holds the device and IP address it was used from, and the privacy page says
+// how long those are kept: change one and change the other.
+Schedule::command('sanctum:prune-expired', ['--hours=24'])->dailyAt('03:55')->withoutOverlapping();
+
 /*
  * The queue worker.
  *
