@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\Medium;
+use App\Http\Requests\Concerns\ChoosesExamCategory;
+use App\Models\Student;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 final class UpdateStudentRequest extends BaseFormRequest
 {
+    use ChoosesExamCategory;
+
     /** @var list<string> */
     protected array $sanitizeText = ['name', 'school_name_other'];
 
@@ -43,5 +48,10 @@ final class UpdateStudentRequest extends BaseFormRequest
             'dob' => ['sometimes', 'nullable', 'date', 'before:today'],
             'gender' => ['sometimes', 'nullable', Rule::in(['male', 'female'])],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(fn (Validator $validator) => $this->checkClassInCategory($validator, $this->route('student') instanceof Student ? $this->route('student') : null));
     }
 }

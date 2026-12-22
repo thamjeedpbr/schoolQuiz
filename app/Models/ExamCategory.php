@@ -6,7 +6,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasOrdering;
-use App\Support\DefaultExamCategory;
+use App\Support\ExamCategoryCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -29,6 +29,7 @@ final class ExamCategory extends BaseModel
 
     protected $fillable = [
         'code', 'name', 'short_name', 'description', 'icon', 'order', 'is_active', 'is_published', 'in_timed_quiz',
+        'uses_grades',
     ];
 
     /** @var list<string> */
@@ -41,14 +42,15 @@ final class ExamCategory extends BaseModel
             'is_active' => 'boolean',
             'in_timed_quiz' => 'boolean',
             'is_published' => 'boolean',
+            'uses_grades' => 'boolean',
         ];
     }
 
     protected static function booted(): void
     {
         // Which category is the default can change with any save.
-        self::saved(fn () => app(DefaultExamCategory::class)->forget());
-        self::deleted(fn () => app(DefaultExamCategory::class)->forget());
+        self::saved(fn () => app(ExamCategoryCache::class)->forget());
+        self::deleted(fn () => app(ExamCategoryCache::class)->forget());
     }
 
     /**
@@ -73,7 +75,18 @@ final class ExamCategory extends BaseModel
      */
     public static function defaultId(): ?int
     {
-        return app(DefaultExamCategory::class)->id();
+        return app(ExamCategoryCache::class)->defaultId();
+    }
+
+    /**
+     * Whether a category asks for a class (LSS, USS, NMMS) or not (PSC, CAT).
+     *
+     * Without classes no class is asked for at sign-up, nothing served is limited
+     * by class, and there is no class leaderboard. Null means the default category.
+     */
+    public static function usesGrades(?int $categoryId): bool
+    {
+        return app(ExamCategoryCache::class)->usesGrades($categoryId);
     }
 
     /**

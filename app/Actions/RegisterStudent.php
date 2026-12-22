@@ -89,6 +89,10 @@ final class RegisterStudent
             'district_id' => $data['district_id'] ?? null,
             'sub_district_id' => $data['sub_district_id'] ?? null,
             'medium_preference' => $data['medium_preference'] ?? 'ml',
+            // A category the family chose is kept whatever the class does later;
+            // without one, StudentObserver derives it from the class.
+            'exam_category_id' => $data['exam_category_id'] ?? null,
+            'exam_category_locked' => isset($data['exam_category_id']),
             'dob' => $data['dob'] ?? null,
             'gender' => $data['gender'] ?? null,
         ]);

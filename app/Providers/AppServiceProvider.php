@@ -14,7 +14,7 @@ use App\Policies\StudentPolicy;
 use App\Services\Payments\FakeGateway;
 use App\Services\Payments\GatewayResolver;
 use App\Services\WhatsApp\WhatsAppManager;
-use App\Support\DefaultExamCategory;
+use App\Support\ExamCategoryCache;
 use App\Support\SiteRebuild;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SiteRebuild::class);
 
         // Per request and per job, never per process: see the class.
-        $this->app->scoped(DefaultExamCategory::class);
+        $this->app->scoped(ExamCategoryCache::class);
 
         // WhatsApp sending. Which provider actually sends is config('whatsapp.default'),
         // so swapping providers is an env change, not a code change. Every call site

@@ -166,6 +166,14 @@ server never reads that session - a connection names its category. Null on a row
 default category (`ExamCategory::defaultId()`, lowest `order`), never "all". For now every
 class is ticked against LSS, so every student is on LSS.
 
+A category **uses classes or not** (`exam_categories.uses_grades`). With classes (LSS,
+USS, NMMS) a student has one of the category's ticked classes and is served that class
+and below. Without (PSC, CAT) no class is asked for, nothing served is limited by class
+(`Student::classLimit()` is null), the daily quiz is one set for the whole category, and
+there is no class leaderboard. Registration, `POST /students` and `PATCH /students/{id}`
+may name a category; the class must then be one of its own
+(`Requests\Concerns\ChoosesExamCategory`).
+
 ## Non-negotiable rules
 
 1. **One response envelope.** Every controller extends `Api\V1\BaseController` and returns

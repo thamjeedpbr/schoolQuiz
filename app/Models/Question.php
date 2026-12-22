@@ -359,16 +359,17 @@ final class Question extends BaseModel implements HasMedia
      */
     public function scopeAvailableTo(Builder $query, Student $student, bool $premium): Builder
     {
-        // No class yet means class 0: only questions pitched at no class.
-        $gradeNumber = $student->grade_id === null ? 0 : $student->grade->number;
+        // No class yet means class 0: only questions pitched at no class. Null
+        // in a category without classes: no class limit at all.
+        $classLimit = $student->classLimit();
 
         return $query
             ->servable()
             ->inExamCategory($student->exam_category_id)
             ->forMedium($student->medium_preference)
-            ->where(fn (Builder $q) => $q
+            ->when($classLimit !== null, fn (Builder $query) => $query->where(fn (Builder $q) => $q
                 ->whereNull('questions.grade_id')
-                ->orWhereIn('questions.grade_id', Grade::query()->where('number', '<=', $gradeNumber)->select('id')))
+                ->orWhereIn('questions.grade_id', Grade::query()->where('number', '<=', $classLimit)->select('id'))))
             ->where('questions.is_general', true)
             ->where(fn (Builder $q) => $q
                 ->whereNull('questions.level_id')

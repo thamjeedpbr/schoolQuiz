@@ -15,7 +15,10 @@
 
         <x-admin.translatable name="description" label="Description" :value="$record->description ?? []" />
 
-        <div>
+        <x-admin.field name="uses_grades" label="Uses classes" type="checkbox" :value="$record->uses_grades ?? true"
+                       help="On for school exams (LSS, USS, NMMS): a student picks one of the classes below and sees questions of that class and lower. Off for exams with no class (PSC, CAT): no class is asked for, nothing is limited by class, there is no class leaderboard, and no class is ticked." />
+
+        <div id="category-classes" @if (! old('uses_grades', $record->uses_grades ?? true)) hidden @endif>
             <span class="block text-sm font-medium text-slate-700">Classes in this category</span>
             <p class="text-xs text-slate-500">
                 A student in any of these classes competes on this exam's leaderboards.
@@ -36,6 +39,13 @@
 
             @error('grades')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
         </div>
+
+        <script>
+            // The class ticks only mean something while the category uses classes.
+            document.getElementById('uses_grades').addEventListener('change', function () {
+                document.getElementById('category-classes').hidden = ! this.checked;
+            });
+        </script>
 
         <x-admin.field name="order" label="Priority order" type="number" :value="$record->order"
                        help="Lowest wins when a class belongs to more than one category." />

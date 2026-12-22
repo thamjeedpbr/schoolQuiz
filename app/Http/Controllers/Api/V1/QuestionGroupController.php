@@ -77,7 +77,8 @@ final class QuestionGroupController extends BaseController
             )
             ->inExamCategory($student->exam_category_id)
             ->where('medium', $student->medium_preference)
-            ->forGradeUpTo($student->grade?->number)
+            // No class limit in a category without classes (PSC, CAT).
+            ->when($student->classLimit() !== null, fn ($q) => $q->forGradeUpTo($student->classLimit()))
             ->withCount('questions')
             ->with(['media', 'subject'])
             ->ordered()
@@ -116,7 +117,7 @@ final class QuestionGroupController extends BaseController
             ->whereKey($questionGroup->id)
             ->inExamCategory($student->exam_category_id)
             ->where('medium', $student->medium_preference)
-            ->forGradeUpTo($student->grade?->number)
+            ->when($student->classLimit() !== null, fn ($q) => $q->forGradeUpTo($student->classLimit()))
             ->exists();
 
         abort_unless($visible, 404);

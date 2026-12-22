@@ -57,6 +57,7 @@ final class ExamCategoryController extends AdminController
             'is_active' => ['boolean'],
             'in_timed_quiz' => ['boolean'],
             'is_published' => ['boolean'],
+            'uses_grades' => ['boolean'],
             'grades' => ['nullable', 'array'],
             'grades.*' => ['integer', 'exists:grades,id'],
         ];
@@ -87,7 +88,7 @@ final class ExamCategoryController extends AdminController
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate($this->rules($request));
+        $validated = $this->withoutClassesIfNone($request->validate($this->rules($request)));
 
         $category = ExamCategory::query()->create($this->attributes($validated, $request));
         $category->grades()->sync($validated['grades'] ?? []);
@@ -106,7 +107,7 @@ final class ExamCategoryController extends AdminController
         /** @var ExamCategory $record */
         $record = $this->record($request);
 
-        $validated = $request->validate($this->rules($request, $record));
+        $validated = $this->withoutClassesIfNone($request->validate($this->rules($request, $record)));
 
         // Both sides matter: a class REMOVED from this category has to be
         // re-checked as well as one added to it.
@@ -121,6 +122,23 @@ final class ExamCategoryController extends AdminController
             'admin.exam-categories.index',
             'Exam category updated.'.$this->movedSuffix($moved),
         );
+    }
+
+    /**
+     * A category without classes has none ticked. A ticked class would quietly
+     * move every unlocked student of that class into it (ExamCategory::forGrade),
+     * which is not what switching classes off means.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function withoutClassesIfNone(array $validated): array
+    {
+        if (array_key_exists('uses_grades', $validated) && ! $validated['uses_grades']) {
+            $validated['grades'] = [];
+        }
+
+        return $validated;
     }
 
     /**

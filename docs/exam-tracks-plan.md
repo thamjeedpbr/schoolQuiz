@@ -206,16 +206,36 @@ Each phase ships on its own, with tests, and leaves the app working.
   column it needs. Help desk, subscriptions, schools and the rest stay unscoped by
   design. Daily quizzes have no admin screen.
 
-### Phase 6 — Student API and registration
-- Registration and `POST /students`: `exam_category_id` required; `grade_id` required
-  only if the category uses classes and must be one of its ticked classes.
-- `GET /catalog/exam-categories`: add `uses_grades` and the allowed classes (already
-  includes grades).
-- `PATCH /students/{id}`: category change per decision 1.
-- WhatsApp sign-up flow: ask category, then class only if needed.
-- Frontend (`../schoolQuiz-Frontend`, separate repo): category picker first, class
-  picker conditional, hide subject filter / grade board when empty or not applicable.
-  Labels follow the brand guide.
+### Phase 6 — Student API and registration — **built** (backend)
+- `exam_categories.uses_grades` (default true), with a "Uses classes" switch on the
+  admin category form. Switching it off clears the ticked classes, so no student is
+  moved into the category by their class. PSC is seeded as a category without classes,
+  switched off until it has content.
+- `GET /catalog/exam-categories` carries `uses_grades` beside the ticked `grades`.
+- Registration and `POST /students` take an optional `exam_category_id` (active and
+  published). Chosen, it is saved locked. `grade_id` is required unless the chosen
+  category has no classes, and must be one of the category's ticked classes. Left out,
+  the class decides the category as before, so old app builds keep working. The rule is
+  `Http\Requests\Concerns\ChoosesExamCategory`.
+- `PATCH /students/{id}` uses the same check when the category or class changes:
+  switching into a category the current class is not part of needs a class of it. A
+  class already on record is kept when switching to a category without classes.
+  Sending `exam_category_id: null` returns to automatic, as before.
+- In a category without classes (`Student::classLimit()` is null) nothing served is
+  limited by class: the feed pool, `Question::availableTo`, the sets list and opening a
+  set, and the daily quiz. The daily quiz there is one set a day for the whole category:
+  `daily_quizzes.grade_id` is nullable, and the unique key reads `grade_key` (the class,
+  or 0), kept in step by the `DailyQuiz` model.
+- There is no class leaderboard in a category without classes: the class scope resolves
+  to 0, which the boards already answer with `SCOPE_NOT_AVAILABLE`, and toppers skip it.
+- `ExamCategory::usesGrades()` is read through `Support\ExamCategoryCache` (the old
+  `DefaultExamCategory`), one query per request for the default and the flags.
+- Tests: `tests/Feature/ExamCategoryClassesTest.php`.
+- Not done here: the WhatsApp sign-up still asks only for a class, so it signs families
+  up to the class's category. The frontend (`../schoolQuiz-Frontend`, separate repo)
+  needs a category picker first, a class picker only where `uses_grades`, and no class
+  board where there is none. Points, level and streak are still one per student until
+  per-category progress (decision 1) is built.
 
 ### Phase 7 — Docs and cleanup
 - Update `CLAUDE.md` (the "grade ≤ N" rule becomes "same category, then grade ≤ N";
