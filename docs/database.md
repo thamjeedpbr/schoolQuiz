@@ -127,8 +127,8 @@ Roles via spatie: `student`, `teacher`, `parent`, `content_editor`, `admin`,
 | `dob`, `gender`, `avatar` | | nullable; `gender` is `male` or `female` |
 | `status` | enum | `active, suspended, deleted` |
 | `is_default` | boolean | exactly one per account — the one the app opens on |
-| `points_total`, `level`, `stars`, `coins` | unsigned int | cached counters |
-| `streak_current`, `streak_best`, `last_activity_date` | | per child |
+| `points_total`, `level`, `stars`, `coins` | unsigned int | cached counters; points and level are **the current exam category's** (`student_category_progress` holds the others), coins the child's |
+| `streak_current`, `streak_best`, `last_activity_date` | | per child, in the current exam category |
 | `total_answered`, `total_correct`, `total_wrong`, `accuracy`, `total_time_ms` | | cached |
 | `last_daily_reward_at`, `last_active_at` | timestamp | nullable |
 
@@ -401,6 +401,18 @@ points on any attempt, worth less each time
 after the first stays below it, which is what removes any incentive to miss on purpose. `is_scored`
 is false only once the student has hit the daily scored-answer cap: the answer still
 records and still moves progress, it simply stops paying.
+
+### `student_category_progress` — points, level and streak in categories left behind
+`student_id` FK · `exam_category_id` FK · `points_total` · `level` · `streak_current` ·
+`streak_best` · `last_activity_date` · `total_answered` · `total_correct` · `total_wrong` ·
+`accuracy` · `total_time_ms`. Unique `(student_id, exam_category_id)`.
+
+The same counters as on `students`, which always hold the category the student is on now.
+A row exists only for a category the student has **left**: `SwitchCategoryProgress`
+(`StudentObserver::updating`, on any change of `exam_category_id`) writes the current
+counters here and loads the new category's row, or a fresh start, deleting it. The level
+is re-read from the new category's ladder. Coins are not here - they stay with the child.
+`quiz:clear-questions --scores` empties it with the rest of the scores.
 
 ### `student_subject_progress`
 `student_id` FK · `subject_id` FK · `current_difficulty` enum · `answered`, `correct`,

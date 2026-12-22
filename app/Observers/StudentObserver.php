@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
+use App\Actions\SwitchCategoryProgress;
 use App\Actions\StartTrial;
 use App\Models\District;
 use App\Models\ExamCategory;
@@ -73,6 +74,18 @@ final class StudentObserver
 
         if (! $student->exam_category_locked && $mayHaveChanged) {
             $student->exam_category_id = ExamCategory::forGrade($student->grade_id)?->id;
+        }
+    }
+
+    /**
+     * Points, level and streak belong to a category: a change of category, from
+     * whatever cause, parks the old category's and loads the new one's. After
+     * saving(), so a category derived from a new class is the one it sees.
+     */
+    public function updating(Student $student): void
+    {
+        if ($student->isDirty('exam_category_id')) {
+            app(SwitchCategoryProgress::class)($student);
         }
     }
 

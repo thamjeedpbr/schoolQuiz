@@ -27,8 +27,6 @@ use App\Models\Student;
  */
 final class ResyncExamCategories
 {
-    public function __construct(private readonly StartTrial $startTrial) {}
-
     /**
      * @param  list<int>|null  $gradeIds  the classes to re-check; null means all of them
      * @return int how many students moved
@@ -58,20 +56,16 @@ final class ResyncExamCategories
                     ->orWhere('exam_category_id', '!=', $categoryId));
             }
 
-            $ids = $query->pluck('id');
-
-            if ($ids->isEmpty()) {
-                continue;
-            }
-
-            // A mass update, which does NOT fire the observer - that is the point:
-            // the value being written is the one the observer would have derived.
-            $moved += Student::query()->whereKey($ids)->update(['exam_category_id' => $categoryId]);
-
-            // What the observer would also have done: a student moved into a
-            // category they have no plan for gets that category's trial.
-            Student::query()->whereKey($ids)->whereHas('subscriptions')
-                ->each(fn (Student $student) => $this->startTrial->forStudent($student));
+            // One save each rather than a mass update: a move of category carries
+            // the student's points, level and streak with it (StudentObserver ->
+            // SwitchCategoryProgress) and starts the new category's trial
+            // (StartTrial), both of which a bare UPDATE would skip. The query
+            // above keeps this to the students who actually move.
+            $query->lazyById()->each(function (Student $student) use ($categoryId, &$moved): void {
+                $student->exam_category_id = $categoryId;
+                $student->save();
+                $moved++;
+            });
         }
 
         return $moved;
