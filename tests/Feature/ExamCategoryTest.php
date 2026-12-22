@@ -212,7 +212,7 @@ describe('re-deriving the category', function () {
         // Class 4 no longer belongs to the category it was on.
         $lss->grades()->detach(Grade::query()->where('number', 4)->value('id'));
 
-        expect((new ResyncExamCategories)(null))->toBeGreaterThan(0)
+        expect(app(ResyncExamCategories::class)(null))->toBeGreaterThan(0)
             ->and($student->fresh()->exam_category_id)->not->toBe($lss->id);
     });
 
@@ -222,7 +222,7 @@ describe('re-deriving the category', function () {
 
         $student->forceFill(['exam_category_id' => $other->id, 'exam_category_locked' => true])->save();
 
-        (new ResyncExamCategories)(null);
+        app(ResyncExamCategories::class)(null);
 
         expect($student->fresh()->exam_category_id)->toBe($other->id);
     });

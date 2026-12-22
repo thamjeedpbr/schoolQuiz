@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\LevelController;
 use App\Http\Controllers\Admin\McpConnectionController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PlanPriceController;
+use App\Http\Controllers\Admin\PushNotificationController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\QuestionGroupController;
 use App\Http\Controllers\Admin\QuestionImportController;
@@ -210,11 +211,13 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::resource('rewards', RewardController::class)->except('show');
 
         /*
-        | Students are read-mostly: look up, inspect activity, suspend.
+        | Students are read-mostly: look up, inspect activity and certificates, suspend.
         */
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::get('users/{student}', [UserController::class, 'show'])->name('users.show');
         Route::patch('users/{student}/status', [UserController::class, 'updateStatus'])->name('users.status');
+        Route::get('users/{student}/certificates/{index}', [UserController::class, 'certificate'])
+            ->whereNumber('index')->name('users.certificate');
 
         /*
         | The help desk: students' reports, answered as a conversation.
@@ -254,6 +257,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::middleware('can:manage-settings')->group(function (): void {
             Route::get('settings', [SettingsController::class, 'edit'])->name('settings.index');
             Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+            Route::post('settings/leaderboards/refresh', [SettingsController::class, 'refreshLeaderboards'])->name('settings.leaderboards.refresh');
 
             // Connect with QuikPair (WhatsApp sender + inbound verification).
             Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
@@ -266,6 +270,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('whatsapp/assistant/style', [WhatsAppConnectionController::class, 'assistantStyle'])->name('whatsapp.assistant.style');
             Route::post('whatsapp/forms/{form}', [WhatsAppConnectionController::class, 'setUpForm'])->name('whatsapp.forms.setup');
             Route::delete('whatsapp', [WhatsAppConnectionController::class, 'disconnect'])->name('whatsapp.disconnect');
+
+            // Push notifications through Firebase (Android + web).
+            Route::get('push', [PushNotificationController::class, 'index'])->name('push.index');
+            Route::put('push/credentials', [PushNotificationController::class, 'saveCredentials'])->name('push.credentials.save');
+            Route::delete('push/credentials', [PushNotificationController::class, 'removeCredentials'])->name('push.credentials.remove');
+            Route::post('push/check', [PushNotificationController::class, 'check'])->name('push.check');
+            Route::post('push/broadcasts', [PushNotificationController::class, 'send'])
+                ->middleware('throttle:10,1')->name('push.send');
         });
     });
 });

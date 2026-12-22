@@ -155,8 +155,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('devices', [DeviceController::class, 'store'])->name('devices.store');
         Route::delete('devices', [DeviceController::class, 'destroy'])->name('devices.destroy');
 
-        // Account-level: what the family is entitled to, not what one child did.
+        // What one child is on - each child carries their own plan (a
+        // `student_id` picks one from an account-level token).
         Route::get('subscription', [SubscriptionController::class, 'show'])->name('subscription.show');
+        // Every child on the account with the plan each is on.
+        Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
 
         /*
          * Buying. Two steps because a hosted checkout is two steps: we reserve
@@ -247,8 +250,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // banner and certificate. Best (widest scope, longest period) first.
         Route::get('me/top-ranks', [LeaderboardController::class, 'topRanks'])
             ->middleware('feature:leaderboards')->name('me.top-ranks');
-        // The child's own place on one board as a certificate, at any rank - the
-        // leaderboard screen's button. Null title when not on the board.
+        // The child's own place on one board as a certificate - the leaderboard
+        // screen's button. Null title below the admin's rank limit or off the board.
         Route::get('me/certificate', [LeaderboardController::class, 'certificate'])
             ->middleware('feature:leaderboards')->name('me.certificate');
 

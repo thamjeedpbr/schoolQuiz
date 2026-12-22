@@ -71,6 +71,7 @@ final class AdminNavServiceProvider extends ServiceProvider
                 'System' => [
                     ['label' => 'Settings', 'route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'can' => 'manage-settings'],
                     ['label' => 'WhatsApp', 'route' => 'admin.whatsapp.show', 'active' => 'admin.whatsapp.*', 'can' => 'manage-settings'],
+                    ['label' => 'Push notifications', 'route' => 'admin.push.index', 'active' => 'admin.push.*', 'can' => 'manage-settings'],
                     // Open to every panel user: each manages their own assistants.
                     ['label' => 'AI connectors', 'route' => 'admin.mcp.index', 'active' => 'admin.mcp.*'],
                 ],
