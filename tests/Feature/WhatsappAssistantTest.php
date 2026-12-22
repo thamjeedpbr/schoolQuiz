@@ -199,7 +199,7 @@ describe('the menu', function () {
             ->and(PhoneVerification::query()->count())->toBe(0);
     });
 
-    it('does not answer a verification code - the waiting app does', function () {
+    it('answers a verification code with only the verified reply, never the menu', function () {
         PhoneVerification::query()->create([
             'reference' => str_repeat('a', 48),
             'purpose' => PhoneVerificationPurpose::Login,
@@ -211,7 +211,9 @@ describe('the menu', function () {
 
         says('919847000501', 'VERIFY ABCD2345XY');
 
-        expect(sent())->toBe([])
+        expect(sent())->toHaveCount(1)
+            ->and(sent()[0]['interactive']['type'])->toBe('cta_url')
+            ->and(sent()[0]['interactive']['action']['parameters']['display_text'])->toBe('Open app')
             ->and(PhoneVerification::query()->first()->verified_at)->not->toBeNull();
     });
 
