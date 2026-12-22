@@ -145,9 +145,17 @@ parameter is what makes it impossible for one child's token to reach another's d
 A token with no `student_id` is account-level: it can list and switch students, and
 nothing else.
 
+`device` **json** · `ip_address` · `user_agent` say what the token is signed in on, for
+the admin student page. The `RememberDevice` middleware updates them when a request says
+something new. `sign_ins.device` holds the same JSON as it was at sign-in. The client's
+own word, so never a basis for deciding anything.
+
 ### `device_tokens`
 `user_id` FK · `token` varchar(255) unique · `platform` enum(`android`,`ios`,`web`) ·
-`last_used_at`. Belongs to the **account** — a device is shared by the whole family.
+`last_used_at` · `locale` · `device` **json** · `ip_address` · `last_push_at` ·
+`personal_access_token_id` FK nullable, null on delete. Belongs to the **account** — a
+device is shared by the whole family. The token FK is the sign-in that registered it;
+one sign-in keeps one row, so a replaced push token does not linger.
 
 ### `password_reset_tokens` — Laravel's table, plus one column
 `email` primary · `token` (the **hashed** reset code) · `attempts` tinyint ·

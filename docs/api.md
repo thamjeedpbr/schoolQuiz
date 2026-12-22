@@ -109,12 +109,26 @@ one device with one inbox. Which child a notification concerns is in its payload
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/devices` | `{token, platform}` — idempotent by token; the app calls it on every launch, and a phone that changes hands moves to whoever is signed in now |
+| POST | `/devices` | `{token, platform}` — idempotent by token; the app calls it on every launch, and a phone that changes hands moves to whoever is signed in now. One sign-in has one push token: registering a new one drops the one it had |
 | DELETE | `/devices` | `{token}` — what sign-out calls. Scoped to the caller's own devices, and never 404s on a retry |
 | GET | `/notifications?unread=1&student_id=` | paginated, unread first then newest; `title` and `body` already resolved to the reader's language |
 | GET | `/notifications/unread-count` | the bell badge |
 | POST | `/notifications/{id}/read` | |
 | POST | `/notifications/read-all` | |
+
+**The phone apps describe the device in headers, on every request** (sign-in and
+`POST /devices` included), so support can see what a family uses. All are optional, and
+values are percent-encoded UTF-8 (`Uri.encodeComponent`), cut at 60 characters:
+
+| Header | Example |
+|---|---|
+| `X-Device-Platform` | `android` or `ios` — the others are read only with it |
+| `X-Device-Brand` | `samsung` |
+| `X-Device-Model` | `SM-A145F` |
+| `X-Device-OS-Version` | `14` |
+| `X-App-Version` | `1.0.12` |
+
+A browser sends none of them: it is read from its `User-Agent`.
 
 The inbox gets badges, level-ups, help-desk replies and announcements an
 administrator sends (`type: "announcement"`, no `student_id`). Once Firebase is

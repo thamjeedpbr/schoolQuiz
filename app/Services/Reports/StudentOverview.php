@@ -123,9 +123,11 @@ final class StudentOverview
             ->latest('created_at')
             ->value('created_at');
 
-        $lastAppUse = StudentAccessToken::query()
+        $lastUsedToken = StudentAccessToken::query()
             ->where('student_id', $student->id)
-            ->max('last_used_at');
+            ->whereNotNull('last_used_at')
+            ->latest('last_used_at')
+            ->first();
 
         $whatsapp = WhatsappChat::query()
             ->where('user_id', $account->id)
@@ -140,7 +142,8 @@ final class StudentOverview
             'last_sign_in_at' => $lastSignIn !== null
                 ? CarbonImmutable::parse($lastSignIn)
                 : $account->last_active_at,
-            'last_app_use_at' => $lastAppUse === null ? null : CarbonImmutable::parse($lastAppUse),
+            'last_app_use_at' => $lastUsedToken?->last_used_at,
+            'last_app_use_device' => $lastUsedToken?->clientDevice(),
             'last_whatsapp_at' => $whatsapp?->last_inbound_at,
             'whatsapp_phone' => $whatsapp?->phone,
             'first_answer_at' => QuestionResponse::query()
@@ -224,7 +227,7 @@ final class StudentOverview
         return StudentAccessToken::query()
             ->where('tokenable_type', $account->getMorphClass())
             ->where('tokenable_id', $account->id)
-            ->with('student:id,name')
+            ->with(['student:id,name', 'pushDevice'])
             ->orderByRaw('last_used_at is null')
             ->latest('last_used_at')
             ->latest('id')
