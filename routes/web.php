@@ -206,11 +206,13 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::resource('rewards', RewardController::class)->except('show');
 
         /*
-        | Students are read-mostly: look up, inspect activity, suspend.
+        | Students are read-mostly: look up, inspect activity and certificates, suspend.
         */
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::get('users/{student}', [UserController::class, 'show'])->name('users.show');
         Route::patch('users/{student}/status', [UserController::class, 'updateStatus'])->name('users.status');
+        Route::get('users/{student}/certificates/{index}', [UserController::class, 'certificate'])
+            ->whereNumber('index')->name('users.certificate');
 
         /*
         | The help desk: students' reports, answered as a conversation.

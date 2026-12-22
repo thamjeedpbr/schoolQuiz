@@ -10,18 +10,23 @@ use App\Enums\Concerns\HasEnumHelpers;
  * The boards are rebuilt in three groups, each on its own interval an
  * administrator sets under System -> Settings -> Leaderboards.
  *
- * Split by cost: today's main boards are six cheap queries, today's per-subject
- * and per-category boards are roughly twelve times that, and the longer periods
- * sum up to a whole year (or all time) of the daily rollup.
+ * Split by cost: today's main and exam boards are a few cheap queries, today's
+ * per-subject boards are roughly ten times that, and the longer periods sum up to
+ * a whole year (or all time) of the daily rollup.
+ *
+ * Today's exam boards sit with the main boards, not the subject boards: the app
+ * always shows a child their own exam's board, so it has to be exactly as fresh
+ * as the all-exams board the panel shows - otherwise the two disagree for up to
+ * one subject-board interval.
  */
 enum LeaderboardRefreshGroup: string
 {
     use HasEnumHelpers;
 
-    /** Today, all subjects and all exam categories. */
+    /** Today, all subjects: the main board and one per exam category. */
     case Today = 'today';
 
-    /** Today, one board per subject and per exam category. */
+    /** Today, one board per subject. */
     case TodayDetail = 'today_detail';
 
     /** This week, month, year and all time - main, subject and category boards. */
@@ -30,8 +35,8 @@ enum LeaderboardRefreshGroup: string
     public function label(): string
     {
         return match ($this) {
-            self::Today => "Today's boards",
-            self::TodayDetail => "Today's subject and exam boards",
+            self::Today => "Today's main and exam boards",
+            self::TodayDetail => "Today's subject boards",
             self::Longer => 'Week, month, year and all-time boards',
         };
     }
@@ -57,10 +62,16 @@ enum LeaderboardRefreshGroup: string
         return $this !== self::TodayDetail;
     }
 
-    /** Whether the group builds the per-subject and per-category boards. */
-    public function buildsDetail(): bool
+    /** Whether the group builds the per-subject boards. */
+    public function buildsSubjects(): bool
     {
         return $this !== self::Today;
+    }
+
+    /** Whether the group builds the per-exam-category boards. */
+    public function buildsCategories(): bool
+    {
+        return $this !== self::TodayDetail;
     }
 
     /** Which group keeps a given board up to date. */
@@ -70,6 +81,8 @@ enum LeaderboardRefreshGroup: string
             return self::Longer;
         }
 
-        return $subjectId === 0 && $examCategoryId === 0 ? self::Today : self::TodayDetail;
+        // A subject board is built per subject only, never per subject AND exam,
+        // so any subject id means the subject group.
+        return $subjectId === 0 ? self::Today : self::TodayDetail;
     }
 }

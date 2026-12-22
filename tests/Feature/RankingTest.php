@@ -218,6 +218,33 @@ describe('boards', function () {
         expect($board->pluck('student_id')->all())->toBe([$lssStudent->id]);
     });
 
+    it("counts a child's whole history on the exam board they sit now", function () {
+        // Answered while in a USS class yesterday, moved to an LSS class today.
+        $child = makeStudent(4);   // LSS now
+        $ussId = (int) ExamCategory::query()->where('code', 'USS')->value('id');
+        $lssId = (int) ExamCategory::query()->where('code', 'LSS')->value('id');
+        $yesterday = CarbonImmutable::parse(PeriodKey::day())->subDay()->toDateString();
+
+        scoreOn($child, 100, date: $yesterday);
+        DailyUserStat::query()->where('student_id', $child->id)->where('stat_date', $yesterday)
+            ->update(['exam_category_id' => $ussId]);
+        scoreOn($child, 50);
+
+        foreach ([0, $lssId, $ussId] as $categoryId) {
+            $this->builder->build(RankScope::Overall, RankPeriod::AllTime, examCategoryId: $categoryId);
+        }
+
+        $points = fn (int $categoryId) => LeaderboardEntry::query()
+            ->where('period', RankPeriod::AllTime)->where('exam_category_id', $categoryId)
+            ->where('student_id', $child->id)->value('points');
+
+        // The same 150 on the LSS board as on the all-exams board, and no longer on
+        // a USS board for a child who does not sit USS.
+        expect($points(0))->toBe(150)
+            ->and($points($lssId))->toBe(150)
+            ->and($points($ussId))->toBeNull();
+    });
+
     it('separates the per-subject boards', function () {
         $mathsId = Subject::query()->where('code', 'MATHS')->value('id');
         $englishId = Subject::query()->where('code', 'ENGLISH')->value('id');
