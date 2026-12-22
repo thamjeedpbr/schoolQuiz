@@ -115,7 +115,7 @@ it('resets what the answers earned when asked, and keeps coins that came from el
         ->and($after->streak_current)->toBe(0)
         ->and($after->last_activity_date)->toBeNull()
         ->and($after->coins)->toBe(40)
-        ->and($after->level)->toBe(Level::forPoints(0)?->level_number ?? 1);
+        ->and($after->level)->toBe(Level::forPoints(0, $after->exam_category_id)?->level_number ?? 1);
 
     expect(DB::table('daily_student_stats')->count())->toBe(0)
         ->and(DB::table('leaderboard_entries')->count())->toBe(0)

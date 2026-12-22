@@ -173,3 +173,14 @@ describe('importing', function () {
         expect(Question::query()->count())->toBe(0);
     });
 });
+
+it('follows a reordering of the categories straight away', function () {
+    $lss = (int) ExamCategory::query()->where('code', 'LSS')->value('id');
+
+    expect(ExamCategory::defaultId())->toBe($lss);
+
+    // Remembered for the request, but forgotten the moment a category is saved.
+    ExamCategory::query()->findOrFail($this->uss)->update(['order' => 0]);
+
+    expect(ExamCategory::defaultId())->toBe($this->uss);
+});
