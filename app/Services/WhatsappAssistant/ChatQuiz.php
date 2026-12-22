@@ -46,8 +46,8 @@ final class ChatQuiz
             return;
         }
 
-        if (QuizQuestions::freeLeft($user) === 0) {
-            app(WhatsappAssistant::class)->outOfFree($chat->wa_id, $user);
+        if (QuizQuestions::freeLeft($student) === 0) {
+            app(WhatsappAssistant::class)->outOfFree($chat->wa_id, $user, student: $student);
 
             return;
         }
@@ -72,7 +72,7 @@ final class ChatQuiz
         } catch (SubscriptionRequiredException) {
             // The family's daily allowance across the app ran out mid-set.
             $this->remember($chat, [...$quiz, 'current' => null]);
-            app(WhatsappAssistant::class)->outOfFree($chat->wa_id, $user);
+            app(WhatsappAssistant::class)->outOfFree($chat->wa_id, $user, student: $student);
 
             return;
         }
@@ -85,7 +85,7 @@ final class ChatQuiz
             return;
         }
 
-        QuizQuestions::spendFree($user);
+        QuizQuestions::spendFree($student);
 
         $quiz = [
             'current' => null,
@@ -106,12 +106,12 @@ final class ChatQuiz
         $quiz = (array) ($chat->state['quiz'] ?? []);
         $at = (int) ($quiz['at'] ?? 0);
         $size = QuizQuestions::setSize();
-        $freeLeft = QuizQuestions::freeLeft($user);
+        $freeLeft = QuizQuestions::freeLeft($student);
 
         $question = $at < $size && $freeLeft !== 0 ? $this->questions->next($student) : null;
 
         if ($question === null) {
-            $this->finish($chat, $user, $at === 0 && $freeLeft !== 0);
+            $this->finish($chat, $user, $student, $at === 0 && $freeLeft !== 0);
 
             return;
         }
@@ -129,10 +129,10 @@ final class ChatQuiz
         );
     }
 
-    private function finish(WhatsappChat $chat, User $user, bool $empty): void
+    private function finish(WhatsappChat $chat, User $user, Student $student, bool $empty): void
     {
         $quiz = (array) ($chat->state['quiz'] ?? []);
-        $freeLeft = QuizQuestions::freeLeft($user);
+        $freeLeft = QuizQuestions::freeLeft($student);
 
         // Today's free questions just ran out: the summary, and the way to more.
         if (! $empty && $freeLeft === 0) {
@@ -140,6 +140,7 @@ final class ChatQuiz
                 $chat->wa_id,
                 $user,
                 AssistantMessages::quizSummary((int) ($quiz['right'] ?? 0), (int) ($quiz['at'] ?? 0), (int) ($quiz['points'] ?? 0), 0),
+                $student,
             );
 
             return;

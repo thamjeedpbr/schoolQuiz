@@ -50,7 +50,7 @@ final class StudentOverview
     {
         $student->load([
             'grade', 'school', 'subDistrict', 'district', 'state', 'examCategory',
-            'account.subscription.plan', 'account.subscription.price',
+            'account',
         ]);
 
         // Never null: students.user_id is required and cascades on delete.

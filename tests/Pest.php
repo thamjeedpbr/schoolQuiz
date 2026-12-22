@@ -9,6 +9,7 @@ use App\Models\Plan;
 use App\Models\Question;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -118,6 +119,18 @@ function makeStudent(int $classNumber = 4, array $attributes = []): Student
     app(StartTrial::class)($account);
 
     return $student;
+}
+
+/**
+ * The subscription a test means by "the family's": the given student's - or the
+ * account's default student's - current one, read fresh from the database.
+ * Subscriptions belong to the student now, one per exam category.
+ */
+function subscriptionOf(User|Student $who): ?Subscription
+{
+    $student = $who instanceof Student ? $who->fresh() : $who->fresh()?->defaultStudent();
+
+    return $student?->currentSubscription();
 }
 
 /**

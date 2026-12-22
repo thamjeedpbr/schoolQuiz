@@ -1,9 +1,74 @@
 # Subscriptions — design
 
-**Status: S1 built, plus the admin screens, the family's own plan page, and paying online through Razorpay (S2, see "Paying online" below). Automatic renewal, cancelling, refunds and an admin payments ledger are not built.** Written before any code so the schema and
+**Status: per-student, per-category plans built (December 2026, first section). S1 built, plus the admin screens, the family's own plan page, and paying online through Razorpay (S2, see "Paying online" below). Automatic renewal, cancelling, refunds and an admin payments ledger are not built.** Written before any code so the schema and
 the rules could be argued with cheaply; the decisions taken are recorded at the foot.
 
+## Per student, per exam category — built December 2026
+
+**This replaces "one subscription per account" below.** Where the older sections say
+*account* or talk about slots and extra children, read this section instead.
+
+Families asked for an LSS child and a USS child on one login, each on the plan (and
+price) for their own exam. So:
+
+| | |
+|---|---|
+| Who holds access | the **student** — `subscriptions.student_id`. `user_id` is the account that pays. |
+| Per category | `subscriptions.exam_category_id`. A student has one row per category they have been in; the one that counts is the row for the category they are in **now** (`Student::currentSubscription()`). |
+| Plans | `plans.exam_category_id`, null = sold to every category. A category's own plans **replace** the general ones on its price list (`Plan::scopeOfferedTo`); a category with none is offered the general plans. FREE is always listed. |
+| Trial | 7 days, **once per student per category** (`StartTrial::forStudent`): at registration, on `POST /students`, and when a class change moves a child into a category they have no row for (`StudentObserver::updated`, `ResyncExamCategories`). Moving back keeps the old row, paid or lapsed. A category may have its own default (trial) plan; otherwise the general one. |
+| Children per account | `quiz.subscription.max_students` (5) — a plain cap. Each plan covers one student; extra child slots are retired. |
+| Lapsed allowance | counted per student, not per family. |
+
+### API
+
+```
+GET  /plans?exam_category_id=   public; that category's plans. Signed in as a child,
+                                their category is used when none is given. Each plan
+                                carries `exam_category` (null = every category).
+GET  /subscription              the token's child; from an account token, `student_id`
+                                or the default child. Carries `student` and `exam_category`.
+GET  /subscriptions             every child on the account with their own subscription
+POST /subscription/checkout     { plan_price_id, student_id? } - buys for one child
+```
+
+Checkout resolves the child with `CurrentStudent::forAccountRequest`: a child's own
+token buys for that child (naming a sibling is a 403), an account token names an owned
+`student_id` (anyone else's is a 404), else the default child. A plan for another
+category is refused with `PLAN_NOT_FOR_CATEGORY` (422). The payment records
+`student_id` and `exam_category_id`, so the webhook applies it to that child and
+category even if it lands after a class change.
+
+### WhatsApp
+
+A chat plays as one child (`whatsapp_chats.student_id`; the default child until
+changed). With two or more children the menu has **🔄 Switch child**, which lists each
+child with their category and plan ("LSS · Free trial until 29 December 2026"); tapping
+one (`switch:{id}`, checked against the account) switches the chat. Free questions,
+the daily-quiz fallback, the certificate and Subscribe are that child's; Subscribe opens
+`/app/subscription?student={id}`.
+
+### Admin
+
+Plans have an **Exam category** field; "New students start here" is per category.
+Subscriptions are listed by account with each child's plan, and granted per child
+(`student_id` on the form); a plan for another category is refused.
+
+### Migration
+
+`2026_12_22_100000_subscriptions_per_student` copies each account's subscription onto
+every child it has, in that child's current category, so nobody loses access they had.
+The original row (and its payments) goes to the default child.
+
+### Not built
+
+HSS (classes 11–12) and PSC (adult candidates with no class) need classes, and a
+registration path, that do not exist yet; once they do they are new `exam_categories`
+rows and get plans like any other.
+
 ## What we are selling
+
+*Superseded by the section above: subscriptions are now per student, per category.*
 
 One subscription per **account**, not per child. A family buys access once and their
 children study under it — which is the only shape that makes sense given that an

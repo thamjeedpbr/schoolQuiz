@@ -122,10 +122,10 @@ final class QuizForm
                 $ids = QuizQuestions::demoIds();
             } else {
                 [$user, $student] = $this->child($session);
-                $freeLeft = $user === null ? 0 : QuizQuestions::freeLeft($user);
+                $freeLeft = $user === null ? 0 : QuizQuestions::freeLeft($student);
 
                 if ($student === null || $freeLeft === 0) {
-                    return $this->closeEarly($session, $student === null ? AssistantMessages::noChild() : AssistantMessages::quizFreeUsed(), $freeLeft === 0 ? $user : null);
+                    return $this->closeEarly($session, $student === null ? AssistantMessages::noChild() : AssistantMessages::quizFreeUsed(), $freeLeft === 0 ? $user : null, $student);
                 }
 
                 $limit = $freeLeft === null ? QuizQuestions::setSize() : min(QuizQuestions::setSize(), $freeLeft);
@@ -195,7 +195,7 @@ final class QuizForm
                 }
 
                 if ($result !== null) {
-                    QuizQuestions::spendFree($user);
+                    QuizQuestions::spendFree($student);
                 }
             }
 
@@ -228,7 +228,7 @@ final class QuizForm
             $text = AssistantMessages::demoSummary($right, $answered);
             $this->after($session, $text, Demo::afterDemo($session->phone));
         } else {
-            $freeLeft = $limited ? 0 : ($user === null ? 0 : QuizQuestions::freeLeft($user));
+            $freeLeft = $limited ? 0 : ($user === null ? 0 : QuizQuestions::freeLeft($student));
             $text = AssistantMessages::quizSummary($right, $answered, $points, $freeLeft);
             $this->afterSet($session, $text, $user, $student, $freeLeft);
         }
@@ -253,7 +253,7 @@ final class QuizForm
     private function afterSet(WhatsappFlowSession $session, string $text, ?User $user, ?Student $student, ?int $freeLeft): void
     {
         if ($user !== null && $freeLeft === 0) {
-            $this->outOfFree($session, $text, $user);
+            $this->outOfFree($session, $text, $user, $student);
 
             return;
         }
@@ -277,13 +277,13 @@ final class QuizForm
     }
 
     /** Today's free questions are spent: the plans, signed in, behind a button. */
-    private function outOfFree(WhatsappFlowSession $session, string $text, User $user): void
+    private function outOfFree(WhatsappFlowSession $session, string $text, User $user, ?Student $student = null): void
     {
         $to = $session->wa_id;
 
-        AfterResponse::run(static function () use ($to, $text, $user): void {
+        AfterResponse::run(static function () use ($to, $text, $user, $student): void {
             $assistant = app(WhatsappAssistant::class);
-            $assistant->send(fn () => $assistant->outOfFree($to, $user, $text));
+            $assistant->send(fn () => $assistant->outOfFree($to, $user, $text, $student));
         });
     }
 
@@ -307,12 +307,12 @@ final class QuizForm
      *
      * @return array{screen: string, data: array<string, mixed>}
      */
-    private function closeEarly(WhatsappFlowSession $session, string $why, ?User $outOfFree = null): array
+    private function closeEarly(WhatsappFlowSession $session, string $why, ?User $outOfFree = null, ?Student $student = null): array
     {
         $session->forceFill(['completed_at' => now()])->save();
 
         if ($outOfFree !== null) {
-            $this->outOfFree($session, $why, $outOfFree);
+            $this->outOfFree($session, $why, $outOfFree, $student);
         } elseif ($session->purpose === self::QUIZ) {
             $this->after($session, $why, [['id' => WhatsappAssistant::MENU, 'title' => 'Menu']]);
         }

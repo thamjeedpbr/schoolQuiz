@@ -42,7 +42,7 @@ function enrolled(School $school, ?SubscriptionStatus $status, array $attributes
 {
     $student = makeStudent(4, ['school_id' => $school->id, ...$attributes]);
 
-    $subscription = $student->account->subscription()->firstOrFail();
+    $subscription = subscriptionOf($student->account);
     if ($status === null) {
         Subscription::query()->where('user_id', $student->user_id)->delete();
     } else {

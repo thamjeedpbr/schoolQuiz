@@ -72,7 +72,7 @@ describe('the options', function () {
     });
 
     it('is locked with the Timed Quiz itself', function () {
-        $this->student->account->subscription->update([
+        subscriptionOf($this->student->account)->update([
             'status' => SubscriptionStatus::Expired, 'ends_at' => now()->subDay(), 'trial_ends_at' => now()->subDay(),
         ]);
 

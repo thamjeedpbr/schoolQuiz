@@ -69,14 +69,14 @@ class User extends Authenticatable
     }
 
     /**
-     * What this account is entitled to. One per account - the newest row wins if
-     * history has left more than one behind.
+     * Every subscription held by this account's children. Access belongs to the
+     * student (Student::currentSubscription); the account is only who pays.
      *
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne<Subscription, $this>
+     * @return HasMany<Subscription, $this>
      */
-    public function subscription(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function subscriptions(): HasMany
     {
-        return $this->hasOne(Subscription::class)->latestOfMany();
+        return $this->hasMany(Subscription::class);
     }
 
     /** @return HasMany<Payment, $this> */

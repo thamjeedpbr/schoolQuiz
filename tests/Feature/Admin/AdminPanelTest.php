@@ -17,6 +17,7 @@ use App\Models\Plan;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\School;
+use App\Models\Student;
 use App\Models\SubDistrict;
 use App\Models\Subject;
 use App\Models\Topic;
@@ -722,24 +723,23 @@ describe('subscriptions in the panel', function () {
             ->assertDontSee('Someone Else');
     });
 
-    it('grants a paid plan with extra slots, and records who did it and why', function () {
-        AppSettings::set(AppSettings::EXTRA_STUDENTS_ENABLED, true);
+    it('grants a paid plan to one child, and records who did it and why', function () {
         $family = Plan::query()->where('code', 'FAMILY')->firstOrFail();
 
         $this->actingAs($this->admin)
             ->patch(route('admin.subscriptions.update', $this->family), [
+                'student_id' => $this->family->defaultStudent()->id,
                 'plan_id' => $family->id,
                 'status' => 'active',
-                'extra_students' => 2,
                 'ends_at' => now()->addYear()->toDateString(),
                 'reason' => 'Paid by bank transfer, ref 4471',
             ])
             ->assertRedirect();
 
-        $subscription = $this->family->fresh()->subscription;
+        $subscription = subscriptionOf($this->family);
 
         expect($subscription->status->value)->toBe('active')
-            ->and($subscription->studentSlots())->toBe(4)
+            ->and($subscription->student_id)->toBe($this->family->defaultStudent()->id)
             ->and($subscription->isEntitled())->toBeTrue();
 
         $event = $subscription->events()->first();
@@ -755,6 +755,7 @@ describe('subscriptions in the panel', function () {
         $price = $family->prices()->first();
 
         $this->actingAs($this->admin)->patch(route('admin.subscriptions.update', $this->family), [
+            'student_id' => $this->family->defaultStudent()->id,
             'plan_id' => $family->id,
             'plan_price_id' => $price?->id,
             'status' => 'active',
@@ -766,6 +767,7 @@ describe('subscriptions in the panel', function () {
         // The form sends every field every time, so "No plan" arrives as an
         // empty string. It used to be read as "unchanged" and quietly ignored.
         $this->actingAs($this->admin)->patch(route('admin.subscriptions.update', $this->family), [
+            'student_id' => $this->family->defaultStudent()->id,
             'plan_id' => '',
             'plan_price_id' => '',
             'status' => 'active',
@@ -774,7 +776,7 @@ describe('subscriptions in the panel', function () {
             'reason' => 'Moved off the plan, goodwill access',
         ])->assertSessionHasNoErrors();
 
-        $subscription = $this->family->fresh()->subscription;
+        $subscription = subscriptionOf($this->family);
 
         // And the price goes with it: every price belongs to a plan.
         expect($subscription->plan_id)->toBeNull()
@@ -782,7 +784,7 @@ describe('subscriptions in the panel', function () {
     });
 
     it('preselects Active when opening an ended subscription, so extending it gives access', function () {
-        $this->family->subscription()->update([
+        subscriptionOf($this->family)->update([
             'status' => 'expired',
             'ends_at' => now()->subDays(3),
         ]);
@@ -797,17 +799,18 @@ describe('subscriptions in the panel', function () {
 
     it('refuses an expired status with a future end date', function () {
         $this->actingAs($this->admin)->patch(route('admin.subscriptions.update', $this->family), [
+            'student_id' => $this->family->defaultStudent()->id,
             'status' => 'expired',
             'ends_at' => now()->addMonth()->toDateString(),
             'reason' => 'Extending by hand',
         ])->assertSessionHasErrors('status');
 
-        expect($this->family->fresh()->subscription->ends_at->isFuture())->toBeTrue()
-            ->and($this->family->fresh()->subscription->status->value)->toBe('trialing');
+        expect(subscriptionOf($this->family)->ends_at->isFuture())->toBeTrue()
+            ->and(subscriptionOf($this->family)->status->value)->toBe('trialing');
     });
 
     it('lists a trial past its end date as expired before the nightly sweep runs', function () {
-        $this->family->subscription()->update(['ends_at' => now()->subDay()]);
+        subscriptionOf($this->family)->update(['ends_at' => now()->subDay()]);
 
         $this->actingAs($this->admin)
             ->get(route('admin.subscriptions.index', ['status' => 'expired']))
@@ -820,9 +823,10 @@ describe('subscriptions in the panel', function () {
             ->assertDontSee('Reshma Nair');
     });
 
-    it('offers a date on the form for an account with no subscription', function () {
+    it('offers a date on the form for a child with no subscription', function () {
         $account = User::factory()->create();
         $account->assignRole('student');
+        Student::factory()->forAccount($account)->inGrade(4)->create();
 
         // Required and empty is a form that cannot be submitted as drawn, which
         // is what "Add a subscription" used to be.
@@ -873,8 +877,8 @@ describe('subscriptions in the panel', function () {
             'is_active' => 1,
         ])->assertRedirect();
 
-        expect($plan->prices()->first()->amount)->toBe(49950)
-            ->and($plan->prices()->first()->extra_student_amount)->toBe(9900);
+        // Extra children are retired: each child carries their own plan.
+        expect($plan->prices()->first()->amount)->toBe(49950);
     });
 
     it('keeps exactly one default plan', function () {
@@ -969,7 +973,7 @@ describe('deleting plans and prices', function () {
     });
 
     it('refuses to delete a plan families are on', function () {
-        makeStudent(4)->account->subscription()->update(['plan_id' => $this->family->id]);
+        subscriptionOf(makeStudent(4))->update(['plan_id' => $this->family->id]);
 
         $this->actingAs($this->admin)->delete(route('admin.plans.destroy', $this->family))
             ->assertSessionHasErrors('plan');
@@ -1050,7 +1054,6 @@ describe('offer pricing in the panel', function () {
 
         expect($price->amount)->toBe(14900)
             ->and($price->base_amount)->toBe(29900)
-            ->and($price->base_extra_student_amount)->toBe(14900)
             ->and($price->discountPercent())->toBe(50);
     });
 

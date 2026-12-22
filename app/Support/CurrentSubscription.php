@@ -7,75 +7,78 @@ namespace App\Support;
 use App\Enums\Feature;
 use App\Exceptions\FeatureLockedException;
 use App\Models\Plan;
+use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Http\Request;
 
 /**
- * Resolves the account's subscription for a request.
+ * Resolves what a student may do, from their subscription.
  *
  * Mirrors CurrentStudent deliberately: one place that answers "what may this
  * caller do", rather than every endpoint loading a relation and guessing.
  *
- * An account with no subscription row at all - one created before subscriptions
- * existed, or by a seeder that skipped the trial - is treated as LAPSED, not as
- * unlimited. Absent entitlement is never full entitlement.
+ * Subscriptions belong to the STUDENT, one per exam category, so two children on
+ * one account can be on different plans (an LSS plan and a USS plan, at different
+ * prices). Which one applies is the row for the category the student is in now -
+ * see Student::currentSubscription().
+ *
+ * A student with no row for their category - or no student at all, an
+ * account-level token - is treated as LAPSED, not as unlimited. Absent
+ * entitlement is never full entitlement.
  */
 final class CurrentSubscription
 {
+    /** The subscription of the student the request acts as. */
     public static function tryFrom(Request $request): ?Subscription
     {
-        $user = $request->user();
+        $student = CurrentStudent::tryFrom($request);
 
-        return $user instanceof User ? self::forAccount($user) : null;
+        return $student === null ? null : self::forStudent($student);
     }
 
-    public static function forAccount(User $account): ?Subscription
+    public static function forStudent(Student $student): ?Subscription
     {
-        return $account->relationLoaded('subscription')
-            ? $account->subscription
-            : $account->subscription()->with('plan')->first();
+        return $student->currentSubscription();
     }
 
-    /** How many children this account may keep active. */
+    /**
+     * How many children this account may hold. Every child carries its own
+     * plan, so this is a plain cap, not something a plan sells.
+     */
     public static function slotsFor(User $account): int
-    {
-        return self::forAccount($account)?->studentSlots()
-            ?? self::capSlots((int) config('quiz.subscription.included_students'));
-    }
-
-    /** A plan's slots, held to `quiz.subscription.max_students` when that is set. */
-    public static function capSlots(int $slots): int
     {
         $max = config('quiz.subscription.max_students');
 
-        return $max === null ? $slots : min($slots, (int) $max);
+        // Null: no cap of its own. Kept finite so a runaway client cannot
+        // create children without end.
+        return $max === null ? 20 : (int) $max;
     }
 
     /**
      * The daily answer allowance: null for unlimited, an integer for a lapsed
-     * account. No subscription means lapsed.
+     * student. No subscription means lapsed.
      */
-    public static function dailyLimitFor(User $account): ?int
+    public static function dailyLimitFor(Student $student): ?int
     {
-        $subscription = self::forAccount($account);
+        $subscription = self::forStudent($student);
 
         return $subscription === null
             ? (int) config('quiz.subscription.lapsed_daily_limit')
             : $subscription->dailyAnswerLimit();
     }
 
-    public static function allowsPremium(User $account): bool
+    public static function allowsPremium(?Student $student): bool
     {
-        return self::allows($account, Feature::PremiumQuestions);
+        return self::allows($student, Feature::PremiumQuestions);
     }
 
     /**
-     * Every feature this account may use right now.
+     * Every feature this student may use right now.
      *
-     * An entitled account gets its plan's features - and the free ones too, so
-     * a paid plan can never offer less than paying nothing. Anyone else, lapsed
-     * or never subscribed, gets the FREE plan's.
+     * An entitled student gets their plan's features - and the free ones too,
+     * so a paid plan can never offer less than paying nothing. Anyone else,
+     * lapsed, never subscribed or no student at all, gets the FREE plan's.
      *
      * An entitled subscription with no plan row - a trial started before any
      * plan was seeded, which StartTrial allows on purpose - gets everything but
@@ -83,10 +86,10 @@ final class CurrentSubscription
      *
      * @return list<Feature>
      */
-    public static function featuresFor(User $account): array
+    public static function featuresFor(?Student $student): array
     {
         $free = self::freeFeatures();
-        $subscription = self::forAccount($account);
+        $subscription = $student === null ? null : self::forStudent($student);
 
         if ($subscription === null || ! $subscription->isEntitled()) {
             return $free;
@@ -100,9 +103,9 @@ final class CurrentSubscription
         ));
     }
 
-    public static function allows(User $account, Feature $feature): bool
+    public static function allows(?Student $student, Feature $feature): bool
     {
-        return in_array($feature, self::featuresFor($account), true);
+        return in_array($feature, self::featuresFor($student), true);
     }
 
     /**
@@ -110,9 +113,9 @@ final class CurrentSubscription
      *
      * @throws FeatureLockedException
      */
-    public static function assert(User $account, Feature $feature): void
+    public static function assert(?Student $student, Feature $feature): void
     {
-        if (! self::allows($account, $feature)) {
+        if (! self::allows($student, $feature)) {
             throw new FeatureLockedException($feature);
         }
     }

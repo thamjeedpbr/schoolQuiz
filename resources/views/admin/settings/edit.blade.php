@@ -24,7 +24,12 @@
             <x-admin.field name="certificates_enabled" type="checkbox"
                            label="Let students download ranking certificates"
                            :value="$certificatesEnabled"
-                           help="On: a student in the top 10 of a board sees “Congratulations” on the home screen with their best certificate, and the leaderboard offers a certificate for their own place at any rank. Off: neither is shown in the app." />
+                           help="On: a student in the top 10 of a board sees “Congratulations” on the home screen with their best certificate, and the leaderboard offers a certificate for their own place on the board. Off: neither is shown in the app." />
+
+            <x-admin.field name="certificate_rank_limit" type="number"
+                           label="Leaderboard certificates go down to place"
+                           :value="$certificateRankLimit"
+                           help="10 gives a certificate to 1st to 10th only. -1 means no limit: every student on the board can download one. The home screen's “Congratulations” stays with the top 10 either way." />
         </div>
 
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
@@ -149,8 +154,8 @@
                            help="On: the app refuses questions, quizzes, progress and leaderboards to an account missing any of them until it is filled in. The website always asks; turn this on only once the Flutter app with the “Complete your profile” screen is what families have installed, or older app builds will be stuck." />
         </div>
 
-        {{-- Meaningless while every account is capped at one student. --}}
-        @if (config('quiz.subscription.max_students') === null)
+        {{-- Retired: each child carries their own plan, so there is no family plan to add a child to. --}}
+        @if (\App\Support\AppSettings::extraStudentsEnabled())
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Plans</h2>
 

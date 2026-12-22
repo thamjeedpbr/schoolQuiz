@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Notifications\Concerns;
 
 use App\Models\Student;
+use App\Notifications\Channels\FcmChannel;
+use App\Support\PushCredentials;
 
 /**
  * The shape every in-app notification shares.
@@ -20,10 +22,16 @@ use App\Models\Student;
  */
 trait StudentNotification
 {
-    /** @return list<string> */
+    /**
+     * Always the inbox; also a push to the account's Android phones and
+     * browsers once Firebase is set up (System -> Push notifications). The
+     * database channel goes first, so the push can carry the inbox row's id.
+     *
+     * @return list<string>
+     */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return PushCredentials::ready() ? ['database', FcmChannel::class] : ['database'];
     }
 
     /**

@@ -28,6 +28,8 @@ final class AppSettings
 
     public const CERTIFICATES_ENABLED = 'certificates_enabled';
 
+    public const CERTIFICATE_RANK_LIMIT = 'certificate_rank_limit';
+
     public const WHATSAPP_ASSISTANT = 'whatsapp_assistant';
 
     public const WHATSAPP_QUIZ_STYLE = 'whatsapp_quiz_style';
@@ -49,9 +51,9 @@ final class AppSettings
      */
     public static function extraStudentsEnabled(): bool
     {
-        // A capped account has no room for an extra child, so none may be sold.
-        return config('quiz.subscription.max_students') === null
-            && (bool) self::get(self::EXTRA_STUDENTS_ENABLED);
+        // Retired: every child now carries their own plan, so there is no
+        // family plan to add a child to. Kept so old settings rows read as off.
+        return false;
     }
 
     /**
@@ -73,6 +75,19 @@ final class AppSettings
     public static function certificatesEnabled(): bool
     {
         return (bool) self::get(self::CERTIFICATES_ENABLED);
+    }
+
+    /**
+     * The lowest place the leaderboard's certificate is offered for (10 = 1st
+     * to 10th), or null for no limit - stored as -1, the default. The home
+     * screen's congratulations keep their own top-ten cut
+     * (`quiz.ranking.certificate_max_rank`) whatever this says.
+     */
+    public static function certificateRankLimit(): ?int
+    {
+        $limit = (int) self::get(self::CERTIFICATE_RANK_LIMIT);
+
+        return $limit > 0 ? $limit : null;
     }
 
     /**
@@ -147,6 +162,14 @@ final class AppSettings
         if ($key === self::EXTRA_STUDENTS_ENABLED) {
             SiteRebuild::request();
         }
+    }
+
+    /** Drop a setting, so it falls back to config/quiz.php again. */
+    public static function forget(string $key): void
+    {
+        Setting::query()->where('key', $key)->delete();
+
+        Cache::forget(self::CACHE_KEY);
     }
 
     /** @return array<string, mixed> */

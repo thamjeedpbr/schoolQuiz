@@ -13,6 +13,7 @@ use App\Http\Resources\SubscriptionResource;
 use App\Models\Payment;
 use App\Models\PlanPrice;
 use App\Support\AppSettings;
+use App\Support\CurrentStudent;
 use App\Support\CurrentSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,6 +45,9 @@ final class CheckoutController extends BaseController
     {
         $validated = $request->validate([
             'plan_price_id' => ['required', 'integer', 'exists:plan_prices,id'],
+            // Which child this buys for, from an account-level token. A child's
+            // own token buys for that child.
+            'student_id' => ['nullable', 'integer'],
             // Children beyond what the plan includes, priced per cycle.
             'extra_students' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
@@ -63,6 +67,23 @@ final class CheckoutController extends BaseController
             return $this->fail('That plan cannot be bought.', 422, [], 'PLAN_NOT_PURCHASABLE');
         }
 
+        $student = CurrentStudent::forAccountRequest($request);
+
+        if ($student === null) {
+            return $this->fail('Add a student before choosing a plan.', 422, [], 'NO_STUDENT_SELECTED');
+        }
+
+        // Plans are sold per exam category: a USS plan bought for an LSS child
+        // would be paid for and never used.
+        if ($price->plan !== null && ! $price->plan->isFor($student->exam_category_id)) {
+            return $this->fail(
+                "That plan is not for {$student->name}'s exam category.",
+                422,
+                [],
+                'PLAN_NOT_FOR_CATEGORY',
+            );
+        }
+
         $extraStudents = (int) ($validated['extra_students'] ?? 0);
 
         // Switched off under System -> Settings: refused rather than silently
@@ -73,6 +94,7 @@ final class CheckoutController extends BaseController
 
         $payment = $start(
             $request->user(),
+            $student,
             $price,
             $extraStudents,
         );
@@ -83,6 +105,7 @@ final class CheckoutController extends BaseController
             'amount' => $payment->amount,
             'currency' => $payment->currency,
             'gateway' => $payment->gateway,
+            'student_id' => $payment->student_id,
             'key' => $gateway->publicKey(),
         ]);
     }
@@ -124,14 +147,15 @@ final class CheckoutController extends BaseController
             return $this->fail('We could not verify that payment.', 422, [], 'PAYMENT_NOT_VERIFIED');
         }
 
-        $apply($payment, $validated['razorpay_payment_id'], $request->all());
+        $subscription = $apply($payment, $validated['razorpay_payment_id'], $request->all());
 
         $account = $request->user();
 
         return $this->ok(
             new SubscriptionResource(
-                CurrentSubscription::forAccount($account)->load(['plan', 'price']),
+                $subscription->load(['plan', 'price', 'student', 'examCategory']),
                 $account->students()->count(),
+                CurrentSubscription::slotsFor($account),
             ),
             'Thank you — your plan is active.',
         );
@@ -143,7 +167,7 @@ final class CheckoutController extends BaseController
         $payments = Payment::query()
             ->where('user_id', $request->user()->id)
             ->whereIn('status', [PaymentStatus::Paid, PaymentStatus::Refunded])
-            ->with('price.plan')
+            ->with(['price.plan', 'student'])
             ->latest('id')
             ->limit(24)
             ->get();
@@ -157,6 +181,8 @@ final class CheckoutController extends BaseController
                 'status' => $payment->status->value,
                 'status_label' => $payment->status->label(),
                 'plan_name' => $payment->price?->plan?->translate('name'),
+                'student_id' => $payment->student_id,
+                'student_name' => $payment->student?->name,
                 'period_label' => $payment->price?->period->label(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
             ];

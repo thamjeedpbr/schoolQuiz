@@ -22,7 +22,6 @@ use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Student;
 use App\Models\Subscription;
-use App\Models\User;
 use App\Support\CurrentSubscription;
 use App\Support\PeriodKey;
 use Closure;
@@ -114,7 +113,7 @@ final class QuizQuestions
             return [];
         }
 
-        if (self::dailyOnly($student->account)) {
+        if (self::dailyOnly($student)) {
             return array_slice(self::dailyLeft($student), 0, $limit);
         }
 
@@ -143,7 +142,7 @@ final class QuizQuestions
     /** The child's next question from the feed, or null when there is none. */
     public function next(Student $student): ?Question
     {
-        if (self::dailyOnly($student->account)) {
+        if (self::dailyOnly($student)) {
             return self::dailyLeft($student)[0] ?? null;
         }
 
@@ -172,7 +171,7 @@ final class QuizQuestions
             return null;
         }
 
-        if (self::dailyOnly($student->account)) {
+        if (self::dailyOnly($student)) {
             return $this->answerDaily($student, $question, $optionId);
         }
 
@@ -218,13 +217,13 @@ final class QuizQuestions
     }
 
     /**
-     * True for a family that may play only the daily quiz: no entitled plan,
-     * and no lapsed allowance in the feed (the default). Raising
+     * True for a child who may play only the daily quiz: no entitled plan, and
+     * no lapsed allowance in the feed (the default). Raising
      * `lapsed_daily_limit` above 0 gives them feed questions here again.
      */
-    public static function dailyOnly(?User $account): bool
+    public static function dailyOnly(?Student $student): bool
     {
-        return $account !== null && CurrentSubscription::dailyLimitFor($account) === 0;
+        return $student !== null && CurrentSubscription::dailyLimitFor($student) === 0;
     }
 
     /**
@@ -258,9 +257,7 @@ final class QuizQuestions
     /** Today's set for this child, or null - no class, nothing to build it from, or not on their plan. */
     private static function todaysQuiz(Student $student): ?DailyQuiz
     {
-        $account = $student->account;
-
-        if ($account === null || ! CurrentSubscription::allows($account, Feature::DailyQuiz)) {
+        if (! CurrentSubscription::allows($student, Feature::DailyQuiz)) {
             return null;
         }
 
@@ -346,34 +343,37 @@ final class QuizQuestions
     }
 
     /**
-     * Free questions left today for this account, or null when unlimited.
-     * For a family with no plan, what is left of today's daily quiz.
+     * Free questions left today for this child, or null when unlimited. For a
+     * child with no plan, what is left of today's daily quiz. Each child has
+     * their own: plans, and so allowances, belong to the student.
      */
-    public static function freeLeft(User $user): ?int
+    public static function freeLeft(?Student $student): ?int
     {
-        if (self::paid(CurrentSubscription::forAccount($user))) {
+        if ($student === null) {
+            return 0;
+        }
+
+        if (self::paid(CurrentSubscription::forStudent($student))) {
             return null;
         }
 
-        if (self::dailyOnly($user)) {
-            $student = $user->defaultStudent();
-
-            return $student === null ? 0 : count(self::dailyLeft($student));
+        if (self::dailyOnly($student)) {
+            return count(self::dailyLeft($student));
         }
 
-        return max(0, self::freeLimit() - RateLimiter::attempts(self::freeKey($user)));
+        return max(0, self::freeLimit() - RateLimiter::attempts(self::freeKey($student)));
     }
 
     /** Count one free question against today. */
-    public static function spendFree(User $user): void
+    public static function spendFree(Student $student): void
     {
         // The daily quiz counts itself: each question is answerable once.
-        if (self::dailyOnly($user)) {
+        if (self::dailyOnly($student)) {
             return;
         }
 
-        if (self::freeLeft($user) !== null) {
-            RateLimiter::hit(self::freeKey($user), 86400);
+        if (self::freeLeft($student) !== null) {
+            RateLimiter::hit(self::freeKey($student), 86400);
         }
     }
 
@@ -389,8 +389,8 @@ final class QuizQuestions
     }
 
     /** Keyed by India's day, so it turns over at midnight IST. */
-    private static function freeKey(User $user): string
+    private static function freeKey(Student $student): string
     {
-        return 'wa-assistant:free:'.$user->id.':'.PeriodKey::day();
+        return 'wa-assistant:free:student:'.$student->id.':'.PeriodKey::day();
     }
 }
