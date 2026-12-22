@@ -422,4 +422,43 @@ return [
         'sample_questions' => 3,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Push notifications
+    |--------------------------------------------------------------------------
+    | Delivered through Firebase Cloud Messaging, which reaches Android phones
+    | and browsers alike. The service account is pasted in the panel (System ->
+    | Push notifications) and stored encrypted; FCM_CREDENTIALS is the fallback
+    | for a server that prefers it in the environment. See
+    | docs/push-notifications.md.
+    */
+
+    'push' => [
+        // Where a push is delivered. iOS devices still register, and are skipped
+        // until the iOS app ships - then add 'ios' (Firebase relays to APNs).
+        'platforms' => ['android', 'web'],
+
+        // A path to the service-account JSON file, or the JSON itself.
+        'credentials' => env('FCM_CREDENTIALS'),
+
+        // What a tapped browser notification opens. FCM only accepts https, so
+        // with a plain-http FRONTEND_URL (local work) no link is sent.
+        'web_link' => rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/notifications',
+
+        // Devices per queued send job, and parallel requests to FCM inside one.
+        'batch_size' => 500,
+        'concurrency' => 25,
+
+        // Sends that FCM asked us to retry (rate limits, outages) are tried this
+        // many times in all, waiting longer each time.
+        'tries' => 3,
+        'retry_after_seconds' => [60, 300],
+
+        'queue' => env('PUSH_QUEUE', 'default'),
+
+        // What an administrator may type.
+        'title_max' => 65,
+        'body_max' => 240,
+    ],
+
 ];

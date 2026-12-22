@@ -109,8 +109,14 @@ one device with one inbox. Which child a notification concerns is in its payload
 | POST | `/notifications/{id}/read` | |
 | POST | `/notifications/read-all` | |
 
-Today two things reach the inbox: a badge earned and a level gained. Nothing is
-dispatched to FCM or APNs yet — registering a device stores it, and no more.
+The inbox gets badges, level-ups, help-desk replies and announcements an
+administrator sends (`type: "announcement"`, no `student_id`). Once Firebase is
+connected in the panel, each is also **pushed through FCM to the account's Android
+and web devices** (iOS devices register but are not sent to yet). A push arrives in
+the language of the `Accept-Language` the device last registered with, and its
+`data` carries `notification_id`, `type` and, where there is one, `student_id` /
+`support_ticket_id` — strings, as FCM requires. See
+[`push-notifications.md`](push-notifications.md).
 
 ### `POST /answers`
 
@@ -226,7 +232,7 @@ the hand-written overview; the generated reference is the exhaustive one.
 | Missing | Why it matters |
 |---|---|
 | SMS delivery | password reset reaches accounts with an **email address** only |
-| Push dispatch to FCM / APNs | devices register and the inbox fills, but nothing is sent |
+| Push to iOS | iOS devices register, but only Android and web are pushed to |
 
 Anything not in the tables above does not exist. Check `php artisan route:list` before
 building a client against it.

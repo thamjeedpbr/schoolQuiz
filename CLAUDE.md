@@ -378,8 +378,9 @@ Do not assume these exist because `docs/` mentions them:
 
 - **SMS.** There is no SMS gateway. Phone-only accounts are reached on **WhatsApp**
   instead - see [`docs/whatsapp.md`](docs/whatsapp.md). Indian numbers only.
-- **Actually sending pushes.** Devices register and the inbox fills, but nothing
-  dispatches to FCM or APNs.
+- **Pushes to iOS.** FCM pushes go to Android and web devices only
+  (`quiz.push.platforms`); iOS devices register and are skipped. See
+  [`docs/push-notifications.md`](docs/push-notifications.md).
 - Multiplayer, teacher/parent portals, premium plans, AI generation, offline sync.
 
 Run `php artisan route:list` or `php artisan list` before building against anything.
