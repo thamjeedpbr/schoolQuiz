@@ -136,16 +136,26 @@ Each phase ships on its own, with tests, and leaves the app working.
   category picker) is now redundant — a student can only narrow to their own
   category — and goes in Phase 6 with the picker.
 
-### Phase 3 — Taxonomy and content per category
-- Subjects, topics, levels, question groups, banners, daily quizzes filtered by
-  category everywhere they are read (Catalog API, journey, home).
-- Question save/import/AI/MCP validation: subject, topic, level and group must belong to
-  the question's category.
-- `levels` per category: each track has its own journey. Level is still computed from
-  `points_total` (rule unchanged), against the student's category's levels.
-- Empty states: a category with no subjects → the app hides the subject picker; no
-  banners → no carousel; no daily quiz → the card is hidden. The API just returns empty
-  lists; no special flags.
+### Phase 3 — Taxonomy and content per category — **built**
+- Subjects, topics, levels and banners carry `exam_category_id` and the
+  `HasExamCategory` scope (`inExamCategory()`, same reading of null as the feed).
+  A subject code and a level number are unique **within** a category.
+- Levels: each category has its own ladder. `Level::forPoints()` / `nextAfter()`
+  require the category; the journey, progress, level-up, badges' top level, level
+  replay, the Fix-it Box and level pinning in the feed all read the student's own
+  ladder. `RecalculateLevelCurve` runs one curve per category.
+- Student reads: catalog subjects and timed-quiz subjects are the student's
+  category's (`Question::availableTo()` now filters by category too); banners are
+  the signed-in student's category's, else `?exam_category_id=`, else the default.
+- Saves: `StoreQuestionRequest` (panel and MCP) refuses a subject, topic, level or
+  set from another category. The Excel importer looks subjects, levels and sets
+  up inside the row's category, and an unknown `exam` code is an error.
+- Seeders key their levels and subjects to the default category.
+- Tests: `tests/Feature/ExamCategoryContentTest.php`.
+- Not done here: topics have no student API yet; a question group's own subject
+  is not checked against the group's category (`SaveQuestionGroup`); the AI
+  generation and admin forms still list every category's subjects (Phase 5, with
+  the admin switcher).
 
 ### Phase 4 — Rankings
 - `LeaderboardController`: force `exam_category_id` to the student's category; drop the

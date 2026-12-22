@@ -99,11 +99,14 @@ final class CatalogController extends BaseController
         $student = CurrentStudent::tryFrom($request);
         $premium = $student?->account !== null && CurrentSubscription::allowsPremium($student->account);
 
+        // Each exam category has its own subjects. An account-level token has
+        // no student, and so gets the default category's.
         $subjects = Subject::query()
             ->active()
+            ->inExamCategory($student?->exam_category_id)
             ->whereIn('id', ($student !== null
                 ? Question::query()->availableTo($student, $premium)
-                : Question::query()->servable()->where('questions.is_general', true)
+                : Question::query()->servable()->inExamCategory(null)->where('questions.is_general', true)
             )->select('questions.subject_id'))
             ->ordered()
             ->get();

@@ -90,7 +90,7 @@ final class AnsweredQuestionResource extends BaseApiResource
 
         return [
             'number' => $student->level,
-            'title' => Level::forPoints($student->points_total)?->translate('title'),
+            'title' => Level::forPoints($student->points_total, $student->exam_category_id)?->translate('title'),
         ];
     }
 }

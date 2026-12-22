@@ -22,7 +22,7 @@ final class RecalculateLevel
     public function __invoke(Student $student): bool
     {
         // Null when no curve has been seeded yet - everybody stays at level 1.
-        $reached = Level::forPoints($student->points_total);
+        $reached = Level::forPoints($student->points_total, $student->exam_category_id);
         $level = $reached === null ? 1 : $reached->level_number;
 
         if ($level <= $student->level) {

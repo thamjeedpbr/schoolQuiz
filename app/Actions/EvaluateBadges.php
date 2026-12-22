@@ -74,7 +74,7 @@ final class EvaluateBadges
             $progress = $this->progress($student, $badge);
             $target = $badge->target();
             $isEarned = $target > 0 && $progress >= $target
-                && ($badge->afterLevel() === null || $badge->isOpenTo($student, $this->topLevel()));
+                && ($badge->afterLevel() === null || $badge->isOpenTo($student, $this->topLevel($student)));
 
             $pivots[$badge->id] = [
                 'progress' => $progress,
@@ -158,8 +158,13 @@ final class EvaluateBadges
 
         // Two badges on the same subject - "50% in Maths", "80% in Maths" - are
         // one lookup, not two.
-        return $this->once("mastery:{$code}", function () use ($student, $code): int {
-            $subjectId = Subject::query()->where('code', $code)->value('id');
+        // The subject of that code in the student's own category: each category
+        // has its own subjects, and the same code can exist in several.
+        return $this->once("mastery:{$student->exam_category_id}:{$code}", function () use ($student, $code): int {
+            $subjectId = Subject::query()
+                ->inExamCategory($student->exam_category_id)
+                ->where('code', $code)
+                ->value('id');
 
             if ($subjectId === null) {
                 return 0;
@@ -172,9 +177,13 @@ final class EvaluateBadges
         });
     }
 
-    private function topLevel(): int
+    /** The top of this student's own category's level ladder. */
+    private function topLevel(Student $student): int
     {
-        return $this->once('top_level', fn (): int => (int) Level::query()->max('level_number'));
+        return $this->once(
+            "top_level:{$student->exam_category_id}",
+            fn (): int => (int) Level::query()->inExamCategory($student->exam_category_id)->max('level_number'),
+        );
     }
 
     /** @param callable(): int $answer */

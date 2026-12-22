@@ -166,7 +166,7 @@ final class RecordAnswer
             $account->notify(new LevelledUp(
                 $student,
                 $student->level,
-                Level::forPoints($student->points_total)?->translate('title'),
+                Level::forPoints($student->points_total, $student->exam_category_id)?->translate('title'),
             ));
         }
 

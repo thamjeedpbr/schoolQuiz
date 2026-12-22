@@ -65,11 +65,12 @@ final class ExamCategory extends BaseModel
      */
     public static function defaultId(): ?int
     {
-        return once(static function (): ?int {
-            $id = self::query()->active()->ordered()->value('id');
+        // Not memoised: `once()` lives as long as the process, so a queue worker
+        // (or a test suite) would keep yesterday's answer after an admin
+        // reorders the categories. The table is tiny and the query indexed.
+        $id = self::query()->active()->ordered()->value('id');
 
-            return $id === null ? null : (int) $id;
-        });
+        return $id === null ? null : (int) $id;
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Actions\RecalculateLevelCurve;
+use App\Models\Concerns\HasExamCategory;
 
 /**
  * The level curve, in points. A student's level is simply the highest one whose
@@ -21,10 +22,13 @@ use App\Actions\RecalculateLevelCurve;
  * @property int $points_required
  * @property int $points_manual
  * @property bool $points_auto
+ * @property int|null $exam_category_id
  */
 final class Level extends BaseModel
 {
-    protected $fillable = ['level_number', 'points_required', 'points_manual', 'points_auto', 'title', 'reward', 'icon'];
+    use HasExamCategory;
+
+    protected $fillable = ['exam_category_id', 'level_number', 'points_required', 'points_manual', 'points_auto', 'title', 'reward', 'icon'];
 
     /** @var list<string> */
     protected array $translatable = ['title'];
@@ -59,19 +63,25 @@ final class Level extends BaseModel
         static::deleted(fn () => app(RecalculateLevelCurve::class)->soon());
     }
 
-    /** The level this many points earn. */
-    public static function forPoints(int $points): ?self
+    /**
+     * The level this many points earn on one exam category's ladder - each
+     * category has its own. The category is required on purpose: a caller that
+     * forgot it would quietly read the default category's ladder.
+     */
+    public static function forPoints(int $points, ?int $examCategoryId): ?self
     {
         return self::query()
+            ->inExamCategory($examCategoryId)
             ->where('points_required', '<=', $points)
             ->orderByDesc('points_required')
             ->first();
     }
 
     /** The next one up, for the "X points to go" bar. */
-    public static function nextAfter(int $points): ?self
+    public static function nextAfter(int $points, ?int $examCategoryId): ?self
     {
         return self::query()
+            ->inExamCategory($examCategoryId)
             ->where('points_required', '>', $points)
             ->orderBy('points_required')
             ->first();

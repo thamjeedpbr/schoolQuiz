@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Enums\Medium;
 use App\Models\Level;
 use App\Models\Question;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,10 +47,25 @@ final class RecalculateLevelCurve
 
     public function __invoke(): void
     {
-        $levels = Level::query()->orderBy('level_number')->get();
         $counts = $this->questionCounts();
         $perQuestion = (int) config('quiz.levels.auto_points_per_question');
 
+        // Each exam category climbs its own ladder, so each is a curve of its own.
+        $ladders = Level::query()->orderBy('level_number')->get()->groupBy('exam_category_id');
+
+        foreach ($ladders as $levels) {
+            $this->climb($levels, $counts, $perQuestion);
+        }
+    }
+
+    /**
+     * One category's ladder, bottom to top.
+     *
+     * @param  Collection<int, Level>  $levels
+     * @param  array<int, int>  $counts
+     */
+    private function climb(Collection $levels, array $counts, int $perQuestion): void
+    {
         $offset = 0;
         $below = null;
 

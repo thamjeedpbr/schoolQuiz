@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasActiveFlag;
+use App\Models\Concerns\HasExamCategory;
 use App\Models\Concerns\HasOrdering;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,10 +19,16 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * Subjects are global, not per class - a class-6 student is served questions from
  * classes 1-6, so the same subject has to span classes. grade_subject records which
  * subjects a given class actually offers.
+ *
+ * They are per exam category, though: each category has its own subjects, and a
+ * code is unique within a category (docs/exam-tracks-plan.md).
+ *
+ * @property int|null $exam_category_id
  */
 final class Subject extends BaseModel implements HasMedia
 {
     use HasActiveFlag;
+    use HasExamCategory;
     use HasOrdering;
     use InteractsWithMedia;
 
@@ -38,7 +45,7 @@ final class Subject extends BaseModel implements HasMedia
     /** The downscaled copy the app is actually served. See registerMediaConversions. */
     public const ICON_THUMB = 'thumb';
 
-    protected $fillable = ['code', 'name', 'icon', 'order', 'is_active', 'in_timed_quiz'];
+    protected $fillable = ['exam_category_id', 'code', 'name', 'icon', 'order', 'is_active', 'in_timed_quiz'];
 
     /** @var list<string> */
     protected array $translatable = ['name'];

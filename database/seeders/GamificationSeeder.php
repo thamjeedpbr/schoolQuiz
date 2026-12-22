@@ -94,7 +94,9 @@ final class GamificationSeeder extends Seeder
     public function run(): void
     {
         foreach (self::LEVELS as $number => [$points, $ml, $en]) {
-            Level::query()->updateOrCreate(
+            // The default category's ladder: each category has its own, and a
+            // re-run must not rewrite another category's level of this number.
+            Level::query()->inExamCategory(null)->updateOrCreate(
                 ['level_number' => $number],
                 ['points_required' => $points, 'title' => ['ml' => $ml, 'en' => $en]],
             );

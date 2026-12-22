@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\BannerLayout;
 use App\Models\Concerns\HasActiveFlag;
+use App\Models\Concerns\HasExamCategory;
 use App\Models\Concerns\HasOrdering;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,6 +28,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 final class Banner extends BaseModel implements HasMedia
 {
     use HasActiveFlag;
+    use HasExamCategory;
     use HasOrdering;
     use InteractsWithMedia;
 
@@ -38,6 +40,7 @@ final class Banner extends BaseModel implements HasMedia
     public const IMAGE = 'banner';
 
     protected $fillable = [
+        'exam_category_id',
         'tag',
         'title',
         'subtitle',
