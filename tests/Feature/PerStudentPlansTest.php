@@ -93,7 +93,8 @@ describe('the free trial', function () {
 
 describe('one child lapsing', function () {
     it('leaves the sibling on their own plan', function () {
-        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()->create(['medium' => null]);
+        // Kiran's own class: a child is only served their own exam's questions.
+        Question::factory()->count(5)->inGrade(6)->inExamCategory('USS')->subject('MATHS')->withOptions()->create(['medium' => null]);
 
         subscriptionOf($this->ammu)->forceFill(['status' => SubscriptionStatus::Expired, 'ends_at' => now()->subDay()])->save();
 
