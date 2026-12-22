@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\Medium;
+use App\Enums\PlanAudience;
+use App\Enums\PushDestination;
+use App\Enums\PushRepeat;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
@@ -15,14 +19,26 @@ use Illuminate\Support\Carbon;
  * browser devices also gets a push. The counters fill in as the queue works
  * through it.
  *
+ * Sent at once, or `scheduled` for a moment that `push:send-due` picks up. A
+ * repeating one is a row per occurrence: sending one schedules the next, so
+ * there is never more than one waiting, and cancelling it ends the series.
+ *
  * @property int $id
  * @property array<string, string> $title
  * @property array<string, string> $body
+ * @property PushDestination $destination
+ * @property int|null $destination_id
  * @property int|null $grade_id
  * @property Medium|null $medium
+ * @property PlanAudience|null $plan_audience
  * @property int|null $user_id
  * @property int|null $sent_by
  * @property string $status
+ * @property CarbonImmutable|null $scheduled_at
+ * @property PushRepeat|null $repeat
+ * @property CarbonImmutable|null $repeat_from
+ * @property CarbonImmutable|null $repeat_until
+ * @property string|null $note
  * @property int $accounts
  * @property int $devices
  * @property int $delivered
@@ -32,13 +48,24 @@ use Illuminate\Support\Carbon;
  */
 final class PushBroadcast extends BaseModel
 {
+    /** Waiting for its time. The only status that can still be changed. */
+    public const SCHEDULED = 'scheduled';
+
     public const QUEUED = 'queued';
 
     public const SENDING = 'sending';
 
     public const SENT = 'sent';
 
+    public const CANCELLED = 'cancelled';
+
+    /** Its time came and it was not sent; `note` says why. */
+    public const SKIPPED = 'skipped';
+
     protected $guarded = ['id'];
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['destination' => 'notifications'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -46,7 +73,13 @@ final class PushBroadcast extends BaseModel
         return [
             'title' => 'array',
             'body' => 'array',
+            'destination' => PushDestination::class,
             'medium' => Medium::class,
+            'plan_audience' => PlanAudience::class,
+            'scheduled_at' => 'immutable_datetime',
+            'repeat' => PushRepeat::class,
+            'repeat_from' => 'immutable_datetime',
+            'repeat_until' => 'immutable_date',
             'finished_at' => 'datetime',
         ];
     }
@@ -69,6 +102,20 @@ final class PushBroadcast extends BaseModel
         return $this->belongsTo(User::class, 'sent_by');
     }
 
+    /** @return BelongsTo<QuestionGroup, $this> */
+    public function questionGroup(): BelongsTo
+    {
+        return $this->belongsTo(QuestionGroup::class, 'destination_id');
+    }
+
+    /** "Daily Quiz", or the question group by name. */
+    public function destinationLabel(): string
+    {
+        return $this->destination === PushDestination::QuestionGroup
+            ? 'Group: '.($this->questionGroup->name ?? '(deleted)')
+            : $this->destination->label();
+    }
+
     /** "Everyone", "Class 4 · Malayalam", "parent@example.com". */
     public function audienceLabel(): string
     {
@@ -79,6 +126,7 @@ final class PushBroadcast extends BaseModel
         $parts = array_filter([
             $this->grade_id !== null ? 'Class '.($this->grade->number ?? '?') : null,
             $this->medium?->label(),
+            $this->plan_audience?->label(),
         ]);
 
         return $parts === [] ? 'Everyone' : implode(' · ', $parts);

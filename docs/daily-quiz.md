@@ -91,6 +91,10 @@ tick, so the time left ("5 hours 20 minutes") is worked out each time it is sent
 In the app the daily quiz is `/app/play?daily=1`. Plain `/app/play` is the endless
 feed, so a home-screen banner that promises the daily quiz must carry `?daily=1`.
 
+A push does it with the destination `daily_quiz`. The built-in reminder to families who
+have not finished today's set is described in
+[push-notifications.md](push-notifications.md#the-daily-quiz-reminder).
+
 ## API
 
 See [api.md](api.md): `GET /daily-quiz`, `POST /daily-quiz/answers`.

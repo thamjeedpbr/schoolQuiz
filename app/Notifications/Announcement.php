@@ -10,7 +10,8 @@ use Illuminate\Notifications\Notification;
 /**
  * An announcement an administrator sent from System -> Push notifications.
  *
- * About the account rather than any one child, so `student_id` is null. Sent
+ * About the account rather than any one child, so `student_id` is null;
+ * `student_ids` says which children a tap may open it as. Sent
  * in bulk by DeliverPushBroadcast, which writes the inbox rows itself - this
  * class is the shape of those rows, and the `type` they are filed under.
  */
@@ -30,8 +31,11 @@ final class Announcement extends Notification
         return self::payload($this->broadcast);
     }
 
-    /** @return array<string, mixed> */
-    public static function payload(PushBroadcast $broadcast): array
+    /**
+     * @param  list<int>|null  $studentIds  null: any child on the account
+     * @return array<string, mixed>
+     */
+    public static function payload(PushBroadcast $broadcast, ?array $studentIds = null): array
     {
         return [
             'type' => 'announcement',
@@ -41,6 +45,9 @@ final class Announcement extends Notification
             'body' => $broadcast->body,
             'icon' => null,
             'broadcast_id' => $broadcast->id,
+            'destination' => $broadcast->destination->value,
+            'destination_id' => $broadcast->destination_id,
+            'student_ids' => $studentIds,
         ];
     }
 }

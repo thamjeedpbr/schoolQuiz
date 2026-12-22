@@ -54,6 +54,7 @@ final class SupportTicketUpdated extends Notification
                 }),
             ),
             'support_ticket_id' => $this->ticket->id,
+            'destination_id' => $this->ticket->id,
         ];
     }
 }

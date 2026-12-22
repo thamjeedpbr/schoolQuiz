@@ -46,6 +46,11 @@ Schedule::command('quiz:archive-toppers --period=yearly')->yearlyOn(1, 1, '02:30
 // Give back questions handed out but never answered.
 Schedule::command('quiz:release-stale-serves')->everyFifteenMinutes();
 
+// Push notifications: scheduled announcements, and the daily quiz reminder. Both
+// decide for themselves whether anything is due, so every minute is cheap.
+Schedule::command('push:send-due')->everyMinute()->withoutOverlapping(10);
+Schedule::command('push:daily-quiz-reminders')->everyMinute()->withoutOverlapping(10);
+
 /*
  * Subscriptions whose window has closed, marked as expired.
  *

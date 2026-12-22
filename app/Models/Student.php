@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Enums\Medium;
 use App\Enums\UserStatus;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,9 +40,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $total_wrong
  * @property int $total_time_ms
  * @property float|string $accuracy
- * @property \Carbon\CarbonImmutable|null $last_activity_date
- * @property \Carbon\CarbonImmutable|null $last_active_at
- * @property \Carbon\CarbonImmutable|null $dob
+ * @property CarbonImmutable|null $last_activity_date
+ * @property CarbonImmutable|null $last_active_at
+ * @property CarbonImmutable|null $dob
  */
 final class Student extends BaseModel
 {
@@ -131,6 +133,31 @@ final class Student extends BaseModel
         }
 
         return $this->grade_id === null ? 0 : (int) $this->grade?->number;
+    }
+
+    /**
+     * Students a question group is meant for: its exam category, its medium, and
+     * its class or above - QuestionGroupController's gate, asked the other way
+     * round. Whether the group is live is the caller's question.
+     *
+     * @param  Builder<Student>  $query
+     * @return Builder<Student>
+     */
+    public function scopeWhoMayOpen(Builder $query, QuestionGroup $group): Builder
+    {
+        ExamCategory::narrow($query, 'students.exam_category_id', $group->exam_category_id);
+        $query->where('students.medium_preference', $group->medium);
+
+        // No class limit in a category without classes (PSC, CAT).
+        if ($group->grade_id === null || ! ExamCategory::usesGrades($group->exam_category_id)) {
+            return $query;
+        }
+
+        $grade = $group->grade;
+
+        return $grade === null || ! $grade->is_active
+            ? $query->whereRaw('1 = 0')
+            : $query->whereHas('grade', fn (Builder $q) => $q->where('number', '>=', $grade->number));
     }
 
     /** @return BelongsTo<Grade, $this> */

@@ -30,10 +30,25 @@ final class SendPushNotification implements ShouldQueue
     use Queueable;
 
     /**
+     * What differs from one account to the next, by account id: the inbox row's
+     * id and the children it is about, and a text of its own where it names them.
+     *
+     * Not promoted, so that a job queued before these existed still wakes up
+     * with a value in them.
+     *
+     * @var array<int, array{title?: array<string, string|null>, body?: array<string, string|null>, data?: array<string, string>}>
+     */
+    public array $accounts = [];
+
+    /** When it stops being worth showing (unix time). Null: whenever the phone is next on. */
+    public ?int $expiresAt = null;
+
+    /**
      * @param  list<int>  $deviceIds
      * @param  array<string, string|null>  $title
      * @param  array<string, string|null>  $body
      * @param  array<string, string>  $data
+     * @param  array<int, array{title?: array<string, string|null>, body?: array<string, string|null>, data?: array<string, string>}>  $accounts
      */
     public function __construct(
         public array $deviceIds,
@@ -42,14 +57,18 @@ final class SendPushNotification implements ShouldQueue
         public array $data = [],
         public ?int $broadcastId = null,
         public int $attempt = 1,
+        array $accounts = [],
+        ?int $expiresAt = null,
     ) {
+        $this->accounts = $accounts;
+        $this->expiresAt = $expiresAt;
         $this->onQueue(config('quiz.push.queue'));
     }
 
     public function handle(FcmClient $fcm): void
     {
-        // Disconnected while this waited in the queue.
-        if (! PushCredentials::ready()) {
+        // Disconnected, or gone stale, while this waited in the queue.
+        if (! PushCredentials::ready() || ($this->expiresAt !== null && $this->expiresAt <= now()->getTimestamp())) {
             $this->count(0, count($this->deviceIds));
 
             return;
@@ -63,7 +82,15 @@ final class SendPushNotification implements ShouldQueue
         $messages = [];
 
         foreach ($devices as $device) {
-            $messages[$device->id] = PushMessage::for($device, $this->title, $this->body, $this->data);
+            $own = $this->accounts[(int) $device->user_id] ?? [];
+
+            $messages[$device->id] = PushMessage::for(
+                $device,
+                $own['title'] ?? $this->title,
+                $own['body'] ?? $this->body,
+                [...$this->data, ...($own['data'] ?? [])],
+                $this->expiresAt === null ? null : $this->expiresAt - now()->getTimestamp(),
+            );
         }
 
         try {
@@ -100,7 +127,7 @@ final class SendPushNotification implements ShouldQueue
             $delays = (array) config('quiz.push.retry_after_seconds');
             $delay = (int) ($delays[$this->attempt - 1] ?? end($delays) ?: 60);
 
-            self::dispatch($retry, $this->title, $this->body, $this->data, $this->broadcastId, $this->attempt + 1)
+            self::dispatch($retry, $this->title, $this->body, $this->data, $this->broadcastId, $this->attempt + 1, $this->accounts, $this->expiresAt)
                 ->delay(now()->addSeconds($delay));
         } else {
             $failed += count($retry);

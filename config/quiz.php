@@ -168,6 +168,19 @@ return [
         // WhatsApp Flow, once Meta has published it - chat until then) or 'chat'.
         'whatsapp_quiz_style' => 'form',
         'whatsapp_register_style' => 'form',
+        // The push reminder to families whose children have not done today's daily
+        // quiz: off until an administrator turns it on, at an India time, in
+        // wording they can change. {names} becomes the children's names.
+        'daily_quiz_reminder' => false,
+        'daily_quiz_reminder_time' => '19:00',
+        'daily_quiz_reminder_title' => [
+            'en' => 'Daily Quiz time! 🎯',
+            'ml' => 'ഡെയ്‌ലി ക്വിസ് സമയമായി! 🎯',
+        ],
+        'daily_quiz_reminder_body' => [
+            'en' => "Today's Daily Quiz is waiting for {names}. Right answers earn double points!",
+            'ml' => 'ഇന്നത്തെ ഡെയ്‌ലി ക്വിസ് കാത്തിരിക്കുന്നു: {names}. ശരിയുത്തരത്തിന് ഇരട്ടി പോയിന്റ്!',
+        ],
         // How often each group of leaderboards is rebuilt, in minutes; 0 means
         // nightly at 01:15. Set under System -> Settings -> Leaderboards, from
         // Services\Ranking\LeaderboardRefresher::INTERVALS (1 is the fastest:
@@ -496,6 +509,16 @@ return [
         'retry_after_seconds' => [60, 300],
 
         'queue' => env('PUSH_QUEUE', 'default'),
+
+        // A scheduled announcement later than this is not sent at all.
+        'late_minutes' => 120,
+
+        // The daily quiz reminder goes out from the time set in the panel until
+        // this much later, however late the scheduler wakes up; and the earliest
+        // and latest time the panel accepts.
+        'reminder_window_minutes' => 90,
+        'reminder_earliest' => '07:00',
+        'reminder_latest' => '21:00',
 
         // What an administrator may type.
         'title_max' => 65,

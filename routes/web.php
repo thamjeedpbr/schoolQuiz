@@ -283,6 +283,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::post('push/check', [PushNotificationController::class, 'check'])->name('push.check');
             Route::post('push/broadcasts', [PushNotificationController::class, 'send'])
                 ->middleware('throttle:10,1')->name('push.send');
+            Route::put('push/broadcasts/{broadcast}', [PushNotificationController::class, 'update'])->name('push.update');
+            Route::post('push/broadcasts/{broadcast}/cancel', [PushNotificationController::class, 'cancel'])->name('push.cancel');
+            Route::put('push/reminder', [PushNotificationController::class, 'saveReminder'])->name('push.reminder.save');
         });
     });
 });
