@@ -88,6 +88,10 @@ final class SendPushNotification implements ShouldQueue
             // Devices gone (or moved off android/web) since this was queued.
             + count($this->deviceIds) - count($messages);
 
+        if ($sent !== []) {
+            DeviceToken::query()->whereKey($sent)->update(['last_push_at' => now()]);
+        }
+
         if ($invalid !== []) {
             DeviceToken::query()->whereKey($invalid)->delete();
         }

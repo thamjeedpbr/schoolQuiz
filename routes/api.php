@@ -120,7 +120,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     | Authenticated
     |----------------------------------------------------------------------
     */
-    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'remember.device', 'throttle:api'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::patch('auth/me', [AuthController::class, 'updateMe'])->name('auth.me.update');
 
@@ -194,7 +194,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     // `profile.complete` refuses an older account still missing its WhatsApp
     // number, gender or school - but only while the admin switch is on. The help
     // desk below opts out: a family stuck on that screen must still reach us.
-    Route::middleware(['auth:sanctum', 'role:student', 'throttle:api', 'profile.complete'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'remember.device', 'role:student', 'throttle:api', 'profile.complete'])->group(function (): void {
         // The two hot paths get their own budgets.
         Route::get('feed/next', [FeedController::class, 'next'])
             ->middleware('throttle:feed')->name('feed.next');

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\DevicePlatform;
 use App\Http\Requests\StoreDeviceTokenRequest;
 use App\Models\DeviceToken;
+use App\Models\StudentAccessToken;
+use App\Support\ClientDevice;
 use App\Support\Locale;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,18 +32,40 @@ final class DeviceController extends BaseController
      *
      * Send Accept-Language: a push arrives in the language the app was in at its
      * last registration, because the phone shows it before the app can choose.
+     *
+     * A sign-in has one push token, so registering a new one - Firebase replaces
+     * them, an app update being one reason - drops the one it had before.
      */
     public function store(StoreDeviceTokenRequest $request): JsonResponse
     {
+        $token = $request->string('token')->value();
+        $platform = DevicePlatform::from($request->string('platform')->value());
+
+        $signIn = $request->user()->currentAccessToken();
+        $signIn = $signIn instanceof StudentAccessToken ? $signIn : null;
+
+        $client = ClientDevice::fromRequest($request, $signIn?->name);
+
         $device = DeviceToken::query()->updateOrCreate(
-            ['token' => $request->string('token')->value()],
+            ['token' => $token],
             [
                 'user_id' => $request->user()->id,
-                'platform' => $request->string('platform')->value(),
+                'personal_access_token_id' => $signIn?->id,
+                'platform' => $platform->value,
+                // The body names the platform outright; the rest must agree with it.
+                'device' => ($client->platform === $platform ? $client : ClientDevice::of($platform))->toArray(),
+                'ip_address' => $request->ip(),
                 'locale' => Locale::current(),
                 'last_used_at' => now(),
             ],
         );
+
+        if ($signIn !== null) {
+            DeviceToken::query()
+                ->where('personal_access_token_id', $signIn->id)
+                ->whereKeyNot($device->id)
+                ->delete();
+        }
 
         return $this->ok([
             'id' => $device->id,

@@ -29,7 +29,7 @@
 @section('content')
     {{-- Jump links: the page is long, and support usually wants one part of it. --}}
     <nav class="flex flex-wrap gap-2 text-sm">
-        @foreach (['summary' => 'Summary', 'activity' => 'Activity', 'sign-ins' => 'Sign-ins', 'profile' => 'Profile & account', 'certificates' => 'Certificates', 'progress' => 'Progress', 'help' => 'Help desk', 'status' => 'Status'] as $anchor => $label)
+        @foreach (['summary' => 'Summary', 'activity' => 'Activity', 'sign-ins' => 'Devices & sign-ins', 'profile' => 'Profile & account', 'certificates' => 'Certificates', 'progress' => 'Progress', 'help' => 'Help desk', 'status' => 'Status'] as $anchor => $label)
             <a href="#{{ $anchor }}" class="rounded-full border border-slate-300 bg-white px-3 py-1 text-slate-700 hover:bg-slate-50">{{ $label }}</a>
         @endforeach
     </nav>
@@ -46,6 +46,9 @@
                 <div class="{{ $card }} p-4">
                     <p class="text-sm text-slate-500">{{ $label }}</p>
                     <p class="mt-1 text-lg font-semibold text-slate-900">{!! $value !!}</p>
+                    @if ($label === 'Last used the app' && $activity['last_app_use_device']?->title())
+                        <p class="mt-1 text-xs text-slate-500">on {{ $activity['last_app_use_device']->title() }}</p>
+                    @endif
                 </div>
             @endforeach
         </div>
@@ -135,10 +138,7 @@
                                 <span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">{{ $signIn->method->label() }}</span>
                             </td>
                             <td class="px-4 py-2">
-                                {{ $signIn->device_name ?? '—' }}
-                                @if ($signIn->user_agent)
-                                    <p class="text-xs text-slate-500 max-w-xs truncate" title="{{ $signIn->user_agent }}">{{ $signIn->user_agent }}</p>
-                                @endif
+                                <x-admin.device :device="$signIn->clientDevice()" :name="$signIn->device_name" :user-agent="$signIn->user_agent" />
                             </td>
                             <td class="px-4 py-2 font-mono text-xs">{{ $signIn->ip_address ?? '—' }}</td>
                         </tr>
@@ -160,13 +160,18 @@
                 </div>
                 <ul class="divide-y divide-slate-100 text-sm">
                     @forelse ($tokens as $token)
-                        <li class="px-4 py-2">
-                            <p class="text-slate-800">{{ $token->name }}
-                                <span class="text-xs text-slate-500">&middot; {{ $token->student?->name ?? 'account only' }}</span>
-                            </p>
-                            <p class="text-xs text-slate-500">
-                                signed in {{ $date($token->created_at) }} &middot; last used {!! $when($token->last_used_at, 'never') !!}
-                            </p>
+                        <li class="px-4 py-3">
+                            <x-admin.device :device="$token->clientDevice()" :name="$token->name" :user-agent="$token->user_agent">
+                                <p class="text-xs text-slate-500">
+                                    {{ $token->student?->name ?? 'Account only' }} &middot; last used {!! $when($token->last_used_at, 'never') !!}
+                                </p>
+                                <p class="text-xs text-slate-500">
+                                    Signed in {{ $date($token->created_at) }}@if ($token->ip_address) &middot; IP {{ $token->ip_address }}@endif
+                                </p>
+                                @if ($token->pushDevice)
+                                    <p class="mt-1 text-xs text-emerald-700">Notifications on</p>
+                                @endif
+                            </x-admin.device>
                         </li>
                     @empty
                         <li class="px-4 py-6 text-center text-slate-500">Not signed in anywhere.</li>
@@ -177,12 +182,20 @@
             <div class="{{ $card }}">
                 <div class="px-4 py-3 border-b border-slate-200">
                     <h2 class="font-medium text-slate-900">Notification devices</h2>
+                    <p class="text-xs text-slate-500">Where push notifications for this account are sent.</p>
                 </div>
                 <ul class="divide-y divide-slate-100 text-sm">
                     @forelse ($devices as $device)
-                        <li class="px-4 py-2 flex justify-between gap-2">
-                            <span class="capitalize">{{ $device->platform }}</span>
-                            <span class="text-xs text-slate-500">last used {!! $when($device->last_used_at, 'never') !!}</span>
+                        <li class="px-4 py-3">
+                            <x-admin.device :device="$device->clientDevice()">
+                                <p class="text-xs text-slate-500">
+                                    @if ($device->locale) In {{ $device->locale === 'ml' ? 'Malayalam' : 'English' }} &middot; @endif
+                                    last push {!! $when($device->last_push_at, 'none yet') !!}
+                                </p>
+                                <p class="text-xs text-slate-500">
+                                    Registered {{ $date($device->created_at) }} &middot; last seen {!! $when($device->last_used_at, 'never') !!}
+                                </p>
+                            </x-admin.device>
                         </li>
                     @empty
                         <li class="px-4 py-6 text-center text-slate-500">No devices registered.</li>

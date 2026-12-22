@@ -8,6 +8,7 @@ use App\Enums\SignInMethod;
 use App\Models\SignIn;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\ClientDevice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -35,8 +36,9 @@ final class RecordSignIn
             'student_id' => $student?->id,
             'method' => $method,
             'device_name' => $deviceName === null ? null : Str::limit($deviceName, 97),
+            'device' => $request === null ? null : ClientDevice::fromRequest($request, $deviceName)->toArray(),
             'ip_address' => $request?->ip(),
-            'user_agent' => $userAgent === null ? null : Str::limit($userAgent, 252),
+            'user_agent' => $userAgent === null ? null : Str::limit(mb_scrub($userAgent, 'UTF-8'), 252),
         ]);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Enums\DevicePlatform;
 use Illuminate\Validation\Rule;
 
 final class StoreDeviceTokenRequest extends BaseFormRequest
@@ -19,7 +20,7 @@ final class StoreDeviceTokenRequest extends BaseFormRequest
             // same token is the normal case (the app registers on every launch) and
             // a device that changes hands must move to the new account, not 422.
             'token' => ['required', 'string', 'max:255'],
-            'platform' => ['required', Rule::in(['android', 'ios', 'web'])],
+            'platform' => ['required', Rule::enum(DevicePlatform::class)],
         ];
     }
 }

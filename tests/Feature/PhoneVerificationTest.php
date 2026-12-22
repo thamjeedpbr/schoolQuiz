@@ -317,7 +317,7 @@ describe('verified reply', function () {
     beforeEach(function () {
         useMethod('whatsapp');
 
-        config(['whatsapp.enabled' => true, 'quiz.phone_verification.open_app_url' => 'https://hywill.test/']);
+        config(['whatsapp.enabled' => true, 'quiz.phone_verification.open_app_url' => 'https://hywill.test/app']);
 
         QuikpairConnection::query()->create([
             'api_key' => 'qp_live_test',
@@ -356,13 +356,20 @@ describe('verified reply', function () {
             ->and($sent[0]['to'])->toContain('919847022222')
             ->and($sent[0]['interactive']['type'])->toBe('cta_url')
             ->and($sent[0]['interactive']['body']['text'])->toContain('verified')->toContain($next)
-            ->and($sent[0]['interactive']['action']['parameters'])->toBe(['display_text' => 'Open app', 'url' => 'https://hywill.test/']);
+            ->and($sent[0]['interactive']['action']['parameters'])->toBe(['display_text' => 'Open app', 'url' => 'https://hywill.test/app']);
 
         $this->getJson("/api/v1/auth/phone/{$r['reference']}")->assertJsonPath('data.status', 'verified');
     })->with([
         'register' => ['register', 'finish creating your account'],
         'login' => ['login', 'signed in'],
     ]);
+
+    it('opens the app address by default, not the website home page', function () {
+        // Read afresh: beforeEach sets its own address.
+        $defaults = require config_path('quiz.php');
+
+        expect(parse_url($defaults['phone_verification']['open_app_url'], PHP_URL_PATH))->toBe('/app');
+    });
 
     it('sends no verified reply for a wrong code or the wrong phone', function () {
         $r = $this->postJson('/api/v1/auth/phone/start', ['phone' => '9847022222', 'purpose' => 'register'])->json('data');

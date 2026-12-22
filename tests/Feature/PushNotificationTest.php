@@ -120,7 +120,9 @@ describe('automatic pushes', function () {
             ->and($messages['phone']['data']['notification_id'])->toBe($inbox->id)
             ->and($messages['phone']['data']['student_id'])->toBe((string) $this->student->id)
             ->and($messages['phone']['data']['type'])->toBe('badge_earned')
-            ->and($messages['browser']['webpush']['fcm_options']['link'])->toBe('https://hywill.in/app/notifications');
+            ->and($messages['browser']['webpush']['fcm_options']['link'])->toBe('https://hywill.in/app/notifications')
+            // Only the devices it went to are marked as pushed to.
+            ->and(DeviceToken::query()->whereNotNull('last_push_at')->orderBy('id')->pluck('token')->all())->toBe(['phone', 'browser']);
 
         Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), 'projects/school-quiz-test/messages:send')
             && $r->hasHeader('Authorization', 'Bearer ya29.test'));

@@ -5,6 +5,7 @@ use App\Http\Middleware\AuthenticateMcp;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureFeature;
 use App\Http\Middleware\EnsureProfileComplete;
+use App\Http\Middleware\RememberDevice;
 use App\Http\Middleware\ResolveLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => EnsureAdmin::class,
             'feature' => EnsureFeature::class,
             'profile.complete' => EnsureProfileComplete::class,
+            'remember.device' => RememberDevice::class,
             'mcp.auth' => AuthenticateMcp::class,
         ]);
 

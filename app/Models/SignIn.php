@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\SignInMethod;
+use App\Support\ClientDevice;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,9 +19,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $student_id
  * @property SignInMethod $method
  * @property string|null $device_name
+ * @property array<string, mixed>|null $device
  * @property string|null $ip_address
  * @property string|null $user_agent
- * @property \Carbon\CarbonImmutable $created_at
+ * @property CarbonImmutable $created_at
  */
 final class SignIn extends BaseModel
 {
@@ -27,12 +30,13 @@ final class SignIn extends BaseModel
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['user_id', 'student_id', 'method', 'device_name', 'ip_address', 'user_agent'];
+    protected $fillable = ['user_id', 'student_id', 'method', 'device_name', 'device', 'ip_address', 'user_agent'];
 
     protected function casts(): array
     {
         return [
             'method' => SignInMethod::class,
+            'device' => 'array',
             'created_at' => 'datetime',
         ];
     }
@@ -47,6 +51,13 @@ final class SignIn extends BaseModel
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function clientDevice(): ClientDevice
+    {
+        return $this->device === null
+            ? ClientDevice::guess($this->user_agent, $this->device_name)
+            : ClientDevice::fromArray($this->device);
     }
 
     /** @return Builder<self> */

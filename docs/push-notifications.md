@@ -48,7 +48,17 @@ re-registers on its next launch); 401, 429, 5xx → retried in a fresh job for j
 those devices (`quiz.push.tries`, `retry_after_seconds`); anything else fails
 without touching the device — a bad payload must not cost a family their phone.
 
+## What is saved per device
+
+`POST /devices` stores the make, model, system and app version (see the headers in
+[`api.md`](api.md)), the IP address, the language and the sign-in it came from;
+`last_push_at` is the last push FCM accepted. All of it shows on the admin student page
+under **Devices & sign-ins**. Firebase can hand out a new token after an app update or a
+reinstall: registering it drops the sign-in's previous one.
+
 ## What the apps must do
+
+- **Both phone apps:** send the device headers in [`api.md`](api.md) on every request.
 
 - **Android (Flutter):** `firebase_messaging`; send the FCM token to `POST /devices`
   with `platform: android` and `Accept-Language` on every launch and on
