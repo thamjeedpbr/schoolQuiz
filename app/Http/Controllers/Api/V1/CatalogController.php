@@ -97,7 +97,7 @@ final class CatalogController extends BaseController
     public function subjects(Request $request): JsonResponse
     {
         $student = CurrentStudent::tryFrom($request);
-        $premium = $student?->account !== null && CurrentSubscription::allowsPremium($student->account);
+        $premium = CurrentSubscription::allowsPremium($student);
 
         $subjects = Subject::query()
             ->active()

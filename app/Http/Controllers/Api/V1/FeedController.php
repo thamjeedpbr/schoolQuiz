@@ -86,7 +86,7 @@ final class FeedController extends BaseController
         ]);
 
         foreach (self::featuresFor($validated) as $feature) {
-            CurrentSubscription::assert($request->user(), $feature);
+            CurrentSubscription::assert($student, $feature);
         }
 
         // A lapsed family whose allowance is spent (with the default of 0, every
@@ -128,9 +128,11 @@ final class FeedController extends BaseController
      */
     public function timedOptions(Request $request): JsonResponse
     {
-        CurrentSubscription::assert($request->user(), Feature::TimedQuiz);
+        $student = CurrentStudent::from($request);
 
-        $options = TimedQuizFilters::optionsFor(CurrentStudent::from($request));
+        CurrentSubscription::assert($student, Feature::TimedQuiz);
+
+        $options = TimedQuizFilters::optionsFor($student);
 
         return $this->ok([
             'subjects' => SubjectResource::collection($options['subjects']),

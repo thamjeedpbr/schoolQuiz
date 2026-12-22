@@ -7,7 +7,6 @@ namespace App\Http\Resources;
 use App\Enums\Feature;
 use App\Models\PlanPrice;
 use App\Support\AppSettings;
-use App\Support\CurrentSubscription;
 use Illuminate\Http\Request;
 
 /**
@@ -31,7 +30,17 @@ final class PlanResource extends BaseApiResource
             'code' => $this->resource->code,
             'name' => $this->tr('name'),
             'description' => $this->tr('description'),
-            'included_students' => CurrentSubscription::capSlots($this->resource->included_students),
+            // Which exam category this plan is sold to; null for every category.
+            'exam_category' => $this->resource->relationLoaded('examCategory') && $this->resource->examCategory !== null
+                ? [
+                    'id' => $this->resource->examCategory->id,
+                    'code' => $this->resource->examCategory->code,
+                    'name' => $this->resource->examCategory->translate('name'),
+                ]
+                : null,
+            'exam_category_id' => $this->resource->exam_category_id,
+            // One plan covers one student; each child carries their own.
+            'included_students' => 1,
             'includes_premium' => $this->resource->includes_premium,
             'trial_days' => $this->resource->trial_days,
             'is_trial' => $this->resource->isTrial(),
