@@ -31,9 +31,13 @@ deduplicate NULLs.
 
 **Exam category is a filter, not a scope.** Keeping it orthogonal is what lets it combine
 with every scope: `scope=overall, exam_category=LSS` is the plain LSS board, while
-`scope=district, scope_id=EKM, exam_category=USS` is the USS board for that district. A
-student's category is denormalised onto `daily_student_stats` at answer time, so it is a
-group-by column like any other.
+`scope=district, scope_id=EKM, exam_category=USS` is the USS board for that district.
+An exam board ranks the children **currently** in that category (`students.exam_category_id`)
+on **everything they have answered** - the same points the all-exams board gives them. The
+category stamped on `daily_student_stats` at answer time is history, not the filter: using
+it would count only the days spent in the category, so a child who changed class, or
+answered before their category was set, would rank lower in the app (which always shows
+the child's own exam board) than on the all-exams board.
 
 Period keys come from `Support\PeriodKey`, the single source of truth for what "this week"
 means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
@@ -95,8 +99,8 @@ interval an administrator picks under **System → Settings → Leaderboards**:
 
 | Group | Builds | Default |
 |---|---|---|
-| `today` | today, main boards (six cheap queries) | every 10 minutes |
-| `today_detail` | today, per subject and per exam category (~12× the work) | every 30 minutes |
+| `today` | today, main boards and one per exam category (a few cheap queries) | every 10 minutes |
+| `today_detail` | today, per subject (~10× the work) | every 30 minutes |
 | `longer` | week, month, year, all time - main, subject and category boards | nightly, 01:15 |
 
 The choices are `LeaderboardRefresher::INTERVALS` - 1, 5, 10, 15, 30 minutes, 1, 3, 6
@@ -130,11 +134,15 @@ Other scheduled jobs that touch ranking:
 | `quiz:repair-daily-stats` | nightly, 01:00 |
 | `quiz:release-stale-serves` | every 15 minutes |
 
-**Today's per-subject and per-category boards are a group of their own** for a
-reason: the main-board group builds only the main boards, and the longer group covers
-every period *except* daily. Without `today_detail`, "today's Maths board" and
-"today's LSS board" are built by nothing at all and sit frozen - which looks identical
-to a quiet day on the board.
+**Today's per-subject boards are a group of their own** for a reason: the `today`
+group builds only the main and exam boards, and the longer group covers every period
+*except* daily. Without `today_detail`, "today's Maths board" is built by nothing at
+all and sits frozen - which looks identical to a quiet day on the board.
+
+**Today's exam boards ride with the main boards**, not the subject boards. The app
+always shows a child their own exam's board while the panel's report defaults to the
+all-exams board; if the exam boards refreshed on the slower subject interval, the app
+and the panel would show different "today" for up to half an hour.
 
 Because the read path never computes, **a board that is not built does not exist**.
 That is the trade the whole design makes: sub-millisecond reads, in exchange for

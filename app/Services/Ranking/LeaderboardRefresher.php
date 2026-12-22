@@ -125,8 +125,8 @@ final class LeaderboardRefresher
         $boards = 0;
         $rows = 0;
 
-        $subjectIds = $group->buildsDetail() ? $this->activeSubjectIds() : [];
-        $categoryIds = $group->buildsDetail() ? $this->activeCategoryIds() : [];
+        $subjectIds = $group->buildsSubjects() ? $this->activeSubjectIds() : [];
+        $categoryIds = $group->buildsCategories() ? $this->activeCategoryIds() : [];
 
         foreach ($group->periods() as $period) {
             [$b, $r] = $this->buildPeriod($period, $group->buildsMain(), $subjectIds, $categoryIds);

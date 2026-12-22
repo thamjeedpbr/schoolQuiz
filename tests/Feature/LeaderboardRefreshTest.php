@@ -163,6 +163,24 @@ describe('the scheduled command', function () {
             ->toBe(500);
     });
 
+    it("rebuilds today's exam boards with the main boards, and subjects separately", function () {
+        $student = makeStudent(4);
+        pointsToday($student, 40);
+        $lssId = (int) $student->exam_category_id;
+
+        $examBoard = fn () => LeaderboardEntry::query()
+            ->where('period', RankPeriod::Daily)->where('exam_category_id', $lssId)
+            ->where('subject_id', 0)->where('student_id', $student->id)->exists();
+
+        $this->refresher->refresh(LeaderboardRefreshGroup::TodayDetail);
+        expect($examBoard())->toBeFalse();
+
+        $this->refresher->refresh(LeaderboardRefreshGroup::Today);
+        expect($examBoard())->toBeTrue()
+            ->and(LeaderboardRefreshGroup::forBoard(RankPeriod::Daily, 0, $lssId))->toBe(LeaderboardRefreshGroup::Today)
+            ->and(LeaderboardRefreshGroup::forBoard(RankPeriod::Daily, 3, 0))->toBe(LeaderboardRefreshGroup::TodayDetail);
+    });
+
     it('refuses an unknown group', function () {
         $this->artisan('quiz:refresh-leaderboards', ['group' => ['hourly']])->assertFailed();
     });
@@ -199,6 +217,20 @@ describe('the API says when a board was updated', function () {
         expect($subject->json('meta.updated_at'))->toBe('2026-12-22T09:00:00+05:30')
             ->and($weekly->json('meta.updated_at'))->toBeNull()
             ->and($weekly->json('meta.next_update_at'))->toBeNull();
+    });
+
+    it("dates today's exam board by the main boards' rebuild, as the app reads it", function () {
+        $student = makeStudent(4);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-22 09:00:00'));
+        $this->refresher->refresh(LeaderboardRefreshGroup::TodayDetail);
+        $this->travelTo(CarbonImmutable::parse('2026-12-22 09:30:00'));
+        $this->refresher->refresh(LeaderboardRefreshGroup::Today);
+
+        $exam = actingAsStudent($student)
+            ->getJson('/api/v1/leaderboards?period=daily&exam_category_id='.$student->exam_category_id);
+
+        expect($exam->json('meta.updated_at'))->toBe('2026-12-22T09:30:00+05:30');
     });
 
     it('puts updated_at on me/rank', function () {
