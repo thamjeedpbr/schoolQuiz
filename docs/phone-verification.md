@@ -109,7 +109,7 @@ refused.** Not IP-throttled; answers 200 to any signed message, matched or not.
   webhook's 200): "✅ Your number is verified!" and an **Open app** button. Only a
   matching code gets it, and a failed send is only logged. The button is one https
   address, `quiz.phone_verification.open_app_url` (`APP_OPEN_URL`, default the
-  website's home page). Opening the app when it is installed is the phone's job:
+  website's `/app`). Opening the app when it is installed is the phone's job:
   the iOS app (Associated Domains + `/.well-known/apple-app-site-association`) and
   the Android app (`autoVerify` intent filter + `/.well-known/assetlinks.json`)
   must claim that address on the website's domain. Without that, the button opens

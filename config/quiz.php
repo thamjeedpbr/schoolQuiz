@@ -227,8 +227,8 @@ return [
         // The "Open app" button on the "you're verified" WhatsApp reply. One
         // https address: a phone with the iOS/Android app opens the app (the
         // apps claim it as a Universal Link / App Link), any other phone opens
-        // the website. Defaults to the website's home page.
-        'open_app_url' => (string) env('APP_OPEN_URL', rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/'),
+        // the website. Defaults to the website's /app, not its home page.
+        'open_app_url' => (string) env('APP_OPEN_URL', rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/app'),
     ],
 
     /*
