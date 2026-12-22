@@ -59,6 +59,24 @@
             </button>
         </div>
 
+        {{-- The exam category every scoped screen shows. Each category is its own
+             track, so the panel works on one at a time. --}}
+        @if ($workingCategoryChoices->isNotEmpty())
+            <form method="POST" action="{{ route('admin.working-category') }}" class="px-5 py-3 border-b border-slate-800">
+                @csrf
+                <label for="working-category" class="block text-[11px] uppercase tracking-wide text-slate-500">Working on</label>
+                <select id="working-category" name="exam_category_id" onchange="this.form.submit()"
+                        class="mt-1 w-full rounded border-slate-700 bg-slate-800 text-sm text-white">
+                    @foreach ($workingCategoryChoices as $choice)
+                        <option value="{{ $choice->id }}" @selected($choice->id === $workingCategory?->id)>
+                            {{ $choice->translate('name') }}
+                        </option>
+                    @endforeach
+                </select>
+                <noscript><button type="submit" class="mt-2 text-xs text-slate-300 underline">Switch</button></noscript>
+            </form>
+        @endif
+
         <nav class="flex-1 p-3 space-y-6 text-sm">
             @foreach ($adminNav as $section => $links)
                 @php

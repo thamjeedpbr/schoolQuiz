@@ -166,7 +166,7 @@ describe('the student page', function () {
             studentPageScore(makeStudent(4, ['school_id' => $school->id]), 100 + $i);
         }
 
-        app(LeaderboardBuilder::class)->build(RankScope::School, RankPeriod::Monthly);
+        app(LeaderboardBuilder::class)->build(RankScope::School, RankPeriod::Monthly, examCategoryId: (int) $me->exam_category_id);
 
         $this->actingAs($this->admin)
             ->get(route('admin.users.show', $me))

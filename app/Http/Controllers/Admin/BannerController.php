@@ -131,6 +131,11 @@ final class BannerController extends AdminController
         ];
     }
 
+    protected function inWorkingCategory(): bool
+    {
+        return true;
+    }
+
     /** @return Builder<Banner> */
     protected function query(Request $request): Builder
     {
@@ -141,7 +146,7 @@ final class BannerController extends AdminController
     {
         $validated = $request->validate($this->rules($request));
 
-        $banner = Banner::query()->create($this->attributes($validated, $request));
+        $banner = Banner::query()->create($this->creating($this->attributes($validated, $request)));
         $this->storeImage($request, $banner);
 
         return $this->done('admin.banners.index', 'Banner created.');
@@ -149,6 +154,7 @@ final class BannerController extends AdminController
 
     public function update(Request $request, Banner $banner): RedirectResponse
     {
+        $this->ensureOnScreen($banner);
         $validated = $request->validate($this->rules($request, $banner));
 
         $banner->update($this->attributes($validated, $request));
@@ -160,6 +166,7 @@ final class BannerController extends AdminController
     /** Removes the illustration and leaves the rest of the banner alone. */
     public function deleteImage(Banner $banner): RedirectResponse
     {
+        $this->ensureOnScreen($banner);
         $banner->clearMediaCollection(Banner::IMAGE);
 
         return back()->with('status', 'Image removed.');

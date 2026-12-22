@@ -15,7 +15,6 @@
         'grade_id' => ['Class', ['' => 'Any class (everyone)'] + $grades,
             'A Malayalam/English twin moves with it.'],
         'difficulty' => ['Difficulty', $difficulties, 'Twins move with it.'],
-        'exam_category_id' => ['Exam category', ['' => 'None'] + $examCategories, 'Twins move with it.'],
         'level_id' => ['Level', ['' => 'Any level'] + $levels,
             'Pinned to one level, exact match. Skipped for questions in a daily quiz. Twins move with it.'],
         'is_premium' => ['Premium', ['1' => 'Premium (subscribers only)', '0' => 'Free'],
@@ -158,7 +157,7 @@
         const topic = dialog.querySelector('[data-edit-topic]');
 
         // Columns that may be cleared: an empty choice means null, not "leave it".
-        const NULLABLE = ['grade_id', 'exam_category_id', 'level_id', 'year', 'source'];
+        const NULLABLE = ['grade_id', 'level_id', 'year', 'source'];
         const GROUPS = ['add_group_id', 'remove_group_id'];
 
         const ids = () => [...document.querySelectorAll('[data-pick]:checked')].map((box) => Number(box.dataset.pick));

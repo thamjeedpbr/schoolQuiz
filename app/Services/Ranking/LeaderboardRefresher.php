@@ -162,7 +162,10 @@ final class LeaderboardRefresher
         $rows = 0;
 
         foreach (RankScope::cases() as $scope) {
-            if ($main) {
+            // The board of everybody (category 0) is read by nothing once a
+            // category exists - students and the admin reports both read a
+            // category's own boards - so it is built only while none does.
+            if ($main && $categoryIds === []) {
                 $rows += $this->builder->build($scope, $period);
                 $boards++;
             }

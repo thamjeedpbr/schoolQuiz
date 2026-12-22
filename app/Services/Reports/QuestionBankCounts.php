@@ -63,8 +63,27 @@ final class QuestionBankCounts
     /** @var array<string, string> */
     private array $labelCache = [];
 
+    /**
+     * Whether only one exam category's questions are counted, and which (null
+     * meaning the default category, as everywhere else).
+     */
+    private bool $scoped = false;
+
+    private ?int $examCategoryId = null;
+
     /** @param array<string, string> $filters dimension => value, already validated */
     private function __construct(private readonly array $filters) {}
+
+    /** Counts one exam category's bank only - the admin panel's working category. */
+    public function inExamCategory(?int $examCategoryId): self
+    {
+        $copy = clone $this;
+        $copy->scoped = true;
+        $copy->examCategoryId = $examCategoryId;
+        $copy->labelCache = [];
+
+        return $copy;
+    }
 
     /**
      * Keeps only known dimensions with a usable value; anything else in the
@@ -259,7 +278,8 @@ final class QuestionBankCounts
      */
     private function query(?string $except = null): Builder
     {
-        $query = Question::query();
+        $query = Question::query()
+            ->when($this->scoped, fn (Builder $q) => $q->inExamCategory($this->examCategoryId));
 
         foreach ($this->filters as $dimension => $value) {
             if ($dimension === $except) {
@@ -321,7 +341,9 @@ final class QuestionBankCounts
         }
 
         $labels = match ($dimension) {
-            'level_id' => Level::query()->orderBy('level_number')->get()
+            'level_id' => Level::query()
+                ->when($this->scoped, fn (Builder $q) => $q->inExamCategory($this->examCategoryId))
+                ->orderBy('level_number')->get()
                 ->mapWithKeys(function (Level $l): array {
                     $title = $l->translate('title');
 
@@ -329,7 +351,9 @@ final class QuestionBankCounts
                         ? "Level {$l->level_number}"
                         : "Level {$l->level_number} · {$title}"];
                 })->all(),
-            'subject_id' => Subject::query()->ordered()->get()
+            'subject_id' => Subject::query()
+                ->when($this->scoped, fn (Builder $q) => $q->inExamCategory($this->examCategoryId))
+                ->ordered()->get()
                 ->mapWithKeys(fn (Subject $s): array => [(string) $s->id => (string) $s->translate('name')])->all(),
             'grade_id' => Grade::query()->orderBy('number')->pluck('number', 'id')
                 ->mapWithKeys(fn (int|string $n, int|string $id): array => [(string) $id => "Class {$n}"])->all(),

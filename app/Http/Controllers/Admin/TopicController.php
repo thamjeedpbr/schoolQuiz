@@ -8,8 +8,10 @@ use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Grade;
 use App\Models\Subject;
 use App\Models\Topic;
+use App\Support\AdminCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Topic administration. The listing, form and delete behaviour all come from
@@ -34,6 +36,11 @@ final class TopicController extends AdminController
         return 'topics';
     }
 
+    protected function inWorkingCategory(): bool
+    {
+        return true;
+    }
+
     protected function label(): string
     {
         return 'Topic';
@@ -43,9 +50,14 @@ final class TopicController extends AdminController
     protected function rules(Request $request, ?Model $record = null): array
     {
         return [
-            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            // A topic hangs off a subject of the category it is filed under.
+            'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where(
+                fn ($q) => $q->whereIn('id', Subject::query()->inExamCategory(AdminCategory::id())->select('id')),
+            )],
             'grade_id' => ['nullable', 'integer', 'exists:grades,id'],
-            'parent_id' => ['nullable', 'integer', 'exists:topics,id'],
+            'parent_id' => ['nullable', 'integer', Rule::exists('topics', 'id')->where(
+                fn ($q) => $q->whereIn('id', Topic::query()->inExamCategory(AdminCategory::id())->select('id')),
+            )],
             'name' => ['required', 'array'],
             'name.ml' => ['required', 'string', 'max:150'],
             'name.en' => ['nullable', 'string', 'max:150'],
@@ -58,7 +70,7 @@ final class TopicController extends AdminController
     protected function formData(): array
     {
         return [
-            'subjects' => Subject::query()->active()->ordered()->get()
+            'subjects' => Subject::query()->inExamCategory(AdminCategory::id())->active()->ordered()->get()
                 ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
             'grades' => Grade::query()->active()->orderBy('number')->pluck('number', 'id')
                 ->map(fn (int $n): string => "Class {$n}")->all(),

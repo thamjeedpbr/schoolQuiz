@@ -15,8 +15,10 @@ use App\Models\School;
 use App\Models\Subject;
 use App\Services\Reports\LeaderboardReport;
 use App\Services\Reports\QuestionBankCounts;
+use App\Support\AdminCategory;
 use App\Support\PeriodKey;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
@@ -41,7 +43,8 @@ final class ReportController extends AdminController
             ->where('scope', $scope)
             ->where('period', $period)
             ->where('period_key', $periodKey)
-            ->where('exam_category_id', $request->integer('exam_category_id'))
+            // The working category's boards: the ones its students are shown.
+            ->where('exam_category_id', ExamCategory::boardId(AdminCategory::id()))
             ->where('subject_id', $request->integer('subject_id'))
             // Class boards are not built yet; 0 keeps them out if they ever are.
             ->where('grade_id', 0)
@@ -91,6 +94,7 @@ final class ReportController extends AdminController
             ->selectRaw('SUM(answered) AS answered, SUM(correct) AS correct, SUM(points) AS points')
             ->where('subject_id', '!=', 0)
             ->whereBetween('stat_date', [$from, $to])
+            ->where(fn (Builder $q) => $this->inWorkingCategory($q))
             ->groupBy('subject_id')
             ->orderByDesc('answered')
             ->get();
@@ -118,6 +122,7 @@ final class ReportController extends AdminController
             ->where('subject_id', 0)
             ->where('school_id', '!=', 0)
             ->whereBetween('stat_date', [$from, $to])
+            ->where(fn (Builder $q) => $this->inWorkingCategory($q))
             ->groupBy('school_id')
             ->orderByDesc('points')
             ->limit(50)
@@ -130,6 +135,7 @@ final class ReportController extends AdminController
             ->where('subject_id', 0)
             ->where('district_id', '!=', 0)
             ->whereBetween('stat_date', [$from, $to])
+            ->where(fn (Builder $q) => $this->inWorkingCategory($q))
             ->groupBy('district_id')
             ->orderByDesc('points')
             ->get();
@@ -152,7 +158,7 @@ final class ReportController extends AdminController
      */
     public function questionBank(Request $request): View
     {
-        $counts = QuestionBankCounts::fromInput($request->query());
+        $counts = QuestionBankCounts::fromInput($request->query())->inExamCategory(AdminCategory::id());
 
         $breakdowns = [];
         foreach (QuestionBankCounts::DIMENSIONS as $dimension => $label) {
@@ -184,6 +190,7 @@ final class ReportController extends AdminController
 
         $questions = Question::query()
             ->with(['subject', 'grade'])
+            ->inExamCategory(AdminCategory::id())
             ->whereRaw('(correct_count + wrong_count) >= ?', [$minimum])
             ->select('*')
             ->selectRaw('ROUND(correct_count / NULLIF(correct_count + wrong_count, 0) * 100, 1) AS success_rate')
@@ -215,9 +222,22 @@ final class ReportController extends AdminController
         return [
             'scopes' => RankScope::options(),
             'periods' => RankPeriod::options(),
-            'subjectOptions' => Subject::query()->active()->ordered()->get()
+            'subjectOptions' => Subject::query()->inExamCategory(AdminCategory::id())->active()->ordered()->get()
                 ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
-            'categoryOptions' => ExamCategory::query()->active()->ordered()->pluck('code', 'id')->all(),
         ];
+    }
+
+    /**
+     * Rollup rows earned in the working category. Rows with no category (0) are
+     * the default category's, as on the boards themselves.
+     *
+     * @param  Builder<DailyUserStat>  $query
+     */
+    private function inWorkingCategory(Builder $query): void
+    {
+        $category = ExamCategory::boardId(AdminCategory::id());
+
+        $query->where('exam_category_id', $category)
+            ->when($category === ExamCategory::defaultId(), fn (Builder $q) => $q->orWhere('exam_category_id', 0));
     }
 }

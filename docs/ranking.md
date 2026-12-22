@@ -33,8 +33,9 @@ deduplicate NULLs.
 Every board a student is shown is **their own category's** (`ExamCategory::boardId()`):
 `scope=overall` for an LSS child is the LSS board, `scope=district` the LSS board for
 their district. The category comes from the student's token; an `exam_category_id` in the
-query string is accepted from old app builds and ignored. The category-`0` boards (every
-category together) are still built, for the admin panel's reports only.
+query string is accepted from old app builds and ignored. The admin panel's reports show
+the boards of the category it is working on. Category-`0` boards (every category
+together) are built only while no category exists.
 
 **Points stay in the category they were earned in.** A student's category is copied onto
 the answer and onto `daily_student_stats` at answer time, and the rollup row is keyed by
@@ -90,8 +91,8 @@ Two details that are easy to get wrong and are covered by tests:
   not "rank 1 of school 0".
 
 `quiz:rebuild-leaderboards` builds a **bounded, reported set**: every scope × the chosen
-periods for every active exam category (always - these are the boards students see) and
-for all categories together (the admin reports), plus per-subject boards behind
+periods for every active exam category (always - these are the boards students and the
+admin reports see), plus per-subject boards behind
 `--subjects`, each filed under its subject's category. `--categories` is accepted and
 no longer needed. The full product of scope × subject × category × class
 runs to thousands of boards nobody asks for, so what was skipped is printed rather than

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Models\SupportTicket;
+use App\Support\AdminCategory;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -19,6 +20,8 @@ final class AdminNavServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('admin.layout', function ($view): void {
+            $view->with('workingCategory', AdminCategory::current());
+            $view->with('workingCategoryChoices', AdminCategory::choices());
             $view->with('adminNav', [
                 'Content' => [
                     // Generating with AI and importing from Excel are two ways of

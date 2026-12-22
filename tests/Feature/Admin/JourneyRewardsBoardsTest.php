@@ -109,8 +109,10 @@ describe('the leaderboards report', function () {
         boardScore(makeStudent(4, ['name' => 'Binu', 'school_id' => $this->alpha->id]), 200);
         boardScore(makeStudent(4, ['name' => 'Chinnu', 'school_id' => $this->beta->id]), 100);
 
-        app(LeaderboardBuilder::class)->build(RankScope::Overall, RankPeriod::Daily);
-        app(LeaderboardBuilder::class)->build(RankScope::School, RankPeriod::Daily);
+        // The working category's boards - the ones the report reads.
+        $category = (int) $this->ammu->exam_category_id;
+        app(LeaderboardBuilder::class)->build(RankScope::Overall, RankPeriod::Daily, examCategoryId: $category);
+        app(LeaderboardBuilder::class)->build(RankScope::School, RankPeriod::Daily, examCategoryId: $category);
     });
 
     it('summarises one board with a podium and the top twenty', function () {

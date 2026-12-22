@@ -143,8 +143,10 @@ describe('the scheduled command', function () {
 
         $this->artisan('quiz:refresh-leaderboards', ['group' => ['today']])->assertSuccessful();
 
+        // The child's own category's board: the board of everybody is not built
+        // once a category exists.
         $entry = LeaderboardEntry::query()
-            ->board(RankScope::Overall, RankPeriod::Daily, PeriodKey::day())
+            ->board(RankScope::Overall, RankPeriod::Daily, PeriodKey::day(), 0, (int) $student->exam_category_id)
             ->where('student_id', $student->id)
             ->first();
 
@@ -159,7 +161,8 @@ describe('the scheduled command', function () {
         $this->travel(10)->minutes();
         $this->artisan('quiz:refresh-leaderboards', ['group' => ['today']])->assertSuccessful();
 
-        expect(LeaderboardEntry::query()->where('student_id', $student->id)->where('period', 'daily')->where('scope', 'overall')->value('points'))
+        expect(LeaderboardEntry::query()->where('student_id', $student->id)->where('period', 'daily')->where('scope', 'overall')
+            ->where('exam_category_id', $student->exam_category_id)->where('subject_id', 0)->value('points'))
             ->toBe(500);
     });
 

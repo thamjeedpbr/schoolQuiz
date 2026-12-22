@@ -101,9 +101,7 @@
             <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjects"
                            :value="$record->subject_id" placeholder="— None —" />
 
-            <x-admin.field name="exam_category_id" label="Exam category" type="select"
-                           :options="$examCategories" :value="$record->exam_category_id"
-                           placeholder="— None —" />
+            <x-admin.exam-category :category="$formCategory" />
         </div>
 
         <div class="grid gap-4 sm:grid-cols-3">

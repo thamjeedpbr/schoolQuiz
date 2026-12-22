@@ -8,8 +8,10 @@ use App\Actions\FindTopperTitles;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Whatsapp\CertificateController;
 use App\Models\District;
+use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Student;
+use App\Support\AdminCategory;
 use App\Services\Certificates\CertificateImage;
 use App\Services\Reports\StudentOverview;
 use App\Support\AppSettings;
@@ -34,7 +36,8 @@ final class UserController extends AdminController
 {
     public function index(Request $request): View
     {
-        $users = Student::query()
+        // The working category's students: each category is its own track.
+        $users = ExamCategory::narrow(Student::query(), 'students.exam_category_id', AdminCategory::id())
             ->with(['grade', 'school', 'examCategory', 'account'])
             ->when($request->filled('search'), function ($q) use ($request): void {
                 $term = $request->string('search')->value();

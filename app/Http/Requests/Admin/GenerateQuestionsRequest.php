@@ -8,6 +8,8 @@ use App\Enums\Difficulty;
 use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Http\Requests\BaseFormRequest;
+use App\Models\Subject;
+use App\Models\Topic;
 use Illuminate\Validation\Rule;
 
 /**
@@ -32,12 +34,22 @@ class GenerateQuestionsRequest extends BaseFormRequest
             'mediums' => ['required', 'array', 'min:1'],
             'mediums.*' => [Rule::enum(Medium::class)],
             'grade_id' => ['nullable', 'integer', 'exists:grades,id'],
-            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'topic_id' => ['nullable', 'integer', 'exists:topics,id'],
+            // The batch's subject and topic are its exam category's, like any question's.
+            'subject_id' => ['required', 'integer', Rule::exists('subjects', 'id')->where(
+                fn ($q) => $q->whereIn('id', Subject::query()->inExamCategory($this->categoryId())->select('id')),
+            )],
+            'topic_id' => ['nullable', 'integer', Rule::exists('topics', 'id')->where(
+                fn ($q) => $q->whereIn('id', Topic::query()->inExamCategory($this->categoryId())->select('id')),
+            )],
             'exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(now()->year + 1)],
             'source' => ['nullable', 'string', 'max:150'],
             'instructions' => ['nullable', 'string', 'max:2000'],
         ];
+    }
+
+    private function categoryId(): ?int
+    {
+        return $this->filled('exam_category_id') ? $this->integer('exam_category_id') : null;
     }
 }

@@ -45,7 +45,12 @@ final class RebuildLeaderboards extends Command
         }
 
         $subjects = $this->option('subjects') ? $refresher->activeSubjects() : [];
-        // Every category's boards are always built: they are the boards students see.
+
+        // Students are ranked inside their own exam category, and the admin
+        // reports show the working category's boards, so each category's main
+        // boards are built every time. The board of everybody (category 0) is
+        // read by nothing any more, and is built only while no category exists
+        // (LeaderboardRefresher::buildPeriod).
         $categoryIds = $refresher->activeCategoryIds();
 
         $boards = 0;

@@ -10,6 +10,7 @@ use App\Enums\RankScope;
 use App\Models\DailyQuizAnswer;
 use App\Models\DailyUserStat;
 use App\Models\DeviceToken;
+use App\Models\ExamCategory;
 use App\Models\LeaderboardEntry;
 use App\Models\QuestionResponse;
 use App\Models\RewardClaim;
@@ -274,7 +275,8 @@ final class StudentOverview
 
         $entries = LeaderboardEntry::query()
             ->where('student_id', $student->id)
-            ->where('exam_category_id', 0)
+            // Their own category's boards - the ones the app shows them.
+            ->where('exam_category_id', ExamCategory::boardId($student->exam_category_id))
             ->where('subject_id', 0)
             ->where('grade_id', 0)
             ->where(function ($q): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Mcp\Tools;
 
 use App\Models\Question;
+use App\Models\Subject;
 use App\Models\Topic;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\QuestionPresenter;
@@ -79,7 +80,12 @@ final class CreateTopic extends Tool
             return ['topic' => ['id' => $existing->id, 'name' => $existing->name, ...QuestionPresenter::stamps($existing)], 'created' => false];
         }
 
-        $topic = Topic::query()->create([...$input, 'is_active' => true]);
+        // A topic is in its subject's exam category.
+        $topic = Topic::query()->create([
+            ...$input,
+            'exam_category_id' => Subject::query()->whereKey((int) $input['subject_id'])->value('exam_category_id'),
+            'is_active' => true,
+        ]);
         $context->summary = "topic #{$topic->id}";
 
         return ['topic' => ['id' => $topic->id, 'name' => $topic->name, ...QuestionPresenter::stamps($topic->refresh())], 'created' => true];

@@ -51,9 +51,7 @@
                 <x-admin.field name="difficulty" label="Difficulty" type="select" required
                                :options="$difficulties" :value="$question->difficulty?->value" />
 
-                <x-admin.field name="exam_category_id" label="Exam tag" type="select"
-                               :options="$examCategories" :value="$question->exam_category_id"
-                               help="Optional, e.g. an LSS past paper. Does not restrict who sees it." />
+                <x-admin.exam-category :category="$formCategory" />
 
                 <x-admin.field name="status" label="Status" type="select" required
                                :options="$statuses" :value="$question->status?->value"

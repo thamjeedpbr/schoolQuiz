@@ -8,7 +8,6 @@ use App\Enums\Difficulty;
 use App\Enums\Medium;
 use App\Enums\QuestionType;
 use App\Exports\QuestionTemplateExport;
-use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Level;
 use App\Models\Question;
@@ -17,6 +16,7 @@ use App\Models\Subject;
 use App\Models\Topic;
 use App\Services\Import\ImportPromptBuilder;
 use App\Services\Import\QuestionImporter;
+use App\Support\AdminCategory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +43,8 @@ final class QuestionImportController extends AdminController
         $this->authorize('create', Question::class);
 
         return $this->view('questions.import', [
-            'subjectCodes' => Subject::query()->active()->ordered()->get()
+            'workingCategory' => AdminCategory::current(),
+            'subjectCodes' => Subject::query()->inExamCategory(AdminCategory::id())->active()->ordered()->get()
                 ->map(fn (Subject $s): string => $s->code.' — '.$s->translate('name'))
                 ->all(),
         ]);
@@ -67,7 +68,8 @@ final class QuestionImportController extends AdminController
         );
 
         try {
-            $result = $importer->import(Storage::disk('local')->path($path));
+            // A row that names no exam category goes into the one the panel is on.
+            $result = $importer->import(Storage::disk('local')->path($path), AdminCategory::id());
         } finally {
             // The upload is not an archive. Keeping every sheet ever uploaded is
             // how a disk fills up three months after everyone forgot this exists.
@@ -103,7 +105,6 @@ final class QuestionImportController extends AdminController
             'grade_id' => ['nullable', 'integer', 'exists:grades,id'],
             'subject_id' => ['nullable', 'integer', 'exists:subjects,id'],
             'topic_id' => ['nullable', 'integer', 'exists:topics,id'],
-            'exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],
             'question_group_id' => ['nullable', 'integer', 'exists:question_groups,id'],
             'level_id' => ['nullable', 'integer', 'exists:levels,id'],
             'year' => ['nullable', 'integer', 'min:1990', 'max:'.(now()->year + 1)],
@@ -112,9 +113,14 @@ final class QuestionImportController extends AdminController
             'output' => ['nullable', Rule::in([ImportPromptBuilder::OUTPUT_FILE, ImportPromptBuilder::OUTPUT_TABLE])],
         ]);
 
+        // Everything offered is the working category's, and the prompt writes it
+        // into the `exam` column so the sheet comes back into the same track.
+        $category = AdminCategory::current();
+        $subjects = fn () => Subject::query()->inExamCategory($category?->id);
+
         $subject = isset($validated['subject_id'])
-            ? Subject::query()->find($validated['subject_id'])
-            : Subject::query()->active()->ordered()->first();
+            ? $subjects()->find($validated['subject_id'])
+            : $subjects()->active()->ordered()->first();
 
         // No subjects at all is a fresh install, not a user error - the form
         // renders and says so rather than blowing up on a null.
@@ -128,19 +134,17 @@ final class QuestionImportController extends AdminController
             subject: $subject,
             grade: isset($validated['grade_id']) ? Grade::query()->find($validated['grade_id']) : null,
             topic: isset($validated['topic_id']) ? Topic::query()->find($validated['topic_id']) : null,
-            examCategory: isset($validated['exam_category_id'])
-                ? ExamCategory::query()->find($validated['exam_category_id'])
-                : null,
+            examCategory: $category,
             year: isset($validated['year']) ? (int) $validated['year'] : null,
             source: $validated['source'] ?? null,
             instructions: $validated['instructions'] ?? null,
             // Picking a set puts its passage in the prompt and pins the two
             // columns that file the answers back under it.
             questionGroup: isset($validated['question_group_id'])
-                ? QuestionGroup::query()->find($validated['question_group_id'])
+                ? QuestionGroup::query()->inExamCategory($category?->id)->find($validated['question_group_id'])
                 : null,
             level: isset($validated['level_id'])
-                ? Level::query()->find($validated['level_id'])
+                ? Level::query()->inExamCategory($category?->id)->find($validated['level_id'])
                 : null,
             output: $validated['output'] ?? ImportPromptBuilder::OUTPUT_FILE,
         );
@@ -150,13 +154,12 @@ final class QuestionImportController extends AdminController
             'selectedSubject' => $subject,
             'grades' => Grade::query()->active()->orderBy('number')->pluck('number', 'id')
                 ->map(fn (int $n): string => "Class {$n}")->all(),
-            'subjects' => Subject::query()->active()->ordered()->get()
+            'subjects' => $subjects()->active()->ordered()->get()
                 ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
-            'topics' => Topic::query()->active()->ordered()->get()
+            'topics' => Topic::query()->inExamCategory($category?->id)->active()->ordered()->get()
                 ->mapWithKeys(fn (Topic $t): array => [$t->id => $t->translate('name')])->all(),
-            'examCategories' => ExamCategory::query()->active()->ordered()->get()
-                ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->code])->all(),
-            'levels' => Level::query()->orderBy('level_number')->get()
+            'formCategory' => $category,
+            'levels' => Level::query()->inExamCategory($category?->id)->orderBy('level_number')->get()
                 ->mapWithKeys(function (Level $l): array {
                     $title = $l->translate('title');
 
@@ -164,7 +167,7 @@ final class QuestionImportController extends AdminController
                         ? "Level {$l->level_number}"
                         : "Level {$l->level_number} · {$title}"];
                 })->all(),
-            'questionGroups' => QuestionGroup::query()->ordered()->get()
+            'questionGroups' => QuestionGroup::query()->inExamCategory($category?->id)->ordered()->get()
                 ->mapWithKeys(fn (QuestionGroup $g): array => [
                     $g->id => "{$g->name} · {$g->medium->label()}",
                 ])->all(),

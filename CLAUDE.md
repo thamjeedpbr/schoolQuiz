@@ -160,7 +160,9 @@ Each category is its own track ([`docs/exam-tracks-plan.md`](docs/exam-tracks-pl
 a student is served only their own category's questions (classes ≤ theirs within it),
 sees only its subjects, level ladder and banners, and is **ranked only on its boards**.
 Points stay in the category they were earned in - `daily_student_stats` is keyed by
-category, so switching category starts again on the new boards. Null on a row means the
+category, so switching category starts again on the new boards. The admin panel works on
+one category at a time (`Support\AdminCategory`, the sidebar's "Working on"); the MCP
+server never reads that session - a connection names its category. Null on a row means the
 default category (`ExamCategory::defaultId()`, lowest `order`), never "all". For now every
 class is ticked against LSS, so every student is on LSS.
 
