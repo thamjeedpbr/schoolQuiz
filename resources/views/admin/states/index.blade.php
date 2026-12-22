@@ -2,7 +2,7 @@
 
 @section('title', 'States')
 @section('heading', 'States')
-@section('subheading', 'Top of the geography chain that schools hang from.')
+@section('subheading', 'Top of the geography chain that schools hang from, with how many students each has brought in.')
 
 @section('actions')
     <a href="{{ route('admin.states.create') }}"
@@ -11,7 +11,32 @@
     </a>
 @endsection
 
+@use('App\Services\Reports\Enrolment')
+
+@php
+    // The schools behind a figure: the same window and dates, narrowed to this place.
+    $schools = fn ($r, string $figure) => route('admin.schools.index', array_filter([
+        'state_id' => $r->id,
+        'joined_from' => request('joined_from'),
+        'joined_to' => request('joined_to'),
+        'active_days' => request('active_days'),
+        'students' => $figure === 'paid' ? 'paid' : 'with',
+        'order' => $figure,
+    ]));
+@endphp
+
 @section('content')
+    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <x-admin.field name="search" label="Search name or code" :value="request('search')" />
+        @include('admin.partials.enrolment-filters')
+        <div class="flex items-end gap-2">
+            <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Filter</button>
+            <a href="{{ route('admin.states.index') }}" class="text-sm text-slate-600 underline">Reset</a>
+        </div>
+    </form>
+
+    <x-admin.enrolment-summary :totals="$totals" :enrolment="$enrolment" places="states" />
+
     <x-admin.table
         :records="$records"
         route-name="admin.states"
@@ -19,6 +44,11 @@
             'Code' => fn ($r) => $r->code,
             'English name' => fn ($r) => $r->name_en,
             'Malayalam name' => fn ($r) => $r->name_ml,
-            'Active' => fn ($r) => $r->is_active ? 'Yes' : 'No',
+            'Registered' => fn ($r) => Enrolment::cell($r, 'registered', $schools($r, 'registered')),
+            'Joined' => fn ($r) => Enrolment::cell($r, 'joined', $schools($r, 'joined')),
+            'Paid' => fn ($r) => Enrolment::cell($r, 'paid', $schools($r, 'paid')),
+            'Trial' => fn ($r) => Enrolment::cell($r, 'trial', $schools($r, 'trial')),
+            'Active' => fn ($r) => Enrolment::cell($r, 'active', $schools($r, 'active')),
+            'Listed' => fn ($r) => $r->is_active ? 'Yes' : 'No',
         ]" />
 @endsection

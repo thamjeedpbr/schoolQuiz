@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
+use App\Http\Controllers\Admin\Concerns\ListsEnrolment;
 use App\Models\District;
 use App\Models\SubDistrict;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
@@ -16,7 +18,30 @@ use Illuminate\Http\Request;
  */
 final class SubDistrictController extends AdminController
 {
-    use CrudController;
+    use CrudController, ListsEnrolment {
+        ListsEnrolment::listData insteadof CrudController;
+    }
+
+    protected function enrolmentColumn(): string
+    {
+        return 'sub_district_id';
+    }
+
+    /** @return Builder<SubDistrict> */
+    protected function query(Request $request): Builder
+    {
+        $term = trim($request->string('search')->value());
+
+        $query = SubDistrict::query()
+            ->when($term !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
+                ->where('sub_districts.name_en', 'like', "%{$term}%")
+                ->orWhere('sub_districts.name_ml', 'like', "%{$term}%")
+                ->orWhere('sub_districts.code', $term)))
+            ->when($request->integer('district_id'), fn (Builder $q, int $id) => $q->where('sub_districts.district_id', $id))
+            ->orderBy('sub_districts.name_en');
+
+        return $this->withEnrolment($query, $request);
+    }
 
     protected function model(): string
     {

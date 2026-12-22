@@ -71,6 +71,18 @@ trait CrudController
     }
 
     /**
+     * Anything the listing shows beyond its rows - headline totals over the
+     * filtered set, mostly. Given the fully filtered query, before paging.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return array<string, mixed>
+     */
+    protected function listData(Builder $query, Request $request): array
+    {
+        return [];
+    }
+
+    /**
      * Map validated input to model attributes. Override where the form and the
      * table do not line up one to one.
      *
@@ -89,6 +101,7 @@ trait CrudController
         $query = $this->filtered($this->query($request)->with($this->listWith()), $request);
 
         return view("admin.{$this->viewPath()}.index", [
+            ...$this->listData($query->getEloquentBuilder(), $request),
             'records' => $query->paginate($this->perPage())->withQueryString(),
             'label' => $this->label(),
             'routeName' => $this->routeName(),
