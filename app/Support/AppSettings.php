@@ -36,6 +36,8 @@ final class AppSettings
 
     public const WHATSAPP_REGISTER_STYLE = 'whatsapp_register_style';
 
+    public const LEVEL_ENDLESS_STEP = 'level_endless_step';
+
     private const CACHE_KEY = 'app_settings';
 
     /** Whether students see a question's explanation after answering it. */
@@ -138,6 +140,12 @@ final class AppSettings
     {
         return PhoneVerificationMethod::tryFrom((string) self::get(self::PHONE_VERIFICATION_METHOD))
             ?? PhoneVerificationMethod::Off;
+    }
+
+    /** XP between one level and the next, past the last level an admin has set up. */
+    public static function levelEndlessStep(): int
+    {
+        return (int) self::get(self::LEVEL_ENDLESS_STEP);
     }
 
     public static function get(string $key): mixed

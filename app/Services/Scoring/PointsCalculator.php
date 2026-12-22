@@ -10,8 +10,8 @@ use App\Models\Student;
 use App\Support\PeriodKey;
 
 /**
- * The single source of truth for points - which decide both the rankings and
- * the student's level.
+ * The single source of truth for points - which decide the rankings. The
+ * student's level climbs on XP instead (XpCalculator).
  *
  * A correct answer always earns something, however many attempts it took - but
  * later attempts earn less. The decay is what keeps the leaderboards honest:

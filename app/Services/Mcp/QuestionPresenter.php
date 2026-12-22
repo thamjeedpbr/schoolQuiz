@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Mcp;
 
+use App\Enums\ContentStatus;
 use App\Models\Question;
 use App\Models\QuestionOption;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
@@ -31,6 +33,7 @@ final class QuestionPresenter
             'difficulty' => $question->difficulty->value,
             'status' => $question->status->value,
             'verified' => $question->isVerified(),
+            'is_new' => self::isNew($question),
             'created_at' => self::date($question->created_at),
             'updated_at' => self::date($question->updated_at),
         ];
@@ -65,6 +68,11 @@ final class QuestionPresenter
             'verified_at' => self::date($question->verified_at),
             'published_by' => $question->approver?->name,
             'published_at' => self::date($question->approved_at),
+            'first_live_at' => self::date($question->first_live_at),
+            'is_new' => self::isNew($question),
+            'new_until' => self::isNew($question)
+                ? self::date($question->first_live_at?->addDays((int) config('quiz.feed.new_question_days')))
+                : null,
             'created_by' => $question->creator?->name,
             'created_at' => self::date($question->created_at),
             'updated_at' => self::date($question->updated_at),
@@ -78,6 +86,24 @@ final class QuestionPresenter
             'has_image' => $question->imageUrl() !== null,
             'edit_url' => route('admin.questions.edit', $question),
         ];
+    }
+
+    /** A question first live after this moment still counts as new. */
+    public static function newSince(): CarbonImmutable
+    {
+        return CarbonImmutable::now()->subDays((int) config('quiz.feed.new_question_days'));
+    }
+
+    /**
+     * New for students in general. For one child it also has to be newer than
+     * their account (Question::isNewTo).
+     */
+    private static function isNew(Question $question): bool
+    {
+        return $question->status === ContentStatus::Active
+            && $question->isVerified()
+            && $question->first_live_at !== null
+            && $question->first_live_at->greaterThan(self::newSince());
     }
 
     /**

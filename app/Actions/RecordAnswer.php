@@ -9,7 +9,6 @@ use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
 use App\Models\Badge;
 use App\Models\ExamCategory;
-use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionResponse;
 use App\Models\Student;
@@ -18,7 +17,9 @@ use App\Notifications\BadgeEarned;
 use App\Notifications\LevelledUp;
 use App\Services\Grading\Grader;
 use App\Services\Grading\GraderFactory;
+use App\Services\Levels\LevelLadder;
 use App\Services\Scoring\PointsCalculator;
+use App\Services\Scoring\XpCalculator;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,7 @@ final class RecordAnswer
     public function __construct(
         private readonly GraderFactory $graders,
         private readonly PointsCalculator $points,
+        private readonly XpCalculator $xp,
         private readonly ScheduleReview $scheduleReview,
         private readonly UpdateProgress $updateProgress,
         private readonly UpdateStreak $updateStreak,
@@ -111,14 +113,15 @@ final class RecordAnswer
             $timeTakenMs = $this->clampTime($timeTakenMs, $serverElapsedMs);
 
             $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, $serverElapsedMs);
+            $xp = $this->xp->xp($result->isCorrect, $attempt, $question->isNewTo($student));
 
             $response = $this->writeResponse(
                 $student, $question, $result->normalisedAnswer, $result->isCorrect,
-                $attempt, $isScored, $points, $timeTakenMs,
+                $attempt, $isScored, $points, $xp, $timeTakenMs,
             );
 
             $this->updateStates($student, $question, $state, $result->isCorrect);
-            $this->updateCounters($student, $result->isCorrect, $points, $timeTakenMs);
+            $this->updateCounters($student, $result->isCorrect, $points, $xp, $timeTakenMs);
             $this->updateQuestionStats($question, $result->isCorrect, $timeTakenMs);
 
             ($this->updateProgress)($student, $question, $result->isCorrect);
@@ -166,7 +169,7 @@ final class RecordAnswer
             $account->notify(new LevelledUp(
                 $student,
                 $student->level,
-                Level::forPoints($student->points_total, $student->exam_category_id)?->translate('title'),
+                LevelLadder::for($student->exam_category_id)->titleOf($student->level),
             ));
         }
 
@@ -221,10 +224,11 @@ final class RecordAnswer
         // server-measured window - which also means no speed bonus, though the
         // bonus is first-attempt-only in any case.
         $points = $this->points->points($question, $result->isCorrect, $isScored, $attempt, 0);
+        $xp = $this->xp->xp($result->isCorrect, $attempt);
 
         $response = $this->writeResponse(
             $student, $question, $result->normalisedAnswer, $result->isCorrect,
-            $attempt, $isScored, $points, 0,
+            $attempt, $isScored, $points, $xp, 0,
         );
 
         // Only the attempt counter moves. Status, retired_at and the translation
@@ -234,7 +238,7 @@ final class RecordAnswer
             'last_answered_at' => CarbonImmutable::now(),
         ])->save();
 
-        $this->updateCounters($student, $result->isCorrect, $points, 0);
+        $this->updateCounters($student, $result->isCorrect, $points, $xp, 0);
 
         // Question stats are deliberately NOT touched. The admin's
         // question-quality report asks "do students get this right first time" -
@@ -289,6 +293,7 @@ final class RecordAnswer
         int $attempt,
         bool $isScored,
         int $points,
+        int $xp,
         int $timeTakenMs,
     ): QuestionResponse {
         return QuestionResponse::query()->create([
@@ -302,6 +307,7 @@ final class RecordAnswer
             'answer' => $answer,
             'is_correct' => $isCorrect,
             'points_awarded' => $points,
+            'xp_awarded' => $xp,
             'time_taken_ms' => $timeTakenMs,
             'is_first_attempt' => $attempt === 1,
             'attempt_number' => $attempt,
@@ -371,12 +377,13 @@ final class RecordAnswer
      * school and exam category - three more queries to learn things that had not
      * changed - when the increments had already left the in-memory model correct.
      */
-    public function updateCounters(Student $student, bool $isCorrect, int $points, int $timeTakenMs): void
+    public function updateCounters(Student $student, bool $isCorrect, int $points, int $xp, int $timeTakenMs): void
     {
         $student->incrementEach([
             'total_answered' => 1,
             $isCorrect ? 'total_correct' : 'total_wrong' => 1,
             'points_total' => $points,
+            'xp_total' => $xp,
             'total_time_ms' => $timeTakenMs,
         ]);
 

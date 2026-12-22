@@ -441,10 +441,10 @@ worth repeating here:
 ## F. Gamification
 
 ### `levels`
-The curve is in **points** — there is no XP. A student's level is the highest whose
-`points_required` their `points_total` has reached, on **their own category's ladder**.
-`exam_category_id` FK nullable · `level_number` smallint, **unique `(exam_category_id, level_number)`** · `points_required` unsigned int (effective, derived) ·
-`points_manual` unsigned int · `points_auto` bool · `title` **json¹** ·
+The curve is in **XP**. A student's level is the highest whose
+`xp_required` their `xp_total` has reached, on **their own category's ladder**.
+`exam_category_id` FK nullable · `level_number` smallint, **unique `(exam_category_id, level_number)`** · `xp_required` unsigned int ·
+ `title` **json¹** ·
 `reward` json nullable · `icon`
 
 ### `badges`

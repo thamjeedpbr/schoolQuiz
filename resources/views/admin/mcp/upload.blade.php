@@ -11,7 +11,7 @@
     <main class="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-sm p-6 space-y-4">
         <div>
             <h1 class="text-lg font-semibold text-slate-900">
-                {{ match ($target) { 'group_photos' => 'Add photos', 'group_icon' => 'Set the icon', default => 'Set the picture' } }}
+                {{ match ($target) { 'group_photos' => 'Add photos', 'group_icon', 'subject_icon' => 'Set the icon', default => 'Set the picture' } }}
             </h1>
             <p class="text-sm text-slate-600">for <strong>{{ $label }}</strong></p>
         </div>
@@ -30,7 +30,7 @@
             <input type="file" name="files[]" accept="{{ $accept }}" @if ($multiple) multiple @endif required
                    class="block w-full text-sm">
             <p class="text-xs text-slate-500">
-                {{ $target === 'group_icon' ? 'PNG or WebP with transparency, up to 1 MB.' : 'JPEG, PNG or WebP, up to 4 MB each.' }}
+                {{ match ($target) { 'group_icon' => 'PNG or WebP with transparency, up to 1 MB.', 'banner_image' => 'JPEG, PNG or WebP. Up to 2 MB beside the words, 4 MB when the picture is the whole banner.', default => 'JPEG, PNG or WebP, up to 4 MB each.' } }}
                 {{ $multiple ? 'A set holds at most 10 photos.' : '' }}
                 This link works for a limited time.
             </p>

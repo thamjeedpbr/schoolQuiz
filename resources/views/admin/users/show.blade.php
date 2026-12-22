@@ -53,6 +53,7 @@
         <div class="grid gap-4 grid-cols-2 sm:grid-cols-4 lg:grid-cols-6">
             @foreach ([
                 'Points' => number_format($student->points_total),
+                'XP' => number_format($student->xp_total),
                 'Level' => $student->level,
                 'Coins' => number_format($student->coins),
                 'Day streak' => $student->streak_current.' (best '.$student->streak_best.')',

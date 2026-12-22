@@ -172,7 +172,7 @@ final class McpServer
     public static function instructions(): string
     {
         return <<<'TXT'
-This is the administration panel of a gamified school quiz for Kerala students (Classes 1-10), mainly preparing for the LSS (Class 4) and USS (Class 7) scholarship exams. You act as ONE signed-in panel user and can do only what their role allows (content editors write and verify; only admins publish and archive).
+This is the administration panel of a gamified school quiz for Kerala students (Classes 1-10), mainly preparing for the LSS (Class 4) and USS (Class 7) scholarship exams. You act as ONE signed-in panel user and can do only what their role allows (content editors write and verify; only admins publish, archive, and change exam categories, banners, levels, badges and rewards).
 
 There are no quizzes or papers: there is ONE question bank. Each question is tagged with class (grade), subject, topic, difficulty, type and medium, and students are served questions from it one at a time. A student only ever sees questions that are BOTH published (status active) AND verified (a person checked the wording and answer key).
 
@@ -182,11 +182,17 @@ Tools, in the order you usually need them:
 3. search_questions / get_question / question_bank_stats - read the bank; check for duplicates before adding.
 4. create_questions - add 1-50 questions as unverified drafts; shared fields go in `defaults`.
 5. update_question, link_translation, create_topic - edits.
-6. Question groups (curated sets: themed quiz, read-and-answer passage with photos, watch-and-answer video): get_question_group, create_question_group, update_question_group, add_questions_to_group, remove_questions_from_group, remove_question_group_photo.
+6. Question groups (curated sets: themed quiz, read-and-answer passage with photos, watch-and-answer video): get_question_group, create_question_group, update_question_group, add_questions_to_group, remove_questions_from_group, reorder_question_group, remove_question_group_photo.
 7. Pictures: set_question_image (a question's picture), and photos/icon on create_question_group / update_question_group.
 8. verify_questions and set_question_status - verify and publish, only on the user's say-so.
+9. The structure questions hang on: save_class, save_subject, create_topic / update_topic, save_exam_category. list_lookups shows them all.
+10. Home screen: list_banners, save_banner.
+11. Gamification: get_gamification, then save_level (XP ladder, one per exam category), set_xp_after_last_level, save_badge, save_reward (coins).
 
-Every record carries created_at and updated_at (ISO 8601, India time, +05:30). search_questions filters by created_from/created_to and updated_from/updated_to (YYYY-MM-DD) - use them for "what was added today / this week".
+The save_* tools add a record without `id` and change one with `id`, keeping every field you do not send. Always pass `id` when the user means an existing one. Nothing can be deleted here: switch it off with is_active false, or send the user to the panel.
+Names have two languages: `name_ml` (Malayalam) and `name_en` (English). Give both when you can. Words on banners, badges and rewards are read by children: keep them short, warm and simple.
+
+Every record carries created_at and updated_at (ISO 8601, India time, +05:30). search_questions filters by created_from/created_to and updated_from/updated_to (YYYY-MM-DD) - use them for "what was added today / this week". `is_new` marks questions that recently went live and pay students extra XP.
 
 Pictures - how to get one in:
 - ChatGPT: if the user attached the image in the chat, pass it in the tool's file argument (`image`, `photos`, `icon`).
@@ -200,7 +206,8 @@ Writing questions:
 - Before creating more than a few questions, show the user a short sample (or the list) with subject, class, medium and difficulty, and wait for a yes.
 
 Rules:
-- Before ANY change (create, edit, verify, publish, unpublish, archive), say what will change and wait for a clear yes. One confirmation covers one action.
+- Before ANY change (create, edit, verify, publish, unpublish, archive, switch on or off), say what will change and wait for a clear yes. One confirmation covers one action.
+- Exam categories, levels and the daily reward run affect every student at once. Say who is affected before changing them; moving classes between exam categories moves students to other leaderboards.
 - Never call verify_questions on your own judgement: verified means a PERSON checked it. Only when the user says they have checked these questions.
 - If a tool returns validation errors, fix the field or ask the user; do not retry blindly. Never repeat a successful create (it makes duplicates).
 - Link to a question with its edit_url when the user may want to open it in the panel.

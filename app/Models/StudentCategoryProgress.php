@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $student_id
  * @property int $exam_category_id
  * @property int $points_total
+ * @property int $xp_total
  * @property int $level
  */
 final class StudentCategoryProgress extends BaseModel
@@ -22,13 +23,13 @@ final class StudentCategoryProgress extends BaseModel
 
     /** The counters that belong to a category, in the same columns as on `students`. */
     public const COUNTERS = [
-        'points_total', 'level', 'streak_current', 'streak_best', 'last_activity_date',
+        'points_total', 'xp_total', 'level', 'streak_current', 'streak_best', 'last_activity_date',
         'total_answered', 'total_correct', 'total_wrong', 'accuracy', 'total_time_ms',
     ];
 
     /** What a category the student has never been on starts from. */
     public const FRESH = [
-        'points_total' => 0, 'level' => 1, 'streak_current' => 0, 'streak_best' => 0,
+        'points_total' => 0, 'xp_total' => 0, 'level' => 1, 'streak_current' => 0, 'streak_best' => 0,
         'last_activity_date' => null, 'total_answered' => 0, 'total_correct' => 0,
         'total_wrong' => 0, 'accuracy' => 0, 'total_time_ms' => 0,
     ];
@@ -39,6 +40,7 @@ final class StudentCategoryProgress extends BaseModel
     {
         return [
             'points_total' => 'integer',
+            'xp_total' => 'integer',
             'level' => 'integer',
             'streak_current' => 'integer',
             'streak_best' => 'integer',

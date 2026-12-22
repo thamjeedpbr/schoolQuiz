@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Badge;
-use App\Models\Level;
 use App\Models\Student;
+use App\Services\Levels\LevelLadder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -52,6 +52,9 @@ final class AnsweredQuestionResource extends BaseApiResource
             'explanation' => $this->explanation,
 
             'points_awarded' => $this->resource->points_awarded,
+            // XP moves the level, points the leaderboards. A wrong answer earns a
+            // little too, and a new question right first time earns extra.
+            'xp_awarded' => $this->resource->xp_awarded,
             // Which try this was. A correct answer scores on any attempt, but the
             // value decays - the app can show "2nd try - 60% points".
             'attempt' => $this->resource->attempt_number,
@@ -90,7 +93,7 @@ final class AnsweredQuestionResource extends BaseApiResource
 
         return [
             'number' => $student->level,
-            'title' => Level::forPoints($student->points_total, $student->exam_category_id)?->translate('title'),
+            'title' => LevelLadder::for($student->exam_category_id)->titleOf($student->level),
         ];
     }
 }

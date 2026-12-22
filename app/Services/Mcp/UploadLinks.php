@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Mcp;
 
+use App\Models\Banner;
 use App\Models\Question;
 use App\Models\QuestionGroup;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Support\Facades\URL;
 
 /**
  * One-time-style upload links: a signed, expiring URL that puts pictures on ONE
- * question or group, as the user who asked for it.
+ * question, group, banner or subject, as the user who asked for it.
  *
  * Neither Claude (for a connector added by URL) nor ChatGPT reliably hands a
  * chat attachment to a remote tool, so the assistant gives the person a link,
@@ -20,7 +22,7 @@ use Illuminate\Support\Facades\URL;
  */
 final class UploadLinks
 {
-    public const TARGETS = ['question_image', 'group_photos', 'group_icon'];
+    public const TARGETS = ['question_image', 'group_photos', 'group_icon', 'banner_image', 'subject_icon'];
 
     public static function minutes(): int
     {
@@ -36,11 +38,13 @@ final class UploadLinks
         ]);
     }
 
-    public static function subject(string $target, int $id): Question|QuestionGroup|null
+    public static function subject(string $target, int $id): Question|QuestionGroup|Banner|Subject|null
     {
         return match ($target) {
             'question_image' => Question::query()->find($id),
             'group_photos', 'group_icon' => QuestionGroup::query()->find($id),
+            'banner_image' => Banner::query()->find($id),
+            'subject_icon' => Subject::query()->find($id),
             default => null,
         };
     }

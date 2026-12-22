@@ -4,38 +4,32 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
-use App\Actions\RecalculateLevelCurve;
+use App\Enums\ContentStatus;
 use App\Models\Question;
 
 /**
- * Keeps auto level targets in step with the question bank.
+ * Stamps the moment a question could first be served - published and verified,
+ * in either order.
  *
- * Only a question that is, or was, pinned to a level can move a target, and only
- * when something that decides whether it counts has changed: the level itself,
- * publishing, verifying or its medium. Everything else - wording, options, the
- * explanation - leaves the curve alone.
+ * Once, and never again: un-verifying a question to fix a typo and ticking it
+ * back must not announce it to every child as new.
  */
 final class QuestionObserver
 {
-    private const COUNTED = ['level_id', 'status', 'verified_at', 'medium'];
-
-    public function saved(Question $question): void
+    public function saving(Question $question): void
     {
-        $pinned = $question->level_id !== null || $question->getOriginal('level_id') !== null;
+        $attributes = $question->getAttributes();
 
-        if (! $pinned) {
+        // A partial select that left the columns out cannot say either way.
+        // (One created in this request never lists a column it left null.)
+        if ($question->exists && ! $question->wasRecentlyCreated && ! array_key_exists('first_live_at', $attributes)) {
             return;
         }
 
-        if ($question->wasRecentlyCreated || $question->wasChanged(self::COUNTED)) {
-            app(RecalculateLevelCurve::class)->soon();
-        }
-    }
-
-    public function deleted(Question $question): void
-    {
-        if ($question->level_id !== null) {
-            app(RecalculateLevelCurve::class)->soon();
+        if (($attributes['first_live_at'] ?? null) === null
+            && ($attributes['verified_at'] ?? null) !== null
+            && ($attributes['status'] ?? null) === ContentStatus::Active->value) {
+            $question->first_live_at = now()->toImmutable();
         }
     }
 }

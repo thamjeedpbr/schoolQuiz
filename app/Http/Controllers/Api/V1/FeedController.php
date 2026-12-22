@@ -79,10 +79,12 @@ final class FeedController extends BaseController
             'level' => [
                 'nullable', 'integer', 'min:1',
                 'max:'.$student->level,
-                'prohibits:fix_it,subject_id,type',
+                'prohibits:fix_it,new,subject_id,type',
             ],
             // The Fix-it Box: missed and wrong questions from every level.
-            'fix_it' => ['nullable', 'boolean', 'prohibits:subject_id,type'],
+            'fix_it' => ['nullable', 'boolean', 'prohibits:new,subject_id,type'],
+            // Only questions added recently that this student has not answered.
+            'new' => ['nullable', 'boolean', 'prohibits:subject_id,type'],
         ]);
 
         foreach (self::featuresFor($validated) as $feature) {
@@ -102,6 +104,10 @@ final class FeedController extends BaseController
 
         if ($request->boolean('fix_it')) {
             return $this->ok(FeedQuestionResource::collection($serve->fixIt($student, $limit)));
+        }
+
+        if ($request->boolean('new')) {
+            return $this->ok(FeedQuestionResource::collection($serve->newOnly($student, $limit)));
         }
 
         $questions = $serve(
@@ -160,9 +166,10 @@ final class FeedController extends BaseController
      */
     private static function featuresFor(array $validated): array
     {
-        // A replay is part of the journey map, and the Fix-it Box part of
-        // revision - each is its own feature, never the Random Quiz.
-        if (isset($validated['level'])) {
+        // A replay and the new questions are part of the journey map, and the
+        // Fix-it Box part of revision - each is its own feature, never the
+        // Random Quiz.
+        if (isset($validated['level']) || ! empty($validated['new'])) {
             return [Feature::Journey];
         }
 

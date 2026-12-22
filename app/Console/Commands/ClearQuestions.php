@@ -57,7 +57,7 @@ final class ClearQuestions extends Command
     ];
 
     protected $signature = 'quiz:clear-questions
-                            {--scores : also reset the points, levels, streaks, badges and boards the answers earned}
+                            {--scores : also reset the points, XP, levels, streaks, badges and boards the answers earned}
                             {--dry-run : show what would be deleted and stop}
                             {--force : do not ask for confirmation}';
 
@@ -109,14 +109,15 @@ final class ClearQuestions extends Command
     }
 
     /**
-     * Put every student back to what they hold without any answers. Points come
-     * only from answers, so they go to zero, and the level with them. Coins
+     * Put every student back to what they hold without any answers. Points and XP
+     * come only from answers, so they go to zero, and the level with them. Coins
      * from daily rewards are not the bank's to take and are kept.
      */
     private function resetStudents(): void
     {
         DB::table('students')->update([
             'points_total' => 0,
+            'xp_total' => 0,
             'total_answered' => 0,
             'total_correct' => 0,
             'total_wrong' => 0,
@@ -132,13 +133,13 @@ final class ClearQuestions extends Command
 
         $default = (int) ExamCategory::defaultId();
 
-        // A second statement because MySQL would otherwise read points_total
+        // A second statement because MySQL would otherwise read xp_total
         // before the update above had written it. The level is derived: the
-        // highest one whose points_required has been reached, or 1 when none has.
+        // highest one whose xp_required has been reached, or 1 when none has.
         DB::table('students')->update([
             // On the student's own category's ladder; a null category on either
             // side is the default category.
-            'level' => DB::raw('(select coalesce(max(level_number), 1) from levels where levels.points_required <= students.points_total'
+            'level' => DB::raw('(select coalesce(max(level_number), 1) from levels where levels.xp_required <= students.xp_total'
                 .' and coalesce(levels.exam_category_id, '.$default.') = coalesce(students.exam_category_id, '.$default.'))'),
         ]);
     }

@@ -76,10 +76,19 @@ single question bank and a continuous feed:
   `config('quiz.feed.revise_when_exhausted')` turns it off.
 - Answered **wrongly → returns later** on a spaced ladder until answered correctly.
 - Every answer feeds points, badges and rankings across seven scopes and five periods.
-- **There is no XP.** Points are the one currency: they decide the rankings **and** the
-  level (`levels.points_required` against `students.points_total`). Daily rewards pay
-  coins only, so a level - like a board place - comes from answers alone.
-- **Points, level and streak belong to an exam category.** The counters on `students`
+- **Points decide the rankings; XP decides the level, and nothing else.** XP
+  (`XpCalculator`, `config('quiz.xp')`) comes from every answer, a little for a wrong one,
+  and shrinks on repeats like points. Daily rewards pay coins only, so both come from
+  answers alone.
+- **A level's threshold (`levels.xp_required`) is typed by an admin and moved by nothing
+  else** - never derive it from the question bank, which strands children on the level
+  they hold whenever content is added below. The ladder has **no top**: past the last row
+  each level costs `AppSettings::levelEndlessStep()`. Read it only through
+  `Services\Levels\LevelLadder`. A level is never taken back.
+- **New questions** (`questions.first_live_at`, set once by `QuestionObserver`; within
+  `quiz.feed.new_question_days` and after the student joined) are counted on the journey
+  map, served by `feed/next?new=1`, and pay extra XP - never extra points - right first time.
+- **Points, XP, level and streak belong to an exam category.** The counters on `students`
   are the category the child is on now; the others wait in `student_category_progress`.
   Any change of category - chosen, derived from a new class, or an admin re-ticking
   classes - runs `SwitchCategoryProgress` (from `StudentObserver::updating`): it parks
@@ -109,7 +118,7 @@ It is not the entity ruled out above, and the difference is the whole point:
   on a second pass.
 - **`questions.level_id`** pins a question to one level. Null means any level, and
   a set level is an **exact match** — not "this level and above". A student's level is
-  derived from points and climbs on its own, so a pinned question stops being served the
+  derived from XP and climbs on its own, so a pinned question stops being served the
   moment they level past it, including ones they never saw. That was a deliberate
   choice; content pinned to a level is content with a window. Filtered in the same two
   places as `is_general`.
@@ -365,8 +374,9 @@ it. The tests that must never be deleted or weakened:
   their own category's
 - a class chosen with a category must be one of that category's classes
 - the admin panel lists and saves only the category it is working on
-- switching category parks the old category's points, level and streak and brings them
+- switching category parks the old category's points, XP, level and streak and brings them
   back on return, however the category changed
+- adding questions never moves a level's threshold, and no student ever loses a level
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")
 
@@ -411,6 +421,9 @@ tokens for Claude Code. Adapted from QuikPair's MCP server. Rules:
   `set_question_status`, where `publish`/`delete` are checked per question.
 - Write tools are hidden from and refused on read-only connections.
 - Question groups save through `SaveQuestionGroup`, shared with the panel's group form.
+- Classes, subjects, topics, exam categories, banners, levels, badges and rewards save
+  through the screen's own `CrudController::save()` (`PanelForm`, `Tools\SavePanelRecord`).
+  Who may change them is `AdminPolicy`; nothing is deleted, only switched off.
 - Pictures arrive by https link, ChatGPT attachment (`openai/fileParams`) or a signed
   upload link (`get_upload_link`). Anything fetched goes through `RemoteImage` (https,
   public addresses only, 4 MB) - never fetch a chat-supplied URL any other way.

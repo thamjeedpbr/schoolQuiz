@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Carbon\CarbonImmutable $answered_at
  * @property bool $is_correct
  * @property int $points_awarded
+ * @property int $xp_awarded
  * @property int $time_taken_ms
  * @property int $attempt_number
  */
@@ -27,7 +28,7 @@ final class QuestionResponse extends BaseModel
 {
     protected $fillable = [
         'student_id', 'question_id', 'grade_id', 'subject_id', 'topic_id', 'difficulty',
-        'answer', 'is_correct', 'points_awarded', 'time_taken_ms',
+        'answer', 'is_correct', 'points_awarded', 'xp_awarded', 'time_taken_ms',
         'is_first_attempt', 'attempt_number', 'is_scored',
         'student_grade_id', 'exam_category_id', 'school_id',
         'sub_district_id', 'district_id', 'state_id',
@@ -44,6 +45,7 @@ final class QuestionResponse extends BaseModel
             'attempt_number' => 'integer',
             'is_scored' => 'boolean',
             'points_awarded' => 'integer',
+            'xp_awarded' => 'integer',
             'time_taken_ms' => 'integer',
             'answered_at' => 'datetime',
         ];

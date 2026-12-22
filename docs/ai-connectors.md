@@ -41,7 +41,9 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
   only an admin's publishes and archives.
 - **Read only vs Read & write** is chosen on the consent screen (or the token form). A
   read-only connection is never offered a write tool and is refused one called anyway.
-- **Nothing is deleted.** There is no permanent-delete tool; archive is the furthest it goes.
+- **Nothing is deleted.** There is no permanent-delete tool: a question is archived at
+  most, and a subject, banner, badge or reward is switched off (`is_active` false). A
+  level has no switch, so removing one is done in the panel.
 
 ## Tools
 
@@ -51,7 +53,7 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `list_lookups` | | ids of classes, subjects, topics, exam categories, levels, groups; enum values |
 | `search_questions` | | filtered, paginated list of the bank |
 | `get_question` | | one question in full, **answer key included** (admin view) |
-| `question_bank_stats` | | counts by status, verification, class × subject |
+| `question_bank_stats` | | counts by status, verification, exam category, class × subject; one category with `exam_category_id` |
 | `create_questions` | ✓ | 1-50 questions, shared `defaults`, each validated and saved on its own |
 | `update_question` | ✓ | changes only the fields sent |
 | `verify_questions` | ✓ | the verified tick (only on the user's say-so) |
@@ -63,15 +65,33 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `update_question_group` | ✓ | changes only the fields sent; photos are added, the icon replaced |
 | `add_questions_to_group` | ✓ | append existing questions (`ids`) and/or new ones (`new_questions`) to a question group |
 | `remove_questions_from_group` | ✓ | take questions out of a group (the questions stay) |
+| `reorder_question_group` | ✓ | the order of a group's questions; takes the complete list |
 | `remove_question_group_photo` | ✓ | delete one photo, or the icon |
 | `get_upload_link` | ✓ | a signed 30-minute link where the user uploads pictures themselves |
 | `create_topic` | ✓ | a topic under a subject (returns the existing one on a name match) |
+| `update_topic` | ✓ | a topic's names, subject, class, parent, order, active |
+| `save_subject` | ✓ | add or change a subject of one exam category, with its icon |
+| `save_class` | ✓ | add or change a school class |
+| `save_exam_category` | ✓ admin | add or change an exam category and the classes ticked against it |
+| `list_banners` | | home-screen banners, off and expired ones included |
+| `save_banner` | ✓ admin | add or change a banner, with its picture and dates |
+| `get_gamification` | | the level ladders, badges (with how many earned each) and rewards |
+| `save_level` | ✓ admin | add or change a level and the XP it needs |
+| `set_xp_after_last_level` | ✓ admin | the XP every level past the last one costs (System → Settings) |
+| `save_badge` | ✓ admin | add or change a badge and its requirement |
+| `save_reward` | ✓ admin | add or change a reward and its coins |
 
 Every record an assistant reads carries `created_at` and `updated_at` (questions also
 `created_by`, `verified_at`, `published_at`/`published_by`), as ISO 8601 in India time,
 e.g. `2026-12-21T14:05:00+05:30`. `search_questions` filters on `created_from`/`created_to`
 and `updated_from`/`updated_to` (whole India days, `YYYY-MM-DD`) and sorts `newest`,
 `oldest` or `recently_updated`.
+
+Questions carry `is_new` (and in full `first_live_at`, `new_until`): served now, and first live
+within `quiz.feed.new_question_days`. `search_questions` filters on it. Whether it pays the
+extra XP also depends on the child having joined before it went live (`Question::isNewTo`).
+Filtering or counting by exam category treats an untagged question as the default category's,
+as serving does.
 
 A tool is a thin adapter like a controller (`app/Services/Mcp/Tools`):
 
@@ -92,6 +112,29 @@ A tool is a thin adapter like a controller (`app/Services/Mcp/Tools`):
   too: the same rules (passage required for read-and-answer, photos only there, at most
   10, icon PNG/WebP), the same save.
 
+## The panel's simple forms (`save_*`)
+
+Classes, subjects, topics, exam categories, banners, levels, badges and rewards are all
+the same screen in the panel (`CrudController`), and here they are all the same tool
+(`Tools\SavePanelRecord`): without `id` it adds, with `id` it changes only what is sent.
+
+- **One save.** `PanelForm` fills in the panel's form and calls the screen's own
+  `CrudController::save()` - the method the panel's `store`/`update` use - so the rules,
+  the column mapping, the picture and, for an exam category, moving students
+  (`ResyncExamCategories`) are identical. A partial edit starts from
+  `PanelForm::values()`, what the edit form would have shown.
+- **The category is named, never read from a session.** `exam_category_id` on a new
+  subject, banner or level (default: the default category); `AdminCategory::using()` puts
+  it in place for that one save. An existing record stays in its category.
+- **Who:** `AdminPolicy`. Classes, subjects and topics - editors too (`manageTaxonomy`);
+  exam categories, banners, levels, badges and rewards - administrators only
+  (`manageSystem`), because they reach every student at once.
+- **New exam categories, banners, badges and rewards start switched off** unless the call
+  says `is_active: true`. A new exam category also goes last in `order` and unpublished,
+  so it can never become the default one by accident.
+- An unknown field is refused rather than ignored, so an assistant cannot report a change
+  that did not happen.
+
 ## Pictures
 
 A photo cannot simply be "attached to the chat" and arrive: neither assistant reliably
@@ -101,7 +144,7 @@ hands a chat attachment to a connector added by URL. What each route does:
 |---|---|---|
 | ChatGPT attachment | ChatGPT (Apps SDK file params; not guaranteed in developer mode) | tools declare `_meta["openai/fileParams"]` (`image`, `photos`, `icon`); ChatGPT sends `{download_url, file_id, …}` and the server downloads it |
 | Web link | every client | `image_url`, `photo_urls`, `icon_url` - an https link the server downloads |
-| Upload link | every client | `get_upload_link` returns a signed URL (30 min, one question or group, one user); the person opens it and picks the file. Claude Code can `curl -F "files[]=@photo.jpg" "<link>"` (JSON back) |
+| Upload link | every client | `get_upload_link` returns a signed URL (30 min, one question, group, banner or subject, one user); the person opens it and picks the file. Claude Code can `curl -F "files[]=@photo.jpg" "<link>"` (JSON back) |
 
 Claude passes attachments only to connectors listed in Anthropic's Connectors Directory
 (the experimental `io.modelcontextprotocol/files` extension); a connector added by URL gets
@@ -170,9 +213,8 @@ tokens, result size and batch limits.
 
 ## Not built
 
-- Banners, plans, subscriptions, students and the help desk are panel-only for now.
+- Plans, subscriptions, students, schools, settings and the help desk are panel-only for now.
   Each is a new tool when wanted.
-- Reordering questions inside a group (they are appended in the order given).
 - No listing in the ChatGPT/Claude app directories - it is a custom connector.
 
 ## A group with its own questions, in one call

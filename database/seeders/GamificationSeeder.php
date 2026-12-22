@@ -15,12 +15,12 @@ use Illuminate\Database\Seeder;
  *
  * All three are data. Re-costing a level, adding a badge or lengthening the reward
  * run is an admin change, not a deploy - and because a student's level is derived
- * from their points rather than incremented, re-costing the curve recalculates
+ * from their XP rather than incremented, re-costing the curve recalculates
  * everybody correctly.
  */
 final class GamificationSeeder extends Seeder
 {
-    /** level => [points required, Malayalam title, English title] */
+    /** level => [XP required, Malayalam title, English title] */
     private const LEVELS = [
         1 => [0, 'തുടക്കക്കാരൻ', 'Beginner'],
         2 => [100, 'പഠിതാവ്', 'Learner'],
@@ -78,7 +78,7 @@ final class GamificationSeeder extends Seeder
 
     /**
      * day => coins - a seven-day run that rewards coming back. Coins only:
-     * points come from answers alone, so the leaderboards and levels stay a
+     * points and XP come from answers alone, so the leaderboards and levels stay a
      * measure of what a child got right.
      */
     private const DAILY_REWARDS = [
@@ -93,12 +93,12 @@ final class GamificationSeeder extends Seeder
 
     public function run(): void
     {
-        foreach (self::LEVELS as $number => [$points, $ml, $en]) {
+        foreach (self::LEVELS as $number => [$xp, $ml, $en]) {
             // The default category's ladder: each category has its own, and a
             // re-run must not rewrite another category's level of this number.
             Level::query()->inExamCategory(null)->updateOrCreate(
                 ['level_number' => $number],
-                ['points_required' => $points, 'title' => ['ml' => $ml, 'en' => $en]],
+                ['xp_required' => $xp, 'title' => ['ml' => $ml, 'en' => $en]],
             );
         }
 

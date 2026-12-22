@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\ExamCategory;
-use App\Models\Level;
 use App\Models\Student;
 use App\Models\StudentCategoryProgress;
+use App\Services\Levels\LevelLadder;
 
 /**
- * Moves a student's points, level and streak with them when their exam category
+ * Moves a student's points, XP, level and streak with them when their exam category
  * changes: LSS points stay in LSS, PSC points in PSC (docs/exam-tracks-plan.md,
  * decision 1).
  *
@@ -53,10 +53,12 @@ final class SwitchCategoryProgress
 
         $progress = $parked?->only(StudentCategoryProgress::COUNTERS) ?? StudentCategoryProgress::FRESH;
 
-        // Read the level off the new ladder: it may have been re-curved while
-        // the student was away, and a fresh start is that ladder's first rung.
-        $reached = Level::forPoints((int) $progress['points_total'], $to);
-        $progress['level'] = $reached === null ? 1 : $reached->level_number;
+        // The ladder may have been re-costed while the student was away. A
+        // cheaper one can lift them; a dearer one never takes a level back.
+        $progress['level'] = max(
+            (int) $progress['level'],
+            LevelLadder::for($to)->levelFor((int) $progress['xp_total']),
+        );
 
         $student->forceFill($progress);
         $parked?->delete();

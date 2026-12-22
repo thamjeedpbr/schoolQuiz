@@ -9,6 +9,7 @@ use App\Models\Level;
 use App\Models\Question;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\Levels\LevelLadder;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GamificationSeeder;
 use Database\Seeders\RoleSeeder;
@@ -34,8 +35,8 @@ beforeEach(function () {
 /** A USS ladder of two levels, so a USS student has a journey of their own. */
 function ussLevels(int $ussId): void
 {
-    Level::query()->create(['exam_category_id' => $ussId, 'level_number' => 1, 'points_required' => 0, 'title' => ['en' => 'USS Starter', 'ml' => 'USS 1']]);
-    Level::query()->create(['exam_category_id' => $ussId, 'level_number' => 2, 'points_required' => 40, 'title' => ['en' => 'USS Climber', 'ml' => 'USS 2']]);
+    Level::query()->create(['exam_category_id' => $ussId, 'level_number' => 1, 'xp_required' => 0, 'title' => ['en' => 'USS Starter', 'ml' => 'USS 1']]);
+    Level::query()->create(['exam_category_id' => $ussId, 'level_number' => 2, 'xp_required' => 40, 'title' => ['en' => 'USS Climber', 'ml' => 'USS 2']]);
 }
 
 it('lets two categories each have a subject with the same code and a level with the same number', function () {
@@ -52,7 +53,7 @@ it('shows each student the journey of their own category only', function () {
     $lss = actingAsStudent(makeStudent(4))->getJson('/api/v1/me/journey')->assertOk();
     $uss = actingAsStudent(makeStudent(7))->getJson('/api/v1/me/journey')->assertOk();
 
-    expect($uss->json('data.levels.*.title'))->toBe(['USS Starter', 'USS Climber'])
+    expect($uss->json('data.levels.*.title'))->toBe(['USS Starter', 'USS Climber', null, null])   // then the unnamed ones ahead
         ->and($uss->json('data.level.title'))->toBe('USS Starter')
         ->and(count($lss->json('data.levels')))->toBe(Level::query()->whereNull('exam_category_id')->count())
         ->and($lss->json('data.levels.*.title'))->not->toContain('USS Starter');
@@ -61,9 +62,9 @@ it('shows each student the journey of their own category only', function () {
 it('reads a level from the student\'s own category\'s ladder', function () {
     ussLevels($this->uss);
 
-    // 40 points is level 2 on the USS ladder; on LSS's it is something else.
-    expect(Level::forPoints(40, $this->uss)?->translate('title', 'en'))->toBe('USS Climber')
-        ->and(Level::forPoints(40, null)?->exam_category_id)->toBeNull();
+    // 40 XP is level 2 on the USS ladder; on LSS's it is still level 1.
+    expect(LevelLadder::for($this->uss)->levelFor(40))->toBe(2)
+        ->and(LevelLadder::for(null)->levelFor(40))->toBe(1);
 });
 
 it('lists only the student\'s own category\'s subjects', function () {

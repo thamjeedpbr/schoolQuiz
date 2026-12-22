@@ -10,16 +10,15 @@ use App\Support\AdminCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
  * Subject administration. The listing, form and delete behaviour all come from
  * CrudController - only what differs is declared here.
  *
- * The one addition is the icon upload. store() and update() are written out
- * rather than inherited because the trait's versions know nothing about media,
- * and a subject's picture has to be attached after the row exists - the same
- * shape as BannerController, for the same reason.
+ * The one addition is the icon upload, attached in afterSave() because the row
+ * has to exist first - the same shape as BannerController.
  */
 final class SubjectController extends AdminController
 {
@@ -87,27 +86,6 @@ final class SubjectController extends AdminController
         ];
     }
 
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate($this->rules($request));
-
-        $subject = Subject::query()->create($this->creating($this->attributes($validated, $request)));
-        $this->storeIcon($request, $subject);
-
-        return redirect()->route('admin.subjects.index')->with('status', 'Subject created.');
-    }
-
-    public function update(Request $request, Subject $subject): RedirectResponse
-    {
-        $this->ensureOnScreen($subject);
-        $validated = $request->validate($this->rules($request, $subject));
-
-        $subject->update($this->attributes($validated, $request));
-        $this->storeIcon($request, $subject);
-
-        return redirect()->route('admin.subjects.index')->with('status', 'Subject updated.');
-    }
-
     /** Removes the picture and leaves the rest of the subject alone. */
     public function deleteIcon(Subject $subject): RedirectResponse
     {
@@ -131,10 +109,12 @@ final class SubjectController extends AdminController
     }
 
     /** Single-file collection, so a new upload replaces the old one. */
-    private function storeIcon(Request $request, Subject $subject): void
+    protected function afterSave(Model $record, Request $request): void
     {
-        if ($request->hasFile('icon_image')) {
-            $subject->addMediaFromRequest('icon_image')->toMediaCollection(Subject::ICON);
+        $icon = $request->file('icon_image');
+
+        if ($record instanceof Subject && $icon instanceof UploadedFile) {
+            $record->addMedia($icon)->toMediaCollection(Subject::ICON);
         }
     }
 }

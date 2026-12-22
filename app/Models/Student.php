@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $exam_category_locked
  * @property bool $is_default
  * @property int $points_total
+ * @property int $xp_total
  * @property int $level
  * @property int $coins
  * @property int $streak_current
@@ -69,6 +70,7 @@ final class Student extends BaseModel
         'status' => 'active',
         'is_default' => false,
         'points_total' => 0,
+        'xp_total' => 0,
         'level' => 1,
         'stars' => 0,
         'coins' => 0,
@@ -92,6 +94,7 @@ final class Student extends BaseModel
             'last_daily_reward_at' => 'datetime',
             'last_active_at' => 'datetime',
             'points_total' => 'integer',
+            'xp_total' => 'integer',
             'level' => 'integer',
             'stars' => 'integer',
             'coins' => 'integer',

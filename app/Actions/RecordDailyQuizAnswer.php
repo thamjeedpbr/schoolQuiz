@@ -14,6 +14,7 @@ use App\Models\QuestionResponse;
 use App\Models\Student;
 use App\Services\Grading\GraderFactory;
 use App\Services\Scoring\PointsCalculator;
+use App\Services\Scoring\XpCalculator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,7 @@ final class RecordDailyQuizAnswer
     public function __construct(
         private readonly GraderFactory $graders,
         private readonly PointsCalculator $points,
+        private readonly XpCalculator $xp,
         private readonly RecordAnswer $record,
         private readonly UpdateProgress $updateProgress,
         private readonly UpdateStreak $updateStreak,
@@ -86,6 +88,10 @@ final class RecordDailyQuizAnswer
                     $points *= (int) config('quiz.daily_quiz.points_multiplier');
                 }
 
+                // One try, so ordinary first-attempt XP. The daily multiplier is
+                // for points, and nothing here counts as a "new" question.
+                $xp = $this->xp->xp($result->isCorrect, 1);
+
                 // Honest about history: the daily set may hand a child a question
                 // they met in the feed, and first-attempt figures must say so.
                 $attempt = QuestionResponse::query()
@@ -97,7 +103,7 @@ final class RecordDailyQuizAnswer
 
                 $response = $this->record->writeResponse(
                     $student, $question, $result->normalisedAnswer, $result->isCorrect,
-                    $attempt, $isScored, $points, $timeTakenMs,
+                    $attempt, $isScored, $points, $xp, $timeTakenMs,
                 );
 
                 // The unique index is the real guard; this insert is where a
@@ -114,7 +120,7 @@ final class RecordDailyQuizAnswer
                     'answered_at' => $response->answered_at,
                 ]);
 
-                $this->record->updateCounters($student, $result->isCorrect, $points, $timeTakenMs);
+                $this->record->updateCounters($student, $result->isCorrect, $points, $xp, $timeTakenMs);
 
                 // Question stats are NOT touched: they report how children do
                 // on first sight of a question, and a daily answer is often not

@@ -11,15 +11,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
  * Home-screen banners.
  *
- * The ordinary CRUD screen with one addition: an image upload. store() and
- * update() are written out rather than inherited because the shared trait knows
- * nothing about media, and a banner's illustration has to be attached to the
- * record after it exists.
+ * The ordinary CRUD screen with one addition: an image upload, attached in
+ * afterSave() because the record has to exist first.
  */
 final class BannerController extends AdminController
 {
@@ -142,27 +141,6 @@ final class BannerController extends AdminController
         return Banner::query()->ordered();
     }
 
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate($this->rules($request));
-
-        $banner = Banner::query()->create($this->creating($this->attributes($validated, $request)));
-        $this->storeImage($request, $banner);
-
-        return $this->done('admin.banners.index', 'Banner created.');
-    }
-
-    public function update(Request $request, Banner $banner): RedirectResponse
-    {
-        $this->ensureOnScreen($banner);
-        $validated = $request->validate($this->rules($request, $banner));
-
-        $banner->update($this->attributes($validated, $request));
-        $this->storeImage($request, $banner);
-
-        return $this->done('admin.banners.index', 'Banner updated.');
-    }
-
     /** Removes the illustration and leaves the rest of the banner alone. */
     public function deleteImage(Banner $banner): RedirectResponse
     {
@@ -185,10 +163,12 @@ final class BannerController extends AdminController
     }
 
     /** Single-file collection, so a new upload replaces the old one. */
-    private function storeImage(Request $request, Banner $banner): void
+    protected function afterSave(Model $record, Request $request): void
     {
-        if ($request->hasFile('image')) {
-            $banner->addMediaFromRequest('image')->toMediaCollection(Banner::IMAGE);
+        $image = $request->file('image');
+
+        if ($record instanceof Banner && $image instanceof UploadedFile) {
+            $record->addMedia($image)->toMediaCollection(Banner::IMAGE);
         }
     }
 }

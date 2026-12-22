@@ -113,7 +113,7 @@ it('files a new subject under the working category, and keeps the other category
 it('offers the working category subjects and levels on the question form, and saves the question into it', function () {
     ($this->workOn)($this->uss);
     $ussLevel = Level::query()->create([
-        'exam_category_id' => $this->uss, 'level_number' => 1, 'points_manual' => 0, 'title' => ['ml' => 'ഒന്ന്'],
+        'exam_category_id' => $this->uss, 'level_number' => 1, 'xp_required' => 0, 'title' => ['ml' => 'ഒന്ന്'],
     ]);
 
     $this->actingAs($this->admin)->get(route('admin.questions.create'))

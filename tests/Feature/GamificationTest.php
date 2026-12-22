@@ -23,11 +23,12 @@ beforeEach(function () {
     $this->student = makeStudent(4);
 });
 
-/** Every right answer worth exactly this many points, whatever its difficulty. */
+/** Every right answer worth exactly this many points and this much XP. */
 function pointsPerCorrect(int $points): void
 {
     config()->set('quiz.scoring.points', ['easy' => $points, 'medium' => $points, 'hard' => $points]);
     config()->set('quiz.scoring.speed_bonus.enabled', false);
+    config()->set('quiz.xp', ['correct' => $points, 'wrong' => 2, 'new_question_multiplier' => 1]);
 }
 
 /** Answer one question from the feed, correctly or not. */
@@ -48,7 +49,7 @@ function answerNext(Student $user, bool $correct = true): ?TestResponse
 }
 
 describe('levels', function () {
-    it('derives the level from points rather than counting up', function () {
+    it('derives the level from XP rather than counting up', function () {
         pointsPerCorrect(10);
 
         Question::factory()->count(12)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
@@ -57,9 +58,9 @@ describe('levels', function () {
             answerNext($this->student);
         }
 
-        // 110 points crosses level 2's 100-point threshold.
+        // 110 XP crosses level 2's 100 XP threshold.
         expect($this->student->fresh())
-            ->points_total->toBe(110)
+            ->xp_total->toBe(110)
             ->level->toBe(2);
     });
 
@@ -71,7 +72,7 @@ describe('levels', function () {
         $first = answerNext($this->student);
         expect($first->json('data.level_up'))->toBeFalse();
 
-        // 120 points - past the 100 needed for level 2.
+        // 120 XP - past the 100 needed for level 2.
         $second = answerNext($this->student);
         expect($second->json('data.level_up'))->toBeTrue();
     });
@@ -84,14 +85,14 @@ describe('levels', function () {
         expect($this->student->fresh()->level)->toBe(1);
 
         // Make level 2 cheap; the next answer picks it up with no migration.
-        Level::query()->where('level_number', 2)->update(['points_required' => 5]);
+        Level::query()->where('level_number', 2)->update(['xp_required' => 5]);
 
         answerNext($this->student);
 
         expect($this->student->fresh()->level)->toBe(2);
     });
 
-    it('reports how many points the next level needs', function () {
+    it('reports how much XP the next level needs', function () {
         pointsPerCorrect(10);
         Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
@@ -100,8 +101,8 @@ describe('levels', function () {
         $response = actingAsStudent($this->student)->getJson('/api/v1/me/progress');
 
         expect($response->json('data.level.number'))->toBe(1)
-            ->and($response->json('data.level.points_for_next'))->toBe(100)
-            ->and($response->json('data.level.points_to_next'))->toBe(90)
+            ->and($response->json('data.level.xp_for_next'))->toBe(100)
+            ->and($response->json('data.level.xp_to_next'))->toBe(90)
             ->and($response->json('data.level.is_max'))->toBeFalse();
     });
 });
@@ -126,7 +127,7 @@ describe('the journey map', function () {
             ->and($levels->where('state', 'done'))->toBeEmpty();
     });
 
-    it('moves the current marker up as points are earned', function () {
+    it('moves the current marker up as XP is earned', function () {
         pointsPerCorrect(60);
         Question::factory()->count(3)->inGrade(4)->subject('MATHS')->withOptions(4, correctIndex: 0)->create();
 
@@ -135,13 +136,13 @@ describe('the journey map', function () {
 
         $levels = collect(actingAsStudent($this->student)->getJson('/api/v1/me/journey')->json('data.levels'));
 
-        // 120 points is past level 2's 100, short of level 3's 300.
+        // 120 XP is past level 2's 100, short of level 3's 300.
         expect($levels->firstWhere('number', 1)['state'])->toBe('done')
             ->and($levels->firstWhere('number', 2)['state'])->toBe('current')
             ->and($levels->firstWhere('number', 3)['state'])->toBe('locked')
             // What is still to earn for a locked rung, not its total cost.
-            ->and($levels->firstWhere('number', 3)['points_to_unlock'])->toBe(180)
-            ->and($levels->firstWhere('number', 2)['points_to_unlock'])->toBe(0);
+            ->and($levels->firstWhere('number', 3)['xp_to_unlock'])->toBe(180)
+            ->and($levels->firstWhere('number', 2)['xp_to_unlock'])->toBe(0);
     });
 
     it('agrees with me/progress about where the student stands', function () {

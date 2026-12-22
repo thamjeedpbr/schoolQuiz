@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use App\Actions\RecalculateLevelCurve;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Level;
-use App\Support\AdminCategory;
+use App\Models\Question;
 use App\Services\Reports\JourneyOverview;
+use App\Support\AdminCategory;
+use App\Support\AppSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -55,10 +56,9 @@ final class LevelController extends AdminController
             'level_number' => ['required', 'integer', 'min:1', Rule::unique('levels', 'level_number')
                 ->where('exam_category_id', $record?->getAttribute('exam_category_id') ?? AdminCategory::id())
                 ->ignore($record)],
-            // The typed value. The effective target is derived from it, and
-            // from the question bank for a level switched to auto.
-            'points_manual' => ['required', 'integer', 'min:0'],
-            'points_auto' => ['boolean'],
+            // Above every lower level and below every higher one. A mistyped
+            // rung would lift children for good: levels are never taken back.
+            'xp_required' => ['required', 'integer', 'min:0', self::inOrder($request, $record)],
             'title' => ['required', 'array'],
             'title.ml' => ['required', 'string', 'max:100'],
             'title.en' => ['nullable', 'string', 'max:100'],
@@ -71,17 +71,45 @@ final class LevelController extends AdminController
         return Level::query()->orderBy('level_number');
     }
 
+    private static function inOrder(Request $request, ?Model $record): \Closure
+    {
+        return static function (string $attribute, mixed $value, \Closure $fail) use ($request, $record): void {
+            $number = $request->integer('level_number');
+            $others = Level::query()
+                ->inExamCategory($record?->getAttribute('exam_category_id') ?? AdminCategory::id())
+                ->when($record !== null, fn (Builder $q) => $q->whereKeyNot($record?->getKey()))
+                ->orderBy('level_number')
+                ->get();
+
+            $below = $others->where('level_number', '<', $number)->max('xp_required');
+            $above = $others->where('level_number', '>', $number)->min('xp_required');
+
+            if ($below !== null && (int) $value <= $below) {
+                $fail('This must be more than the level below, which needs '.number_format($below).' XP.');
+            }
+
+            if ($above !== null && (int) $value >= $above) {
+                $fail('This must be less than the level above, which needs '.number_format($above).' XP. To raise several levels, start from the highest.');
+            }
+        };
+    }
+
     /**
-     * Pinned-question counts and the points each one is worth, for the listing and
-     * the form's explanation of what Auto will do.
+     * How many servable questions are pinned to each level, for the listing.
      *
      * @return array<string, mixed>
      */
     protected function formData(): array
     {
         return [
-            'questionCounts' => app(RecalculateLevelCurve::class)->questionCounts(),
-            'pointsPerQuestion' => (int) config('quiz.levels.auto_points_per_question'),
+            'questionCounts' => Question::query()
+                ->servable()
+                ->whereNotNull('level_id')
+                ->groupBy('level_id')
+                ->selectRaw('level_id, count(*) as total')
+                ->toBase()
+                ->pluck('total', 'level_id'),
+            'endlessStep' => AppSettings::levelEndlessStep(),
             'levelsByNumber' => Level::query()->inExamCategory(AdminCategory::id())->orderBy('level_number')->get()->keyBy('level_number'),
         ];
     }

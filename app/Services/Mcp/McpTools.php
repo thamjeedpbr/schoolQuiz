@@ -30,9 +30,21 @@ final class McpTools
         Tools\UpdateQuestionGroup::class,
         Tools\AddQuestionsToGroup::class,
         Tools\RemoveQuestionsFromGroup::class,
+        Tools\ReorderQuestionGroup::class,
         Tools\RemoveQuestionGroupPhoto::class,
         Tools\GetUploadLink::class,
         Tools\CreateTopic::class,
+        Tools\UpdateTopic::class,
+        Tools\SaveSubject::class,
+        Tools\SaveClass::class,
+        Tools\SaveExamCategory::class,
+        Tools\ListBanners::class,
+        Tools\SaveBanner::class,
+        Tools\GetGamification::class,
+        Tools\SaveLevel::class,
+        Tools\SetXpAfterLastLevel::class,
+        Tools\SaveBadge::class,
+        Tools\SaveReward::class,
     ];
 
     /**
