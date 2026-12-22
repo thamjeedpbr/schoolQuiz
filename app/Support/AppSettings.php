@@ -38,6 +38,20 @@ final class AppSettings
 
     public const LEVEL_ENDLESS_STEP = 'level_endless_step';
 
+    public const STORAGE_DISK = 'storage_disk';
+
+    public const PRIVATE_STORAGE_DISK = 'private_storage_disk';
+
+    public const COMPRESS_IMAGES = 'compress_images';
+
+    public const IMAGE_FORMAT = 'image_format';
+
+    public const IMAGE_QUALITY = 'image_quality';
+
+    public const IMAGE_MAX_SIDE = 'image_max_side';
+
+    public const COMPRESS_FILES = 'compress_files';
+
     private const CACHE_KEY = 'app_settings';
 
     /** Whether students see a question's explanation after answering it. */
@@ -146,6 +160,47 @@ final class AppSettings
     public static function levelEndlessStep(): int
     {
         return (int) self::get(self::LEVEL_ENDLESS_STEP);
+    }
+
+    /** The disk chosen for pictures. Read it through Services\Uploads\StorageDisks. */
+    public static function storageDisk(): string
+    {
+        return (string) self::get(self::STORAGE_DISK);
+    }
+
+    /** The disk chosen for private files. Read it through Services\Uploads\StorageDisks. */
+    public static function privateStorageDisk(): string
+    {
+        return (string) self::get(self::PRIVATE_STORAGE_DISK);
+    }
+
+    /** Whether uploaded pictures are scaled down and re-encoded before they are kept. */
+    public static function compressImages(): bool
+    {
+        return (bool) self::get(self::COMPRESS_IMAGES);
+    }
+
+    /** 'webp', or 'keep' for the format it was uploaded in. */
+    public static function imageFormat(): string
+    {
+        return (string) self::get(self::IMAGE_FORMAT);
+    }
+
+    public static function imageQuality(): int
+    {
+        return (int) self::get(self::IMAGE_QUALITY);
+    }
+
+    /** The longest side a kept picture may have, in pixels. */
+    public static function imageMaxSide(): int
+    {
+        return (int) self::get(self::IMAGE_MAX_SIDE);
+    }
+
+    /** Whether uploads that are not photos (SVG artwork) are made smaller too. */
+    public static function compressFiles(): bool
+    {
+        return (bool) self::get(self::COMPRESS_FILES);
     }
 
     public static function get(string $key): mixed

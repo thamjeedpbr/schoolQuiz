@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\LeaderboardRefreshGroup;
 use App\Enums\PhoneVerificationMethod;
+use App\Models\StorageConnection;
 use App\Services\Ranking\LeaderboardRefresher;
+use App\Services\Uploads\StorageDisks;
 use App\Support\AppSettings;
 use App\Support\WhatsappInbound;
 use Illuminate\Contracts\View\View;
@@ -25,6 +27,22 @@ final class SettingsController extends AdminController
 {
     /** Shared with the AI connector's set_xp_after_last_level. */
     public const LEVEL_ENDLESS_STEP_RULES = ['required', 'integer', 'min:10', 'max:1000000'];
+
+    private const IMAGE_FORMATS = [
+        'webp' => 'WebP (smallest)',
+        'keep' => 'The format they were uploaded in',
+    ];
+
+    /** Uploads and storage: saved as they are, whenever the form sends them. */
+    private const UPLOAD_SETTINGS = [
+        AppSettings::STORAGE_DISK,
+        AppSettings::PRIVATE_STORAGE_DISK,
+        AppSettings::COMPRESS_IMAGES,
+        AppSettings::COMPRESS_FILES,
+        AppSettings::IMAGE_FORMAT,
+        AppSettings::IMAGE_QUALITY,
+        AppSettings::IMAGE_MAX_SIDE,
+    ];
 
     public function edit(LeaderboardRefresher $refresher): View
     {
@@ -45,6 +63,17 @@ final class SettingsController extends AdminController
             // Chosen, but off in practice until WhatsApp is connected again.
             'whatsappPaused' => AppSettings::chosenPhoneVerificationMethod() === PhoneVerificationMethod::Whatsapp
                 && ! WhatsappInbound::ready(),
+            'pictureDisk' => StorageDisks::forPictures(),
+            'pictureDisks' => StorageDisks::pictureOptions(),
+            'privateDisk' => StorageDisks::forPrivateFiles(),
+            'privateDisks' => StorageDisks::privateOptions(),
+            'storageConnections' => StorageConnection::query()->orderBy('name')->get(),
+            'compressImages' => AppSettings::compressImages(),
+            'compressFiles' => AppSettings::compressFiles(),
+            'imageFormat' => AppSettings::imageFormat(),
+            'imageFormats' => self::IMAGE_FORMATS,
+            'imageQuality' => AppSettings::imageQuality(),
+            'imageMaxSide' => AppSettings::imageMaxSide(),
             'leaderboardGroups' => collect(LeaderboardRefreshGroup::cases())
                 ->map(fn (LeaderboardRefreshGroup $group): array => [
                     'group' => $group,
@@ -104,6 +133,13 @@ final class SettingsController extends AdminController
                     }
                 },
             ],
+            'storage_disk' => ['sometimes', Rule::in(array_keys(StorageDisks::pictureOptions()))],
+            'private_storage_disk' => ['sometimes', Rule::in(array_keys(StorageDisks::privateOptions()))],
+            'compress_images' => ['sometimes', 'boolean'],
+            'compress_files' => ['sometimes', 'boolean'],
+            'image_format' => ['sometimes', Rule::in(array_keys(self::IMAGE_FORMATS))],
+            'image_quality' => ['sometimes', 'integer', 'min:40', 'max:95'],
+            'image_max_side' => ['sometimes', 'integer', 'min:320', 'max:6000'],
             'leaderboard_refresh' => ['sometimes', 'array'],
             'leaderboard_refresh.*' => ['integer', Rule::in(LeaderboardRefresher::INTERVALS)],
             'phone_verification_method' => [
@@ -180,6 +216,12 @@ final class SettingsController extends AdminController
                 (bool) $data['whatsapp_assistant'],
                 $request->user()?->id,
             );
+        }
+
+        foreach (self::UPLOAD_SETTINGS as $key) {
+            if (array_key_exists($key, $data)) {
+                AppSettings::set($key, $data[$key], $request->user()?->id);
+            }
         }
 
         foreach (LeaderboardRefreshGroup::cases() as $group) {

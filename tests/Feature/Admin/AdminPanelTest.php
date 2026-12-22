@@ -17,6 +17,7 @@ use App\Models\Plan;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\School;
+use App\Models\StorageConnection;
 use App\Models\Student;
 use App\Models\SubDistrict;
 use App\Models\Subject;
@@ -157,6 +158,7 @@ describe('every screen loads', function () {
         'admin.levels.create',
         'admin.badges.create',
         'admin.rewards.create',
+        'admin.settings.storage.create',
     ]);
 
     /**
@@ -174,6 +176,7 @@ describe('every screen loads', function () {
         AiModel::factory()->create();
         Banner::factory()->create();
         QuestionGroup::factory()->create();
+        StorageConnection::factory()->create();
         Topic::query()->create([
             'subject_id' => Subject::query()->value('id'),
             'grade_id' => Grade::query()->value('id'),

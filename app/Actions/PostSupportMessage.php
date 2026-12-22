@@ -48,7 +48,7 @@ final class PostSupportMessage
             ]);
 
             foreach ($attachments as $file) {
-                $message->addMedia($file)->toMediaCollection(SupportMessage::ATTACHMENTS, SupportMessage::DISK);
+                $message->addMedia($file)->toMediaCollection(SupportMessage::ATTACHMENTS);
             }
 
             $status = match (true) {

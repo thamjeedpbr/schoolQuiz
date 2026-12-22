@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\SupportSender;
+use App\Services\Uploads\StorageDisks;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\URL;
@@ -32,8 +33,6 @@ final class SupportMessage extends BaseModel implements HasMedia
 
     public const ATTACHMENTS = 'attachments';
 
-    public const DISK = 'local';
-
     protected $fillable = ['support_ticket_id', 'sender', 'user_id', 'body'];
 
     protected function casts(): array
@@ -46,7 +45,7 @@ final class SupportMessage extends BaseModel implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection(self::ATTACHMENTS)
-            ->useDisk(self::DISK)
+            ->useDisk(StorageDisks::forPrivateFiles())
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
     }
 

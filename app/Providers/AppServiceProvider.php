@@ -12,14 +12,19 @@ use App\Policies\QuestionPolicy;
 use App\Policies\StudentPolicy;
 use App\Services\Payments\FakeGateway;
 use App\Services\Payments\GatewayResolver;
+use App\Services\Uploads\StorageDisks;
+use App\Services\Uploads\UploadFileAdder;
 use App\Services\WhatsApp\WhatsAppManager;
 use App\Support\ExamCategoryCache;
 use App\Support\SiteRebuild;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Spatie\MediaLibrary\MediaCollections\FileAdder;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Per request and per job, never per process: see the class.
         $this->app->scoped(ExamCategoryCache::class);
+
+        // Every kept upload is compressed and filed on the chosen disk here.
+        $this->app->bind(FileAdder::class, UploadFileAdder::class);
 
         // WhatsApp sending. Which provider actually sends is config('whatsapp.default'),
         // so swapping providers is an env change, not a code change. Every call site
@@ -72,6 +80,11 @@ class AppServiceProvider extends ServiceProvider
         Model::unguard(false);
 
         Date::use(CarbonImmutable::class);
+
+        // The buckets set up in the panel, as disks: once the filesystem is first
+        // used, and again per job because a worker outlives a settings change.
+        $this->callAfterResolving('filesystem', fn () => StorageDisks::register());
+        Event::listen(JobProcessing::class, fn () => StorageDisks::register());
 
         Gate::policy(Student::class, StudentPolicy::class);
         Gate::policy(Question::class, QuestionPolicy::class);
