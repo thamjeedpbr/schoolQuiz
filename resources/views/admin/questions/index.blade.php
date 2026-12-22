@@ -133,14 +133,12 @@
                     <th class="px-4 py-2.5 font-medium">Question</th>
                     <th class="px-4 py-2.5 font-medium">Class / Subject</th>
                     <th class="px-4 py-2.5 font-medium">Type / Level</th>
-                    <th class="px-4 py-2.5 font-medium">Medium</th>
-                    <th class="px-4 py-2.5 font-medium">Status</th>
-                    <th class="px-4 py-2.5 font-medium text-right">Actions</th>
+                    <th class="sticky right-0 bg-slate-50 px-4 py-2.5 font-medium text-right shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">Actions</th>
                 </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                 @forelse ($questions as $question)
-                    <tr class="hover:bg-slate-50" data-row="{{ $question->id }}">
+                    <tr class="group hover:bg-slate-50" data-row="{{ $question->id }}">
                         <td class="px-4 py-2.5">
                             <input type="checkbox" class="rounded border-slate-300" data-pick="{{ $question->id }}"
                                    aria-label="Select question {{ $question->id }}">
@@ -158,7 +156,7 @@
                                 <span class="sr-only">Show details for question {{ $question->id }}</span>
                             </button>
                         </td>
-                        <td class="px-4 py-2.5 min-w-56 max-w-md whitespace-normal">
+                        <td class="px-3 py-2.5 min-w-40 max-w-md whitespace-normal">
                             <a href="{{ route('admin.questions.edit', $question) }}" class="text-slate-800 hover:underline">
                                 {{ \Illuminate\Support\Str::limit($question->body, 80) }}
                             </a>
@@ -219,15 +217,17 @@
                             @if ($question->examCategory)
                                 <span class="ml-1 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">{{ $question->examCategory->code }}</span>
                             @endif
+                            {{-- Medium sits beside the class: no language means both. --}}
+                            <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium uppercase text-slate-700">{{ $question->medium?->value ?? 'Any' }}</span>
                             <br>
                             <span class="text-xs">{{ $question->subject?->translate('name') }}</span>
                             @if ($question->topic)
                                 <br><span class="text-xs text-slate-500">{{ $question->topic->translate('name') }}</span>
                             @endif
                         </td>
-                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
+                        <td class="px-3 py-2.5 text-slate-600">
                             {{ $question->type->label() }}
-                            <div class="mt-1 flex items-center gap-1 text-xs">
+                            <div class="mt-1 flex flex-wrap items-center gap-1 text-xs">
                                 @php
                                     $difficultyTone = match ($question->difficulty->value) {
                                         'easy' => 'bg-emerald-50 text-emerald-800',
@@ -246,15 +246,9 @@
                                 @endif
                             </div>
                         </td>
-                        <td class="px-4 py-2.5 uppercase text-slate-600">
-                            {{-- A question with no language in it is served to both. --}}
-                            @if ($question->medium)
-                                {{ $question->medium->value }}
-                            @else
-                                <span class="font-medium text-indigo-700 normal-case">Any</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-2.5">
+                        <td class="sticky right-0 bg-white px-4 py-2.5 text-right group-hover:bg-slate-50 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)]">
+                          <div class="flex w-40 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                            <div class="w-full text-right">
                             @php
                                 $tone = match ($question->status->value) {
                                     'active' => 'bg-emerald-100 text-emerald-800',
@@ -266,8 +260,7 @@
                                 {{ $question->status->label() }}
                             </span>
                             @include('admin.questions.partials.verified')
-                        </td>
-                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                            </div>
                             {{-- Still a real form, so the screen works with JS off.
                                  The script below intercepts the submit and swaps the
                                  chip in place instead of reloading. --}}
@@ -280,7 +273,7 @@
                                 <button data-verify-button aria-pressed="{{ $isVerified ? 'true' : 'false' }}"
                                         title="{{ $isVerified ? 'Remove verification' : 'Mark as verified' }}"
                                         @class([
-                                            'mr-2 inline-flex size-7 items-center justify-center rounded-full border align-middle',
+                                            'inline-flex size-7 items-center justify-center rounded-full border align-middle',
                                             'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700' => $isVerified,
                                             'border-slate-300 bg-white text-slate-400 hover:border-emerald-500 hover:text-emerald-600' => ! $isVerified,
                                         ])>
@@ -304,7 +297,7 @@
                                 </button>
                             </form>
                             <a href="{{ route('admin.questions.edit', $question) }}"
-                               class="ml-2 text-slate-700 hover:text-slate-900 underline">Edit</a>
+                               class="text-slate-700 hover:text-slate-900 underline">Edit</a>
                             {{-- Only for a question nobody has used: not published,
                                  not verified, never answered. Always in the page
                                  for admins, shown or hidden, so un-ticking a row
@@ -312,18 +305,19 @@
                             @if (auth()->user()->hasRole(['admin', 'super_admin']))
                                 <form method="POST" data-delete-form
                                       action="{{ route('admin.questions.force-destroy', $question) }}"
-                                      class="ml-2 inline" @if (! $question->isPermanentlyDeletable()) hidden @endif
+                                      class="inline" @if (! $question->isPermanentlyDeletable()) hidden @endif
                                       onsubmit="return confirm('Delete this question permanently? This cannot be undone.')">
                                     @csrf
                                     @method('DELETE')
                                     <button class="text-red-700 underline hover:text-red-900">Delete</button>
                                 </form>
                             @endif
+                          </div>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="px-4 py-10 text-center text-slate-500">No questions match those filters.</td>
+                        <td colspan="6" class="px-4 py-10 text-center text-slate-500">No questions match those filters.</td>
                     </tr>
                 @endforelse
                 </tbody>
