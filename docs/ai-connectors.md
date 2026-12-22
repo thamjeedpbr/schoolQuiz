@@ -59,9 +59,9 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `link_translation` | ✓ | pair (or unpair) the ml and en versions |
 | `set_question_image` | ✓ | a question's picture (set, replace or remove) |
 | `get_question_group` | | one group in full: passage/video, photos with ids, questions in order |
-| `create_question_group` | ✓ | a group (starts inactive), with photos/icon and questions |
+| `create_question_group` | ✓ | a group (starts inactive), with photos/icon, existing questions (`question_ids`) and new ones written straight into it (`questions`) - one call |
 | `update_question_group` | ✓ | changes only the fields sent; photos are added, the icon replaced |
-| `add_questions_to_group` | ✓ | append questions to a question group |
+| `add_questions_to_group` | ✓ | append existing questions (`ids`) and/or new ones (`new_questions`) to a question group |
 | `remove_questions_from_group` | ✓ | take questions out of a group (the questions stay) |
 | `remove_question_group_photo` | ✓ | delete one photo, or the icon |
 | `get_upload_link` | ✓ | a signed 30-minute link where the user uploads pictures themselves |
@@ -174,3 +174,15 @@ tokens, result size and batch limits.
   Each is a new tool when wanted.
 - Reordering questions inside a group (they are appended in the order given).
 - No listing in the ChatGPT/Claude app directories - it is a custom connector.
+
+## A group with its own questions, in one call
+
+`create_question_group` (`questions`) and `add_questions_to_group` (`new_questions`)
+write new questions straight into a group - the panel's "New question for this group".
+Each takes the group's medium, class, subject and exam category unless it says
+otherwise, and is **group-only** (`is_general` false) unless it sets `is_general: true`,
+which also serves it in the general feed. They arrive as unverified drafts. Every
+question is validated with the panel's `StoreQuestionRequest` **before anything is
+saved**; if one fails, neither the group nor any question is written, and the error
+lists each failure by index (`Tools\GroupQuestions`).
+

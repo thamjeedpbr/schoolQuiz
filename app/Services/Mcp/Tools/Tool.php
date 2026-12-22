@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Mcp\Tools;
 
+use App\Http\Requests\Admin\StoreQuestionRequest;
 use App\Models\Question;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\RemoteImage;
@@ -116,6 +117,17 @@ abstract class Tool
 
         /** @var array<string, mixed> */
         return $form->validated();
+    }
+
+    /**
+     * A new question's input, validated as the panel's form validates it.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function validateQuestion(array $input, McpContext $context): array
+    {
+        return $this->validateWith(StoreQuestionRequest::class, $input, $context);
     }
 
     /** @param  array<string, mixed>  $args */

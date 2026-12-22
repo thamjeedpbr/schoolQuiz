@@ -201,3 +201,88 @@ it('stops an upload link working once its user leaves the panel', function () {
     $this->post($link['upload_url'], ['files' => [UploadedFile::fake()->image('x.jpg')]])->assertForbidden();
     expect($question->fresh()->imageUrl())->toBeNull();
 });
+
+/*
+| A group and its own questions in one call.
+*/
+
+/** One multiple-choice question, right answer first. */
+function mcq(string $body): array
+{
+    return ['body' => $body, 'type' => 'mcq', 'difficulty' => 'easy', 'options' => [
+        ['body' => 'Right', 'is_correct' => true],
+        ['body' => 'Wrong', 'is_correct' => false],
+    ]];
+}
+
+it('creates a group and writes its own questions into it in one call, group-only by default', function () {
+    $grade = App\Models\Grade::query()->where('number', 4)->value('id');
+
+    [$result, $isError] = callTool($this->token, 'create_question_group', [
+        'type' => 'quiz', 'medium' => 'en', 'name' => 'Animals',
+        'grade_id' => $grade, 'subject_id' => $this->maths,
+        'questions' => [mcq('Which animal barks?'), [...mcq('Which animal moos?'), 'is_general' => true]],
+    ]);
+
+    expect($isError)->toBeFalse()
+        ->and($result['new_questions'])->toHaveCount(2);
+
+    $group = QuestionGroup::query()->findOrFail($result['id']);
+    $questions = $group->questions()->orderBy('question_group_question.order')->get();
+
+    // The group's medium, class and subject; drafts; in the order sent.
+    expect($questions->pluck('body')->all())->toBe(['Which animal barks?', 'Which animal moos?'])
+        ->and($questions->pluck('medium.value')->unique()->all())->toBe(['en'])
+        ->and($questions->pluck('grade_id')->unique()->all())->toBe([$grade])
+        ->and($questions->pluck('subject_id')->unique()->all())->toBe([$this->maths])
+        ->and($questions->pluck('is_general')->all())->toBe([false, true])
+        ->and($questions->every(fn (Question $q) => $q->verified_at === null))->toBeTrue();
+});
+
+it('saves nothing - not even the group - when one new question is wrong', function () {
+    [$result, $isError] = callTool($this->token, 'create_question_group', [
+        'type' => 'quiz', 'medium' => 'en', 'name' => 'Half made', 'subject_id' => $this->maths,
+        'questions' => [mcq('Fine one'), ['body' => 'No options', 'type' => 'mcq', 'difficulty' => 'easy']],
+    ]);
+
+    expect($isError)->toBeTrue()
+        ->and(json_encode($result))->toContain('"index":1')
+        ->and(QuestionGroup::query()->count())->toBe(0)
+        ->and(Question::query()->count())->toBe(0);
+});
+
+it('refuses a new question in another medium than its group', function () {
+    [, $isError] = callTool($this->token, 'create_question_group', [
+        'type' => 'quiz', 'medium' => 'en', 'name' => 'English set', 'subject_id' => $this->maths,
+        'questions' => [[...mcq('ഒരു ചോദ്യം'), 'medium' => 'ml']],
+    ]);
+
+    expect($isError)->toBeTrue()->and(QuestionGroup::query()->count())->toBe(0);
+});
+
+it('writes new questions into an existing group after the ones already there', function () {
+    $group = QuestionGroup::factory()->create(['medium' => 'ml', 'subject_id' => $this->maths]);
+    $existing = Question::factory()->inGrade(4)->subject('MATHS')->withOptions()->create();
+    $group->questions()->sync([$existing->id => ['order' => 1]]);
+
+    [$result, $isError] = callTool($this->token, 'add_questions_to_group', [
+        'group_id' => $group->id,
+        'new_questions' => [mcq('പുതിയ ചോദ്യം')],
+    ]);
+
+    expect($isError)->toBeFalse()
+        ->and($result['questions_in_group'])->toBe(2);
+
+    $added = Question::query()->findOrFail($result['new_questions'][0]['id']);
+    expect($group->questions()->orderBy('question_group_question.order')->pluck('questions.id')->all())->toBe([$existing->id, $added->id])
+        ->and($added->is_general)->toBeFalse()
+        ->and($added->medium->value)->toBe('ml');
+});
+
+it('asks for something to add', function () {
+    $group = QuestionGroup::factory()->create();
+
+    [$result, $isError] = callTool($this->token, 'add_questions_to_group', ['group_id' => $group->id]);
+
+    expect($isError)->toBeTrue()->and($result['error'])->toContain('new_questions');
+});
