@@ -956,24 +956,6 @@ describe('questions in the chat', function () {
             ->and(App\Models\QuestionResponse::query()->count())->toBe(5);
     });
 
-    it('tags its answers as WhatsApp, leaves them out of the app\'s stats, and still scores them', function () {
-        bank();
-
-        says('919847000501', tap: 'quiz');
-        foreach (range(1, 5) as $i) {
-            answerOut();
-        }
-
-        $student = $this->account->students()->first();
-        expect(App\Models\QuestionResponse::query()->where('source', App\Enums\AnswerSource::Whatsapp)->count())->toBe(5)
-            ->and($student->fresh()->points_total)->toBeGreaterThan(0);
-
-        $stats = actingAsStudent($student)->getJson('/api/v1/me/stats?period=daily')->assertOk();
-        expect($stats->json('data.answered'))->toBe(0)
-            ->and($stats->json('data.correct'))->toBe(0)
-            ->and($stats->json('data.points'))->toBe(0);
-    });
-
     it('ignores a second tap and an old question', function () {
         bank();
         says('919847000501', tap: 'quiz');
@@ -1018,7 +1000,6 @@ describe('questions in the chat', function () {
 
         // Every answer is a daily-quiz answer - nothing from the feed.
         expect(App\Models\DailyQuizAnswer::query()->count())->toBe(5)
-            ->and(App\Models\QuestionResponse::query()->where('source', App\Enums\AnswerSource::Whatsapp)->count())->toBe(5)
             ->and(App\Models\QuestionResponse::query()->count())->toBe(5)
             ->and(App\Models\UserQuestionState::query()->count())->toBe(0);
 

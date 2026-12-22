@@ -8,7 +8,6 @@ use App\Actions\RecordAnswer;
 use App\Actions\RecordDailyQuizAnswer;
 use App\Actions\ResolveDailyQuiz;
 use App\Actions\ServeQuestions;
-use App\Enums\AnswerSource;
 use App\Enums\Feature;
 use App\Enums\QuestionType;
 use App\Exceptions\DailyQuizAlreadyAnsweredException;
@@ -178,9 +177,7 @@ final class QuizQuestions
         }
 
         try {
-            ['response' => $response] = ($this->record)(
-                $student, $question, ['option_id' => $optionId], source: AnswerSource::Whatsapp,
-            );
+            ['response' => $response] = ($this->record)($student, $question, ['option_id' => $optionId]);
         } catch (QuestionAlreadyAnsweredException|ServeExpiredException) {
             return null;
         }
@@ -207,9 +204,7 @@ final class QuizQuestions
         }
 
         try {
-            ['response' => $response] = ($this->recordDaily)(
-                $student, $quiz, $question, ['option_id' => $optionId], source: AnswerSource::Whatsapp,
-            );
+            ['response' => $response] = ($this->recordDaily)($student, $quiz, $question, ['option_id' => $optionId]);
         } catch (DailyQuizAlreadyAnsweredException|NotInDailyQuizException) {
             return null;
         }
