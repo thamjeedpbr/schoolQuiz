@@ -79,6 +79,13 @@ single question bank and a continuous feed:
 - **There is no XP.** Points are the one currency: they decide the rankings **and** the
   level (`levels.points_required` against `students.points_total`). Daily rewards pay
   coins only, so a level - like a board place - comes from answers alone.
+- **Points, level and streak belong to an exam category.** The counters on `students`
+  are the category the child is on now; the others wait in `student_category_progress`.
+  Any change of category - chosen, derived from a new class, or an admin re-ticking
+  classes - runs `SwitchCategoryProgress` (from `StudentObserver::updating`): it parks
+  the old category's counters and loads the new one's, or a fresh start. Never move a
+  student's category with a bare `UPDATE`; it would carry LSS points into PSC. Coins stay
+  with the child.
 
 If you find yourself adding a `quizzes` table, stop — that is not this product. (The
 one exception, the daily quiz, is described below.)
@@ -164,7 +171,8 @@ Each category is its own track ([`docs/exam-tracks-plan.md`](docs/exam-tracks-pl
 a student is served only their own category's questions (classes ≤ theirs within it),
 sees only its subjects, level ladder and banners, and is **ranked only on its boards**.
 Points stay in the category they were earned in - `daily_student_stats` is keyed by
-category, so switching category starts again on the new boards. The admin panel works on
+category, so switching category starts again on the new boards, and the student's own
+points, level and streak are swapped with it (`student_category_progress`). The admin panel works on
 one category at a time (`Support\AdminCategory`, the sidebar's "Working on"); the MCP
 server never reads that session - a connection names its category. Null on a row means the
 default category (`ExamCategory::defaultId()`, lowest `order`), never "all". For now every
@@ -341,6 +349,8 @@ it. The tests that must never be deleted or weakened:
   their own category's
 - a class chosen with a category must be one of that category's classes
 - the admin panel lists and saves only the category it is working on
+- switching category parks the old category's points, level and streak and brings them
+  back on return, however the category changed
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")
 

@@ -47,6 +47,10 @@ it, so a child who switches category starts again on the new category's boards w
 their old points stay on the old ones - even when the switch happens mid-day. A row with
 category `0` (a student who had none) counts towards the default category's boards.
 
+The student's own counters move the same way: `students.points_total`, `level` and the
+streak are the current category's, and the others are parked in
+`student_category_progress` until the student returns (`SwitchCategoryProgress`).
+
 Period keys come from `Support\PeriodKey`, the single source of truth for what "this week"
 means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
 

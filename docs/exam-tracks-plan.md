@@ -250,11 +250,23 @@ Each phase ships on its own, with tests, and leaves the app working.
   `ResyncExamCategories` relies on it. Dropping it would put every chosen category back
   on automatic.
 
+### Per-category progress (decision 1) — **built**
+- `student_category_progress` parks a student's points, level, streak and totals for
+  each category they have left. The counters on `students` stay the current category's,
+  so every existing screen, badge and reward reads the right ones unchanged.
+- `SwitchCategoryProgress`, run from `StudentObserver::updating` whenever
+  `exam_category_id` changes: parks the old category's counters, loads the new one's
+  (or a fresh start), re-reads the level from the new ladder, and deletes the loaded
+  row so the current category never has two copies.
+- `ResyncExamCategories` saves each moved student instead of a mass `UPDATE`, so an
+  admin re-ticking classes carries progress too.
+- `quiz:clear-questions --scores` empties the table, and re-derives the level on the
+  student's own category's ladder.
+- Coins stay with the child: they come from daily rewards, not answers. Badges already
+  earned stay earned; badge progress reads the current category's counters.
+- Tests: `tests/Feature/ExamCategoryProgressTest.php`.
+
 ### Still to build
-- Per-category points, level and streak (decision 1, `student_category_progress`):
-  `students.points_total`, `level` and `streak_*` are still one per student. Boards are
-  already per category; the level a student sees after a switch is read from the new
-  ladder with their total points.
 - WhatsApp sign-up: ask the category, then the class only if it uses classes.
 - Frontend (`../schoolQuiz-Frontend`): category picker first, class picker only where
   `uses_grades`, no class board where there is none.
@@ -267,9 +279,10 @@ Each phase ships on its own, with tests, and leaves the app working.
   run in a maintenance window; backfill before tightening to `NOT NULL`.
 - **Old app builds** still send `exam_category_id` to leaderboards and may not send it
   at registration — default to the class's category (LSS) so they keep working.
-- **Points across categories** (decision 1): any read of `students.points_total` left
-  behind after the move to per-category progress would leak points across tracks —
-  grep for every one.
+- **Points across categories** (decision 1): handled by swapping rather than by
+  rewriting every read - `students.points_total` is always the current category's. The
+  remaining risk is a bare `UPDATE students SET exam_category_id = …`, which skips the
+  swap; `ResyncExamCategories` was the one, and now saves each student.
 
 ## Rough size
 

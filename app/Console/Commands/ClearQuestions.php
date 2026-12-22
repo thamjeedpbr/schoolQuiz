@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Models\ExamCategory;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use Illuminate\Console\Command;
@@ -126,11 +127,19 @@ final class ClearQuestions extends Command
             'last_activity_date' => null,
         ]);
 
+        // Points parked in other categories came from the same answers.
+        DB::table('student_category_progress')->delete();
+
+        $default = (int) ExamCategory::defaultId();
+
         // A second statement because MySQL would otherwise read points_total
         // before the update above had written it. The level is derived: the
         // highest one whose points_required has been reached, or 1 when none has.
         DB::table('students')->update([
-            'level' => DB::raw('(select coalesce(max(level_number), 1) from levels where levels.points_required <= students.points_total)'),
+            // On the student's own category's ladder; a null category on either
+            // side is the default category.
+            'level' => DB::raw('(select coalesce(max(level_number), 1) from levels where levels.points_required <= students.points_total'
+                .' and coalesce(levels.exam_category_id, '.$default.') = coalesce(students.exam_category_id, '.$default.'))'),
         ]);
     }
 

@@ -56,9 +56,15 @@ final class ResyncExamCategories
                     ->orWhere('exam_category_id', '!=', $categoryId));
             }
 
-            // A mass update, which does NOT fire the observer - that is the point:
-            // the value being written is the one the observer would have derived.
-            $moved += $query->update(['exam_category_id' => $categoryId]);
+            // One save each rather than a mass update: a move of category carries
+            // the student's points, level and streak with it (StudentObserver ->
+            // SwitchCategoryProgress), which a bare UPDATE would skip. The query
+            // above keeps this to the students who actually move.
+            $query->lazyById()->each(function (Student $student) use ($categoryId, &$moved): void {
+                $student->exam_category_id = $categoryId;
+                $student->save();
+                $moved++;
+            });
         }
 
         return $moved;
