@@ -53,7 +53,23 @@ final class ExamCategorySeeder extends Seeder
             [8, 9, 10],
             false,
         ],
+        // No classes: a PSC candidate is not in a school class. Switched off
+        // until it has subjects, levels and questions of its own.
+        'PSC' => [
+            ['ml' => 'പി.എസ്.സി', 'en' => 'PSC'],
+            'PSC',
+            [
+                'ml' => 'കേരള പബ്ലിക് സർവീസ് കമ്മീഷൻ പരീക്ഷകൾ',
+                'en' => 'Kerala Public Service Commission exams',
+            ],
+            4,
+            [],
+            false,
+        ],
     ];
+
+    /** Categories with no classes, seeded switched off. */
+    private const WITHOUT_CLASSES = ['PSC'];
 
     public function run(): void
     {
@@ -67,8 +83,9 @@ final class ExamCategorySeeder extends Seeder
                     'short_name' => $short,
                     'description' => $description,
                     'order' => $order,
-                    'is_active' => true,
+                    'is_active' => ! in_array($code, self::WITHOUT_CLASSES, true),
                     'is_published' => $published,
+                    'uses_grades' => ! in_array($code, self::WITHOUT_CLASSES, true),
                 ],
             );
 

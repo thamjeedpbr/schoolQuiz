@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\Medium;
+use App\Http\Requests\Concerns\ChoosesExamCategory;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /** Adding another child to an existing account. */
 final class StoreStudentRequest extends BaseFormRequest
 {
+    use ChoosesExamCategory;
+
     /** @var list<string> */
     protected array $sanitizeText = ['name', 'school_name_other'];
 
@@ -18,7 +22,7 @@ final class StoreStudentRequest extends BaseFormRequest
     {
         return [
             'name' => ['required', 'string', 'max:150'],
-            'grade_id' => ['required', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
+            ...$this->newStudentCategoryRules(),
             'school_id' => ['nullable', 'integer', Rule::exists('schools', 'id')->where('is_active', true)],
             'school_name_other' => ['nullable', 'string', 'max:255', 'prohibited_unless:school_id,null'],
 
@@ -39,5 +43,10 @@ final class StoreStudentRequest extends BaseFormRequest
         return [
             'school_name_other.prohibited_unless' => 'Either pick a school from the list or type a name, not both.',
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(fn (Validator $validator) => $this->checkClassInCategory($validator, null));
     }
 }

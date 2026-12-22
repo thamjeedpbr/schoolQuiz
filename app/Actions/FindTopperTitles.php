@@ -181,7 +181,8 @@ final class FindTopperTitles
     {
         return match ($scope) {
             RankScope::Overall => 0,
-            RankScope::Grade => (int) $student->grade_id,
+            // A category without classes (PSC, CAT) has no class board.
+            RankScope::Grade => ExamCategory::usesGrades($student->exam_category_id) ? (int) $student->grade_id : 0,
             RankScope::School => (int) $student->school_id,
             RankScope::SubDistrict => (int) $student->sub_district_id,
             RankScope::District => (int) $student->district_id,

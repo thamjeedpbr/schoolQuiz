@@ -50,7 +50,11 @@ final class ResolveDailyQuiz
             return $started;
         }
 
-        if ($student->grade_id === null) {
+        // A category without classes (PSC, CAT) has one set a day for everyone
+        // in it; a category with classes needs the class to pick one.
+        $usesClasses = $student->classLimit() !== null;
+
+        if ($usesClasses && $student->grade_id === null) {
             throw new NoDailyQuizException;
         }
 
@@ -59,7 +63,7 @@ final class ResolveDailyQuiz
             // One set per category: an LSS class 4 and a USS class 4 (should a
             // category ever share a class) never get each other's questions.
             'exam_category_id' => $student->exam_category_id ?? ExamCategory::defaultId(),
-            'grade_id' => $student->grade_id,
+            'grade_id' => $usesClasses ? $student->grade_id : null,
             'medium' => $student->medium_preference,
         ];
 
@@ -109,7 +113,8 @@ final class ResolveDailyQuiz
         return DailyQuiz::query()
             ->whereDate('date', $key['date'])
             ->where('exam_category_id', $key['exam_category_id'])
-            ->where('grade_id', $key['grade_id'])
+            // grade_key: the class, or 0 for a category without classes.
+            ->where('grade_key', $key['grade_id'] ?? 0)
             ->where('medium', $key['medium'])
             ->first();
     }
@@ -118,6 +123,13 @@ final class ResolveDailyQuiz
     private function pick(Student $student): Collection
     {
         $size = (int) config('quiz.daily_quiz.size');
+        // A category without classes: the whole category's pool, no class first.
+        if ($student->classLimit() === null) {
+            return $this->spread($this->pool($student), $size)
+                ->sortBy(static fn (Question $q): int => $q->difficulty->level())
+                ->values();
+        }
+
         $gradeNumber = (int) $student->loadMissing('grade')->grade?->number;
 
         // Their own class first.

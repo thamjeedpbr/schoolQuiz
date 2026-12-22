@@ -6,14 +6,18 @@ namespace App\Http\Requests\Auth;
 
 use App\Enums\Medium;
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\ChoosesExamCategory;
 use App\Models\School;
 use App\Enums\PhoneVerificationMethod;
 use App\Support\AppSettings;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Validator;
 
 final class RegisterRequest extends BaseFormRequest
 {
+    use ChoosesExamCategory;
+
     /** @var list<string> */
     protected array $sanitizeText = ['name', 'student_name', 'school_name_other', 'device_name'];
 
@@ -83,7 +87,8 @@ final class RegisterRequest extends BaseFormRequest
 
             'password' => ['required', 'confirmed', Password::min(6)],
 
-            'grade_id' => ['required', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
+            // The exam category, and the class only where it uses classes.
+            ...$this->newStudentCategoryRules(),
 
             // Where the child studies, always: district, then sub-district, then a
             // school from the master list in that sub-district - or, when it is
@@ -131,5 +136,10 @@ final class RegisterRequest extends BaseFormRequest
             'phone.regex' => 'Enter a 10-digit Indian mobile number, starting 6, 7, 8 or 9.',
             'school_name_other.prohibited_unless' => 'Either pick a school from the list or type a name, not both.',
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(fn (Validator $validator) => $this->checkClassInCategory($validator, null));
     }
 }

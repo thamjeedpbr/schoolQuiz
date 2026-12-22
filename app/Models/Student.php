@@ -104,6 +104,24 @@ final class Student extends BaseModel
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /**
+     * The highest class whose questions, sets and daily quiz this student may be
+     * served, or null for no class limit at all.
+     *
+     * Null when their exam category does not use classes (PSC, CAT): the class
+     * they may still have on record - kept so switching back finds it - says
+     * nothing about what they are preparing for. Otherwise their class number,
+     * or 0 with no class yet, which leaves only questions pitched at no class.
+     */
+    public function classLimit(): ?int
+    {
+        if (! ExamCategory::usesGrades($this->exam_category_id)) {
+            return null;
+        }
+
+        return $this->grade_id === null ? 0 : (int) $this->grade?->number;
+    }
+
     /** @return BelongsTo<Grade, $this> */
     public function grade(): BelongsTo
     {

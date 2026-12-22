@@ -303,8 +303,10 @@ it('lets a student switch exam category and switch back to automatic', function 
     $student = makeStudent(4);
     $nmms = ExamCategory::query()->where('code', 'NMMS')->value('id');
 
+    // NMMS is classes 8-10 in the test seed: a switch into it names one of them.
     $switched = actingAsStudent($student)->patchJson("/api/v1/students/{$student->id}", [
         'exam_category_id' => $nmms,
+        'grade_id' => Grade::query()->where('number', 8)->value('id'),
     ]);
 
     expect($switched->json('data.exam_category.code'))->toBe('NMMS')
@@ -312,6 +314,7 @@ it('lets a student switch exam category and switch back to automatic', function 
 
     $reset = actingAsStudent($student->fresh())->patchJson("/api/v1/students/{$student->id}", [
         'exam_category_id' => null,
+        'grade_id' => Grade::query()->where('number', 4)->value('id'),
     ]);
 
     expect($reset->json('data.exam_category.code'))->toBe('LSS')

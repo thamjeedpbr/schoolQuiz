@@ -444,9 +444,11 @@ final class ServeQuestions
     {
         $levels ??= $this->currentLevelWindow($student);
 
-        $gradeIds = Grade::query()
+        // Null in a category without classes (PSC, CAT): no class limit at all.
+        $classLimit = $student->classLimit();
+        $gradeIds = $classLimit === null ? collect() : Grade::query()
             ->active()
-            ->where('number', '<=', $student->grade_id === null ? 0 : $student->grade->number)
+            ->where('number', '<=', $classLimit)
             ->pluck('id');
 
         return Question::query()
@@ -464,9 +466,9 @@ final class ServeQuestions
             // Classes up to the student's own, PLUS questions pitched at no
             // class in particular - general knowledge and reasoning suit any
             // child, and null here means "any class", not missing data.
-            ->where(fn (Builder $q) => $q
+            ->when($classLimit !== null, fn (Builder $query) => $query->where(fn (Builder $q) => $q
                 ->whereIn('questions.grade_id', $gradeIds)
-                ->orWhereNull('questions.grade_id'))
+                ->orWhereNull('questions.grade_id')))
             // Premium questions are simply absent from the pool for a family
             // whose plan does not include them - never served and then blocked.
             ->when(! $this->allowsPremium($student), fn (Builder $q) => $q->where('questions.is_premium', false))

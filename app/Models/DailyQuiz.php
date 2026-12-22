@@ -37,6 +37,15 @@ final class DailyQuiz extends BaseModel
         ];
     }
 
+    protected static function booted(): void
+    {
+        // The unique key's copy of the class: 0 for a category without classes,
+        // because MySQL unique indexes do not deduplicate NULLs.
+        self::saving(function (DailyQuiz $quiz): void {
+            $quiz->setAttribute('grade_key', $quiz->getAttribute('grade_id') ?? 0);
+        });
+    }
+
     /** @return BelongsTo<Grade, $this> */
     public function grade(): BelongsTo
     {
