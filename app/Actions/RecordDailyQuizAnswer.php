@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\AnswerSource;
 use App\Exceptions\DailyQuizAlreadyAnsweredException;
 use App\Exceptions\NotInDailyQuizException;
 use App\Models\Badge;
@@ -63,6 +64,7 @@ final class RecordDailyQuizAnswer
         Question $question,
         array $answer,
         int $timeTakenMs = 0,
+        AnswerSource $source = AnswerSource::App,
     ): array {
         if (! $quiz->questions()->whereKey($question->id)->exists()) {
             throw new NotInDailyQuizException;
@@ -72,7 +74,7 @@ final class RecordDailyQuizAnswer
         $grader = $this->graders->for($question->type);
 
         try {
-            $outcome = DB::transaction(function () use ($student, $quiz, $question, $grader, $answer, $timeTakenMs): array {
+            $outcome = DB::transaction(function () use ($student, $quiz, $question, $grader, $answer, $timeTakenMs, $source): array {
                 $this->assertNotAnswered($student, $quiz, $question);
 
                 $result = $grader->grade($question, $answer);
@@ -97,7 +99,7 @@ final class RecordDailyQuizAnswer
 
                 $response = $this->record->writeResponse(
                     $student, $question, $result->normalisedAnswer, $result->isCorrect,
-                    $attempt, $isScored, $points, $timeTakenMs,
+                    $attempt, $isScored, $points, $timeTakenMs, $source,
                 );
 
                 // The unique index is the real guard; this insert is where a

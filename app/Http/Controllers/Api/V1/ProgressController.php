@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\AnswerSource;
 use App\Enums\RankPeriod;
 use App\Http\Resources\BadgeResource;
 use App\Http\Resources\SubjectResource;
@@ -121,8 +122,11 @@ final class ProgressController extends BaseController
         $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
         [$from, $to] = PeriodKey::range($period);
 
+        // Activity in the app only: what a child answered on WhatsApp still
+        // scores and ranks everywhere else, but is left out of these counts.
         $responses = QuestionResponse::query()
             ->where('student_id', CurrentStudent::from($request)->id)
+            ->where('source', AnswerSource::App)
             ->whereBetween('answered_at', [$from, $to]);
 
         $answered = (clone $responses)->count();
