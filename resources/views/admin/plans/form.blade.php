@@ -8,8 +8,8 @@
         <x-admin.field name="code" label="Code" :value="$record->code" required
                        hint="Short and stable — FAMILY, SCHOOL. Never shown to a parent. FREE is what an unpaid account gets." />
 
-        <x-admin.translatable name="name" label="Name" :record="$record" required />
-        <x-admin.translatable name="description" label="Description" :record="$record" type="textarea"
+        <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
+        <x-admin.translatable name="description" label="Description" :value="$record->description ?? []"
                               hint="The line under the price on the pricing card." />
 
         <x-admin.field name="included_students" label="Children included" type="number"

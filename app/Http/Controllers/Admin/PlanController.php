@@ -6,8 +6,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\Feature;
 use App\Http\Controllers\Admin\Concerns\CrudController;
+use App\Models\Payment;
 use App\Models\Plan;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -86,5 +88,37 @@ final class PlanController extends AdminController
         $validated['features'] = array_values(array_unique($validated['features'] ?? []));
 
         return $validated;
+    }
+
+    /**
+     * Refused for a plan anything still depends on.
+     *
+     * Deleting cascades to its prices and leaves its subscribers on "no plan",
+     * which reads as "every feature but premium" - and a checkout already paid
+     * at one of its prices would then fail to apply after the money was taken.
+     * The FREE plan is what every unpaid family gets, and the default is where
+     * new accounts land. Untick Active instead: it stops selling, nothing breaks.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        /** @var Plan $plan */
+        $plan = $this->record($request);
+
+        $reason = match (true) {
+            $plan->isFree() => 'The FREE plan is what every unpaid family gets, so it cannot be deleted.',
+            $plan->is_default => 'New accounts start on this plan. Make another plan the default first.',
+            $plan->subscriptions()->exists() => 'Families are on this plan. Untick Active to stop selling it instead.',
+            Payment::query()->whereIn('plan_price_id', $plan->prices()->select('id'))->exists()
+                => 'Payments were made for this plan. Untick Active to stop selling it instead.',
+            default => null,
+        };
+
+        if ($reason !== null) {
+            return redirect()->route('admin.plans.index')->withErrors(['plan' => $reason]);
+        }
+
+        $plan->delete();
+
+        return redirect()->route('admin.plans.index')->with('status', 'Plan deleted.');
     }
 }

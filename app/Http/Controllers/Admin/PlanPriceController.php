@@ -6,11 +6,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\BillingPeriod;
 use App\Http\Controllers\Admin\Concerns\CrudController;
+use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\PlanPrice;
+use App\Models\Subscription;
 use App\Support\AppSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -133,5 +136,29 @@ final class PlanPriceController extends AdminController
                 ->mapWithKeys(fn (BillingPeriod $p): array => [$p->value => $p->label()])->all(),
             'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
         ];
+    }
+
+    /**
+     * Refused once anything points at the price.
+     *
+     * A checkout reserved at this price is applied from it when the gateway
+     * reports back; deleted, a family's paid money would apply to nothing. A
+     * subscription naming it would lose what it pays. Untick Active instead.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        /** @var PlanPrice $price */
+        $price = $this->record($request);
+
+        if (Payment::query()->where('plan_price_id', $price->id)->exists()
+            || Subscription::query()->where('plan_price_id', $price->id)->exists()) {
+            return redirect()->route('admin.plan-prices.index')->withErrors([
+                'price' => 'Families have paid or are subscribed at this price. Untick Active to stop selling it instead.',
+            ]);
+        }
+
+        $price->delete();
+
+        return redirect()->route('admin.plan-prices.index')->with('status', 'Price deleted.');
     }
 }

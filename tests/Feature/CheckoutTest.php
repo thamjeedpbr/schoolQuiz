@@ -113,6 +113,14 @@ describe('checkout', function () {
             ->assertJsonPath('error_code', 'PLAN_NOT_PURCHASABLE');
     });
 
+    it('refuses a price whose plan has been switched off', function () {
+        $this->yearly->plan()->update(['is_active' => false]);
+
+        $this->actingAs($this->account)
+            ->postJson('/api/v1/subscription/checkout', ['plan_price_id' => $this->yearly->id])
+            ->assertNotFound();
+    });
+
     it('is refused to a guest', function () {
         $this->postJson('/api/v1/subscription/checkout', ['plan_price_id' => $this->yearly->id])
             ->assertUnauthorized();
