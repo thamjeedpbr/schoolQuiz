@@ -80,6 +80,9 @@ final class QuizQuestions
     {
         return Question::query()
             ->servable()
+            // No student yet, so the default category - a demo is a taste of
+            // what most families sign up for.
+            ->inExamCategory(null)
             ->where('questions.is_general', true)
             ->whereNull('questions.level_id')
             ->where('questions.is_premium', false)

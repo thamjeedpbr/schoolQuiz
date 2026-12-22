@@ -75,6 +75,7 @@ final class QuestionGroupController extends BaseController
                 $validated['type'] ?? null,
                 fn ($q, $type) => $q->where('type', $type),
             )
+            ->inExamCategory($student->exam_category_id)
             ->where('medium', $student->medium_preference)
             ->forGradeUpTo($student->grade?->number)
             ->withCount('questions')
@@ -113,6 +114,7 @@ final class QuestionGroupController extends BaseController
         $visible = QuestionGroup::query()
             ->live()
             ->whereKey($questionGroup->id)
+            ->inExamCategory($student->exam_category_id)
             ->where('medium', $student->medium_preference)
             ->forGradeUpTo($student->grade?->number)
             ->exists();

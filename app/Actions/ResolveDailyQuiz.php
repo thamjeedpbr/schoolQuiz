@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Exceptions\NoDailyQuizException;
 use App\Models\DailyQuiz;
+use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Question;
 use App\Models\Student;
@@ -55,6 +56,9 @@ final class ResolveDailyQuiz
 
         $key = [
             'date' => PeriodKey::day(),
+            // One set per category: an LSS class 4 and a USS class 4 (should a
+            // category ever share a class) never get each other's questions.
+            'exam_category_id' => $student->exam_category_id ?? ExamCategory::defaultId(),
             'grade_id' => $student->grade_id,
             'medium' => $student->medium_preference,
         ];
@@ -104,6 +108,7 @@ final class ResolveDailyQuiz
     {
         return DailyQuiz::query()
             ->whereDate('date', $key['date'])
+            ->where('exam_category_id', $key['exam_category_id'])
             ->where('grade_id', $key['grade_id'])
             ->where('medium', $key['medium'])
             ->first();
@@ -152,6 +157,7 @@ final class ResolveDailyQuiz
     {
         return Question::query()
             ->servable()
+            ->inExamCategory($student->exam_category_id)
             ->where(fn (Builder $q) => $q
                 ->whereNull('questions.medium')
                 ->orWhere('questions.medium', $student->medium_preference))

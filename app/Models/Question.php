@@ -376,6 +376,19 @@ final class Question extends BaseModel implements HasMedia
     }
 
     /**
+     * Questions of one exam category, and no other - how every path that hands
+     * questions to a student keeps the tracks apart. Null means the default
+     * category; see ExamCategory::narrow().
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function scopeInExamCategory(Builder $query, ?int $categoryId): Builder
+    {
+        return ExamCategory::narrow($query, 'questions.exam_category_id', $categoryId);
+    }
+
+    /**
      * Questions that practise one exam: tagged with it, or untagged and written
      * for one of its classes.
      *

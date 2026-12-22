@@ -125,8 +125,11 @@ it('serves the same question again to a sibling who has not seen it', function (
         'answer' => ['option_id' => $question->options[0]->id],
     ])->assertOk();
 
-    // Retired for Kiran. Anjali is in class 7, so class-3 questions are still
-    // eligible for her - one child's history must not shrink another's pool.
+    // Retired for Kiran. Anjali is in class 7 and on the same exam category, so
+    // class-3 questions are still eligible for her - one child's history must
+    // not shrink another's pool.
+    onExamCategory($this->elder, 'LSS');
+
     $forElder = actingAsStudent($this->elder)->getJson('/api/v1/feed/next');
 
     expect($forElder->json('data.0.id'))->toBe($question->id);

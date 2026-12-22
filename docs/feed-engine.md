@@ -4,6 +4,13 @@ This is the heart of the product. There are **no quizzes**: one bank, one feed.
 
 ## Rules
 
+0. A student is served **only their own exam category's questions** (`exam_category_id`),
+   before any other rule applies - in the feed, revision, level replay, the Fix-it Box,
+   groups, the daily quiz and WhatsApp. A question with no category belongs to the
+   default category (lowest `order`, LSS), never to every category; see
+   `ExamCategory::narrow()` and [`exam-tracks-plan.md`](exam-tracks-plan.md).
+   `RecordAnswer` refuses another category's question even if it was served before
+   the student switched.
 1. A student in grade *N* is eligible for questions of **all grades ≤ N**. A grade-6
    student sees grades 1–6 — old content stays available for revision.
 2. Only `questions.status = 'active'` is ever served.

@@ -23,7 +23,9 @@ beforeEach(function () {
     $this->seed(ExamCategorySeeder::class);
     $this->seed(PlanSeeder::class);
 
-    $this->student = makeStudent(7);
+    // Class 7 on LSS, as every student is live: the questions below are class 4,
+    // and a student is only ever served their own category's questions.
+    $this->student = onExamCategory(makeStudent(7), 'LSS');
 });
 
 function timedQuestions(string $subject, int $grade = 4, int $count = 3, array $attributes = []): void

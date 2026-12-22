@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 final class DailyQuiz extends BaseModel
 {
-    protected $fillable = ['date', 'grade_id', 'medium'];
+    protected $fillable = ['date', 'exam_category_id', 'grade_id', 'medium'];
 
     protected function casts(): array
     {

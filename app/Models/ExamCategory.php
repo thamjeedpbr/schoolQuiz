@@ -60,6 +60,60 @@ final class ExamCategory extends BaseModel
     }
 
     /**
+     * The category a row without one belongs to: the active category with the
+     * lowest `order` (LSS). Also what the admin panel starts on.
+     */
+    public static function defaultId(): ?int
+    {
+        return once(static function (): ?int {
+            $id = self::query()->active()->ordered()->value('id');
+
+            return $id === null ? null : (int) $id;
+        });
+    }
+
+    /**
+     * Narrows a query to the rows of one exam category - the wall between tracks.
+     *
+     * A null category (a student, or a row, that has none) means the default
+     * category. Rows with no category are the default category's too, never
+     * "every category": until the column is NOT NULL (docs/exam-tracks-plan.md)
+     * an untagged question is an LSS question, as the database default says.
+     * With no categories at all, only untagged rows match.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function narrow(Builder $query, string $column, ?int $categoryId): Builder
+    {
+        $default = self::defaultId();
+        $categoryId ??= $default;
+
+        if ($categoryId === null) {
+            return $query->whereNull($column);
+        }
+
+        return $query->where(fn (Builder $q) => $q
+            ->where($column, $categoryId)
+            ->when($categoryId === $default, fn (Builder $q) => $q->orWhereNull($column)));
+    }
+
+    /**
+     * Whether a row tagged `$rowCategoryId` belongs to category `$categoryId` -
+     * narrow() for one row already in hand, with the same reading of null.
+     */
+    public static function holds(?int $categoryId, ?int $rowCategoryId): bool
+    {
+        $default = self::defaultId();
+        $categoryId ??= $default;
+
+        return $rowCategoryId === $categoryId
+            || ($rowCategoryId === null && $categoryId === $default);
+    }
+
+    /**
      * The category a student in this class belongs to.
      *
      * Where a class has been ticked against several categories, the lowest `order`

@@ -118,17 +118,23 @@ Each phase ships on its own, with tests, and leaves the app working.
 - Drop the derivation in `StudentObserver` (keep geography sync); `exam_category_locked`
   becomes meaningless — drop it in a later cleanup migration.
 
-### Phase 2 — Feed and serving (the important one)
-- `ServeQuestions::pool()` and `::revision()`: `where exam_category_id = student's`.
-  Skip the class filter when the category has no classes.
-- Level replay, Fix-it Box, `ServeGroupQuestions`, `QuizQuestions` (WhatsApp),
-  daily quiz builder: same filter.
-- `Question::scopeForExamCategory()` simplifies to a plain `where` (the
-  untagged-by-grade fallback goes away).
-- `RecordAnswer`: refuse a question from another category (defence in depth).
-- Tests (new, must-never-delete list): a student is never served another category's
-  question — in the feed, in revision once the bank is exhausted, in groups, in the
-  daily quiz; a no-class student is served class-less questions only.
+### Phase 2 — Feed and serving (the important one) — **built**
+- One rule, `ExamCategory::narrow()` (scopes `Question::inExamCategory()` and
+  `QuestionGroup::inExamCategory()`): a student's own category only. Until the
+  column is `NOT NULL`, a row with no category belongs to the **default** category
+  (lowest `order`, LSS) — never to every category.
+- Applied in `ServeQuestions::pool()` (feed, level replay, Fix-it Box, WhatsApp
+  questions) and `::revision()`, `ServeGroupQuestions`, the group listing and
+  `show`, `ResolveDailyQuiz`, and the WhatsApp demo (default category).
+- Daily quizzes are keyed `(date, exam_category_id, grade_id, medium)`.
+- `RecordAnswer` refuses another category's question with `SERVE_EXPIRED`, even one
+  served or answered wrongly before a switch.
+- Tests: `tests/Feature/ExamCategoryIsolationTest.php`.
+- Left for later: skipping the class filter for no-class categories needs
+  `uses_grades` (Phase 1 item, not yet added — a student with no class already gets
+  class-less questions only). `Question::scopeForExamCategory()` (the timed quiz's
+  category picker) is now redundant — a student can only narrow to their own
+  category — and goes in Phase 6 with the picker.
 
 ### Phase 3 — Taxonomy and content per category
 - Subjects, topics, levels, question groups, banners, daily quizzes filtered by

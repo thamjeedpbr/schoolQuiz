@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\IssueStudentToken;
 use App\Actions\StartTrial;
 use App\Enums\Feature;
+use App\Models\ExamCategory;
 use App\Models\Plan;
 use App\Models\Question;
 use App\Models\School;
@@ -101,6 +102,24 @@ function questionIn(string $subjectCode, ?int $gradeNumber = 4): Question
     // picks a random class, which made a test pass or fail on the dice.
     return ($gradeNumber === null ? $factory->state(['grade_id' => null]) : $factory->inGrade($gradeNumber))
         ->create(['medium' => null]);
+}
+
+/**
+ * Puts a student on an exam category by hand, whatever their class says. The
+ * lock is what stops the class from moving them straight back.
+ *
+ * Live, every class is LSS for now; the test seed keeps the real map (USS =
+ * classes 5-7, NMMS = 8-10), so a test about something else that uses an older
+ * child puts them on LSS to share a category with its questions.
+ */
+function onExamCategory(Student $student, string $code): Student
+{
+    $student->update([
+        'exam_category_id' => ExamCategory::query()->where('code', $code)->value('id'),
+        'exam_category_locked' => true,
+    ]);
+
+    return $student->refresh();
 }
 
 function makeStudent(int $classNumber = 4, array $attributes = []): Student

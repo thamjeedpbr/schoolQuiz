@@ -452,6 +452,9 @@ final class ServeQuestions
         return Question::query()
             ->with('options')
             ->servable()
+            // Their own exam category and no other: an LSS child never meets
+            // a PSC question, however the rest of the filters fall.
+            ->inExamCategory($student->exam_category_id)
             // Their own language, plus questions with no language in them at
             // all - "7 x 8 = ?" reads the same to both children, and null
             // here means "any medium", not missing data.
@@ -505,6 +508,10 @@ final class ServeQuestions
         $questions = Question::query()
             ->with('options')
             ->servable()
+            // Repeated from pool() for the same reason as is_general below:
+            // without it, a student who has run out of their own category's
+            // questions would be handed another category's as "revision".
+            ->inExamCategory($student->exam_category_id)
             // Their own language, plus questions with no language in them at
             // all - "7 x 8 = ?" reads the same to both children, and null
             // here means "any medium", not missing data.
