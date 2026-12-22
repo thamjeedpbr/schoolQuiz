@@ -66,6 +66,7 @@ final class LeaderboardBuilder
         $filterBindings = [$from->toDateString(), $to->toDateString(), $subjectId];
         $filters = 'stat_date BETWEEN ? AND ? AND subject_id = ?';
 
+        // Points stay in the category they were earned in (docs/ranking.md).
         if ($examCategoryId !== 0) {
             // A student with no category is the default category's (the same
             // reading as everywhere else), and their rows carry 0.

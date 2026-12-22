@@ -12,7 +12,7 @@ use App\Support\CurrentSubscription;
 use App\Support\PeriodKey;
 
 /**
- * What a lapsed account may still answer outside the daily quiz.
+ * What a lapsed student may still answer outside the daily quiz.
  *
  * `quiz.subscription.lapsed_daily_limit` is 0 by default: a family with no plan
  * plays the daily quiz once a day and nothing else. Checked when an answer is
@@ -21,9 +21,9 @@ use App\Support\PeriodKey;
  * answering it. The allowance counts answers, not serves, so a question handed
  * out and abandoned costs nothing.
  *
- * It counts the WHOLE account's answers, not one child's - the allowance is
- * what the family is entitled to, and splitting it per child would hand a
- * three-child family three times the free ride.
+ * It counts this STUDENT's answers: each child carries their own plan, so one
+ * child's lapsed plan never spends a sibling's paid one, and each lapsed child
+ * has the allowance their own (absent) plan gives.
  *
  * The daily quiz neither spends nor is stopped by it. It is a free feature in
  * its own right, already capped at one set a day, and a lapsed child who could
@@ -35,20 +35,14 @@ final class AssertAnswerAllowance
     /** @throws SubscriptionRequiredException */
     public function __invoke(Student $student): void
     {
-        $account = $student->loadMissing('account')->account;
-
-        if ($account === null) {
-            return;
-        }
-
-        $limit = CurrentSubscription::dailyLimitFor($account);
+        $limit = CurrentSubscription::dailyLimitFor($student);
 
         if ($limit === null) {
             return;   // entitled: only the ordinary scoring cap applies
         }
 
         $answeredToday = QuestionResponse::query()
-            ->whereIn('student_id', $account->students()->select('students.id'))
+            ->where('student_id', $student->id)
             ->whereDate('answered_at', PeriodKey::day())
             // whereNotNull matters: NOT IN against a list holding a NULL
             // matches nothing, and every answer would stop counting.

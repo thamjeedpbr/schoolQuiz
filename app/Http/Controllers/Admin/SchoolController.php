@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
+use App\Http\Controllers\Admin\Concerns\ListsEnrolment;
 use App\Models\District;
 use App\Models\School;
+use App\Models\State;
 use App\Models\SubDistrict;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -15,11 +17,19 @@ use Illuminate\Validation\Rule;
 
 /**
  * The school master list. Searchable because it runs to thousands of rows once the
- * official spreadsheet is imported.
+ * official spreadsheet is imported, and every row carries how many children have
+ * registered from it and how far along they are (ListsEnrolment).
  */
 final class SchoolController extends AdminController
 {
-    use CrudController;
+    use CrudController, ListsEnrolment {
+        ListsEnrolment::listData insteadof CrudController;
+    }
+
+    protected function enrolmentColumn(): string
+    {
+        return 'school_id';
+    }
 
     protected function model(): string
     {
@@ -82,13 +92,21 @@ final class SchoolController extends AdminController
         return $validated;
     }
 
-    /** @return Builder<School> */
+    /**
+     * Search, state, district, sub-district, category and management arrive
+     * through the model's declared filters (School::$filterable); only what the
+     * registration dropdown has no use for is applied here.
+     *
+     * @return Builder<School>
+     */
     protected function query(Request $request): Builder
     {
-        return School::query()
-            ->when($request->filled('search'), fn (Builder $q) => $q->search($request->string('search')->value()))
-            ->when($request->integer('district_id'), fn (Builder $q, int $id) => $q->where('district_id', $id))
-            ->orderBy('name_en');
+        $query = School::query()
+            ->when($request->query('is_active') === '1', fn (Builder $q) => $q->where('schools.is_active', true))
+            ->when($request->query('is_active') === '0', fn (Builder $q) => $q->where('schools.is_active', false))
+            ->orderBy('schools.name_en');
+
+        return $this->withEnrolment($query, $request);
     }
 
     /** @return list<string> */
@@ -101,6 +119,7 @@ final class SchoolController extends AdminController
     protected function formData(): array
     {
         return [
+            'states' => State::query()->active()->orderBy('name_en')->pluck('name_en', 'id')->all(),
             'districts' => District::query()->active()->orderBy('name_en')->pluck('name_en', 'id')->all(),
             'subDistricts' => SubDistrict::query()->active()->with('district')->orderBy('name_en')->get()
                 ->mapWithKeys(fn (SubDistrict $s): array => [

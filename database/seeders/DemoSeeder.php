@@ -245,10 +245,6 @@ final class DemoSeeder extends Seeder
 
         $user->syncRoles(['student']);
 
-        // Every real account has one, so a demo account without one would read
-        // as lapsed and be capped at five answers a day.
-        app(StartTrial::class)($user);
-
         return $user;
     }
 
@@ -260,7 +256,7 @@ final class DemoSeeder extends Seeder
         Medium $medium,
         bool $isDefault,
     ): Student {
-        return Student::factory()
+        $student = Student::factory()
             ->forAccount($account)
             ->inGrade($classNumber)
             ->create([
@@ -269,6 +265,12 @@ final class DemoSeeder extends Seeder
                 'medium_preference' => $medium,
                 'is_default' => $isDefault,
             ]);
+
+        // Every real child has one, so a demo child without one would read as
+        // lapsed and play nothing but the daily quiz.
+        app(StartTrial::class)->forStudent($student);
+
+        return $student;
     }
 
     /**
@@ -423,20 +425,21 @@ final class DemoSeeder extends Seeder
         $grant = app(GrantSubscription::class);
         $admin = User::query()->where('email', config('quiz.admin.email'))->first();
 
-        $subscriber = User::query()->where('email', 'uss@demo.test')->first();
+        // One child of the family paid; the others stay on their trials - each
+        // child has their own plan.
+        $subscriber = User::query()->where('email', 'uss@demo.test')->first()?->defaultStudent();
 
         if ($subscriber !== null && $paidPrice !== null) {
             $grant($subscriber, [
                 'plan_id' => $paidPrice->plan_id,
                 'plan_price_id' => $paidPrice->id,
                 'status' => SubscriptionStatus::Active->value,
-                'extra_students' => 1,
                 'ends_at' => CarbonImmutable::now()->addMonths(11)->toDateString(),
-                'reason' => 'Paid by UPI, ref DEMO-4471. Third child added.',
+                'reason' => 'Paid by UPI, ref DEMO-4471.',
             ], $admin);
         }
 
-        $lapsed = User::query()->where('email', 'noschool@demo.test')->first();
+        $lapsed = User::query()->where('email', 'noschool@demo.test')->first()?->defaultStudent();
 
         if ($lapsed !== null) {
             $grant($lapsed, [

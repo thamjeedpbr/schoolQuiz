@@ -40,19 +40,40 @@ final readonly class ApplyPayment
             $fresh = Payment::query()->lockForUpdate()->findOrFail($payment->id);
             $account = $fresh->account()->firstOrFail();
 
+            // The child the checkout was for. A payment from before plans
+            // moved to students names none, and goes to the default child.
+            $student = $fresh->student()->first() ?? $account->defaultStudent();
+
+            if ($student === null) {
+                throw new \RuntimeException("Payment {$fresh->id} has no student to apply to.");
+            }
+
+            // Already applied: never a second cycle for one payment.
             if ($fresh->status === PaymentStatus::Paid) {
-                return $account->subscription()->firstOrFail();
+                return Subscription::query()->find($fresh->subscription_id)
+                    ?? $student->currentSubscription()
+                    ?? throw new \RuntimeException("Payment {$fresh->id} was applied to a subscription that is gone.");
             }
 
             $price = $fresh->price()->with('plan')->firstOrFail();
-            $current = $account->subscription()->first();
+            $categoryId = $price->plan->exam_category_id
+                ?? ($fresh->student_id !== null ? $fresh->exam_category_id : $student->exam_category_id);
+
+            $current = Subscription::query()
+                ->where('student_id', $student->id)
+                ->where(fn ($q) => $categoryId === null
+                    ? $q->whereNull('exam_category_id')
+                    : $q->where('exam_category_id', $categoryId))
+                ->latest('id')
+                ->first();
 
             // The month they have left is theirs; the new cycle goes on the end.
             $from = $current !== null && $current->ends_at->isFuture()
                 ? $current->ends_at
                 : CarbonImmutable::now();
 
-            $subscription = ($this->grant)($account, [
+            $subscription = ($this->grant)($student, [
+                'exam_category_id' => $categoryId,
                 'plan_id' => $price->plan_id,
                 'plan_price_id' => $price->id,
                 'status' => SubscriptionStatus::Active->value,
@@ -63,6 +84,8 @@ final readonly class ApplyPayment
 
             $fresh->forceFill([
                 'status' => PaymentStatus::Paid,
+                'student_id' => $student->id,
+                'exam_category_id' => $categoryId,
                 'gateway_payment_id' => $gatewayPaymentId,
                 'subscription_id' => $subscription->id,
                 'paid_at' => CarbonImmutable::now(),

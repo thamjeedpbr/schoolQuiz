@@ -73,7 +73,7 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 | GET | `/me/badges` | every active badge (plus retired ones already earned) with `progress` / `target` / `percent`, `after_level` and `locked` |
 | GET | `/me/rank?period=&subject_id=` | rank, points and `out_of` for **every** scope of the student's own exam category in one call; `null` for scopes the student is not part of (and for `grade` in a category without classes). An `exam_category_id` from old builds is ignored |
 | GET | `/me/top-ranks` | every **current** main board (all subjects, categories, classes) the student is in the top `quiz.ranking.certificate_max_rank` (10) of, with at least `quiz.ranking.title_min_board` students; widest scope, then longest period, then better rank first. Feeds the home topper banner and certificate (the app shows only the first, best one). `certificates_enabled`; while that is off (System → Settings → Certificates) `titles` is always empty. Feature `leaderboards` |
-| GET | `/me/certificate?scope=&period=` | the leaderboard's certificate: the student's own place on that one live board (same filters as `/leaderboards`), at **any** rank. `{certificates_enabled, title}`; `title` has the `/me/top-ranks` shape, null when not on the board, the board has fewer than `title_min_board` students, or certificates are switched off. Feature `leaderboards` |
+| GET | `/me/certificate?scope=&period=` | the leaderboard's certificate: the student's own place on that one live board (same filters as `/leaderboards`), at any rank unless an admin set a limit (System → Settings → *Leaderboard certificates go down to place*, `certificate_rank_limit`, default -1 = no limit). `{certificates_enabled, title}`; `title` has the `/me/top-ranks` shape, null when ranked below that limit, not on the board, the board has fewer than `title_min_board` students, or certificates are switched off. Feature `leaderboards` |
 | — | *profile edits moved* | use `PATCH /students/{id}` — class, school, medium and exam category belong to the child |
 
 ### Students on the account
@@ -97,7 +97,7 @@ and ranked on is their own category's: a switch starts again on the new category
 Adding a child past the plan's limit returns **`STUDENT_LIMIT_REACHED`** (409) carrying
 `students_used` and `student_slots`, so the app can offer the extra slot rather than
 showing a dead end.
-| GET | `/leaderboards?scope=&period=&subject_id=&scope_id=` | Always the student's own exam category's board; an `exam_category_id` from old builds is ignored. Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope, and for `grade` in a category without classes |
+| GET | `/leaderboards?scope=&period=&subject_id=&scope_id=` | Always the student's own exam category's board; an `exam_category_id` from old builds is ignored. Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope, and for `grade` in a category without classes. Only the top `quiz.ranking.board_size` (10) places, one page (`page` ignored, `per_page` may ask for fewer); `meta.me` is the caller's own row when they are below those places (null when inside them or not on the board), `meta.out_of` the whole board's size |
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
 | POST | `/rewards/daily/claim` | grants today's coins (never points); idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
@@ -116,8 +116,14 @@ one device with one inbox. Which child a notification concerns is in its payload
 | POST | `/notifications/{id}/read` | |
 | POST | `/notifications/read-all` | |
 
-Today two things reach the inbox: a badge earned and a level gained. Nothing is
-dispatched to FCM or APNs yet — registering a device stores it, and no more.
+The inbox gets badges, level-ups, help-desk replies and announcements an
+administrator sends (`type: "announcement"`, no `student_id`). Once Firebase is
+connected in the panel, each is also **pushed through FCM to the account's Android
+and web devices** (iOS devices register but are not sent to yet). A push arrives in
+the language of the `Accept-Language` the device last registered with, and its
+`data` carries `notification_id`, `type` and, where there is one, `student_id` /
+`support_ticket_id` — strings, as FCM requires. See
+[`push-notifications.md`](push-notifications.md).
 
 ### `POST /answers`
 
@@ -233,7 +239,7 @@ the hand-written overview; the generated reference is the exhaustive one.
 | Missing | Why it matters |
 |---|---|
 | SMS delivery | password reset reaches accounts with an **email address** only |
-| Push dispatch to FCM / APNs | devices register and the inbox fills, but nothing is sent |
+| Push to iOS | iOS devices register, but only Android and web are pushed to |
 
 Anything not in the tables above does not exist. Check `php artisan route:list` before
 building a client against it.

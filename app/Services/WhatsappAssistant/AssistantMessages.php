@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsappAssistant;
 
+use App\Models\Plan;
+use App\Models\Student;
 use App\Models\Subscription;
 use Illuminate\Support\Str;
 
@@ -94,7 +96,7 @@ final class AssistantMessages
             $right * 2 >= $of => 'Well done! 👏',
             default => 'Good try! 💪',
         };
-        $days = (int) config('quiz.subscription.trial_days');
+        $days = Plan::trialLength();
 
         return implode("\n", [
             "*You got {$right} of {$of} right.* {$cheer}",
@@ -298,7 +300,7 @@ final class AssistantMessages
 
     public static function welcome(): string
     {
-        $days = (int) config('quiz.subscription.trial_days');
+        $days = Plan::trialLength();
 
         return '🎉 *Welcome to '.self::brand().'!*'.($days > 0 ? " Your {$days}-day free trial has started." : '');
     }
@@ -337,17 +339,57 @@ final class AssistantMessages
         return 'No certificate right now. Get into the top 10 of a leaderboard and one is waiting for you here! 💪';
     }
 
-    public static function subscribe(?Subscription $subscription): string
+    public static function subscribe(?Subscription $subscription, ?Student $student = null): string
     {
+        $who = $student === null ? 'Your' : self::name((string) $student->name)."'s";
+        $category = $student === null ? '' : self::categorySuffix($student);
+
         $lead = $subscription?->isTrialing() === true
-            ? 'Your free trial ends on *'.self::date($subscription).'*.'
-            : 'Your plan has ended.';
+            ? "{$who} free trial{$category} ends on *".self::date($subscription).'*.'
+            : "{$who} plan{$category} has ended.";
 
         return implode("\n", [
             $lead,
             '',
-            'Subscribe for unlimited questions every day, the leaderboards and certificates.',
+            'Subscribe for unlimited questions every day, the leaderboards and certificates.'
+                .($student === null ? '' : ' Each child has their own plan.'),
             "Tap below - you'll be signed in and taken straight to the plans.",
+        ]);
+    }
+
+    /** " (LSS)", or nothing for a child whose class is in no exam category. */
+    public static function categorySuffix(Student $student): string
+    {
+        $code = $student->examCategory?->code;
+
+        return $code === null ? '' : " ({$code})";
+    }
+
+    /** One line on a child's plan, for the "Switch child" list. */
+    public static function childPlan(Student $student, ?Subscription $subscription): string
+    {
+        $category = $student->examCategory?->code;
+        $plan = match (true) {
+            $subscription === null || ! $subscription->isEntitled() => 'No plan - Daily Quiz only',
+            $subscription->isTrialing() => 'Free trial until '.self::date($subscription),
+            default => self::plan($subscription).' until '.self::date($subscription),
+        };
+
+        return $category === null ? $plan : "{$category} · {$plan}";
+    }
+
+    public static function chooseChild(): string
+    {
+        return "Who's playing? Each child has their own plan - choose one and the questions, certificate and plan here will be theirs.";
+    }
+
+    public static function switched(Student $student, ?Subscription $subscription): string
+    {
+        return implode("\n", [
+            'Now playing as *'.self::name((string) $student->name).'*'.self::categorySuffix($student).'.',
+            self::childPlan($student, $subscription).'.',
+            '',
+            'What would you like to do?',
         ]);
     }
 

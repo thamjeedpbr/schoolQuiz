@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Actions\SwitchCategoryProgress;
+use App\Actions\StartTrial;
 use App\Models\District;
 use App\Models\ExamCategory;
 use App\Models\Student;
@@ -26,6 +27,21 @@ use App\Models\SubDistrict;
  */
 final class StudentObserver
 {
+    /**
+     * Plans are sold per exam category, so a student moved into a category they
+     * have never been in starts that category's free trial.
+     *
+     * Only for a student already in the subscription system (one with any row):
+     * a student is put on their first trial by RegisterStudent, explicitly, not
+     * by whichever code path happens to save one.
+     */
+    public function updated(Student $student): void
+    {
+        if ($student->wasChanged('exam_category_id') && $student->subscriptions()->exists()) {
+            app(StartTrial::class)->forStudent($student);
+        }
+    }
+
     public function saving(Student $student): void
     {
         if ($student->isDirty(['school_id', 'district_id', 'sub_district_id'])) {

@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Registration always produces exactly one student, so a parent signing up for one
  * child - or an older student signing up for themselves - can start answering
- * immediately. One account is one student (`quiz.subscription.max_students`), so
- * POST /students is refused unless that cap is lifted.
+ * immediately. More children can be added with POST /students, up to
+ * `quiz.subscription.max_students`; each one starts their own free trial in their
+ * own exam category, and from then on carries their own plan.
  *
  * The exam category and geography columns are not set here: StudentObserver derives
  * both on save, so registration, an admin edit and a seeder all produce the same
@@ -44,10 +45,6 @@ final class RegisterStudent
             ]);
 
             $user->assignRole('student');
-
-            // Inside the transaction: an account without a subscription is an
-            // account with no entitlement, which is worse than no account.
-            ($this->startTrial)($user);
 
             $student = $this->addStudent($user, [
                 ...$data,
@@ -104,11 +101,17 @@ final class RegisterStudent
             $this->makeDefault($student);
         }
 
+        // Inside the transaction: a child without a subscription is a child with
+        // no entitlement. The trial is for the category the class put them in,
+        // which StudentObserver has just derived.
+        $this->startTrial->forStudent($student);
+
         return $student->load(['grade', 'school', 'examCategory']);
     }
 
     /**
-     * Refuses a child the account has no room for.
+     * Refuses a child past the account's cap. Every child pays for their own
+     * plan, so this is a plain limit, not a slot a plan sells.
      *
      * Skipped for the very first student: registration creates the account, the
      * trial and the child together, and a family must never be able to sign up
@@ -120,12 +123,11 @@ final class RegisterStudent
             return;
         }
 
-        // The subscription row is locked so two simultaneous adds serialise
-        // here - without it both count the same children and both get in.
-        $subscription = $user->subscription()->lockForUpdate()->first();
+        // The account row is locked so two simultaneous adds serialise here -
+        // without it both count the same children and both get in.
+        User::query()->lockForUpdate()->find($user->id);
 
-        $slots = $subscription?->studentSlots()
-            ?? CurrentSubscription::capSlots((int) config('quiz.subscription.included_students'));
+        $slots = CurrentSubscription::slotsFor($user);
         $used = $user->students()->count();
 
         if ($used >= $slots) {

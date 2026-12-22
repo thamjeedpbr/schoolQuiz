@@ -35,7 +35,7 @@ function expiredStudent(): Student
 {
     $student = makeStudent(4);
 
-    $student->account->subscription()->firstOrFail()->forceFill([
+    subscriptionOf($student->account)->forceFill([
         'status' => SubscriptionStatus::Expired,
         'ends_at' => now()->subDay(),
     ])->save();
