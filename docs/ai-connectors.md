@@ -55,7 +55,7 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `get_question` | | one question in full, **answer key included** (admin view) |
 | `question_bank_stats` | | counts by status, verification, exam category, class × subject; one category with `exam_category_id` |
 | `create_questions` | ✓ | 1-50 questions, shared `defaults`, each validated and saved on its own |
-| `update_question` | ✓ | changes only the fields sent |
+| `update_question` | ✓ | changes only the fields sent, the picture included (`image`, `image_url`, `remove_image`) |
 | `verify_questions` | ✓ | the verified tick (only on the user's say-so) |
 | `set_question_status` | ✓ | publish / unpublish / archive |
 | `link_translation` | ✓ | pair (or unpair) the ml and en versions |
@@ -155,6 +155,9 @@ offered - the model would have to type out every byte.
   address must be public (no localhost, LAN, link-local or cloud metadata), re-checked on
   each redirect (at most 3) and pinned for the connection, 15-second timeout, 4 MB cap
   enforced while streaming.
+- **A question has one picture.** A new one, from either tool or the upload link, replaces the
+  old and deletes its file. Options are text only. A picture sent where it cannot go (on a
+  new question, in an option) is refused, never silently dropped.
 - **Every picture passes the panel's rules** (`ImageAttacher`): the question form's
   `image` rule, `SaveQuestionGroup`'s `icon`/`photos` rules.
 - **The upload page** (`/mcp/upload/{target}/{id}`, `UploadController`) trusts only its

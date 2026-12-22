@@ -6,10 +6,14 @@ namespace App\Services\Mcp\Tools;
 
 use App\Enums\Difficulty;
 use App\Enums\QuestionType;
+use App\Services\Mcp\ToolError;
 
 /** The JSON Schema of one question, shared by create_questions and update_question. */
 final class QuestionFields
 {
+    /** What an assistant tends to call a picture. */
+    private const PICTURE_KEYS = ['image', 'image_url', 'photo', 'photo_url', 'picture', 'picture_url'];
+
     /** @return array<string, mixed> */
     public static function properties(): array
     {
@@ -27,7 +31,7 @@ final class QuestionFields
                 'type' => 'array',
                 'minItems' => 2,
                 'maxItems' => 6,
-                'description' => '2-6 choices, at least one is_correct. true_false: exactly two, exactly one correct. Sent on update, it REPLACES all options.',
+                'description' => '2-6 choices, at least one is_correct. true_false: exactly two, exactly one correct. Text only - an option cannot hold a picture. Sent on update, it REPLACES all options.',
                 'items' => [
                     'type' => 'object',
                     'properties' => [
@@ -58,11 +62,26 @@ final class QuestionFields
      * Tool arguments as the panel form posts them: medium "any" becomes null
      * (the form's "Any medium").
      *
+     * A picture is refused rather than dropped: ignoring one would report a
+     * success in which it silently never arrived.
+     *
      * @param  array<string, mixed>  $question
      * @return array<string, mixed>
+     *
+     * @throws ToolError
      */
     public static function toFormInput(array $question): array
     {
+        if (array_intersect(self::PICTURE_KEYS, array_keys($question)) !== []) {
+            throw new ToolError('A picture cannot be sent with a new question. Create the question without it, then add the picture with set_question_image or get_upload_link.');
+        }
+
+        foreach (is_array($question['options'] ?? null) ? $question['options'] : [] as $option) {
+            if (is_array($option) && array_intersect(self::PICTURE_KEYS, array_keys($option)) !== []) {
+                throw new ToolError('Options are text only: an option cannot hold a picture. A question has one picture of its own, so put the choices in it (labelled A, B, C, D) and use the labels as the options.');
+            }
+        }
+
         if (($question['medium'] ?? null) === 'any') {
             $question['medium'] = null;
         }

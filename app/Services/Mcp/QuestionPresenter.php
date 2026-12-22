@@ -84,6 +84,8 @@ final class QuestionPresenter
             'groups' => $question->groups->map(fn (Model $g): array => ['id' => $g->getKey(), 'name' => $g->getAttribute('name')])->values()->all(),
             'translation_group_id' => $question->translation_group_id,
             'has_image' => $question->imageUrl() !== null,
+            // A new picture gets a new address, so a change can be seen here.
+            'image_url' => $question->imageUrl(),
             'edit_url' => route('admin.questions.edit', $question),
         ];
     }

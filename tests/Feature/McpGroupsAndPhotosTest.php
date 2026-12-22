@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Grade;
 use App\Models\Mcp\McpConnection;
 use App\Models\Question;
 use App\Models\QuestionGroup;
@@ -216,7 +217,7 @@ function mcq(string $body): array
 }
 
 it('creates a group and writes its own questions into it in one call, group-only by default', function () {
-    $grade = App\Models\Grade::query()->where('number', 4)->value('id');
+    $grade = Grade::query()->where('number', 4)->value('id');
 
     [$result, $isError] = callTool($this->token, 'create_question_group', [
         'type' => 'quiz', 'medium' => 'en', 'name' => 'Animals',
@@ -285,4 +286,64 @@ it('asks for something to add', function () {
     [$result, $isError] = callTool($this->token, 'add_questions_to_group', ['group_id' => $group->id]);
 
     expect($isError)->toBeTrue()->and($result['error'])->toContain('new_questions');
+});
+
+it('replaces a question\'s picture on update, deletes the old file, and keeps it otherwise', function () {
+    Http::fake(['*' => fn () => Http::response(fakeJpeg(), 200)]);
+    $question = Question::factory()->withOptions()->create(['type' => 'image_identify']);
+    $disk = Storage::disk(config('media-library.disk_name'));
+
+    callTool($this->token, 'set_question_image', ['id' => $question->id, 'image_url' => 'https://images.example/old.jpg']);
+    $old = $question->fresh()->getFirstMedia(Question::IMAGE);
+    $disk->assertExists($old->getPathRelativeToRoot());
+
+    // By link, together with another field.
+    [$result, $isError] = callTool($this->token, 'update_question', ['id' => $question->id, 'body' => 'Which animal?', 'image_url' => 'https://images.example/new.jpg']);
+    $new = $question->fresh()->getMedia(Question::IMAGE);
+    expect($isError)->toBeFalse()
+        ->and($new)->toHaveCount(1)
+        ->and($new[0]->file_name)->toBe('new.jpg')
+        ->and($result['body'])->toBe('Which animal?')
+        ->and($result['image_url'])->toBe($question->fresh()->imageUrl())
+        ->and($result['options'])->toHaveCount(4);
+    $disk->assertMissing($old->getPathRelativeToRoot());
+    $disk->assertExists($new[0]->getPathRelativeToRoot());
+
+    // By ChatGPT attachment, on its own.
+    [, $isError] = callTool($this->token, 'update_question', ['id' => $question->id, 'image' => [
+        'download_url' => 'https://files.example/x', 'file_id' => 'f1', 'file_name' => 'chat.jpg',
+    ]]);
+    expect($isError)->toBeFalse()
+        ->and($question->fresh()->getMedia(Question::IMAGE)->pluck('file_name')->all())->toBe(['chat.jpg']);
+
+    // An edit that says nothing about the picture leaves it alone.
+    callTool($this->token, 'update_question', ['id' => $question->id, 'difficulty' => 'hard']);
+    expect($question->fresh()->getFirstMedia(Question::IMAGE)?->file_name)->toBe('chat.jpg');
+
+    callTool($this->token, 'update_question', ['id' => $question->id, 'remove_image' => true]);
+    expect($question->fresh()->imageUrl())->toBeNull();
+});
+
+it('changes nothing when the new picture is refused', function () {
+    Http::fake(['images.example/ok.jpg' => fn () => Http::response(fakeJpeg(), 200), '*' => fn () => Http::response('not a picture', 200)]);
+    $question = Question::factory()->withOptions()->create(['body' => 'Before']);
+    callTool($this->token, 'set_question_image', ['id' => $question->id, 'image_url' => 'https://images.example/ok.jpg']);
+
+    [$result, $isError] = callTool($this->token, 'update_question', ['id' => $question->id, 'body' => 'After', 'image_url' => 'https://images.example/bad.jpg']);
+
+    expect($isError)->toBeTrue()->and($result['errors'])->toHaveKey('image')
+        ->and($question->fresh()->body)->toBe('Before')
+        ->and($question->fresh()->getFirstMedia(Question::IMAGE)?->file_name)->toBe('ok.jpg');
+});
+
+it('says so when a picture is sent where it cannot go, instead of dropping it', function () {
+    $question = Question::factory()->withOptions()->create();
+    $options = [['body' => 'A', 'is_correct' => true, 'image_url' => 'https://images.example/a.jpg'], ['body' => 'B', 'is_correct' => false]];
+
+    expect(callTool($this->token, 'update_question', ['id' => $question->id, 'options' => $options])[0]['error'])->toContain('text only')
+        ->and(callTool($this->token, 'update_question', ['id' => $question->id, 'new_photo' => 'x'])[0]['error'])->toContain('new_photo')
+        ->and($question->fresh()->options)->toHaveCount(4);
+
+    [$result] = callTool($this->token, 'create_questions', ['questions' => [['body' => 'x', 'image_url' => 'https://images.example/a.jpg']]]);
+    expect($result['created'])->toBe([])->and($result['failed'][0]['message'])->toContain('set_question_image');
 });
