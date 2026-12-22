@@ -37,7 +37,7 @@ final class StartTrial
 
         // Config is the fallback, not the source: the plan row decides, so the
         // trial length can be changed by an admin without a deploy.
-        $days = $plan?->trial_days ?: (int) config('quiz.subscription.trial_days');
+        $days = Plan::trialLength();
         $slots = $plan?->included_students ?: (int) config('quiz.subscription.included_students');
         $endsAt = $now->addDays($days);
 

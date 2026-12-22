@@ -73,9 +73,47 @@ final class Plan extends BaseModel
         return self::query()->where('code', config('quiz.subscription.free_plan_code'))->first();
     }
 
+    /**
+     * How long a new account's free trial lasts: the default plan's trial days,
+     * or the configured fallback when it has none. What StartTrial gives and
+     * what every message promising a trial says.
+     */
+    public static function trialLength(): int
+    {
+        return self::default()?->trial_days ?: (int) config('quiz.subscription.trial_days');
+    }
+
+    /**
+     * A plan that is GIVEN, never sold: trial days and nothing to pay.
+     *
+     * Trial days alone used to decide it, so giving a paid plan a trial period
+     * hid it from both apps and made checkout refuse it. Trial days only say how
+     * long the trial lasts when this is the plan new accounts start on; whether
+     * a plan is for sale is whether it has a price.
+     */
     public function isTrial(): bool
     {
-        return $this->trial_days > 0;
+        return $this->trial_days > 0 && ! $this->isSellable();
+    }
+
+    /**
+     * Whether anything here can be bought: an active plan that is not FREE,
+     * with at least one active price above zero.
+     *
+     * Read from the loaded `prices` when they are loaded (the plans endpoint
+     * loads the active ones), so listing plans does not query per plan.
+     */
+    public function isSellable(): bool
+    {
+        if (! $this->is_active || $this->isFree()) {
+            return false;
+        }
+
+        if ($this->relationLoaded('prices')) {
+            return $this->prices->contains(fn (PlanPrice $p): bool => $p->is_active && $p->amount > 0);
+        }
+
+        return $this->prices()->where('is_active', true)->where('amount', '>', 0)->exists();
     }
 
     public function isFree(): bool

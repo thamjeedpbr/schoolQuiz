@@ -53,8 +53,10 @@ final class CheckoutController extends BaseController
             ->with('plan')
             ->findOrFail($validated['plan_price_id']);
 
-        // A trial plan is not for sale - it is what an account is given.
-        if ($price->plan?->isTrial() === true) {
+        // Nothing free is for sale: the FREE plan, or a zero price (a trial
+        // plan somebody priced at nothing). Trial days alone do not decide it -
+        // a paid plan may carry a trial and must still be buyable.
+        if ($price->amount <= 0 || $price->plan?->isFree() === true) {
             return $this->fail('That plan cannot be bought.', 422, [], 'PLAN_NOT_PURCHASABLE');
         }
 

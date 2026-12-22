@@ -113,6 +113,23 @@ describe('checkout', function () {
             ->assertJsonPath('error_code', 'PLAN_NOT_PURCHASABLE');
     });
 
+    it('still sells a paid plan that carries trial days', function () {
+        // Trial days say how long the trial lasts on the default plan. They
+        // used to mark the whole plan "not for sale".
+        $this->yearly->plan()->update(['trial_days' => 7]);
+
+        startCheckout($this->yearly);
+    });
+
+    it('refuses a price of nothing', function () {
+        $this->yearly->update(['amount' => 0]);
+
+        $this->actingAs($this->account)
+            ->postJson('/api/v1/subscription/checkout', ['plan_price_id' => $this->yearly->id])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'PLAN_NOT_PURCHASABLE');
+    });
+
     it('is refused to a guest', function () {
         $this->postJson('/api/v1/subscription/checkout', ['plan_price_id' => $this->yearly->id])
             ->assertUnauthorized();
@@ -283,5 +300,28 @@ describe('the expiry sweep', function () {
         $this->artisan('subscriptions:expire')->assertSuccessful();
 
         expect($this->account->fresh()->subscription->status)->toBe(SubscriptionStatus::Trialing);
+    });
+});
+
+describe('trial days on the plan list', function () {
+    it('lists a paid plan with trial days as for sale, and the trial plan as given', function () {
+        Plan::query()->where('code', 'FAMILY')->update(['trial_days' => 7]);
+
+        $plans = collect($this->getJson('/api/v1/plans')->assertOk()->json('data'))->keyBy('code');
+
+        // Both apps hide `is_trial` plans from the list a family buys from.
+        expect($plans['FAMILY']['is_trial'])->toBeFalse()
+            ->and($plans['FAMILY']['trial_days'])->toBe(7)
+            ->and($plans['TRIAL']['is_trial'])->toBeTrue();
+    });
+
+    it('starts a new account on the default plan\'s trial length', function () {
+        Plan::query()->where('code', 'TRIAL')->update(['trial_days' => 14]);
+
+        expect(Plan::trialLength())->toBe(14);
+
+        Plan::query()->where('code', 'TRIAL')->update(['trial_days' => 0]);
+
+        expect(Plan::trialLength())->toBe((int) config('quiz.subscription.trial_days'));
     });
 });
