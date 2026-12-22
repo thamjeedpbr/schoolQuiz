@@ -10,6 +10,7 @@ use App\Models\PhoneVerification;
 use App\Models\PlanPrice;
 use App\Models\QuikpairConnection;
 use App\Models\User;
+use App\Enums\SubscriptionStatus;
 use App\Models\WhatsappChat;
 use App\Support\AppSettings;
 use App\Support\TopperTitleText;
@@ -199,7 +200,7 @@ describe('the menu', function () {
             ->and(PhoneVerification::query()->count())->toBe(0);
     });
 
-    it('does not answer a verification code - the waiting app does', function () {
+    it('answers a verification code with only the verified reply, never the menu', function () {
         PhoneVerification::query()->create([
             'reference' => str_repeat('a', 48),
             'purpose' => PhoneVerificationPurpose::Login,
@@ -211,7 +212,9 @@ describe('the menu', function () {
 
         says('919847000501', 'VERIFY ABCD2345XY');
 
-        expect(sent())->toBe([])
+        expect(sent())->toHaveCount(1)
+            ->and(sent()[0]['interactive']['type'])->toBe('cta_url')
+            ->and(sent()[0]['interactive']['action']['parameters']['display_text'])->toBe('Open app')
             ->and(PhoneVerification::query()->first()->verified_at)->not->toBeNull();
     });
 
@@ -279,7 +282,8 @@ describe('the links', function () {
 
     it('opens the plans and the certificate signed in', function () {
         says('919847000501', tap: 'subscribe');
-        expect(query(lastLink())['next'])->toBe('/app/subscription');
+        // Opened on the child the chat is playing as: each child has their own plan.
+        expect(query(lastLink())['next'])->toStartWith('/app/subscription?student=');
 
         // No titles: nothing to open, and no link minted for it.
         $before = PhoneVerification::query()->count();
@@ -774,7 +778,7 @@ describe('the registration form', function () {
         expect($user->name)->toBe('RESHMA')
             ->and($user->phone_verified_at)->not->toBeNull()
             ->and($user->tokens()->count())->toBe(0)
-            ->and($user->subscription()->first()?->isTrialing())->toBeTrue()
+            ->and(subscriptionOf($user)?->isTrialing())->toBeTrue()
             ->and($student->name)->toBe('AMMU')
             ->and($student->school_id)->toBe($this->school->id)
             ->and($student->gender)->toBe('female')
@@ -989,7 +993,7 @@ describe('questions in the chat', function () {
 
     it('gives a family with no plan today\'s daily quiz, once, then the way to subscribe', function () {
         bank();
-        $this->account->subscription->forceFill([
+        subscriptionOf($this->account)->forceFill([
             'status' => App\Enums\SubscriptionStatus::Expired,
             'ends_at' => now()->subDay(),
         ])->save();
@@ -1110,7 +1114,7 @@ describe('the questions form', function () {
         bank();
 
         foreach (range(1, 3) as $i) {
-            App\Services\WhatsappAssistant\QuizQuestions::spendFree($this->account);
+            App\Services\WhatsappAssistant\QuizQuestions::spendFree($this->account->defaultStudent());
         }
 
         says('919847000501', tap: 'quiz');
@@ -1149,7 +1153,7 @@ describe('the questions form', function () {
 
         // Three answered on WhatsApp already today: two free questions left.
         foreach (range(1, 3) as $i) {
-            App\Services\WhatsappAssistant\QuizQuestions::spendFree($this->account);
+            App\Services\WhatsappAssistant\QuizQuestions::spendFree($this->account->defaultStudent());
         }
 
         says('919847000501', tap: 'quiz');
@@ -1402,4 +1406,76 @@ it('signs up in the chat while the form at Meta cannot ask the exam', function (
 
     // The chat's first question, not the form.
     expect(bodyOf(collect(sent())->last()))->toContain("parent's name");
+});
+
+describe('a family with more than one child', function () {
+    beforeEach(function () {
+        // Ammu (class 4, LSS) registered in the outer beforeEach; Kiran is a
+        // class-6 sibling with a trial of his own, in his own category.
+        $this->ammu = $this->account->defaultStudent();
+        $this->kiran = App\Models\Student::factory()->forAccount($this->account)->inGrade(6)
+            ->create(['name' => 'KIRAN']);
+        app(App\Actions\StartTrial::class)->forStudent($this->kiran);
+    });
+
+    /** @return list<string> the ids of a list message's rows */
+    function rowIds(array $message): array
+    {
+        return collect($message['interactive']['action']['sections'][0]['rows'])->pluck('id')->all();
+    }
+
+    it('offers Switch child in the menu, playing as the default child', function () {
+        says('919847000501', 'Hi');
+
+        $menu = sent()[0];
+
+        expect(rowIds($menu))->toContain('switch')
+            ->and(bodyOf($menu))->toContain('Hi Ammu!');
+    });
+
+    it('lists every child with the plan each is on, and switches to the one tapped', function () {
+        says('919847000501', tap: 'switch');
+
+        $list = collect(sent())->last();
+
+        expect(rowIds($list))->toBe(['switch:'.$this->ammu->id, 'switch:'.$this->kiran->id])
+            ->and(json_encode($list['interactive']['action']['sections'][0]['rows'], JSON_UNESCAPED_UNICODE))
+            ->toContain('Free trial until');
+
+        says('919847000501', tap: 'switch:'.$this->kiran->id);
+
+        $menu = collect(sent())->last();
+
+        expect(isMenu($menu))->toBeTrue()
+            ->and(bodyOf($menu))->toContain('Now playing as *Kiran*')
+            ->and(WhatsappChat::query()->where('phone', '9847000501')->value('student_id'))->toBe($this->kiran->id);
+
+        // And it stays: the next greeting is Kiran's.
+        says('919847000501', 'Hi');
+        expect(bodyOf(collect(sent())->last()))->toContain('Hi Kiran!');
+    });
+
+    it('refuses to switch to a child on another account', function () {
+        $stranger = makeStudent(4);
+
+        says('919847000501', tap: 'switch:'.$stranger->id);
+
+        expect(WhatsappChat::query()->where('phone', '9847000501')->value('student_id'))->toBeNull()
+            ->and(bodyOf(collect(sent())->last()))->toContain('Hi Ammu!');
+    });
+
+    it('opens the plans on the chosen child, whose own plan decides', function () {
+        // Kiran's trial has ended; Ammu's has not.
+        subscriptionOf($this->kiran)->forceFill(['status' => SubscriptionStatus::Expired, 'ends_at' => now()->subDay()])->save();
+
+        says('919847000501', tap: 'switch:'.$this->kiran->id);
+        expect(bodyOf(collect(sent())->last()))->toContain('No plan - Daily Quiz only');
+
+        says('919847000501', tap: 'subscribe');
+        expect(query(lastLink())['next'])->toBe('/app/subscription?student='.$this->kiran->id);
+
+        // Back to Ammu: still on her trial.
+        says('919847000501', tap: 'switch:'.$this->ammu->id);
+        expect(bodyOf(collect(sent())->last()))->toContain('Free trial until');
+    });
 });

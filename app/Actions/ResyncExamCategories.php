@@ -58,7 +58,8 @@ final class ResyncExamCategories
 
             // One save each rather than a mass update: a move of category carries
             // the student's points, level and streak with it (StudentObserver ->
-            // SwitchCategoryProgress), which a bare UPDATE would skip. The query
+            // SwitchCategoryProgress) and starts the new category's trial
+            // (StartTrial), both of which a bare UPDATE would skip. The query
             // above keeps this to the students who actually move.
             $query->lazyById()->each(function (Student $student) use ($categoryId, &$moved): void {
                 $student->exam_category_id = $categoryId;

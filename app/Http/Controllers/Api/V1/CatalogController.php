@@ -97,7 +97,7 @@ final class CatalogController extends BaseController
     public function subjects(Request $request): JsonResponse
     {
         $student = CurrentStudent::tryFrom($request);
-        $premium = $student?->account !== null && CurrentSubscription::allowsPremium($student->account);
+        $premium = CurrentSubscription::allowsPremium($student);
 
         // Each exam category has its own subjects. An account-level token has
         // no student, and so gets the default category's.

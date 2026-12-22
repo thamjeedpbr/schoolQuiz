@@ -51,6 +51,9 @@ final class WhatsappAssistant
 
     public const REGISTER = 'register';
 
+    /** "Switch child": lists the account's children. A row carries `switch:{id}`. */
+    public const SWITCH = 'switch';
+
     public function __construct(
         private readonly FindTopperTitles $titles,
         private readonly IssueWhatsappSignInLink $links,
@@ -124,8 +127,15 @@ final class WhatsappAssistant
             return;
         }
 
+        // The child the payment was for, so the menu that follows is theirs.
+        $student = $subscription->student()->with(['grade', 'school', 'examCategory'])->first();
+
+        if ($student !== null) {
+            $chat->forceFill(['student_id' => $student->id])->save();
+        }
+
         try {
-            $this->menu($chat->wa_id, $user, $user->defaultStudent(), $subscription, body: AssistantMessages::paymentReceived($subscription));
+            $this->menu($chat->wa_id, $user, $student ?? $user->defaultStudent(), $subscription, body: AssistantMessages::paymentReceived($subscription));
         } catch (WhatsAppException $e) {
             Log::warning('WhatsApp assistant could not confirm a payment.', ['code' => $e->getMessage()]);
         }
@@ -157,7 +167,8 @@ final class WhatsappAssistant
                     ['id' => self::REGISTER, 'title' => '✍️ Register'],
                 ]);
             } elseif ($user->status->canLogIn()) {
-                $this->menu($chat->wa_id, $user, $user->defaultStudent(), CurrentSubscription::forAccount($user));
+                $student = $chat->studentFor($user);
+                $this->menu($chat->wa_id, $user, $student, $this->subscriptionOf($student));
             }
         } catch (WhatsAppException $e) {
             Log::warning('WhatsApp assistant could not follow up a closed form.', ['code' => $e->getMessage()]);
@@ -228,12 +239,12 @@ final class WhatsappAssistant
      * the family in and opens the subscription page - the one thing on offer
      * until tomorrow. $body is the set's summary when one just ended.
      */
-    public function outOfFree(string $to, User $user, ?string $body = null): void
+    public function outOfFree(string $to, User $user, ?string $body = null, ?Student $student = null): void
     {
         $this->withLink(
             $to,
             $user,
-            fn (): string => $this->links->signIn($user, '/app/subscription'),
+            fn (): string => $this->links->signIn($user, self::plansPath($student)),
             $body ?? AssistantMessages::quizFreeUsed(),
             '⭐ Subscribe',
         );
@@ -257,7 +268,8 @@ final class WhatsappAssistant
         try {
             $this->sender()->sendText($chat->wa_id, AssistantMessages::registered());
 
-            $this->menu($chat->wa_id, $user, $user->defaultStudent(), CurrentSubscription::forAccount($user), welcome: true);
+            $student = $chat->studentFor($user);
+            $this->menu($chat->wa_id, $user, $student, $this->subscriptionOf($student), welcome: true);
         } catch (WhatsAppException $e) {
             Log::warning('WhatsApp assistant could not welcome a new account.', ['code' => $e->getMessage()]);
         }
@@ -280,8 +292,14 @@ final class WhatsappAssistant
             return;
         }
 
-        $student = $user->defaultStudent();
-        $subscription = CurrentSubscription::forAccount($user);
+        if ($choice !== null && str_starts_with($choice, self::SWITCH.':')) {
+            $this->switchTo($chat, $user, (int) substr($choice, strlen(self::SWITCH) + 1));
+
+            return;
+        }
+
+        $student = $chat->studentFor($user);
+        $subscription = $this->subscriptionOf($student);
 
         if (ChatQuiz::owns($choice)) {
             $this->questions($chat, $user, $student, (string) $choice);
@@ -291,7 +309,8 @@ final class WhatsappAssistant
 
         match ($choice) {
             self::CERTIFICATE => $this->certificate($to, $user, $student),
-            self::SUBSCRIBE => $this->subscribe($to, $user, $subscription),
+            self::SUBSCRIBE => $this->subscribe($to, $user, $student, $subscription),
+            self::SWITCH => $this->children($to, $user, $student),
             self::LOG_IN => $this->withLink($to, $user, fn (): string => $this->links->signIn($user), AssistantMessages::logIn(), 'Open '.AssistantMessages::brand()),
             self::RESET => $this->withLink($to, $user, fn (): string => $this->links->resetPassword($user), AssistantMessages::resetPassword(), 'Reset password', reset: true),
             default => $this->menu($to, $user, $student, $subscription),
@@ -341,14 +360,14 @@ final class WhatsappAssistant
     private function questions(WhatsappChat $chat, User $user, ?Student $student, string $choice): void
     {
         if ($student === null) {
-            $this->menu($chat->wa_id, $user, null, CurrentSubscription::forAccount($user), body: AssistantMessages::noChild());
+            $this->menu($chat->wa_id, $user, null, null, body: AssistantMessages::noChild());
 
             return;
         }
 
         if ($choice === ChatQuiz::START && $this->usesForm('quiz')) {
-            QuizQuestions::freeLeft($user) === 0
-                ? $this->outOfFree($chat->wa_id, $user)
+            QuizQuestions::freeLeft($student) === 0
+                ? $this->outOfFree($chat->wa_id, $user, student: $student)
                 : $this->quizForm->send($this->sender(), $chat, $user, $student);
 
             return;
@@ -382,11 +401,11 @@ final class WhatsappAssistant
         $title = $this->bestTitle($user, $student);
 
         if ($student !== null) {
-            $free = QuizQuestions::freeLeft($user);
+            $free = QuizQuestions::freeLeft($student);
             $rows[] = ['id' => ChatQuiz::START, 'title' => '📝 Answer questions', 'description' => match (true) {
                 $free === null => 'A set of '.QuizQuestions::setSize().', one at a time',
                 // No plan: the questions are today's daily quiz.
-                QuizQuestions::dailyOnly($user) => $free === 0 ? "Today's Daily Quiz is done" : "Today's Daily Quiz - {$free} left",
+                QuizQuestions::dailyOnly($student) => $free === 0 ? "Today's Daily Quiz is done" : "Today's Daily Quiz - {$free} left",
                 default => "{$free} free ".($free === 1 ? 'question' : 'questions').' left today',
             }];
         }
@@ -395,8 +414,20 @@ final class WhatsappAssistant
             $rows[] = ['id' => self::CERTIFICATE, 'title' => '🏆 My certificate', 'description' => AssistantMessages::limit(ucfirst($title), 72)];
         }
 
-        if (! QuizQuestions::paid($subscription)) {
-            $rows[] = ['id' => self::SUBSCRIBE, 'title' => '⭐ Subscribe', 'description' => 'Unlimited questions, every day'];
+        if ($student !== null && ! QuizQuestions::paid($subscription)) {
+            $rows[] = ['id' => self::SUBSCRIBE, 'title' => '⭐ Subscribe', 'description' => AssistantMessages::limit(
+                'Unlimited questions for '.AssistantMessages::name((string) $student->name).AssistantMessages::categorySuffix($student),
+                72,
+            )];
+        }
+
+        // Each child has their own plan, so a family with two needs to choose
+        // which one is playing - and paying - here.
+        if ($user->students()->count() > 1) {
+            $rows[] = ['id' => self::SWITCH, 'title' => '🔄 Switch child', 'description' => AssistantMessages::limit(
+                'Playing as '.AssistantMessages::name((string) ($student->name ?? $user->name)),
+                72,
+            )];
         }
 
         $rows[] = ['id' => self::LOG_IN, 'title' => '📱 Open '.AssistantMessages::brand(), 'description' => 'Signed in, no password needed'];
@@ -415,7 +446,7 @@ final class WhatsappAssistant
         $best = $this->best($user, $student);
 
         if ($best === null || $student === null) {
-            $this->menu($to, $user, $student, CurrentSubscription::forAccount($user), body: AssistantMessages::noCertificate());
+            $this->menu($to, $user, $student, $this->subscriptionOf($student), body: AssistantMessages::noCertificate());
 
             return;
         }
@@ -441,13 +472,14 @@ final class WhatsappAssistant
 
         // And always the way on, in a message of its own - so even if the
         // picture never arrives, the chat does not stop here.
-        $this->menu($to, $user, $student, CurrentSubscription::forAccount($user), body: AssistantMessages::certificateNext());
+        $this->menu($to, $user, $student, $this->subscriptionOf($student), body: AssistantMessages::certificateNext());
     }
 
-    private function subscribe(string $to, User $user, ?Subscription $subscription): void
+    /** The plans for the child this chat is playing as - each child pays for their own. */
+    private function subscribe(string $to, User $user, ?Student $student, ?Subscription $subscription): void
     {
         if ($subscription !== null && QuizQuestions::paid($subscription)) {
-            $this->menu($to, $user, $user->defaultStudent(), $subscription, body: AssistantMessages::alreadyPaid($subscription));
+            $this->menu($to, $user, $student, $subscription, body: AssistantMessages::alreadyPaid($subscription));
 
             return;
         }
@@ -455,10 +487,75 @@ final class WhatsappAssistant
         $this->withLink(
             $to,
             $user,
-            fn (): string => $this->links->signIn($user, '/app/subscription'),
-            AssistantMessages::subscribe($subscription),
+            fn (): string => $this->links->signIn($user, self::plansPath($student)),
+            AssistantMessages::subscribe($subscription, $student),
             'Subscribe',
         );
+    }
+
+    /**
+     * "Switch child": every child on the account, with the plan each is on, as
+     * a list - tapping one comes back as `switch:{id}`.
+     */
+    private function children(string $to, User $user, ?Student $current): void
+    {
+        $rows = [];
+
+        $students = $user->students()
+            ->with(['examCategory', 'subscriptions.plan'])
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->limit(10)   // a list's limit
+            ->get();
+
+        foreach ($students as $student) {
+            $rows[] = [
+                'id' => self::SWITCH.':'.$student->id,
+                'title' => AssistantMessages::limit(($student->id === $current?->id ? '✅ ' : '').AssistantMessages::name((string) $student->name), 24),
+                'description' => AssistantMessages::limit(AssistantMessages::childPlan($student, $student->currentSubscription()), 72),
+            ];
+        }
+
+        $this->sender()->sendList(
+            $to,
+            AssistantMessages::chooseChild(),
+            [['title' => 'Children', 'rows' => $rows]],
+            ['button' => 'Choose'],
+        );
+    }
+
+    /**
+     * Plays as another child from now on. Only one of this account's own: the id
+     * came back from a list we sent, but a tap is still input, and checked.
+     */
+    private function switchTo(WhatsappChat $chat, User $user, int $studentId): void
+    {
+        $student = $user->students()->with(['grade', 'school', 'examCategory'])->whereKey($studentId)->first();
+
+        if ($student === null) {
+            $current = $chat->studentFor($user);
+            $this->menu($chat->wa_id, $user, $current, $this->subscriptionOf($current));
+
+            return;
+        }
+
+        // A set half-answered by the other child is dropped, not carried over.
+        $chat->forceFill(['student_id' => $student->id, 'state' => null])->save();
+
+        $subscription = $this->subscriptionOf($student);
+
+        $this->menu($chat->wa_id, $user, $student, $subscription, body: AssistantMessages::switched($student, $subscription));
+    }
+
+    /** The plans page, opened on this child - each child has their own plan. */
+    public static function plansPath(?Student $student): string
+    {
+        return $student === null ? '/app/subscription' : '/app/subscription?student='.$student->id;
+    }
+
+    private function subscriptionOf(?Student $student): ?Subscription
+    {
+        return $student === null ? null : CurrentSubscription::forStudent($student);
     }
 
     /**
@@ -472,7 +569,9 @@ final class WhatsappAssistant
         $key = 'wa-assistant:links:'.Sanitizer::phone($to);
 
         if (RateLimiter::tooManyAttempts($key, max(1, (int) config('quiz.whatsapp_assistant.links_per_hour')))) {
-            $this->menu($to, $user, $user->defaultStudent(), CurrentSubscription::forAccount($user), body: AssistantMessages::tooManyLinks());
+            $student = WhatsappChat::query()->where('phone', Sanitizer::phone($to))->first()?->studentFor($user)
+                ?? $user->defaultStudent();
+            $this->menu($to, $user, $student, $this->subscriptionOf($student), body: AssistantMessages::tooManyLinks());
 
             return;
         }
@@ -503,7 +602,7 @@ final class WhatsappAssistant
     {
         if ($student === null
             || ! AppSettings::certificatesEnabled()
-            || ! CurrentSubscription::allows($user, Feature::Leaderboards)) {
+            || ! CurrentSubscription::allows($student, Feature::Leaderboards)) {
             return null;
         }
 

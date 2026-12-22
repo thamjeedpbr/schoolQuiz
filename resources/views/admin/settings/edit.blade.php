@@ -24,7 +24,65 @@
             <x-admin.field name="certificates_enabled" type="checkbox"
                            label="Let students download ranking certificates"
                            :value="$certificatesEnabled"
-                           help="On: a student in the top 10 of a board sees “Congratulations” on the home screen with their best certificate, and the leaderboard offers a certificate for their own place at any rank. Off: neither is shown in the app." />
+                           help="On: a student in the top 10 of a board sees “Congratulations” on the home screen with their best certificate, and the leaderboard offers a certificate for their own place on the board. Off: neither is shown in the app." />
+
+            <x-admin.field name="certificate_rank_limit" type="number"
+                           label="Leaderboard certificates go down to place"
+                           :value="$certificateRankLimit"
+                           help="10 gives a certificate to 1st to 10th only. -1 means no limit: every student on the board can download one. The home screen's “Congratulations” stays with the top 10 either way." />
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">Leaderboards</h2>
+            <p class="text-sm text-slate-500">
+                Ranks are worked out in batches, not on every answer. Pick how often each group of boards is
+                rebuilt; the app and website show students “Updated 5 minutes ago” from this. “Every minute” is
+                as live as it gets. The week, month, year and all-time boards add up every day of their period,
+                so rebuilding them often costs the most - keep them hourly or slower once there are many students.
+            </p>
+
+            @foreach ($leaderboardGroups as $row)
+                @php($key = 'leaderboard_refresh.'.$row['group']->value)
+                <div class="border-t border-slate-100 pt-4 first-of-type:border-0 first-of-type:pt-0">
+                    <label for="lb-{{ $row['group']->value }}" class="block text-sm font-medium text-slate-700">
+                        {{ $row['group']->label() }}
+                    </label>
+                    <div class="mt-1 flex flex-wrap items-center gap-3">
+                        <select id="lb-{{ $row['group']->value }}" name="leaderboard_refresh[{{ $row['group']->value }}]"
+                                class="block rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                            @foreach ($leaderboardIntervals as $minutes => $label)
+                                <option value="{{ $minutes }}" @selected((int) old($key, $row['interval']) === $minutes)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" form="refresh-{{ $row['group']->value }}"
+                                class="rounded border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                            Refresh now
+                        </button>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-500">
+                        @if ($row['record']?->built_at)
+                            Last rebuilt {{ $row['record']->built_at->diffForHumans() }}
+                            ({{ $row['record']->built_at->format('j M, g:i a') }}) -
+                            {{ number_format($row['record']->boards) }} boards, {{ number_format($row['record']->rows) }} rows,
+                            took {{ number_format($row['record']->duration_ms / 1000, 1) }}s.
+                        @else
+                            Not rebuilt on this schedule yet.
+                        @endif
+                        @if ($row['next'])
+                            Next: {{ $row['next']->format('j M, g:i a') }}.
+                        @else
+                            Next: within a minute.
+                        @endif
+                    </p>
+                    @error($key)
+                        <p class="text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+            @endforeach
+
+            <p class="text-xs text-slate-500">
+                Needs the server's scheduler (one cron line running <code>php artisan schedule:run</code> every minute).
+            </p>
         </div>
 
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-3">
@@ -96,8 +154,8 @@
                            help="On: the app refuses questions, quizzes, progress and leaderboards to an account missing any of them until it is filled in. The website always asks; turn this on only once the Flutter app with the “Complete your profile” screen is what families have installed, or older app builds will be stuck." />
         </div>
 
-        {{-- Meaningless while every account is capped at one student. --}}
-        @if (config('quiz.subscription.max_students') === null)
+        {{-- Retired: each child carries their own plan, so there is no family plan to add a child to. --}}
+        @if (\App\Support\AppSettings::extraStudentsEnabled())
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Plans</h2>
 
@@ -113,4 +171,12 @@
             Save settings
         </button>
     </form>
+
+    {{-- "Refresh now" buttons sit inside the settings form; these are what they submit. --}}
+    @foreach ($leaderboardGroups as $row)
+        <form id="refresh-{{ $row['group']->value }}" method="POST" action="{{ route('admin.settings.leaderboards.refresh') }}" class="hidden">
+            @csrf
+            <input type="hidden" name="group" value="{{ $row['group']->value }}">
+        </form>
+    @endforeach
 @endsection

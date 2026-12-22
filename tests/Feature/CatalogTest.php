@@ -164,7 +164,7 @@ it('hides a subject whose only questions are premium from a plan without premium
 
     expect($codes())->toContain('MATHS');
 
-    $student->account->subscription->forceFill([
+    subscriptionOf($student->account)->forceFill([
         'status' => SubscriptionStatus::Expired,
         'ends_at' => now()->subDay(),
     ])->save();

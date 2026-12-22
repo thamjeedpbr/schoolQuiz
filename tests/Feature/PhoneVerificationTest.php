@@ -5,13 +5,16 @@ declare(strict_types=1);
 use App\Facades\WhatsApp;
 use App\Models\Grade;
 use App\Models\PhoneVerification;
+use App\Models\QuikpairConnection;
 use App\Models\User;
 use App\Services\WhatsApp\WhatsAppResponse;
 use App\Support\AppSettings;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -22,6 +25,9 @@ beforeEach(function () {
         'whatsapp.inbound.secret' => 'whsec_test',
         'whatsapp.inbound.number' => '919000000000',
         'whatsapp.inbound.phone_number_id' => null,
+        // Nothing here reaches a real WhatsApp provider; tests that look at
+        // what was sent connect a faked QuikPair themselves.
+        'whatsapp.enabled' => false,
     ]);
 
     $this->classFour = Grade::query()->where('number', 4)->value('id');
@@ -304,5 +310,76 @@ describe('WhatsApp method', function () {
             'login' => '9847011111', 'verification' => $r['reference'],
             'password' => 'newpass99', 'password_confirmation' => 'newpass99',
         ])->assertStatus(422);
+    });
+});
+
+describe('verified reply', function () {
+    beforeEach(function () {
+        useMethod('whatsapp');
+
+        config(['whatsapp.enabled' => true, 'quiz.phone_verification.open_app_url' => 'https://hywill.test/']);
+
+        QuikpairConnection::query()->create([
+            'api_key' => 'qp_live_test',
+            'base_url' => 'https://qp.test/api/v1/whatsapp',
+            'display_phone_number' => '+91 90000 00000',
+            'webhook_secret' => 'whsec_test',
+        ]);
+
+        Http::fake(fn () => Http::response(['id' => 'msg_out', 'status' => 'queued'], 202));
+    });
+
+    /** @return list<array<string, mixed>> what we asked QuikPair to send */
+    function verifiedReplies(): array
+    {
+        return collect(Http::recorded())
+            ->map(fn (array $pair): Request => $pair[0])
+            ->filter(fn (Request $r): bool => str_ends_with($r->url(), '/messages'))
+            ->map(fn (Request $r): array => $r->data())
+            ->values()
+            ->all();
+    }
+
+    it('answers a verified number with an Open app button', function (string $purpose, string $next) {
+        if ($purpose === 'login') {
+            makeStudent(4)->account->forceFill(['phone' => '9847022222'])->save();
+        }
+
+        $r = $this->postJson('/api/v1/auth/phone/start', ['phone' => '9847022222', 'purpose' => $purpose])
+            ->assertCreated()->json('data');
+
+        inbound('919847022222', $r['whatsapp']['text'])->assertOk();
+
+        $sent = verifiedReplies();
+
+        expect($sent)->toHaveCount(1)
+            ->and($sent[0]['to'])->toContain('919847022222')
+            ->and($sent[0]['interactive']['type'])->toBe('cta_url')
+            ->and($sent[0]['interactive']['body']['text'])->toContain('verified')->toContain($next)
+            ->and($sent[0]['interactive']['action']['parameters'])->toBe(['display_text' => 'Open app', 'url' => 'https://hywill.test/']);
+
+        $this->getJson("/api/v1/auth/phone/{$r['reference']}")->assertJsonPath('data.status', 'verified');
+    })->with([
+        'register' => ['register', 'finish creating your account'],
+        'login' => ['login', 'signed in'],
+    ]);
+
+    it('sends no verified reply for a wrong code or the wrong phone', function () {
+        $r = $this->postJson('/api/v1/auth/phone/start', ['phone' => '9847022222', 'purpose' => 'register'])->json('data');
+
+        inbound('919847022222', 'VERIFY AAAAAAAAAA')->assertOk();
+        inbound('919847077777', $r['whatsapp']['text'])->assertOk();
+
+        expect(verifiedReplies())->toBe([]);
+    });
+
+    it('still verifies when the reply cannot be sent', function () {
+        Http::fake(fn () => Http::response(['error' => ['code' => 'server_error', 'message' => 'Down.']], 500));
+
+        $r = $this->postJson('/api/v1/auth/phone/start', ['phone' => '9847022222', 'purpose' => 'register'])->json('data');
+
+        inbound('919847022222', $r['whatsapp']['text'])->assertOk();
+
+        $this->getJson("/api/v1/auth/phone/{$r['reference']}")->assertJsonPath('data.status', 'verified');
     });
 });

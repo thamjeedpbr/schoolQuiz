@@ -9,6 +9,7 @@ use App\Enums\SubscriptionStatus;
 use App\Http\Resources\PlanResource;
 use App\Models\Plan;
 use App\Models\PlanPrice;
+use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\SubscriptionEvent;
 use App\Models\User;
@@ -16,7 +17,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * An administrator giving an account access by hand.
+ * Giving a student access - by an administrator's hand, or by a payment
+ * (ApplyPayment).
+ *
+ * Access belongs to the student, one row per exam category. The row changed is
+ * the one for the plan's own category, or - for a plan sold to every category -
+ * the category given (`exam_category_id`), else the one the student is in now.
+ *
  *
  * Support needs this on day one, before any gateway exists and long after: a
  * family who paid by bank transfer, a refund, a goodwill extension, a school
@@ -29,24 +36,38 @@ use Illuminate\Support\Facades\DB;
 final class GrantSubscription
 {
     /**
-     * @param  array{plan_id?: int|null, plan_price_id?: int|null, extra_students?: int, ends_at?: string|CarbonImmutable, status?: string, reason?: string|null}  $data
+     * @param  array{plan_id?: int|null, plan_price_id?: int|null, extra_students?: int, ends_at?: string|CarbonImmutable, status?: string, reason?: string|null, exam_category_id?: int|null}  $data
      */
-    public function __invoke(User $account, array $data, ?User $performedBy = null): Subscription
+    public function __invoke(Student $student, array $data, ?User $performedBy = null): Subscription
     {
-        return DB::transaction(function () use ($account, $data, $performedBy): Subscription {
-            $subscription = $account->subscription()->first()
-                ?? new Subscription(['user_id' => $account->id]);
-
-            $before = $this->snapshot($subscription);
-
+        return DB::transaction(function () use ($student, $data, $performedBy): Subscription {
             // `array_key_exists`, not `isset`: the form always sends `plan_id`,
             // and sends it empty for "No plan" - which arrives here as null.
             // Under `isset` that null read as "not given" and the old plan was
             // kept, so choosing "No plan" and saving appeared to do nothing.
             // Absent from `$data` altogether still means "leave it alone".
-            $plan = array_key_exists('plan_id', $data)
-                ? Plan::query()->find($data['plan_id'])
-                : $subscription->plan;
+            $chosen = array_key_exists('plan_id', $data) ? Plan::query()->find($data['plan_id']) : null;
+
+            $categoryId = $chosen->exam_category_id
+                ?? (array_key_exists('exam_category_id', $data) ? $data['exam_category_id'] : $student->exam_category_id);
+
+            $subscription = Subscription::query()
+                ->where('student_id', $student->id)
+                ->where(fn ($q) => $categoryId === null
+                    ? $q->whereNull('exam_category_id')
+                    : $q->where('exam_category_id', $categoryId))
+                ->lockForUpdate()
+                ->latest('id')
+                ->first()
+                ?? new Subscription([
+                    'user_id' => $student->user_id,
+                    'student_id' => $student->id,
+                    'exam_category_id' => $categoryId,
+                ]);
+
+            $before = $this->snapshot($subscription);
+
+            $plan = array_key_exists('plan_id', $data) ? $chosen : $subscription->plan;
 
             // What they are paying, and on what cycle. Without it a granted
             // subscription says nothing about the money behind it, and a renewal
@@ -70,15 +91,14 @@ final class GrantSubscription
                 : ($subscription->ends_at ?? CarbonImmutable::now());
 
             $subscription->fill([
-                'user_id' => $account->id,
+                'user_id' => $student->user_id,
+                'student_id' => $student->id,
+                'exam_category_id' => $categoryId,
                 'plan_id' => $plan?->id,
                 'plan_price_id' => $price?->id,
                 'status' => $data['status'] ?? SubscriptionStatus::Active->value,
-                // Taken from the plan on a change, because slots are what the
-                // plan means - but the value is stored, never read through.
-                'included_students' => $plan !== null
-                    ? $plan->included_students
-                    : ($subscription->included_students ?: (int) config('quiz.subscription.included_students')),
+                // One plan, one student.
+                'included_students' => 1,
                 'extra_students' => (int) ($data['extra_students'] ?? $subscription->extra_students ?? 0),
                 'starts_at' => $subscription->starts_at ?? CarbonImmutable::now(),
                 'ends_at' => $endsAt,
@@ -86,6 +106,8 @@ final class GrantSubscription
             ]);
 
             $subscription->save();
+
+            $student->forgetSubscription();
 
             $this->record($subscription, $before, $data['reason'] ?? null, $performedBy);
 
@@ -132,14 +154,16 @@ final class GrantSubscription
     private function summarise(Subscription $subscription, SubscriptionEventType $type): string
     {
         $plan = $subscription->plan?->translate('name') ?? 'no plan';
-        $slots = $subscription->studentSlots();
         $price = $this->priceLabel($subscription);
+        $student = $subscription->student()->first()->name ?? 'student';
+        $category = $subscription->examCategory()->first()?->code;
+        $who = $category === null ? $student : "{$student} ({$category})";
 
         return match ($type) {
-            SubscriptionEventType::SlotsChanged => "Student slots set to {$slots}.",
-            SubscriptionEventType::Extended => 'Extended to '.$subscription->ends_at->toFormattedDateString().'.',
-            SubscriptionEventType::PlanChanged => "Moved to {$plan}{$price}.",
-            default => "Set to {$plan}{$price}, {$slots} students, until "
+            SubscriptionEventType::SlotsChanged => "{$who}: extra child slots changed.",
+            SubscriptionEventType::Extended => "{$who}: extended to ".$subscription->ends_at->toFormattedDateString().'.',
+            SubscriptionEventType::PlanChanged => "{$who}: moved to {$plan}{$price}.",
+            default => "{$who}: set to {$plan}{$price}, until "
                 .$subscription->ends_at->toFormattedDateString().'.',
         };
     }

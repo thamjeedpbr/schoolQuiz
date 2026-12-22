@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Actions\IssueStudentToken;
+use App\Actions\RecordSignIn;
 use App\Actions\RegisterStudent;
 use App\Actions\ResetPassword;
 use App\Actions\SendPasswordResetCode;
@@ -13,6 +14,7 @@ use App\Actions\StartPhoneVerification;
 use App\Actions\UpdateAccount;
 use App\Enums\PhoneVerificationMethod;
 use App\Enums\PhoneVerificationPurpose;
+use App\Enums\SignInMethod;
 use App\Support\AppSettings;
 use App\Support\Sanitizer;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +53,7 @@ final class AuthController extends BaseController
      *
      * @unauthenticated
      */
-    public function register(RegisterRequest $request, RegisterStudent $register, SpendPhoneVerification $spend): JsonResponse
+    public function register(RegisterRequest $request, RegisterStudent $register, SpendPhoneVerification $spend, RecordSignIn $recordSignIn): JsonResponse
     {
         // Spending the phone proof and creating the account are one unit: a proof
         // used by a registration that then failed would strand the family.
@@ -76,6 +78,8 @@ final class AuthController extends BaseController
             return $result;
         });
 
+        $recordSignIn($user, $student, SignInMethod::Registered, $request->string('device_name', 'app')->value(), $request);
+
         return $this->created([
             'token' => $token,
             'user' => new UserResource($user->load(self::STUDENT_RELATIONS)),
@@ -88,9 +92,10 @@ final class AuthController extends BaseController
      *
      * @unauthenticated
      */
-    public function login(LoginRequest $request, IssueStudentToken $issueToken): JsonResponse
+    public function login(LoginRequest $request, IssueStudentToken $issueToken, RecordSignIn $recordSignIn): JsonResponse
     {
-        $user = User::findByLogin($request->string('login')->value());
+        $login = $request->string('login')->value();
+        $user = User::findByLogin($login);
 
         if ($user === null || ! Hash::check($request->string('password')->value(), $user->password)) {
             // Deliberately one message for both cases - it must not reveal whether
@@ -102,15 +107,23 @@ final class AuthController extends BaseController
             return $this->fail('This account is not active.', 403, errorCode: 'ACCOUNT_INACTIVE');
         }
 
-        $user->forceFill(['last_active_at' => now()])->save();
         $user->load(self::STUDENT_RELATIONS);
 
         // Bound to the default child, so a single-child account can start straight
         // away; a parent with several switches with POST /students/{id}/token.
         $student = $user->defaultStudent();
+        $device = $request->string('device_name', 'app')->value();
+
+        $recordSignIn(
+            $user,
+            $student,
+            str_contains($login, '@') ? SignInMethod::PasswordEmail : SignInMethod::PasswordPhone,
+            $device,
+            $request,
+        );
 
         return $this->ok([
-            'token' => $issueToken($user, $student, $request->string('device_name', 'app')->value()),
+            'token' => $issueToken($user, $student, $device),
             'user' => new UserResource($user),
             'student' => $student === null ? null : new StudentResource($student),
         ], 'Login successful.');
@@ -185,7 +198,7 @@ final class AuthController extends BaseController
      *
      * @unauthenticated
      */
-    public function resetPassword(ResetPasswordRequest $request, ResetPassword $reset): JsonResponse
+    public function resetPassword(ResetPasswordRequest $request, ResetPassword $reset, RecordSignIn $recordSignIn): JsonResponse
     {
         ['user' => $user, 'token' => $token] = $reset(
             $request->identifier(),
@@ -196,6 +209,7 @@ final class AuthController extends BaseController
 
         $user->load(self::STUDENT_RELATIONS);
         $student = $user->defaultStudent();
+        $recordSignIn($user, $student, SignInMethod::PasswordReset, 'app', $request);
 
         return $this->ok([
             'token' => $token,

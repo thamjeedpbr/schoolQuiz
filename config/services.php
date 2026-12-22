@@ -44,6 +44,15 @@ return [
         'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
     ],
 
+    /*
+     * The public website (schoolQuiz-Frontend). Its landing page is pre-rendered
+     * with the plan prices, so saving a plan or price POSTs this deploy hook to
+     * rebuild it (App\Support\SiteRebuild). Unset: nothing is called.
+     */
+    'site' => [
+        'rebuild_hook_url' => env('SITE_REBUILD_HOOK_URL'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
