@@ -43,7 +43,7 @@ final class AssistantMessages
             $lines[] = '';
             $lines[] = $limit > 0
                 ? "Your plan has ended. You can still answer {$limit} questions a day - subscribe for unlimited practice."
-                : 'Your plan has ended. Subscribe to keep practising.';
+                : "Without a plan, today's *Daily Quiz* is free - subscribe for unlimited practice.";
         } elseif ($subscription->isTrialing()) {
             $lines[] = '';
             $lines[] = 'Your free trial ends on *'.self::date($subscription).'*.';

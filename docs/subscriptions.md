@@ -240,9 +240,10 @@ account's subscription once per request. Three enforcement points, and no others
 | `POST /answers` | Is this account within its daily allowance? |
 | `ServeQuestions` | May this student be served `is_premium` questions? |
 
-`GET /feed/next` does not gate on the **allowance** — a lapsed family should see the
-question and be told they have run out after answering, not stare at a paywall where a
-question should be. It does gate on **features** (rule 6): a way to play the plan does
+`GET /feed/next` and `GET /question-groups/{id}` **also** check the allowance, before
+serving (changed December 2026): with `lapsed_daily_limit` at 0 a lapsed family would
+otherwise be shown a question it can never answer. The apps open a "see plans" popup on
+`SUBSCRIPTION_REQUIRED`. The daily quiz is unaffected. It also gates on **features** (rule 6): a way to play the plan does
 not include is refused before anything is served.
 
 ---
@@ -440,8 +441,9 @@ Razorpay account are needed.
 
 ## Decisions taken
 
-1. **Lapsed behaviour: B, the small daily cap.** `config('quiz.subscription.lapsed_daily_limit')`,
-   default 5. Setting it to `0` makes it option A (read-only) with no code change.
+1. **Lapsed behaviour: the daily quiz only** (December 2026, was B with 5 a day).
+   `config('quiz.subscription.lapsed_daily_limit')` is `0`: the daily quiz, once a day,
+   is all a family without a plan can play. Raising it restores option B.
 2. **Gateway: Razorpay**, behind the `PaymentGateway` contract, so a second gateway
    would be a new class rather than a new code path.
 

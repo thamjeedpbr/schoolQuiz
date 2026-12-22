@@ -49,13 +49,15 @@
                                 {{ $question->grade_id ? 'Class ' . $question->grade->number : 'Any class' }} ·
                                 {{ $question->subject?->translate('name') ?? '—' }} ·
                                 {{ $question->status->value }}
-                                @unless ($question->is_general)
-                                    <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">
-                                        this group only
-                                    </span>
-                                @endunless
                             </p>
                         </div>
+
+                        {{-- Where students see it: only here, or here and in the general feed. --}}
+                        <button form="general-{{ $question->id }}" type="submit"
+                                title="{{ $question->is_general ? 'Click to show it only inside this group' : 'Click to also serve it in the general feed' }}"
+                                class="shrink-0 rounded px-2 py-1 text-xs font-medium {{ $question->is_general ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200' }}">
+                            {{ $question->is_general ? 'Group + feed' : 'This group only' }}
+                        </button>
 
                         <button form="detach-{{ $question->id }}" type="submit"
                                 class="shrink-0 text-sm text-rose-600 underline hover:text-rose-800">
@@ -165,6 +167,11 @@
               action="{{ route('admin.question-groups.questions.detach', $record) }}">
             @csrf @method('DELETE')
             <input type="hidden" name="question_id" value="{{ $question->id }}">
+        </form>
+
+        <form id="general-{{ $question->id }}" method="POST"
+              action="{{ route('admin.question-groups.questions.general', [$record, $question]) }}">
+            @csrf
         </form>
     @endforeach
 @endif

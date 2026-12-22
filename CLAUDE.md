@@ -212,12 +212,17 @@ default**). Off, nothing prices or sells one; slots already held are honoured. R
 **7-day trial**, and the trial is an ordinary `subscriptions` row rather than a flag -
 so one code path answers "what may this family do".
 
-A lapsed account is **capped, not locked out**: it keeps answering
-`config('quiz.subscription.lapsed_daily_limit')` questions a day, shared across the
-whole family, and keeps every point it earned. Nothing is ever deleted.
+A lapsed account (expired, or never subscribed) **plays the daily quiz and nothing
+else**: `config('quiz.subscription.lapsed_daily_limit')` is **0**, so every other way to
+get a question - feed, journey replay, Fix-it Box, groups, WhatsApp's feed questions -
+answers `SUBSCRIPTION_REQUIRED` (402), which the apps turn into a "see plans" popup.
+WhatsApp serves such a family today's daily quiz instead (`QuizQuestions::dailyOnly`),
+then a signed-in Subscribe link. Raising the limit gives them that many feed answers a
+day again. They keep every point they earned. Nothing is ever deleted.
 
 Three enforcement points and no others - `POST /students` (a free slot?),
-`RecordAnswer` (within today's allowance?) and `ServeQuestions` (may premium questions
+`AssertAnswerAllowance` (within today's allowance? - in `RecordAnswer`, and before
+serving in `feed/next` and a group's `show`) and `ServeQuestions` (may premium questions
 be served?). Read them through `Support\CurrentSubscription`, which mirrors
 `CurrentStudent`. An account with **no** subscription row is lapsed, never unlimited.
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\RecordAnswer;
+use App\Actions\AssertAnswerAllowance;
 use App\Actions\ServeQuestions;
 use App\Enums\Difficulty;
 use App\Enums\Feature;
@@ -45,7 +46,7 @@ final class FeedController extends BaseController
      * calls this again. Never contains answers or explanations -
      * FeedQuestionResource has no such fields.
      */
-    public function next(Request $request, ServeQuestions $serve): JsonResponse
+    public function next(Request $request, ServeQuestions $serve, AssertAnswerAllowance $allowance): JsonResponse
     {
         // Resolved once: it is a query, and the level rule below needs it too.
         $student = CurrentStudent::from($request);
@@ -87,6 +88,11 @@ final class FeedController extends BaseController
         foreach (self::featuresFor($validated) as $feature) {
             CurrentSubscription::assert($request->user(), $feature);
         }
+
+        // A lapsed family whose allowance is spent (with the default of 0, every
+        // lapsed family: they get the daily quiz and nothing else) is told so
+        // here, before a question is shown, rather than after answering it.
+        $allowance($student);
 
         $limit = isset($validated['limit']) ? (int) $validated['limit'] : null;
 

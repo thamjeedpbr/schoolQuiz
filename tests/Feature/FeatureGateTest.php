@@ -117,6 +117,9 @@ describe('the feed', function () {
         $student = lapsedStudent();
 
         freeTierIncludes(Feature::RandomQuiz);
+        // The feature alone is not enough by default: a lapsed family's answer
+        // allowance (0) is the second gate - see SubscriptionTest.
+        config()->set('quiz.subscription.lapsed_daily_limit', 5);
 
         actingAsStudent($student)->getJson('/api/v1/feed/next')->assertOk();
     });

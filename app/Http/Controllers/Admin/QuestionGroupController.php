@@ -198,6 +198,27 @@ final class QuestionGroupController extends AdminController
         return back()->with('status', 'Question removed from the group.');
     }
 
+    /**
+     * The row's "this group only / also in the feed" switch (`is_general`).
+     *
+     * A question written for a set starts group-only; this lets the person who
+     * wrote it release it to the general feed (or take it back) without opening
+     * the question form. Scoped to questions in this group, so the route cannot
+     * be used to flip an arbitrary question in the bank.
+     */
+    public function toggleGeneral(Request $request, QuestionGroup $questionGroup, Question $question): RedirectResponse
+    {
+        abort_unless($questionGroup->questions()->whereKey($question->id)->exists(), 404);
+
+        $this->authorize('update', $question);
+
+        $question->forceFill(['is_general' => ! $question->is_general])->save();
+
+        return back()->with('status', $question->is_general
+            ? "Question #{$question->id} is now also served in the general feed."
+            : "Question #{$question->id} is now shown only inside its group.");
+    }
+
     /** Reorders the group's questions from the numbers typed against each row. */
     public function reorderQuestions(Request $request, QuestionGroup $questionGroup): RedirectResponse
     {

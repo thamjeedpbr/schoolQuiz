@@ -147,9 +147,11 @@ choice or true/false, no picture, two to ten options).
   later *Answer questions* that day, in the chat or the form - comes with **one
   button, ⭐ Subscribe**, which signs the family in on the subscription page
   (`/app/subscription`, a sign-in link within `links_per_hour`). Nothing else is
-  offered until tomorrow. Paid families are not counted. A lapsed
-  account is also held to `lapsed_daily_limit` by `RecordAnswer` itself, as
-  everywhere else.
+  offered until tomorrow. Paid families are not counted.
+- **No plan** (expired, or never subscribed) with `lapsed_daily_limit` at 0: the
+  questions are **today's daily quiz** (the ones WhatsApp can show), answered
+  through `RecordDailyQuizAnswer`, once each - then the same Subscribe button.
+  See `QuizQuestions::dailyOnly()`.
 - A tap on an old question, or a second tap, counts for nothing.
 
 ## A number with no account

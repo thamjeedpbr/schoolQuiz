@@ -5,11 +5,19 @@ declare(strict_types=1);
 namespace App\Services\WhatsappAssistant;
 
 use App\Actions\RecordAnswer;
+use App\Actions\RecordDailyQuizAnswer;
+use App\Actions\ResolveDailyQuiz;
 use App\Actions\ServeQuestions;
+use App\Enums\Feature;
 use App\Enums\QuestionType;
+use App\Exceptions\DailyQuizAlreadyAnsweredException;
+use App\Exceptions\NoDailyQuizException;
 use App\Exceptions\NoQuestionsAvailableException;
+use App\Exceptions\NotInDailyQuizException;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
+use App\Models\DailyQuiz;
+use App\Models\DailyQuizAnswer;
 use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\Student;
@@ -30,6 +38,12 @@ use Illuminate\Support\Facades\RateLimiter;
  * one addition is which questions WhatsApp can show (showable()) and the daily
  * free allowance for families who have not paid.
  *
+ * A family with no plan (never subscribed, or expired) may play nothing but
+ * the daily quiz - `quiz.subscription.lapsed_daily_limit` is 0 - so for them
+ * the questions here ARE today's daily quiz: served from its set (the ones
+ * WhatsApp can show), answered through RecordDailyQuizAnswer, once each, and
+ * "free left" is what remains of it. See dailyOnly().
+ *
  * The demo (no account) uses demoPool() and grade(): graded here, recorded
  * nowhere.
  */
@@ -38,6 +52,7 @@ final class QuizQuestions
     public function __construct(
         private readonly ServeQuestions $serve,
         private readonly RecordAnswer $record,
+        private readonly RecordDailyQuizAnswer $recordDaily,
     ) {}
 
     /**
@@ -99,6 +114,10 @@ final class QuizQuestions
             return [];
         }
 
+        if (self::dailyOnly($student->account)) {
+            return array_slice(self::dailyLeft($student), 0, $limit);
+        }
+
         // The feed hands out one at a time (quiz.feed.max_limit), each served
         // question reserved, so asking again gives the next one.
         $set = [];
@@ -124,6 +143,10 @@ final class QuizQuestions
     /** The child's next question from the feed, or null when there is none. */
     public function next(Student $student): ?Question
     {
+        if (self::dailyOnly($student->account)) {
+            return self::dailyLeft($student)[0] ?? null;
+        }
+
         try {
             $question = ($this->serve)($student, null, 1, null, self::showable())->first();
         } catch (NoQuestionsAvailableException) {
@@ -149,6 +172,10 @@ final class QuizQuestions
             return null;
         }
 
+        if (self::dailyOnly($student->account)) {
+            return $this->answerDaily($student, $question, $optionId);
+        }
+
         try {
             ['response' => $response] = ($this->record)($student, $question, ['option_id' => $optionId]);
         } catch (QuestionAlreadyAnsweredException|ServeExpiredException) {
@@ -161,6 +188,87 @@ final class QuizQuestions
             'explanation' => $question->explanationForStudent(),
             'points' => (int) $response->points_awarded,
         ];
+    }
+
+    /**
+     * A daily-quiz answer, for a family with no plan.
+     *
+     * @return array{correct: bool, answer: string|null, explanation: string|null, points: int}|null
+     */
+    private function answerDaily(Student $student, Question $question, int $optionId): ?array
+    {
+        $quiz = self::todaysQuiz($student);
+
+        if ($quiz === null) {
+            return null;
+        }
+
+        try {
+            ['response' => $response] = ($this->recordDaily)($student, $quiz, $question, ['option_id' => $optionId]);
+        } catch (DailyQuizAlreadyAnsweredException|NotInDailyQuizException) {
+            return null;
+        }
+
+        return [
+            'correct' => (bool) $response->is_correct,
+            'answer' => self::correctLine($question),
+            'explanation' => $question->explanationForStudent(),
+            'points' => (int) $response->points_awarded,
+        ];
+    }
+
+    /**
+     * True for a family that may play only the daily quiz: no entitled plan,
+     * and no lapsed allowance in the feed (the default). Raising
+     * `lapsed_daily_limit` above 0 gives them feed questions here again.
+     */
+    public static function dailyOnly(?User $account): bool
+    {
+        return $account !== null && CurrentSubscription::dailyLimitFor($account) === 0;
+    }
+
+    /**
+     * Today's daily-quiz questions this child has not answered yet, in the
+     * set's order - only those WhatsApp can show. The rest (pictures, typed
+     * answers) are left for the app.
+     *
+     * @return list<Question>
+     */
+    public static function dailyLeft(Student $student): array
+    {
+        $quiz = self::todaysQuiz($student);
+
+        if ($quiz === null) {
+            return [];
+        }
+
+        $answered = DailyQuizAnswer::query()
+            ->where('daily_quiz_id', $quiz->id)
+            ->where('student_id', $student->id)
+            ->pluck('question_id');
+
+        return $quiz->questions()
+            ->where(self::showable())
+            ->whereNotIn('questions.id', $answered)
+            ->with('options')
+            ->get()
+            ->all();
+    }
+
+    /** Today's set for this child, or null - no class, nothing to build it from, or not on their plan. */
+    private static function todaysQuiz(Student $student): ?DailyQuiz
+    {
+        $account = $student->account;
+
+        if ($account === null || ! CurrentSubscription::allows($account, Feature::DailyQuiz)) {
+            return null;
+        }
+
+        try {
+            return app(ResolveDailyQuiz::class)($student);
+        } catch (NoDailyQuizException) {
+            return null;
+        }
     }
 
     /**
@@ -237,11 +345,20 @@ final class QuizQuestions
         return $subscription !== null && $subscription->isEntitled() && ! $subscription->isTrialing();
     }
 
-    /** Free questions left today for this account, or null when unlimited. */
+    /**
+     * Free questions left today for this account, or null when unlimited.
+     * For a family with no plan, what is left of today's daily quiz.
+     */
     public static function freeLeft(User $user): ?int
     {
         if (self::paid(CurrentSubscription::forAccount($user))) {
             return null;
+        }
+
+        if (self::dailyOnly($user)) {
+            $student = $user->defaultStudent();
+
+            return $student === null ? 0 : count(self::dailyLeft($student));
         }
 
         return max(0, self::freeLimit() - RateLimiter::attempts(self::freeKey($user)));
@@ -250,6 +367,11 @@ final class QuizQuestions
     /** Count one free question against today. */
     public static function spendFree(User $user): void
     {
+        // The daily quiz counts itself: each question is answerable once.
+        if (self::dailyOnly($user)) {
+            return;
+        }
+
         if (self::freeLeft($user) !== null) {
             RateLimiter::hit(self::freeKey($user), 86400);
         }

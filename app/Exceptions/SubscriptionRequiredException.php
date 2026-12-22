@@ -18,7 +18,7 @@ final class SubscriptionRequiredException extends DomainException
         parent::__construct(
             $limit > 0
                 ? "You have used today's {$limit} free questions. Subscribe to keep going."
-                : 'Your subscription has ended. Renew to keep answering.',
+                : 'Without a plan, the daily quiz is free once a day. Subscribe to keep practising.',
         );
     }
 

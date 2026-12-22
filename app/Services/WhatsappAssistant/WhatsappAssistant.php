@@ -380,9 +380,12 @@ final class WhatsappAssistant
 
         if ($student !== null) {
             $free = QuizQuestions::freeLeft($user);
-            $rows[] = ['id' => ChatQuiz::START, 'title' => '📝 Answer questions', 'description' => $free === null
-                ? 'A set of '.QuizQuestions::setSize().', one at a time'
-                : "{$free} free ".($free === 1 ? 'question' : 'questions').' left today'];
+            $rows[] = ['id' => ChatQuiz::START, 'title' => '📝 Answer questions', 'description' => match (true) {
+                $free === null => 'A set of '.QuizQuestions::setSize().', one at a time',
+                // No plan: the questions are today's daily quiz.
+                QuizQuestions::dailyOnly($user) => $free === 0 ? "Today's Daily Quiz is done" : "Today's Daily Quiz - {$free} left",
+                default => "{$free} free ".($free === 1 ? 'question' : 'questions').' left today',
+            }];
         }
 
         if ($title !== null) {

@@ -270,17 +270,18 @@ return [
     | new ones, it removes nobody. Set it to null to go back to the number of
     | slots on each plan (and, with `settings.extra_students_enabled`, extras).
     |
-    | A lapsed family is capped, not locked out. The product's mechanic is a
-    | daily habit, and a habit you are locked out of for a week is a habit you
-    | have lost - so they keep practising, just less, and are reminded every day.
-    | Set lapsed_daily_limit to 0 to make expiry read-only instead.
+    | A lapsed family (never subscribed, or expired) keeps the daily habit, not
+    | the feed: lapsed_daily_limit is 0, so the daily quiz - once a day, like
+    | everyone - is all they can play, and asking for any other question is
+    | refused with SUBSCRIPTION_REQUIRED, which the apps turn into a "see plans"
+    | popup. Raise it to let them answer that many feed questions a day too.
     */
 
     'subscription' => [
         'trial_days' => 7,
         'max_students' => 1,
         'included_students' => 2,
-        'lapsed_daily_limit' => 5,
+        'lapsed_daily_limit' => 0,
         'currency' => 'INR',
 
         // The plan whose features an account gets when it has no paid plan -

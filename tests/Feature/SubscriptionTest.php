@@ -212,34 +212,50 @@ describe('a lapsed account', function () {
         expect(answerUpTo($this->student, 8))->each->toBe('ok');
     });
 
-    it('is capped, not locked out, once it expires', function () {
+    it('is capped at lapsed_daily_limit when an admin raises it above 0', function () {
+        config()->set('quiz.subscription.lapsed_daily_limit', 3);
+
         $this->account->subscription->forceFill([
             'status' => SubscriptionStatus::Expired,
             'ends_at' => now()->subDay(),
         ])->save();
 
-        $limit = (int) config('quiz.subscription.lapsed_daily_limit');
-        $codes = answerUpTo($this->student, $limit + 3);
+        $codes = answerUpTo($this->student, 6);
 
-        // The first few work - that is the whole point of a cap over a lock.
-        expect(array_slice($codes, 0, $limit))->each->toBe('ok');
-        expect($codes[$limit])->toBe('SUBSCRIPTION_REQUIRED');
+        expect(array_slice($codes, 0, 3))->each->toBe('ok');
+        expect($codes[3])->toBe('SUBSCRIPTION_REQUIRED');
     });
 
-    it('still serves the question - the paywall comes after answering', function () {
+    it('is told before the next question is shown, not after answering it', function () {
+        config()->set('quiz.subscription.lapsed_daily_limit', 2);
+
         $this->account->subscription->forceFill([
             'status' => SubscriptionStatus::Expired,
             'ends_at' => now()->subDay(),
         ])->save();
 
-        answerUpTo($this->student, (int) config('quiz.subscription.lapsed_daily_limit'));
+        answerUpTo($this->student, 2);
 
-        // A family whose subscription ran out should see the question and be
-        // told afterwards, not stare at a paywall where a question should be.
-        actingAsStudent($this->student)->getJson('/api/v1/feed/next')->assertOk();
+        // The apps turn this into a "see plans" popup - better than showing a
+        // question the child then cannot answer.
+        expect(actingAsStudent($this->student)->getJson('/api/v1/feed/next'))
+            ->toBeErrorEnvelope('SUBSCRIPTION_REQUIRED');
+    });
+
+    it('gets no feed questions at all by default - only the daily quiz', function () {
+        $this->account->subscription->forceFill([
+            'status' => SubscriptionStatus::Expired,
+            'ends_at' => now()->subDay(),
+        ])->save();
+
+        expect((int) config('quiz.subscription.lapsed_daily_limit'))->toBe(0)
+            ->and(actingAsStudent($this->student)->getJson('/api/v1/feed/next'))
+            ->toBeErrorEnvelope('SUBSCRIPTION_REQUIRED');
     });
 
     it('shares one allowance across the whole family', function () {
+        config()->set('quiz.subscription.lapsed_daily_limit', 2);
+
         $sibling = Student::factory()->forAccount($this->account)->inGrade(4)->create();
 
         $this->account->subscription->forceFill([
@@ -247,9 +263,7 @@ describe('a lapsed account', function () {
             'ends_at' => now()->subDay(),
         ])->save();
 
-        $limit = (int) config('quiz.subscription.lapsed_daily_limit');
-
-        answerUpTo($this->student, $limit);
+        answerUpTo($this->student, 2);
 
         // Splitting the allowance per child would hand a three-child family
         // three times the free ride.
@@ -297,6 +311,9 @@ describe('premium questions', function () {
     });
 
     it('are hidden once the subscription lapses, whatever the plan says', function () {
+        // Let the lapsed account reach the feed at all, so this tests premium.
+        config()->set('quiz.subscription.lapsed_daily_limit', 5);
+
         [, $account] = registerAccount();
         $student = $account->students()->firstOrFail();
         freeTierIncludes(Feature::RandomQuiz);

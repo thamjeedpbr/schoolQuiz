@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\AssertAnswerAllowance;
 use App\Actions\ServeGroupQuestions;
 use App\Enums\QuestionGroupType;
 use App\Http\Resources\QuestionGroupDetailResource;
@@ -99,7 +100,7 @@ final class QuestionGroupController extends BaseController
      * The payload contains no `is_correct` and no `explanation`, because the
      * questions go through FeedQuestionResource, which has no such fields.
      */
-    public function show(Request $request, QuestionGroup $questionGroup, ServeGroupQuestions $serve): JsonResponse
+    public function show(Request $request, QuestionGroup $questionGroup, ServeGroupQuestions $serve, AssertAnswerAllowance $allowance): JsonResponse
     {
         $student = CurrentStudent::from($request);
 
@@ -121,6 +122,10 @@ final class QuestionGroupController extends BaseController
         // After the visibility check, so a locked group this child could not
         // see anyway is still a 404 rather than an advert for a plan.
         CurrentSubscription::assert($request->user(), $questionGroup->type->feature());
+
+        // Opening a set serves (reserves) its questions, so a lapsed family whose
+        // allowance is spent is stopped here, as the feed stops them.
+        $allowance($student);
 
         return $this->ok(new QuestionGroupDetailResource(
             $questionGroup,
