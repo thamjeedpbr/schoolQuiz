@@ -359,6 +359,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Enrolment counts (admin schools and geography screens)
+    |--------------------------------------------------------------------------
+    | "Active" on those screens means the child opened the app within this many
+    | days. The screen lets an admin pick one of `active_day_choices` instead.
+    */
+
+    'enrolment' => [
+        'active_days' => 7,
+        'active_day_choices' => [1, 7, 30, 90],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Ranking
     |--------------------------------------------------------------------------
     */
