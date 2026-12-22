@@ -11,7 +11,7 @@ use Database\Seeders\PlanSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
 
-/* One account is one student: `quiz.subscription.max_students`. */
+/* Several students per account, each on their own plan, up to `quiz.subscription.max_students`. */
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
     $this->seed(TaxonomySeeder::class);
@@ -23,12 +23,22 @@ beforeEach(function () {
     $this->account = $this->student->account;
 });
 
-it('refuses a second student, on a trial or a paid plan alike', function () {
-    $response = actingAsAccount($this->account)->postJson('/api/v1/students', [
+it('takes a second student, who starts on a plan of their own', function () {
+    actingAsAccount($this->account)->postJson('/api/v1/students', [
         'name' => 'Second', 'grade_id' => $this->classFour,
-    ]);
+    ])->assertCreated();
 
-    $response->assertStatus(409);
+    expect($this->account->students()->count())->toBe(2)
+        ->and(App\Models\Subscription::query()->where('user_id', $this->account->id)->distinct()->count('student_id'))->toBe(2);
+});
+
+it('refuses a student past the cap', function () {
+    config(['quiz.subscription.max_students' => 1]);
+
+    actingAsAccount($this->account)->postJson('/api/v1/students', [
+        'name' => 'Second', 'grade_id' => $this->classFour,
+    ])->assertStatus(409);
+
     expect($this->account->students()->count())->toBe(1);
 });
 

@@ -14,16 +14,12 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
 
 /*
- * Extra child slots - children beyond what a plan includes - are a switch under
- * System -> Settings, off by default. Off: nothing prices, sells or grants one,
- * and slots a family already has are still honoured.
+ * Extra child slots - children beyond what a plan includes - are retired: every
+ * child carries their own plan, so there is no family plan to add a child to.
+ * Nothing prices, sells or grants one, whatever the old setting says.
  */
 
 beforeEach(function () {
-    // One account is one student today (`max_students` = 1). These cover what
-    // happens when that cap is lifted; OneStudentPerAccountTest covers the cap.
-    config(['quiz.subscription.max_students' => null]);
-
     $this->seed(RoleSeeder::class);
     $this->seed(TaxonomySeeder::class);
     $this->seed(ExamCategorySeeder::class);
@@ -78,7 +74,8 @@ describe('while off', function () {
         ])->assertOk()->assertJsonPath('data.amount', $this->yearly->amount);
     });
 
-    it('does not offer a slot when the plan is full', function () {
+    it('does not offer a slot when the account is full', function () {
+        config(['quiz.subscription.max_students' => 2]);
         Student::factory()->forAccount($this->account)->inGrade(6)->create();
 
         $response = $this->actingAs($this->account)->postJson('/api/v1/students', [
@@ -91,43 +88,23 @@ describe('while off', function () {
             ->and($response->json('message'))->not->toContain('Add a slot');
     });
 
-    it('still honours a slot the family already has', function () {
-        Student::factory()->forAccount($this->account)->inGrade(6)->create();
-        $this->account->subscription->forceFill(['extra_students' => 1])->save();
-
-        $this->actingAs($this->account->fresh())->postJson('/api/v1/students', [
-            'name' => 'Third',
-            'grade_id' => Grade::query()->where('number', 5)->value('id'),
-        ])->assertCreated();
-    });
 });
 
-describe('while on', function () {
+describe('with the old setting left on', function () {
     beforeEach(function () {
         AppSettings::set(AppSettings::EXTRA_STUDENTS_ENABLED, true);
     });
 
-    it('shows the extra-child price and sells it', function () {
+    it('still prices and sells no extra child', function () {
         $plan = collect($this->getJson('/api/v1/plans')->json('data'))->firstWhere('code', 'FAMILY');
 
-        expect($plan['extra_students_available'])->toBeTrue()
-            ->and($plan['prices'][0]['extra_student_amount'])->toBeInt();
+        expect(AppSettings::extraStudentsEnabled())->toBeFalse()
+            ->and($plan['extra_students_available'])->toBeFalse();
 
-        $this->actingAs($this->account)->postJson('/api/v1/subscription/checkout', [
+        expect($this->actingAs($this->account)->postJson('/api/v1/subscription/checkout', [
             'plan_price_id' => $this->yearly->id,
             'extra_students' => 1,
-        ])->assertOk()->assertJsonPath('data.amount', $this->yearly->totalFor(1));
-    });
-
-    it('offers a slot when the plan is full', function () {
-        Student::factory()->forAccount($this->account)->inGrade(6)->create();
-
-        $response = $this->actingAs($this->account)->postJson('/api/v1/students', [
-            'name' => 'Third',
-            'grade_id' => Grade::query()->where('number', 5)->value('id'),
-        ]);
-
-        expect($response->json('can_add_slot'))->toBeTrue();
+        ]))->toBeErrorEnvelope('EXTRA_STUDENTS_UNAVAILABLE');
     });
 });
 
@@ -136,23 +113,9 @@ describe('in the panel', function () {
         $this->admin = User::factory()->admin()->create();
     });
 
-    it('is switched on and off from Settings', function () {
+    it('is no longer offered under Settings', function () {
         $this->actingAs($this->admin)->get(route('admin.settings.index'))
-            ->assertOk()->assertSee('extra_students_enabled');
-
-        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
-            'show_answer_explanations' => '0',
-            'extra_students_enabled' => '1',
-        ])->assertRedirect();
-
-        expect(AppSettings::extraStudentsEnabled())->toBeTrue();
-
-        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
-            'show_answer_explanations' => '0',
-            'extra_students_enabled' => '0',
-        ])->assertRedirect();
-
-        expect(AppSettings::extraStudentsEnabled())->toBeFalse();
+            ->assertOk()->assertDontSee('extra_students_enabled');
     });
 
     it('hides the extra-child fields and keeps what is stored', function () {
@@ -178,6 +141,7 @@ describe('in the panel', function () {
             ->assertOk()->assertDontSee('name="extra_students"', false);
 
         $this->actingAs($this->admin)->patch(route('admin.subscriptions.update', $this->account), [
+            'student_id' => $this->account->defaultStudent()->id,
             'plan_id' => Plan::query()->where('code', 'FAMILY')->value('id'),
             'status' => 'active',
             'extra_students' => 3,
@@ -185,6 +149,6 @@ describe('in the panel', function () {
             'reason' => 'Bank transfer',
         ])->assertSessionHasNoErrors();
 
-        expect($this->account->fresh()->subscription->extra_students)->toBe(0);
+        expect(subscriptionOf($this->account)->extra_students)->toBe(0);
     });
 });

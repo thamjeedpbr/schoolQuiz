@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\StoreDeviceTokenRequest;
 use App\Models\DeviceToken;
+use App\Support\Locale;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,6 +26,9 @@ final class DeviceController extends BaseController
      * Idempotent by token. The app calls this on every launch, and a phone that
      * changes hands has to move to whoever is signed in now rather than keep
      * pushing a stranger's child's results to them.
+     *
+     * Send Accept-Language: a push arrives in the language the app was in at its
+     * last registration, because the phone shows it before the app can choose.
      */
     public function store(StoreDeviceTokenRequest $request): JsonResponse
     {
@@ -33,6 +37,7 @@ final class DeviceController extends BaseController
             [
                 'user_id' => $request->user()->id,
                 'platform' => $request->string('platform')->value(),
+                'locale' => Locale::current(),
                 'last_used_at' => now(),
             ],
         );

@@ -6,10 +6,12 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Actions\CheckPhoneOtp;
 use App\Actions\IssueStudentToken;
+use App\Actions\RecordSignIn;
 use App\Actions\SpendPhoneVerification;
 use App\Actions\StartPhoneVerification;
 use App\Enums\PhoneVerificationMethod;
 use App\Enums\PhoneVerificationPurpose;
+use App\Enums\SignInMethod;
 use App\Http\Controllers\Api\V1\BaseController;
 use App\Http\Requests\Auth\StartPhoneVerificationRequest;
 use App\Http\Requests\Auth\VerifyPhoneOtpRequest;
@@ -134,15 +136,18 @@ final class PhoneVerificationController extends BaseController
      *
      * @unauthenticated
      */
-    public function login(Request $request, SpendPhoneVerification $spend, IssueStudentToken $issueToken): JsonResponse
+    public function login(Request $request, SpendPhoneVerification $spend, IssueStudentToken $issueToken, RecordSignIn $recordSignIn): JsonResponse
     {
         $data = $request->validate([
             'reference' => ['required', 'string', 'max:64'],
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $user = DB::transaction(function () use ($spend, $data): ?User {
+        $method = SignInMethod::PhoneOtp;
+
+        $user = DB::transaction(function () use ($spend, $data, &$method): ?User {
             $verification = $spend($data['reference'], PhoneVerificationPurpose::Login);
+            $method = SignInMethod::fromPhoneVerification($verification->method);
             $user = User::query()->where('phone', $verification->phone)->first();
 
             if ($user === null || ! $user->status->canLogIn()) {
@@ -150,7 +155,7 @@ final class PhoneVerificationController extends BaseController
                 return null;
             }
 
-            $user->forceFill(['phone_verified_at' => $user->phone_verified_at ?? now(), 'last_active_at' => now()])->save();
+            $user->forceFill(['phone_verified_at' => $user->phone_verified_at ?? now()])->save();
 
             return $user;
         });
@@ -161,9 +166,12 @@ final class PhoneVerificationController extends BaseController
 
         $user->load(['students.grade', 'students.school', 'students.examCategory']);
         $student = $user->defaultStudent();
+        $device = (string) ($data['device_name'] ?? 'app');
+
+        $recordSignIn($user, $student, $method, $device, $request);
 
         return $this->ok([
-            'token' => $issueToken($user, $student, (string) ($data['device_name'] ?? 'app')),
+            'token' => $issueToken($user, $student, $device),
             'user' => new UserResource($user),
             'student' => $student === null ? null : new StudentResource($student),
         ], 'Login successful.');

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsappAssistant;
 
+use App\Actions\RecordSignIn;
 use App\Actions\RegisterStudent;
+use App\Enums\SignInMethod;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\District;
 use App\Models\ExamCategory;
@@ -60,7 +62,10 @@ final class RegistrationForm
     /** The school dropdown's "not in the list" entry. */
     private const OTHER_SCHOOL = 'other';
 
-    public function __construct(private readonly RegisterStudent $register) {}
+    public function __construct(
+        private readonly RegisterStudent $register,
+        private readonly RecordSignIn $recordSignIn,
+    ) {}
 
     /**
      * Send the form to a number. Only once Meta has published it - until then
@@ -218,12 +223,13 @@ final class RegistrationForm
 
         return DB::transaction(function () use ($data): User {
             $fields = array_intersect_key($this->prepared($data), $this->rules($data));
-            ['user' => $user] = ($this->register)($fields, 'WhatsApp');
+            ['user' => $user, 'student' => $student] = ($this->register)($fields, 'WhatsApp');
 
             // WhatsApp proved the number. The token RegisterStudent made is for an
             // app that is not there - nobody holds it, so it goes.
             $user->forceFill(['phone_verified_at' => now()])->save();
             $user->tokens()->delete();
+            ($this->recordSignIn)($user, $student, SignInMethod::WhatsappRegistration, 'WhatsApp');
 
             return $user;
         });

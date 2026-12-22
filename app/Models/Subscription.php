@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\SubscriptionStatus;
-use App\Support\CurrentSubscription;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * What one account is entitled to.
+ * What one student is entitled to in one exam category.
+ *
+ * A student holds a row per category they have been in; the one that counts is
+ * the row for the category they are in now (Student::currentSubscription).
+ * `user_id` is the account that pays for it.
  *
  * The trial is an ordinary row here, not a flag on `users`. That is the point:
  * one code path decides what a family can do, instead of
@@ -26,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 final class Subscription extends BaseModel
 {
     protected $fillable = [
-        'user_id', 'plan_id', 'plan_price_id', 'status',
+        'user_id', 'student_id', 'exam_category_id', 'plan_id', 'plan_price_id', 'status',
         'included_students', 'extra_students',
         'starts_at', 'ends_at', 'trial_ends_at', 'cancelled_at', 'auto_renew',
     ];
@@ -49,6 +52,18 @@ final class Subscription extends BaseModel
     public function account(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** @return BelongsTo<Student, $this> */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /** @return BelongsTo<ExamCategory, $this> */
+    public function examCategory(): BelongsTo
+    {
+        return $this->belongsTo(ExamCategory::class);
     }
 
     /** @return BelongsTo<Plan, $this> */
@@ -97,12 +112,6 @@ final class Subscription extends BaseModel
     public function isTrialing(): bool
     {
         return $this->status === SubscriptionStatus::Trialing && $this->ends_at->isFuture();
-    }
-
-    /** How many children this account may have active at once. */
-    public function studentSlots(): int
-    {
-        return CurrentSubscription::capSlots($this->included_students + $this->extra_students);
     }
 
     /**

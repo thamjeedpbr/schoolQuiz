@@ -123,7 +123,7 @@ final class QuestionGroupController extends BaseController
 
         // After the visibility check, so a locked group this child could not
         // see anyway is still a 404 rather than an advert for a plan.
-        CurrentSubscription::assert($request->user(), $questionGroup->type->feature());
+        CurrentSubscription::assert($student, $questionGroup->type->feature());
 
         // Opening a set serves (reserves) its questions, so a lapsed family whose
         // allowance is spent is stopped here, as the feed stops them.

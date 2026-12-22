@@ -35,8 +35,7 @@ final class TimedQuizFilters
      */
     public static function optionsFor(Student $student): array
     {
-        $account = $student->loadMissing('account')->account;
-        $allows = fn (Feature $feature): bool => $account !== null && CurrentSubscription::allows($account, $feature);
+        $allows = fn (Feature $feature): bool => CurrentSubscription::allows($student, $feature);
 
         $available = fn (): Builder => Question::query()
             ->availableTo($student, $allows(Feature::PremiumQuestions))

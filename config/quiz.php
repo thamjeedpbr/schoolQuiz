@@ -150,8 +150,11 @@ return [
         // in use can show the "Complete your profile" screen.
         'require_complete_profile' => false,
         // On: the home screen congratulates a top-ten child with their best
-        // certificate, and the leaderboard offers one at any rank.
+        // certificate, and the leaderboard offers one for their own place.
         'certificates_enabled' => true,
+        // The lowest place the leaderboard's certificate is offered for: 10 means
+        // 1st to 10th. -1 means no limit - every place on the board earns one.
+        'certificate_rank_limit' => -1,
         // On: the WhatsApp assistant answers families who message our number -
         // docs/whatsapp-assistant.md. Off until an administrator turns it on.
         'whatsapp_assistant' => false,
@@ -159,6 +162,13 @@ return [
         // WhatsApp Flow, once Meta has published it - chat until then) or 'chat'.
         'whatsapp_quiz_style' => 'form',
         'whatsapp_register_style' => 'form',
+        // How often each group of leaderboards is rebuilt, in minutes; 0 means
+        // nightly at 01:15. Set under System -> Settings -> Leaderboards, from
+        // Services\Ranking\LeaderboardRefresher::INTERVALS (1 is the fastest:
+        // the scheduler runs once a minute).
+        'leaderboard_refresh_today' => 10,
+        'leaderboard_refresh_today_detail' => 30,
+        'leaderboard_refresh_longer' => 0,
     ],
 
     /*
@@ -183,6 +193,11 @@ return [
         'max_per_day' => 10,
         // The word the student's message starts with: "VERIFY ABCD2345".
         'keyword' => 'VERIFY',
+        // The "Open app" button on the "you're verified" WhatsApp reply. One
+        // https address: a phone with the iOS/Android app opens the app (the
+        // apps claim it as a Universal Link / App Link), any other phone opens
+        // the website. Defaults to the website's home page.
+        'open_app_url' => (string) env('APP_OPEN_URL', rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/'),
     ],
 
     /*
@@ -263,12 +278,15 @@ return [
     |--------------------------------------------------------------------------
     | Subscriptions
     |--------------------------------------------------------------------------
-    | One subscription per account.
+    | One subscription per STUDENT per exam category - see docs/subscriptions.md.
+    | Plans are sold per exam category (`plans.exam_category_id`), so an LSS
+    | child and a USS child on one account are on two plans at two prices. Every
+    | student gets a `trial_days` free trial in each category they are in.
     |
-    | max_students caps every account, whatever its plan says: one app account is
-    | one student. An account that already had more keeps them - the cap refuses
-    | new ones, it removes nobody. Set it to null to go back to the number of
-    | slots on each plan (and, with `settings.extra_students_enabled`, extras).
+    | max_students is how many children one account may hold. Each carries their
+    | own plan, so this is a plain cap, not something a plan sells. An account
+    | that already had more keeps them - the cap refuses new ones, it removes
+    | nobody.
     |
     | A lapsed family (never subscribed, or expired) keeps the daily habit, not
     | the feed: lapsed_daily_limit is 0, so the daily quiz - once a day, like
@@ -279,8 +297,9 @@ return [
 
     'subscription' => [
         'trial_days' => 7,
-        'max_students' => 1,
-        'included_students' => 2,
+        'max_students' => 5,
+        // Only a fallback for subscriptions from before plans moved to students.
+        'included_students' => 1,
         'lapsed_daily_limit' => 0,
         'currency' => 'INR',
 
@@ -337,12 +356,43 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sign-in history
+    |--------------------------------------------------------------------------
+    | Each sign-in and how it happened (password, OTP, WhatsApp), shown on the
+    | admin student page. Pruned nightly after this many days.
+    */
+
+    'sign_ins' => [
+        'retention_days' => (int) env('SIGN_IN_RETENTION_DAYS', 365),
+
+        // Rows shown on the student page.
+        'shown' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Enrolment counts (admin schools and geography screens)
+    |--------------------------------------------------------------------------
+    | "Active" on those screens means the child opened the app within this many
+    | days. The screen lets an admin pick one of `active_day_choices` instead.
+    */
+
+    'enrolment' => [
+        'active_days' => 7,
+        'active_day_choices' => [1, 7, 30, 90],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Ranking
     |--------------------------------------------------------------------------
     */
 
     'ranking' => [
-        'page_size' => 50,
+        // The most places any board lists - the live leaderboards and the
+        // archived toppers alike. There is no second page: a child further down
+        // gets their own place beside the list (`meta.me`), never rank 11 onwards.
+        'board_size' => 10,
         'topper_count' => 10,
 
         // The home screen's "you are the topper" banner and certificate only
@@ -377,6 +427,45 @@ return [
 
         // Real bank questions shown to the model as style examples.
         'sample_questions' => 3,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Push notifications
+    |--------------------------------------------------------------------------
+    | Delivered through Firebase Cloud Messaging, which reaches Android phones
+    | and browsers alike. The service account is pasted in the panel (System ->
+    | Push notifications) and stored encrypted; FCM_CREDENTIALS is the fallback
+    | for a server that prefers it in the environment. See
+    | docs/push-notifications.md.
+    */
+
+    'push' => [
+        // Where a push is delivered. iOS devices still register, and are skipped
+        // until the iOS app ships - then add 'ios' (Firebase relays to APNs).
+        'platforms' => ['android', 'web'],
+
+        // A path to the service-account JSON file, or the JSON itself.
+        'credentials' => env('FCM_CREDENTIALS'),
+
+        // What a tapped browser notification opens. FCM only accepts https, so
+        // with a plain-http FRONTEND_URL (local work) no link is sent.
+        'web_link' => rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/notifications',
+
+        // Devices per queued send job, and parallel requests to FCM inside one.
+        'batch_size' => 500,
+        'concurrency' => 25,
+
+        // Sends that FCM asked us to retry (rate limits, outages) are tried this
+        // many times in all, waiting longer each time.
+        'tries' => 3,
+        'retry_after_seconds' => [60, 300],
+
+        'queue' => env('PUSH_QUEUE', 'default'),
+
+        // What an administrator may type.
+        'title_max' => 65,
+        'body_max' => 240,
     ],
 
 ];

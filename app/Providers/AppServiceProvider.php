@@ -15,6 +15,7 @@ use App\Services\Payments\FakeGateway;
 use App\Services\Payments\GatewayResolver;
 use App\Services\WhatsApp\WhatsAppManager;
 use App\Support\DefaultExamCategory;
+use App\Support\SiteRebuild;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Scoped so its "already queued" flag resets per request and per job.
         $this->app->scoped(RecalculateLevelCurve::class);
+        $this->app->scoped(SiteRebuild::class);
 
         // Per request and per job, never per process: see the class.
         $this->app->scoped(DefaultExamCategory::class);

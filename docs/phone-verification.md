@@ -103,8 +103,17 @@ refused.** Not IP-throttled; answers 200 to any signed message, matched or not.
   template. Through QuikPair the code goes in the body and behind the copy-code
   button. Until the template is approved, codes go as plain text, which only
   reaches people inside the 24-hour window. `adam` has no templates.
-- The WhatsApp method sends nothing from us, so it has no template or 24-hour-window
-  problem, but it does need the business number to be connected in Quikpair.
+- The WhatsApp method needs nothing sent by us to work, so it has no template or
+  24-hour-window problem, but it does need the business number to be connected in Quikpair.
+- Once a code matches, we reply in the chat (`SendPhoneVerifiedReply`, after the
+  webhook's 200): "✅ Your number is verified!" and an **Open app** button. Only a
+  matching code gets it, and a failed send is only logged. The button is one https
+  address, `quiz.phone_verification.open_app_url` (`APP_OPEN_URL`, default the
+  website's home page). Opening the app when it is installed is the phone's job:
+  the iOS app (Associated Domains + `/.well-known/apple-app-site-association`) and
+  the Android app (`autoVerify` intent filter + `/.well-known/assetlinks.json`)
+  must claim that address on the website's domain. Without that, the button opens
+  the website. A sender other than QuikPair gets the address in plain text.
 - Cooldown (60 s) and a daily cap (10) apply per number and purpose to both methods.
 - `users.phone_verified_at` records the proof. Nothing gates on it yet.
 - The Nuxt app and the Flutter app need the matching screens; nothing here changes

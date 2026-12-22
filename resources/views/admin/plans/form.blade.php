@@ -8,17 +8,18 @@
         <x-admin.field name="code" label="Code" :value="$record->code" required
                        hint="Short and stable — FAMILY, SCHOOL. Never shown to a parent. FREE is what an unpaid account gets." />
 
-        <x-admin.translatable name="name" label="Name" :record="$record" required />
-        <x-admin.translatable name="description" label="Description" :record="$record" type="textarea"
-                              hint="The line under the price on the pricing card." />
+        <x-admin.field name="exam_category_id" label="Exam category" type="select"
+                       :options="$examCategories" :value="$record->exam_category_id"
+                       placeholder="— every category —"
+                       help="Who this plan is sold to. A category's own plans replace the general ones on that category's plans page; a category with none is offered the general plans. Leave FREE on every category." />
 
-        <x-admin.field name="included_students" label="Children included" type="number"
-                       :value="$record->included_students ?? 2" required
-                       hint="How many children one subscription covers. Extra slots on top are sold only when switched on under System → Settings." />
+        <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
+        <x-admin.translatable name="description" label="Description" :value="$record->description ?? []"
+                              hint="The line under the price on the pricing card." />
 
         <x-admin.field name="trial_days" label="Trial days" type="number"
                        :value="$record->trial_days ?? 0"
-                       hint="Only the trial plan needs this. 0 for anything sold." />
+                       hint="How long a new student's free trial lasts, when this is the plan new students in its category start on. A plan with prices stays for sale either way." />
 
         <x-admin.field name="includes_premium" label="Includes premium questions" type="checkbox"
                        :value="$record->includes_premium" />
@@ -53,9 +54,9 @@
             @error('features.*')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
         </div>
 
-        <x-admin.field name="is_default" label="New accounts start here" type="checkbox"
+        <x-admin.field name="is_default" label="New students start here (free trial)" type="checkbox"
                        :value="$record->is_default"
-                       hint="Exactly one plan can hold this — ticking it unticks the others." />
+                       help="One per exam category, plus one general trial for categories without their own — ticking it unticks the others in the same category. Every student gets this trial once in each category they are in." />
 
         <x-admin.field name="order" label="Order" type="number" :value="$record->order ?? 0" />
         <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
