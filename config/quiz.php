@@ -483,7 +483,7 @@ return [
 
         // What a tapped browser notification opens. FCM only accepts https, so
         // with a plain-http FRONTEND_URL (local work) no link is sent.
-        'web_link' => rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/notifications',
+        'web_link' => rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/').'/app/notifications',
 
         // Devices per queued send job, and parallel requests to FCM inside one.
         'batch_size' => 500,
