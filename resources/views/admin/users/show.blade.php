@@ -11,7 +11,8 @@
         return '<span title="'.e($at->format('d M Y, h:i A')).'">'.e($at->diffForHumans()).'</span>';
     };
     $date = fn ($at): string => $at === null ? '—' : \Carbon\CarbonImmutable::parse($at)->format('d M Y, h:i A');
-    $subscription = $account?->subscription;
+    // This child's own plan, in their exam category - each child has their own.
+    $subscription = $student->currentSubscription();
     $card = 'bg-white border border-slate-200 rounded shadow-sm';
     $maxDay = max(1, collect($daily)->max('answered'));
     $minutes = intdiv($student->total_time_ms, 60000);
@@ -227,7 +228,7 @@
         <div class="{{ $card }}">
             <div class="px-4 py-3 border-b border-slate-200">
                 <h2 class="font-medium text-slate-900">Account</h2>
-                <p class="text-xs text-slate-500">The login this child is on. The account holds the credentials and the subscription.</p>
+                <p class="text-xs text-slate-500">The login this child is on. The account holds the credentials and pays; each child has their own plan.</p>
             </div>
             <dl class="divide-y divide-slate-100 text-sm">
                 @foreach ([
@@ -258,7 +259,7 @@
                             <span class="text-slate-500">None (lapsed)</span>
                         @endif
                         @if ($account)
-                            <a href="{{ route('admin.subscriptions.show', $account) }}" class="block text-xs text-slate-700 underline">Manage subscription</a>
+                            <a href="{{ route('admin.subscriptions.show', ['user' => $account, 'student' => $student->id]) }}" class="block text-xs text-slate-700 underline">Manage {{ $student->name }}'s plan</a>
                         @endif
                     </dd>
                 </div>

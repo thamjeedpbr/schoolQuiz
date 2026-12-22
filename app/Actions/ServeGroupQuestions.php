@@ -135,8 +135,6 @@ final class ServeGroupQuestions
 
     private function allowsPremium(Student $student): bool
     {
-        $account = $student->loadMissing('account')->account;
-
-        return $account !== null && CurrentSubscription::allowsPremium($account);
+        return CurrentSubscription::allowsPremium($student);
     }
 }

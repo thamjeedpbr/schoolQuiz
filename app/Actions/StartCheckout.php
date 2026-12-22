@@ -8,6 +8,7 @@ use App\Contracts\PaymentGateway;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Models\PlanPrice;
+use App\Models\Student;
 use App\Models\User;
 use App\Support\CurrentSubscription;
 use Illuminate\Support\Facades\DB;
@@ -29,15 +30,26 @@ final readonly class StartCheckout
 {
     public function __construct(private PaymentGateway $gateway) {}
 
-    public function __invoke(User $account, PlanPrice $price, int $extraStudents = 0): Payment
+    /**
+     * The payment is for one student, in one exam category - the plan's own, or
+     * for a plan sold to every category, the one the student is in now. Both
+     * are written on the row, so the webhook applies it to that child and that
+     * category even if it lands after a class change.
+     */
+    public function __invoke(User $account, Student $student, PlanPrice $price, int $extraStudents = 0): Payment
     {
         $extraStudents = max(0, $extraStudents);
         $amount = $price->totalFor($extraStudents);
+        $categoryId = $price->plan->exam_category_id ?? $student->exam_category_id;
 
-        return DB::transaction(function () use ($account, $price, $extraStudents, $amount): Payment {
+        return DB::transaction(function () use ($account, $student, $categoryId, $price, $extraStudents, $amount): Payment {
             $payment = Payment::query()->create([
                 'user_id' => $account->id,
-                'subscription_id' => CurrentSubscription::forAccount($account)?->id,
+                'student_id' => $student->id,
+                'exam_category_id' => $categoryId,
+                'subscription_id' => $categoryId === $student->exam_category_id
+                    ? CurrentSubscription::forStudent($student)?->id
+                    : null,
                 'gateway' => $this->gateway->name(),
                 // Filled in a moment. The column is unique, so a placeholder has
                 // to be unique too.
@@ -57,6 +69,7 @@ final readonly class StartCheckout
                 receipt: 'payment_'.$payment->id,
                 notes: [
                     'account_id' => (string) $account->id,
+                    'student_id' => (string) $student->id,
                     'plan_price_id' => (string) $price->id,
                     'extra_students' => (string) $extraStudents,
                 ],

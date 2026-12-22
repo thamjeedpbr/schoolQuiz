@@ -29,10 +29,10 @@ home screen look like somebody else's product.
 
 ## An account is not a student
 
-One login (`users`) holds one or more `students` - **new accounts are capped at one**
-(`quiz.subscription.max_students`); families that already had more keep them. **Everything about learning belongs
+One login (`users`) holds one or more `students`, up to `quiz.subscription.max_students`
+(5); families that already had more keep them. **Everything about learning belongs
 to the student** — class, school, medium, exam category, answers, points, streaks,
-badges and every ranking. The account holds credentials and nothing else.
+badges, every ranking **and the subscription**. The account holds credentials and pays.
 
 Which student a request acts as comes from the **token**
 (`personal_access_tokens.student_id`, read via `Support\CurrentStudent`), never from a
@@ -202,33 +202,48 @@ questions from classes 1–6.
 9. **Nothing is hard-coded.** Points, caps, review ladder, difficulty thresholds, feed
    size and grace windows all live in `config/quiz.php`.
 
-## Subscriptions belong to the account
+## Subscriptions belong to the student, per exam category
 
-One subscription per **account**, never per child. **`max_students` = 1 currently caps every plan at one
-student**, overriding the rest of this paragraph; set it to `null` to bring slots back. Every plan includes two student
-slots; a third child needs one bought - and buying (or granting) extra slots is a
-switch under System → Settings (`AppSettings::extraStudentsEnabled()`, **off by
-default**). Off, nothing prices or sells one; slots already held are honoured. Registration puts every new account on a
-**7-day trial**, and the trial is an ordinary `subscriptions` row rather than a flag -
-so one code path answers "what may this family do".
+One subscription per **student per exam category** (`subscriptions.student_id` +
+`exam_category_id`); `user_id` is only the account that pays. Two children on one
+account can be on different plans at different prices - an LSS plan and a USS plan.
+The row that counts is the one for the category the student is in **now**
+(`Student::currentSubscription()`), so moving class into a new category moves them to
+another row.
 
-A lapsed account (expired, or never subscribed) **plays the daily quiz and nothing
-else**: `config('quiz.subscription.lapsed_daily_limit')` is **0**, so every other way to
-get a question - feed, journey replay, Fix-it Box, groups, WhatsApp's feed questions -
-answers `SUBSCRIPTION_REQUIRED` (402), which the apps turn into a "see plans" popup.
-WhatsApp serves such a family today's daily quiz instead (`QuizQuestions::dailyOnly`),
-then a signed-in Subscribe link. Raising the limit gives them that many feed answers a
-day again. They keep every point they earned. Nothing is ever deleted.
+Plans are sold per category: `plans.exam_category_id`, null = every category. A
+category's own plans **replace** the general ones on its price list
+(`Plan::scopeOfferedTo`); checkout and the admin grant refuse a plan for another
+category (`PLAN_NOT_FOR_CATEGORY`). Every student gets a **7-day trial once in each
+category they are in** (`StartTrial::forStudent` - at registration, `POST /students`,
+and from `StudentObserver`/`ResyncExamCategories` when the category changes); the trial
+is an ordinary row, so one code path answers "what may this child do". Each plan covers
+one student; `max_students` (5) is a plain cap on children per account. Extra child
+slots are retired (`AppSettings::extraStudentsEnabled()` is always false).
 
-Three enforcement points and no others - `POST /students` (a free slot?),
-`AssertAnswerAllowance` (within today's allowance? - in `RecordAnswer`, and before
-serving in `feed/next` and a group's `show`) and `ServeQuestions` (may premium questions
-be served?). Read them through `Support\CurrentSubscription`, which mirrors
-`CurrentStudent`. An account with **no** subscription row is lapsed, never unlimited.
+A lapsed student (expired, or no row for their category) **plays the daily quiz and
+nothing else**: `config('quiz.subscription.lapsed_daily_limit')` is **0**, so every
+other way to get a question - feed, journey replay, Fix-it Box, groups, WhatsApp's feed
+questions - answers `SUBSCRIPTION_REQUIRED` (402), which the apps turn into a "see
+plans" popup. The allowance is counted per student. WhatsApp serves such a child today's
+daily quiz instead (`QuizQuestions::dailyOnly`), then a signed-in Subscribe link. They
+keep every point they earned. Nothing is ever deleted.
 
-Administrators create plans and prices under **Selling**, and grant or extend access
-by hand from the subscriptions screen — every change writes a `subscription_events` row
-naming who did it and why.
+Enforcement points - `POST /students` (under the cap?), `AssertAnswerAllowance` (within
+today's allowance? - in `RecordAnswer`, and before serving in `feed/next` and a group's
+`show`), `ServeQuestions` (may premium questions be served?) and the feature gates. Read
+them through `Support\CurrentSubscription`, which takes a **Student** (null = free
+tier). Account-level endpoints that act for a child (`GET /subscription`, checkout) use
+`CurrentStudent::forAccountRequest`: the token's child, else an owned `student_id`, else
+the default child. A student with **no** subscription row is lapsed, never unlimited.
+
+WhatsApp plays as one child per chat (`whatsapp_chats.student_id`, "🔄 Switch child" in
+the menu once an account has two); allowances, plan lines and Subscribe links are that
+child's, and Subscribe opens `/app/subscription?student={id}`.
+
+Administrators create plans (with an exam category) and prices under **Selling**, and
+grant or extend one child's access by hand from the subscriptions screen — every change
+writes a `subscription_events` row naming who did it and why.
 
 Families pay online through **Razorpay**: `checkout` reserves an order, the browser's
 `confirm` and the signed webhook both run the idempotent `ApplyPayment`, and **the

@@ -7,15 +7,15 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 
 /**
- * What this account is entitled to, and what it has used.
+ * What one student is entitled to, in their exam category.
  *
- * `slots_used` and `slots_total` are here so the app can show "2 of 2 children"
- * and grey out "Add a child" BEFORE the request fails - a limit you can see
- * coming is a feature, a limit you discover by being refused is a bug.
+ * `slots_used` and `slots_total` are the ACCOUNT's children against its cap, so
+ * the app can grey out "Add a child" BEFORE the request fails - a limit you can
+ * see coming is a feature, a limit you discover by being refused is a bug.
  */
 final class SubscriptionResource extends BaseApiResource
 {
-    public function __construct(mixed $resource, private readonly int $slotsUsed = 0)
+    public function __construct(mixed $resource, private readonly int $slotsUsed = 0, private readonly int $slotsTotal = 1)
     {
         parent::__construct($resource);
     }
@@ -30,6 +30,19 @@ final class SubscriptionResource extends BaseApiResource
             'status_label' => $subscription->status->label(),
             'is_entitled' => $subscription->isEntitled(),
             'is_trialing' => $subscription->isTrialing(),
+
+            // Whose plan this is, and for which exam category - each child is
+            // on their own.
+            'student' => $subscription->relationLoaded('student') && $subscription->student !== null
+                ? ['id' => $subscription->student->id, 'name' => $subscription->student->name]
+                : null,
+            'exam_category' => $subscription->relationLoaded('examCategory') && $subscription->examCategory !== null
+                ? [
+                    'id' => $subscription->examCategory->id,
+                    'code' => $subscription->examCategory->code,
+                    'name' => $subscription->examCategory->translate('name'),
+                ]
+                : null,
 
             'plan' => $subscription->relationLoaded('plan') && $subscription->plan !== null
                 ? [
@@ -50,9 +63,9 @@ final class SubscriptionResource extends BaseApiResource
                 ]
                 : null,
 
-            'slots_total' => $subscription->studentSlots(),
+            'slots_total' => $this->slotsTotal,
             'slots_used' => $this->slotsUsed,
-            'slots_free' => max(0, $subscription->studentSlots() - $this->slotsUsed),
+            'slots_free' => max(0, $this->slotsTotal - $this->slotsUsed),
 
             'starts_at' => $this->date('starts_at'),
             'ends_at' => $this->date('ends_at'),

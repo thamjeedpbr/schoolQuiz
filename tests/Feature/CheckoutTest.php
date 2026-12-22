@@ -10,7 +10,6 @@ use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\User;
 use App\Services\Payments\FakeGateway;
-use App\Support\AppSettings;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\PlanSeeder;
 use Database\Seeders\RoleSeeder;
@@ -25,10 +24,6 @@ use Illuminate\Testing\TestResponse;
  * would not notice the day the scheme is wrong.
  */
 beforeEach(function () {
-    // One account is one student today (`max_students` = 1). These cover what
-    // happens when that cap is lifted; OneStudentPerAccountTest covers the cap.
-    config(['quiz.subscription.max_students' => null]);
-
     $this->seed(RoleSeeder::class);
     $this->seed(TaxonomySeeder::class);
     $this->seed(ExamCategorySeeder::class);
@@ -78,13 +73,13 @@ describe('checkout', function () {
             ->and($payment->user_id)->toBe($this->account->id);
     });
 
-    it('prices extra children into the order', function () {
-        AppSettings::set(AppSettings::EXTRA_STUDENTS_ENABLED, true);
+    it('records which child, and which exam category, the order is for', function () {
+        $payment = startCheckout($this->yearly);
+        $student = $this->account->defaultStudent();
 
-        $payment = startCheckout($this->yearly, 2);
-
-        expect($payment->amount)->toBe($this->yearly->amount + ($this->yearly->extra_student_amount * 2))
-            ->and($payment->extra_students)->toBe(2);
+        expect($payment->student_id)->toBe($student->id)
+            ->and($payment->exam_category_id)->toBe($student->exam_category_id)
+            ->and($payment->extra_students)->toBe(0);
     });
 
     it('never sends the secret to the client', function () {
@@ -93,7 +88,7 @@ describe('checkout', function () {
 
         expect($response->json('data.key'))->toBe('fake_key')
             ->and(array_keys($response->json('data')))
-            ->toBe(['payment_id', 'order_id', 'amount', 'currency', 'gateway', 'key']);
+            ->toBe(['payment_id', 'order_id', 'amount', 'currency', 'gateway', 'student_id', 'key']);
     });
 
     it('refuses to sell the free trial', function () {
@@ -158,7 +153,7 @@ describe('confirming a payment', function () {
             ->assertJsonPath('data.is_entitled', true)
             ->assertJsonPath('data.plan.code', 'FAMILY');
 
-        $subscription = $this->account->fresh()->subscription;
+        $subscription = subscriptionOf($this->account);
 
         expect($subscription->status)->toBe(SubscriptionStatus::Active)
             ->and($subscription->plan_price_id)->toBe($this->yearly->id)
@@ -179,7 +174,7 @@ describe('confirming a payment', function () {
             ->assertJsonPath('error_code', 'PAYMENT_NOT_VERIFIED');
 
         expect($payment->fresh()->status)->toBe(PaymentStatus::Failed)
-            ->and($this->account->fresh()->subscription->plan->code)->toBe('TRIAL');
+            ->and(subscriptionOf($this->account)->plan->code)->toBe('TRIAL');
     });
 
     it('will not confirm somebody else\'s order', function () {
@@ -212,17 +207,17 @@ describe('confirming a payment', function () {
             'razorpay_signature' => $signature,
         ])->assertOk();
 
-        $endsAfterFirst = $this->account->fresh()->subscription->ends_at;
+        $endsAfterFirst = subscriptionOf($this->account)->ends_at;
 
         postWebhook('payment.captured', $payment->gateway_order_id)->assertOk();
 
-        expect($this->account->fresh()->subscription->ends_at->toDateTimeString())
+        expect(subscriptionOf($this->account)->ends_at->toDateTimeString())
             ->toBe($endsAfterFirst->toDateTimeString())
             ->and(Payment::query()->where('status', PaymentStatus::Paid)->count())->toBe(1);
     });
 
     it('adds a renewal to the end of what is left, not to today', function () {
-        $subscription = $this->account->subscription;
+        $subscription = subscriptionOf($this->account);
         $subscription->forceFill(['ends_at' => now()->addDays(30)])->save();
 
         $payment = startCheckout($this->yearly);
@@ -234,7 +229,7 @@ describe('confirming a payment', function () {
         ])->assertOk();
 
         // 30 days left plus a year, not a year from today.
-        expect($this->account->fresh()->subscription->ends_at->toDateString())
+        expect(subscriptionOf($this->account)->ends_at->toDateString())
             ->toBe(now()->addDays(30)->addYear()->toDateString());
     });
 });
@@ -264,7 +259,7 @@ describe('the webhook', function () {
 
         postWebhook('payment.captured', $payment->gateway_order_id)->assertOk();
 
-        expect($this->account->fresh()->subscription->status)->toBe(SubscriptionStatus::Active)
+        expect(subscriptionOf($this->account)->status)->toBe(SubscriptionStatus::Active)
             ->and($payment->fresh()->status)->toBe(PaymentStatus::Paid);
     });
 
@@ -277,7 +272,7 @@ describe('the webhook', function () {
         ])->assertStatus(400)->assertJsonPath('error_code', 'WEBHOOK_NOT_VERIFIED');
 
         expect($payment->fresh()->status)->toBe(PaymentStatus::Created)
-            ->and($this->account->fresh()->subscription->plan->code)->toBe('TRIAL');
+            ->and(subscriptionOf($this->account)->plan->code)->toBe('TRIAL');
     });
 
     it('records a failure without touching access', function () {
@@ -286,7 +281,7 @@ describe('the webhook', function () {
         postWebhook('payment.failed', $payment->gateway_order_id)->assertOk();
 
         expect($payment->fresh()->status)->toBe(PaymentStatus::Failed)
-            ->and($this->account->fresh()->subscription->plan->code)->toBe('TRIAL');
+            ->and(subscriptionOf($this->account)->plan->code)->toBe('TRIAL');
     });
 
     it('answers an order it has never heard of without failing', function () {
@@ -296,18 +291,18 @@ describe('the webhook', function () {
 
 describe('the expiry sweep', function () {
     it('marks a window that has closed', function () {
-        $subscription = $this->account->subscription;
+        $subscription = subscriptionOf($this->account);
         $subscription->forceFill(['ends_at' => now()->subDay()])->save();
 
         $this->artisan('subscriptions:expire')->assertSuccessful();
 
-        expect($this->account->fresh()->subscription->status)->toBe(SubscriptionStatus::Expired);
+        expect(subscriptionOf($this->account)->status)->toBe(SubscriptionStatus::Expired);
     });
 
     it('leaves a live subscription alone', function () {
         $this->artisan('subscriptions:expire')->assertSuccessful();
 
-        expect($this->account->fresh()->subscription->status)->toBe(SubscriptionStatus::Trialing);
+        expect(subscriptionOf($this->account)->status)->toBe(SubscriptionStatus::Trialing);
     });
 });
 

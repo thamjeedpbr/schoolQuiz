@@ -8,6 +8,8 @@ use App\Enums\Feature;
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasOrdering;
 use App\Support\SiteRebuild;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -39,7 +41,7 @@ final class Plan extends BaseModel
     }
 
     protected $fillable = [
-        'code', 'name', 'description', 'included_students', 'trial_days',
+        'code', 'exam_category_id', 'name', 'description', 'included_students', 'trial_days',
         'includes_premium', 'features', 'is_default', 'order', 'is_active',
     ];
 
@@ -49,6 +51,7 @@ final class Plan extends BaseModel
     protected function casts(): array
     {
         return [
+            'exam_category_id' => 'integer',
             'included_students' => 'integer',
             'trial_days' => 'integer',
             'includes_premium' => 'boolean',
@@ -57,6 +60,46 @@ final class Plan extends BaseModel
             'order' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /** Null: sold to every category. */
+    /** @return BelongsTo<ExamCategory, $this> */
+    public function examCategory(): BelongsTo
+    {
+        return $this->belongsTo(ExamCategory::class);
+    }
+
+    /**
+     * Plans offered to a student in this category.
+     *
+     * A category's own plans REPLACE the general ones rather than sitting beside
+     * them: once an administrator prices LSS, an LSS family should see the LSS
+     * prices, not those and a generic plan as well. A category with no plans of
+     * its own falls back to the general (category-less) plans.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOfferedTo(Builder $query, ?int $examCategoryId): void
+    {
+        $own = $examCategoryId !== null && self::query()
+            ->where('exam_category_id', $examCategoryId)
+            ->where('is_active', true)
+            ->whereHas('prices', fn (Builder $p) => $p->where('is_active', true)->where('amount', '>', 0))
+            ->exists();
+
+        $query->where(fn (Builder $q) => $own
+            // The free tier is listed with every category's plans: it is
+            // what the pricing page compares a plan against.
+            ? $q->where('exam_category_id', $examCategoryId)
+                ->orWhere(fn (Builder $f) => $f->whereNull('exam_category_id')
+                    ->where('code', config('quiz.subscription.free_plan_code')))
+            : $q->whereNull('exam_category_id'));
+    }
+
+    /** Whether a student in this category may be put on this plan. */
+    public function isFor(?int $examCategoryId): bool
+    {
+        return $this->exam_category_id === null || $this->exam_category_id === $examCategoryId;
     }
 
     /** @return HasMany<PlanPrice, $this> */
@@ -71,10 +114,20 @@ final class Plan extends BaseModel
         return $this->hasMany(Subscription::class);
     }
 
-    /** The plan a brand-new account lands on - the trial. */
-    public static function default(): ?self
+    /**
+     * The plan a new student lands on - the trial. A category may have a trial
+     * of its own; otherwise the general one.
+     */
+    public static function default(?int $examCategoryId = null): ?self
     {
-        return self::query()->where('is_default', true)->where('is_active', true)->first();
+        return self::query()
+            ->where('is_default', true)
+            ->where('is_active', true)
+            ->where(fn (Builder $q) => $q->whereNull('exam_category_id')
+                ->when($examCategoryId !== null, fn (Builder $c) => $c->orWhere('exam_category_id', $examCategoryId)))
+            // The category's own trial before the general one.
+            ->orderByRaw('exam_category_id IS NULL')
+            ->first();
     }
 
     /**
@@ -93,9 +146,9 @@ final class Plan extends BaseModel
      * or the configured fallback when it has none. What StartTrial gives and
      * what every message promising a trial says.
      */
-    public static function trialLength(): int
+    public static function trialLength(?int $examCategoryId = null): int
     {
-        return self::default()?->trial_days ?: (int) config('quiz.subscription.trial_days');
+        return self::default($examCategoryId)?->trial_days ?: (int) config('quiz.subscription.trial_days');
     }
 
     /**

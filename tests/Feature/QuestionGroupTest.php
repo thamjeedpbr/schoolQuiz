@@ -290,6 +290,8 @@ it('keeps two children on one account separate inside a group', function () {
         ->forAccount($first->account)
         ->inGrade(4)
         ->create();
+    // Each child carries their own plan; the sibling starts their own trial.
+    app(App\Actions\StartTrial::class)->forStudent($second);
 
     $group = groupWith(2);
 

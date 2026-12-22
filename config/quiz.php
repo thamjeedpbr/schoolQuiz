@@ -150,8 +150,11 @@ return [
         // in use can show the "Complete your profile" screen.
         'require_complete_profile' => false,
         // On: the home screen congratulates a top-ten child with their best
-        // certificate, and the leaderboard offers one at any rank.
+        // certificate, and the leaderboard offers one for their own place.
         'certificates_enabled' => true,
+        // The lowest place the leaderboard's certificate is offered for: 10 means
+        // 1st to 10th. -1 means no limit - every place on the board earns one.
+        'certificate_rank_limit' => -1,
         // On: the WhatsApp assistant answers families who message our number -
         // docs/whatsapp-assistant.md. Off until an administrator turns it on.
         'whatsapp_assistant' => false,
@@ -275,12 +278,15 @@ return [
     |--------------------------------------------------------------------------
     | Subscriptions
     |--------------------------------------------------------------------------
-    | One subscription per account.
+    | One subscription per STUDENT per exam category - see docs/subscriptions.md.
+    | Plans are sold per exam category (`plans.exam_category_id`), so an LSS
+    | child and a USS child on one account are on two plans at two prices. Every
+    | student gets a `trial_days` free trial in each category they are in.
     |
-    | max_students caps every account, whatever its plan says: one app account is
-    | one student. An account that already had more keeps them - the cap refuses
-    | new ones, it removes nobody. Set it to null to go back to the number of
-    | slots on each plan (and, with `settings.extra_students_enabled`, extras).
+    | max_students is how many children one account may hold. Each carries their
+    | own plan, so this is a plain cap, not something a plan sells. An account
+    | that already had more keeps them - the cap refuses new ones, it removes
+    | nobody.
     |
     | A lapsed family (never subscribed, or expired) keeps the daily habit, not
     | the feed: lapsed_daily_limit is 0, so the daily quiz - once a day, like
@@ -291,8 +297,9 @@ return [
 
     'subscription' => [
         'trial_days' => 7,
-        'max_students' => 1,
-        'included_students' => 2,
+        'max_students' => 5,
+        // Only a fallback for subscriptions from before plans moved to students.
+        'included_students' => 1,
         'lapsed_daily_limit' => 0,
         'currency' => 'INR',
 

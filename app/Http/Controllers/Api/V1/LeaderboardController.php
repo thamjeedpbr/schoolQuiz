@@ -206,13 +206,14 @@ final class LeaderboardController extends BaseController
     }
 
     /**
-     * The certificate for the student's own place on one board, at ANY rank -
-     * the leaderboard's "get your certificate". The home screen only celebrates
-     * the top ten; here 57th is worth a certificate too.
+     * The certificate for the student's own place on one board - the
+     * leaderboard's "get your certificate", for every place on the board
+     * unless an admin set a rank limit under System -> Settings.
      *
      * Same board as `GET /leaderboards` with the same scope, period and exam
-     * category. `title` is null when the student is not on that board (or it is
-     * too small to count), and always null while certificates are switched off.
+     * category. `title` is null when the student is below that limit, not on
+     * that board (or it is too small to count), and always null while
+     * certificates are switched off.
      */
     public function certificate(Request $request, FindTopperTitles $titles): JsonResponse
     {

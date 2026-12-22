@@ -30,6 +30,7 @@ final class SettingsController extends AdminController
             'extraStudentsEnabled' => AppSettings::extraStudentsEnabled(),
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
             'certificatesEnabled' => AppSettings::certificatesEnabled(),
+            'certificateRankLimit' => AppSettings::certificateRankLimit() ?? -1,
             'whatsappAssistant' => AppSettings::whatsappAssistantChosen(),
             'whatsappCanConverse' => WhatsappInbound::canConverse(),
             'phoneVerificationMethod' => AppSettings::chosenPhoneVerificationMethod()->value,
@@ -85,6 +86,8 @@ final class SettingsController extends AdminController
             'extra_students_enabled' => ['sometimes', 'boolean'],
             'require_complete_profile' => ['sometimes', 'boolean'],
             'certificates_enabled' => ['sometimes', 'boolean'],
+            // 1st down to this place; -1 = no limit. 0 would offer nobody one.
+            'certificate_rank_limit' => ['sometimes', 'integer', 'min:-1', 'not_in:0'],
             'whatsapp_assistant' => [
                 'sometimes',
                 'boolean',
@@ -146,6 +149,14 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::CERTIFICATES_ENABLED,
                 (bool) $data['certificates_enabled'],
+                $request->user()?->id,
+            );
+        }
+
+        if (array_key_exists('certificate_rank_limit', $data)) {
+            AppSettings::set(
+                AppSettings::CERTIFICATE_RANK_LIMIT,
+                (int) $data['certificate_rank_limit'],
                 $request->user()?->id,
             );
         }

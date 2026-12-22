@@ -22,9 +22,9 @@ use Illuminate\Support\HtmlString;
  *
  * - **Registered**: every student profile naming the place, deleted ones left out.
  * - **Joined**: registered and has answered at least one question.
- * - **Paid**: the account's subscription is a plan (not a trial) and still runs.
- *   A subscription belongs to the account, so every child on a paying account counts.
- * - **Trial**: the account is inside its free trial.
+ * - **Paid**: the child's own subscription, in the exam category they are in
+ *   now, is a plan (not a trial) and still runs.
+ * - **Trial**: the child is inside that category's free trial.
  * - **Active**: the child answered, or the family signed in, within the window.
  *
  * Read-only, and nothing here is cached: these are live counts.
@@ -94,9 +94,11 @@ final class Enrolment
 
         return DB::table('students as st')
             ->join('users as acct', 'acct.id', '=', 'st.user_id')
-            // The account's current subscription: the newest row, as User::subscription() reads it.
+            // The child's current subscription: the newest row for the category
+            // they are in, as Student::currentSubscription() reads it.
             ->leftJoin('subscriptions as sub', 'sub.id', '=', DB::raw(
-                '(select max(s2.id) from subscriptions s2 where s2.user_id = st.user_id)'
+                '(select max(s2.id) from subscriptions s2 where s2.student_id = st.id'
+                .' and s2.exam_category_id <=> st.exam_category_id)'
             ))
             ->where('st.status', '!=', 'deleted')
             ->whereNotNull("st.{$column}")
