@@ -55,7 +55,7 @@ final class ReportController extends AdminController
             $scope,
             LeaderboardEntry::query()
                 ->where('scope', $scope)->where('period', $period)->where('period_key', $periodKey)
-                ->where('exam_category_id', $request->integer('exam_category_id'))
+                ->where('exam_category_id', ExamCategory::boardId(AdminCategory::id()))
                 ->where('subject_id', $request->integer('subject_id'))
                 ->where('grade_id', 0)
                 ->distinct()->pluck('scope_id')->map(fn ($id): int => (int) $id)->all(),
@@ -65,6 +65,7 @@ final class ReportController extends AdminController
             ->with(['student.grade', 'student.school'])
             ->orderBy('scope_id')
             ->orderBy('rank')
+            ->orderBy('student_id')
             ->paginate(50)
             ->withQueryString();
 
@@ -77,7 +78,7 @@ final class ReportController extends AdminController
             'allAreas' => $allAreas,
             ...$report->summary(
                 $board, $scope, $period,
-                $request->integer('subject_id'), $request->integer('exam_category_id'), $scopeId,
+                $request->integer('subject_id'), ExamCategory::boardId(AdminCategory::id()), $scopeId,
             ),
             ...$this->filterOptions(),
         ]);

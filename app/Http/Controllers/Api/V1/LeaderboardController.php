@@ -95,12 +95,14 @@ final class LeaderboardController extends BaseController
             $scope, $period, $periodKey, $scopeId,
             $categoryId,
             $request->integer('subject_id'),
-            $request->integer('grade_id'),
+            // Class boards are not built; `grade_id` is accepted from older apps and ignored.
+            0,
         );
 
         $entries = $board()
             ->with(self::STUDENT_RELATIONS)
             ->orderBy('rank')
+            ->orderBy('student_id')
             ->limit($size)
             ->get();
 

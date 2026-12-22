@@ -47,7 +47,7 @@ final class LeaderboardReport
         // or a scoped board with its area chosen.
         $single = $scope === RankScope::Overall || $scopeId !== 0;
         $top = $single
-            ? (clone $board)->with(['student.grade', 'student.school'])->orderBy('rank')->limit(20)->get()
+            ? (clone $board)->with(['student.grade', 'student.school'])->orderBy('rank')->orderBy('student_id')->limit(20)->get()
             : collect();
 
         return [
