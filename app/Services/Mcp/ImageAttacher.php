@@ -22,8 +22,8 @@ final class ImageAttacher
 {
     public function __construct(private readonly SaveQuestionGroup $groups) {}
 
-    /** Replaces the question's picture (image-identification questions show it). */
-    public function questionImage(Question $question, UploadedFile $image): void
+    /** The question form's own rule for its picture. */
+    public function checkQuestionImage(UploadedFile $image): void
     {
         $rule = (new StoreQuestionRequest)->rules()['image'];
         $validator = Validator::make(['image' => $image], ['image' => ['required', ...array_diff($rule, ['nullable'])]]);
@@ -31,6 +31,15 @@ final class ImageAttacher
         if ($validator->fails()) {
             throw new ToolError('The picture was refused.', ['errors' => $validator->errors()->toArray()]);
         }
+    }
+
+    /**
+     * Sets the question's picture. The collection holds one file, so the old
+     * picture is deleted once the new one is stored.
+     */
+    public function questionImage(Question $question, UploadedFile $image): void
+    {
+        $this->checkQuestionImage($image);
 
         $question->addMedia($image)->toMediaCollection(Question::IMAGE);
         $question->touch();

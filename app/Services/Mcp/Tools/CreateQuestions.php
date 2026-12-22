@@ -37,7 +37,7 @@ final class CreateQuestions extends Tool
     {
         $max = (int) config('mcp.max_questions_per_call');
 
-        return "Adds 1-{$max} questions to the bank as unverified drafts (students never see them until verified and published). Put what they share (subject_id, grade_id, medium, difficulty, type, topic_id, …) in `defaults`; each item in `questions` overrides it. Each question is validated and saved separately: the reply lists the ids created and, for any that failed, the index and the field errors to fix. Look up ids with list_lookups first, and check search_questions for duplicates. Pictures for image questions are added in the panel.";
+        return "Adds 1-{$max} questions to the bank as unverified drafts (students never see them until verified and published). Put what they share (subject_id, grade_id, medium, difficulty, type, topic_id, …) in `defaults`; each item in `questions` overrides it. Each question is validated and saved separately: the reply lists the ids created and, for any that failed, the index and the field errors to fix. Look up ids with list_lookups first, and check search_questions for duplicates. A picture is added afterwards, with set_question_image or get_upload_link.";
     }
 
     public function inputSchema(): array
