@@ -40,7 +40,7 @@
             @foreach ([
                 'Last answered' => $when($activity['last_answer_at'], 'Never'),
                 'Last signed in' => $when($activity['last_sign_in_at'], 'Never'),
-                'Last used the app' => $when($activity['last_app_use_at'], 'Never'),
+                'Last used the app' => $when($activity['last_app_use_at'], 'No current sign-in'),
                 'Last WhatsApp message' => $when($activity['last_whatsapp_at'], 'Never'),
             ] as $label => $value)
                 <div class="{{ $card }} p-4">

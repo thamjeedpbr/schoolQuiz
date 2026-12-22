@@ -12,6 +12,8 @@ use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\GeographySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Str;
 
 /**
  * What the family is signed in on - kept current from every request, and shown on
@@ -92,6 +94,27 @@ it('replaces the push token of the same sign-in, and no other', function () {
     actingAsStudent($this->student)->postJson('/api/v1/devices', ['token' => 'browser', 'platform' => 'web'])->assertOk();
 
     expect(DeviceToken::query()->orderBy('id')->pluck('token')->all())->toBe(['tablet', 'after-update', 'browser']);
+});
+
+it('deletes expired sign-ins nightly, and keeps their push registration', function () {
+    actingAsStudent($this->student)
+        ->postJson('/api/v1/devices', ['token' => 'fcm-1', 'platform' => 'android'], ANDROID_APP)->assertOk();
+    $expired = StudentAccessToken::query()->sole();
+    $expired->forceFill(['created_at' => now()->subMinutes(config('sanctum.expiration'))->subDays(2)])->save();
+
+    actingAsStudent($this->student)->getJson('/api/v1/auth/me', ANDROID_APP)->assertOk();
+    $current = StudentAccessToken::query()->whereKeyNot($expired->id)->sole();
+    $current->forceFill(['created_at' => now()->subMinutes(config('sanctum.expiration'))->addDay()])->save();
+
+    $event = collect(app(Schedule::class)->events())
+        ->sole(fn ($event): bool => str_contains((string) $event->command, 'sanctum:prune-expired'));
+    expect($event->expression)->toBe('55 3 * * *');
+
+    // Exactly as scheduled, options included.
+    $this->artisan('sanctum:prune-expired'.Str::after($event->command, 'sanctum:prune-expired'))->assertSuccessful();
+
+    expect(StudentAccessToken::query()->pluck('id')->all())->toBe([$current->id])
+        ->and(DeviceToken::query()->sole()->personal_access_token_id)->toBeNull();
 });
 
 it('shows each device on the student page with its icon and details', function () {
