@@ -381,6 +381,116 @@ describe('endpoints', function () {
     });
 });
 
+describe('a board lists the top places only', function () {
+    beforeEach(function () {
+        $this->size = (int) config('quiz.ranking.board_size');
+        $this->school = School::factory()->create();
+
+        // Fourteen ahead of everybody else, best first.
+        $this->others = collect(range(1, $this->size + 4))->map(function (int $i): Student {
+            $student = makeStudent(4, ['name' => "Student {$i}", 'school_id' => $this->school->id]);
+            scoreOn($student, 1000 - $i * 10);
+
+            return $student;
+        });
+
+        $this->build = function (): void {
+            foreach ([RankScope::Overall, RankScope::School] as $scope) {
+                $this->builder->build($scope, RankPeriod::Weekly);
+            }
+        };
+    });
+
+    it('returns ten entries at most, with no second page', function () {
+        ($this->build)();
+
+        $response = actingAsStudent($this->others->first())
+            ->getJson('/api/v1/leaderboards?scope=school&period=weekly&per_page=100&page=2');
+
+        $response->assertOk();
+        expect($response)->toBePaginatedEnvelope();
+        expect($this->size)->toBe(10)
+            ->and($response->json('data'))->toHaveCount($this->size)
+            ->and(array_column($response->json('data'), 'rank'))->toBe(range(1, $this->size))
+            ->and($response->json('meta.last_page'))->toBe(1)
+            ->and($response->json('meta.out_of'))->toBe($this->size + 4);
+    });
+
+    it('lets a preview ask for fewer places, with the child below them beside the list', function () {
+        ($this->build)();
+
+        $response = actingAsStudent($this->others[4])
+            ->getJson('/api/v1/leaderboards?scope=school&period=weekly&per_page=3');
+
+        expect($response->json('data'))->toHaveCount(3)
+            ->and($response->json('meta.last_page'))->toBe(1)
+            ->and($response->json('meta.me.rank'))->toBe(5);
+    });
+
+    it('gives a child ranked below the top places their own rank beside the list', function () {
+        $me = makeStudent(4, ['name' => 'Me', 'school_id' => $this->school->id]);
+        scoreOn($me, 5);
+        ($this->build)();
+
+        $response = actingAsStudent($me)->getJson('/api/v1/leaderboards?scope=school&period=weekly');
+
+        expect($response->json('data'))->toHaveCount($this->size)
+            ->and(collect($response->json('data'))->pluck('is_me')->contains(true))->toBeFalse()
+            ->and($response->json('meta.me.rank'))->toBe($this->size + 5)
+            ->and($response->json('meta.me.points'))->toBe(5)
+            ->and($response->json('meta.me.is_me'))->toBeTrue()
+            ->and($response->json('meta.me.student.name'))->toBe('Me');
+    });
+
+    it('does not repeat a child already inside the top places', function () {
+        ($this->build)();
+
+        $response = actingAsStudent($this->others[2])->getJson('/api/v1/leaderboards?scope=school&period=weekly');
+
+        expect($response->json('data.2.is_me'))->toBeTrue()
+            ->and($response->json('meta'))->toHaveKey('me')
+            ->and($response->json('meta.me'))->toBeNull();
+    });
+
+    it('gives a child with no entry on that board no rank', function () {
+        $idle = makeStudent(4, ['name' => 'Idle', 'school_id' => $this->school->id]);
+        ($this->build)();
+
+        $response = actingAsStudent($idle)->getJson('/api/v1/leaderboards?scope=school&period=weekly');
+
+        $response->assertOk();
+        expect($response->json('data'))->toHaveCount($this->size)
+            ->and($response->json('meta'))->toHaveKey('me')
+            ->and($response->json('meta.me'))->toBeNull();
+    });
+
+    it('caps the archived toppers at the board size too', function () {
+        config(['quiz.ranking.topper_count' => 50]);
+
+        foreach ($this->others as $i => $student) {
+            TopperAward::query()->create([
+                'student_id' => $student->id,
+                'scope' => RankScope::Overall,
+                'scope_id' => 0,
+                'period' => RankPeriod::Monthly,
+                'period_key' => '2026-01',
+                'subject_id' => 0,
+                'exam_category_id' => 0,
+                'grade_id' => 0,
+                'rank' => $i + 1,
+                'points' => 1000 - $i,
+                'awarded_at' => now(),
+            ]);
+        }
+
+        $response = actingAsStudent($this->others->first())
+            ->getJson('/api/v1/toppers?scope=overall&period=monthly&period_key=2026-01');
+
+        $response->assertOk();
+        expect($response->json('data.toppers'))->toHaveCount($this->size);
+    });
+});
+
 describe('toppers', function () {
     it('freezes the winners so later rebuilds cannot rewrite history', function () {
         $winner = makeStudent(4, ['name' => 'Winner']);

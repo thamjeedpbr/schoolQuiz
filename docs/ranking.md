@@ -154,6 +154,12 @@ GET /api/v1/toppers?scope=district&period=monthly&exam_category_id=
 GET /api/v1/me/rank?period=weekly&subject_id=
 ```
 
+A board lists the top `quiz.ranking.board_size` (10) places and nothing more — no second
+page, whatever `page` asks for (`per_page` may only ask for fewer), and `/toppers` is held to the same size. A
+child below those places gets their own row in `meta.me` (the row shape, `is_me` true) to
+show under the list; inside them, or not on the board at all, `meta.me` is null.
+`meta.out_of` is the size of the whole board.
+
 `/me/rank` returns the student's rank in **every** scope for that period in one call —
 class, school, sub-district, district, state, overall, and per subject — so the app's
 profile screen is a single request rather than seven.

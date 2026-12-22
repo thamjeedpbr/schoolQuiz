@@ -349,7 +349,10 @@ return [
     */
 
     'ranking' => [
-        'page_size' => 50,
+        // The most places any board lists - the live leaderboards and the
+        // archived toppers alike. There is no second page: a child further down
+        // gets their own place beside the list (`meta.me`), never rank 11 onwards.
+        'board_size' => 10,
         'topper_count' => 10,
 
         // The home screen's "you are the topper" banner and certificate only

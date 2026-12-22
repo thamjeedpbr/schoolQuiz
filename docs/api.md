@@ -90,7 +90,7 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 Adding a child past the plan's limit returns **`STUDENT_LIMIT_REACHED`** (409) carrying
 `students_used` and `student_slots`, so the app can offer the extra slot rather than
 showing a dead end.
-| GET | `/leaderboards?scope=&period=&subject_id=&exam_category_id=&scope_id=` | Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope |
+| GET | `/leaderboards?scope=&period=&subject_id=&exam_category_id=&scope_id=` | Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope. Only the top `quiz.ranking.board_size` (10) places, one page (`page` ignored, `per_page` may ask for fewer); `meta.me` is the caller's own row when they are below those places (null when inside them or not on the board), `meta.out_of` the whole board's size |
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
 | GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
 | POST | `/rewards/daily/claim` | grants today's coins (never points); idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
