@@ -142,6 +142,11 @@ final class AppSettings
         );
 
         Cache::forget(self::CACHE_KEY);
+
+        // Extra-child prices appear on the pre-rendered pricing cards.
+        if ($key === self::EXTRA_STUDENTS_ENABLED) {
+            SiteRebuild::request();
+        }
     }
 
     /** @return array<string, mixed> */
