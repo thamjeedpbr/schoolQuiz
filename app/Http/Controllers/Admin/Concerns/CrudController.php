@@ -50,6 +50,17 @@ trait CrudController
     }
 
     /**
+     * Anything only the listing shows - summary figures and charts. Kept apart
+     * from formData() so the create and edit forms never pay for it.
+     *
+     * @return array<string, mixed>
+     */
+    protected function indexData(): array
+    {
+        return [];
+    }
+
+    /**
      * The listing query. Screens that offer filters or a custom sort override this
      * and return their own builder - narrowing a parameter would be unsound, so the
      * hook returns a query rather than receiving one.
@@ -70,6 +81,18 @@ trait CrudController
     protected function perPage(): int
     {
         return 25;
+    }
+
+    /**
+     * Anything the listing shows beyond its rows - headline totals over the
+     * filtered set, mostly. Given the fully filtered query, before paging.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return array<string, mixed>
+     */
+    protected function listData(Builder $query, Request $request): array
+    {
+        return [];
     }
 
     /**
@@ -136,10 +159,12 @@ trait CrudController
         $query = $this->filtered($this->scoped($this->query($request))->with($this->listWith()), $request);
 
         return view("admin.{$this->viewPath()}.index", [
+            ...$this->listData($query->getEloquentBuilder(), $request),
             'records' => $query->paginate($this->perPage())->withQueryString(),
             'label' => $this->label(),
             'routeName' => $this->routeName(),
             ...$this->formData(),
+            ...$this->indexData(),
         ]);
     }
 

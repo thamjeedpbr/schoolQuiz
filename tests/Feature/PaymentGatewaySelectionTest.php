@@ -104,7 +104,7 @@ describe('with payments switched off', function () {
 
         // Left as it was: the family may have paid, and the webhook settles it.
         expect($payment->fresh()->status)->toBe(PaymentStatus::Created)
-            ->and($this->account->fresh()->subscription->status)->toBe(SubscriptionStatus::Trialing);
+            ->and(subscriptionOf($this->account)->status)->toBe(SubscriptionStatus::Trialing);
     });
 
     it('refuses a webhook signed with the fake secret', function () {

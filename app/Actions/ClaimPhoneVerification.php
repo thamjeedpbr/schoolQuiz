@@ -19,14 +19,14 @@ use App\Support\Sanitizer;
  */
 final class ClaimPhoneVerification
 {
-    /** Returns true when a pending verification was completed. */
-    public function __invoke(string $from, string $text): bool
+    /** The verification this message completed, or null when it completed none. */
+    public function __invoke(string $from, string $text): ?PhoneVerification
     {
         $phone = Sanitizer::phone($from);
         $keyword = preg_quote((string) config('quiz.phone_verification.keyword'), '/');
 
         if ($phone === null || preg_match('/\b'.$keyword.'\s+([A-Za-z0-9]{10})\b/i', $text, $m) !== 1) {
-            return false;
+            return null;
         }
 
         $verification = PhoneVerification::query()
@@ -37,11 +37,11 @@ final class ClaimPhoneVerification
             ->first();
 
         if ($verification === null) {
-            return false;
+            return null;
         }
 
         $verification->forceFill(['verified_at' => now()])->save();
 
-        return true;
+        return $verification;
     }
 }

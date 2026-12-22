@@ -18,7 +18,7 @@
         :columns="[
             'Code' => fn ($r) => $r->code,
             'Name' => fn ($r) => $r->translate('name'),
-            'Students' => fn ($r) => $r->included_students,
+            'Exam category' => fn ($r) => $r->examCategory?->code ?? 'Every category',
             'Trial' => fn ($r) => $r->trial_days > 0 ? $r->trial_days.' days' : '—',
             'Prices' => fn ($r) => $r->prices->count() ?: '—',
             'Features' => fn ($r) => count($r->featureList()).' of '.count(\App\Enums\Feature::cases()),

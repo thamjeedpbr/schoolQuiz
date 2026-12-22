@@ -2,7 +2,7 @@
 
 @section('title', 'Subscriptions')
 @section('heading', 'Subscriptions')
-@section('subheading', 'Who is on what. Open an account to grant or extend access.')
+@section('subheading', 'Who is on what. Each child has their own plan in their exam category — open an account to grant or extend a child\'s access.')
 
 @section('content')
     <form method="GET" data-filters class="mb-4 flex flex-wrap gap-3">
@@ -27,62 +27,47 @@
             <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
                     <th class="px-4 py-3">Account</th>
-                    <th class="px-4 py-3">Plan</th>
-                    <th class="px-4 py-3">Status</th>
-                    <th class="px-4 py-3">Children</th>
-                    <th class="px-4 py-3">Ends</th>
+                    {{-- Each child carries their own plan, in their own exam category. --}}
+                    <th class="px-4 py-3">Children and their plans</th>
                     <th class="px-4 py-3"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse ($accounts as $account)
-                    @php($subscription = $account->subscription)
-                    <tr class="hover:bg-slate-50">
+                    <tr class="hover:bg-slate-50 align-top">
                         <td class="px-4 py-3">
                             <div class="font-medium text-slate-900">{{ $account->name }}</div>
                             <div class="text-xs text-slate-500">{{ $account->email ?? $account->phone }}</div>
                         </td>
                         <td class="px-4 py-3">
-                            {{ $subscription?->plan?->translate('name') ?? '—' }}
-                            @if ($subscription?->price)
-                                <span class="block text-xs text-slate-500">
-                                    {{ App\Http\Resources\PlanResource::rupees($subscription->price->amount) }}
-                                    · {{ $subscription->price->period->label() }}
-                                </span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3">
-                            @if ($subscription)
-                                <span @class([
-                                    'rounded-full px-2 py-0.5 text-xs font-medium',
-                                    'bg-emerald-100 text-emerald-800' => $subscription->isEntitled(),
-                                    'bg-rose-100 text-rose-800' => ! $subscription->isEntitled(),
-                                ])>{{ $subscription->status->label() }}</span>
-                            @else
-                                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                                    No subscription
-                                </span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3">
-                            {{ $account->students_count }}
-                            @if ($subscription)
-                                <span class="text-slate-400">/ {{ $subscription->studentSlots() }}</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3 text-slate-600">
-                            {{ $subscription?->ends_at?->toFormattedDateString() ?? '—' }}
+                            <ul class="space-y-1.5">
+                                @forelse ($account->students as $student)
+                                    @php($subscription = $student->currentSubscription())
+                                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <a href="{{ route('admin.subscriptions.show', ['user' => $account, 'student' => $student->id]) }}"
+                                           class="font-medium text-slate-800 hover:underline">{{ $student->name }}</a>
+                                        <span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
+                                            {{ $student->examCategory?->code ?? 'No category' }}
+                                        </span>
+                                        <span class="text-slate-600">{{ $subscription?->plan?->translate('name') ?? '—' }}</span>
+                                        @include('admin.subscriptions.partials.status', ['subscription' => $subscription])
+                                        @if ($subscription)
+                                            <span class="text-xs text-slate-500">until {{ $subscription->ends_at->toFormattedDateString() }}</span>
+                                        @endif
+                                    </li>
+                                @empty
+                                    <li class="text-slate-500">No children yet.</li>
+                                @endforelse
+                            </ul>
                         </td>
                         <td class="px-4 py-3 text-right">
                             <a href="{{ route('admin.subscriptions.show', $account) }}"
-                               class="font-medium text-indigo-600 hover:underline">
-                                {{ $subscription ? 'Manage' : 'Add subscription' }}
-                            </a>
+                               class="font-medium text-indigo-600 hover:underline">Manage</a>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                        <td colspan="3" class="px-4 py-10 text-center text-slate-500">
                             No accounts matched.
                         </td>
                     </tr>
