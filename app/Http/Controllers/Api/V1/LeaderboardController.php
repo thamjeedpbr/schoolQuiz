@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\FindTopperTitles;
+use App\Enums\LeaderboardRefreshGroup;
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Http\Resources\LeaderboardEntryResource;
@@ -12,6 +13,7 @@ use App\Http\Resources\StudentSummaryResource;
 use App\Models\LeaderboardEntry;
 use App\Models\Student;
 use App\Models\TopperAward;
+use App\Services\Ranking\LeaderboardRefresher;
 use App\Support\AppSettings;
 use App\Support\CurrentStudent;
 use App\Support\PeriodKey;
@@ -32,6 +34,8 @@ use Illuminate\Validation\Rule;
 final class LeaderboardController extends BaseController
 {
     private const STUDENT_RELATIONS = ['student.grade', 'student.school', 'student.examCategory'];
+
+    public function __construct(private readonly LeaderboardRefresher $refresher) {}
 
     /**
      * One board. Scope decides who a student is ranked against; subject, exam
@@ -79,7 +83,11 @@ final class LeaderboardController extends BaseController
             ->orderBy('rank')
             ->paginate(min($request->integer('per_page', (int) config('quiz.ranking.page_size')), 100));
 
-        return $this->paginated($entries, LeaderboardEntryResource::class);
+        return $this->paginated($entries, LeaderboardEntryResource::class, meta: $this->freshness(
+            $period,
+            $request->integer('subject_id'),
+            $request->integer('exam_category_id'),
+        ));
     }
 
     /**
@@ -140,6 +148,7 @@ final class LeaderboardController extends BaseController
             'period_key' => $periodKey,
             'subject_id' => $subjectId,
             'exam_category_id' => $examCategoryId,
+            ...$this->freshness($period, $subjectId, $examCategoryId),
             'ranks' => $ranks,
         ]);
     }
@@ -241,6 +250,24 @@ final class LeaderboardController extends BaseController
                 'student' => new StudentSummaryResource($award->student),
             ]),
         ]);
+    }
+
+    /**
+     * When the board's numbers are as of, and when they next change - for the
+     * app's "Updated 5 minutes ago". Boards are rebuilt in batches on intervals
+     * set in the panel, so a rank is never more current than `updated_at`.
+     * Null `updated_at`: not rebuilt yet. Null `next_update_at`: due now.
+     *
+     * @return array{updated_at: ?string, next_update_at: ?string}
+     */
+    private function freshness(RankPeriod $period, int $subjectId, int $examCategoryId): array
+    {
+        $group = LeaderboardRefreshGroup::forBoard($period, $subjectId, $examCategoryId);
+
+        return [
+            'updated_at' => $this->refresher->updatedAt($group)?->toIso8601String(),
+            'next_update_at' => $this->refresher->nextUpdateAt($group)?->toIso8601String(),
+        ];
     }
 
     /** Which school, district and so on this student belongs to for a given scope. */

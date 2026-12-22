@@ -268,6 +268,7 @@ npm run build                       # admin panel styles (Tailwind via Vite)
 php artisan migrate:fresh --seed    # rebuild local DB with demo data
 vendor/bin/phpstan analyse --memory-limit=1G   # Larastan level 6, must stay clean
 php artisan quiz:rebuild-leaderboards --period=daily
+php artisan quiz:refresh-leaderboards --force   # what the scheduler runs; intervals are panel settings
 php artisan quiz:repair-daily-stats      # reconcile the rollup against the answers
 php artisan quiz:archive-toppers --period=monthly
 php artisan quiz:release-stale-serves

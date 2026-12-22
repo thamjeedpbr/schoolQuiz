@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\LeaderboardRefreshGroup;
 use App\Models\Mcp\McpAuthCode;
 use App\Models\Mcp\McpClient;
 use App\Models\Mcp\McpToolCall;
@@ -17,31 +18,18 @@ use Illuminate\Support\Facades\Schedule;
 |   * * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
 */
 
-// The live day, often enough to feel current without rebuilding constantly.
-// Main boards only - six of them, cheap enough to run this often.
-Schedule::command('quiz:rebuild-leaderboards --period=daily')
-    ->everyTenMinutes()
-    ->withoutOverlapping();
-
-// Today's per-subject and per-category boards.
-//
-// These need their own entry: the ten-minute job above builds only the main
-// boards, and the overnight job below covers every period EXCEPT daily - so
-// without this, "today's Maths board" and "today's LSS board" were built by
-// nothing at all and sat frozen at whenever they were last built by hand.
-//
-// Half-hourly rather than every ten minutes because this is ~12x the work of
-// the main boards, and a subject board moves slowly enough that half an hour
-// is not noticeable.
-Schedule::command('quiz:rebuild-leaderboards --period=daily --subjects --categories')
-    ->everyThirtyMinutes()
-    ->withoutOverlapping();
-
-// The longer boards, including the per-subject and per-category ones, overnight
-// when nobody is competing for the database.
-Schedule::command('quiz:rebuild-leaderboards --period=weekly --period=monthly --period=yearly --period=all_time --subjects --categories')
-    ->dailyAt('01:15')
-    ->withoutOverlapping();
+// The leaderboards, each group on the interval an administrator picked under
+// System -> Settings -> Leaderboards (defaults: today's boards every 10 minutes,
+// today's subject and exam boards every 30, the longer periods nightly at 01:15).
+// The command exits at once when its group is not due, so every minute is cheap;
+// one entry per group, in the background, so a slow all-time rebuild never holds
+// up today's board.
+foreach (LeaderboardRefreshGroup::cases() as $group) {
+    Schedule::command("quiz:refresh-leaderboards {$group->value}")
+        ->everyMinute()
+        ->withoutOverlapping()
+        ->runInBackground();
+}
 
 // Reconcile the rollup against the answer records it is derived from.
 Schedule::command('quiz:repair-daily-stats --days=2')

@@ -159,6 +159,13 @@ return [
         // WhatsApp Flow, once Meta has published it - chat until then) or 'chat'.
         'whatsapp_quiz_style' => 'form',
         'whatsapp_register_style' => 'form',
+        // How often each group of leaderboards is rebuilt, in minutes; 0 means
+        // nightly at 01:15. Set under System -> Settings -> Leaderboards, from
+        // Services\Ranking\LeaderboardRefresher::INTERVALS (1 is the fastest:
+        // the scheduler runs once a minute).
+        'leaderboard_refresh_today' => 10,
+        'leaderboard_refresh_today_detail' => 30,
+        'leaderboard_refresh_longer' => 0,
     ],
 
     /*
