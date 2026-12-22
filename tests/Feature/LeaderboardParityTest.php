@@ -31,7 +31,7 @@ beforeEach(function () {
 });
 
 /** One row of a daily board, written directly so the test controls insert order. */
-function parityEntry(Student $student, int $rank, int $points, RankScope $scope = RankScope::Overall, int $scopeId = 0): void
+function parityEntry(Student $student, int $rank, int $points, RankScope $scope = RankScope::Overall, int $scopeId = 0, RankPeriod $period = RankPeriod::Daily): void
 {
     LeaderboardEntry::query()->create([
         'scope' => $scope,
@@ -39,8 +39,8 @@ function parityEntry(Student $student, int $rank, int $points, RankScope $scope 
         'exam_category_id' => (int) $student->exam_category_id,
         'subject_id' => 0,
         'grade_id' => 0,
-        'period' => RankPeriod::Daily,
-        'period_key' => PeriodKey::for(RankPeriod::Daily),
+        'period' => $period,
+        'period_key' => PeriodKey::for($period),
         'student_id' => $student->id,
         'points' => $points,
         'answered' => 10,
@@ -107,4 +107,36 @@ it('offers the areas of the category the panel is working on, whatever the URL s
         ->and($areas((int) $uss->exam_category_id))->toBe([$ussSchool->id => 'Beta UP School'])
         ->and($areas((int) $uss->exam_category_id, ['exam_category_id' => $lss->exam_category_id]))
         ->toBe([$ussSchool->id => 'Beta UP School']);
+});
+
+it('opens the admin report on the board the app opens on: the state, all time', function () {
+    $school = School::factory()->create();
+    $first = makeStudent(4, ['school_id' => $school->id]);
+    $second = makeStudent(4, ['school_id' => $school->id]);
+    $state = (int) $first->state_id;
+    expect($state)->not->toBe(0);
+
+    parityEntry($first, 1, 300, RankScope::State, $state, RankPeriod::AllTime);
+    parityEntry($second, 2, 200, RankScope::State, $state, RankPeriod::AllTime);
+
+    $report = $this->actingAs($this->admin)->get(route('admin.reports.leaderboards'))->assertOk();
+
+    // The only state is picked by itself, so the podium is there straight away.
+    expect($report->viewData('scope'))->toBe(RankScope::State)
+        ->and($report->viewData('period'))->toBe(RankPeriod::AllTime)
+        ->and($report->viewData('scopeId'))->toBe($state)
+        ->and($report->viewData('entries')->pluck('student_id')->all())->toBe([$first->id, $second->id]);
+    $report->assertSee('Top three');
+
+    // But not selected in the filter: changing the scope would send its id as a district's.
+    $selectedArea = function ($response): string {
+        $page = new DOMDocument;
+        @$page->loadHTML($response->getContent());
+
+        return (new DOMXPath($page))->evaluate('string(//select[@name="scope_id"]/option[@selected]/@value)');
+    };
+    $picked = $this->get(route('admin.reports.leaderboards', ['scope_id' => $state]))->assertOk();
+
+    expect($selectedArea($report))->toBe('')
+        ->and($selectedArea($picked))->toBe((string) $state);
 });

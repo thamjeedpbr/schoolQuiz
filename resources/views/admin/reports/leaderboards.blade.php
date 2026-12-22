@@ -16,7 +16,8 @@
         <x-admin.field name="scope" label="Scope" type="select" required :options="$scopes" :value="$scope->value" />
         <x-admin.field name="period" label="Period" type="select" required :options="$periods" :value="$period->value" />
         @if ($scope !== \App\Enums\RankScope::Overall)
-            <x-admin.field name="scope_id" label="Area" type="select" :options="$allAreas" :value="$scopeId ?: null" placeholder="Every area" />
+            {{-- What was asked for, not an area picked for them: changing the scope would send a state's id as a district's. --}}
+            <x-admin.field name="scope_id" label="Area" type="select" :options="$allAreas" :value="request('scope_id')" placeholder="Every area" />
         @endif
         <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjectOptions" :value="request('subject_id')" placeholder="All subjects" />
         <div class="flex items-end gap-2">

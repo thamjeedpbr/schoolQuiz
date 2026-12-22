@@ -30,25 +30,18 @@ use Illuminate\Http\Request;
  */
 final class ReportController extends AdminController
 {
-    /** Leaderboards as the admin sees them, for any scope and period. */
+    /**
+     * Leaderboards as the admin sees them, for any scope and period. Opens on
+     * the state, all time - the board the student app opens on - so the two
+     * screens agree until somebody changes a filter.
+     */
     public function leaderboards(Request $request, LeaderboardReport $report): View
     {
-        $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::Overall;
-        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
+        $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::State;
+        $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::AllTime;
         $periodKey = $request->string('period_key')->value() ?: PeriodKey::for($period);
         // An area only narrows a scoped board; overall has none.
         $scopeId = $scope === RankScope::Overall ? 0 : $request->integer('scope_id');
-
-        $board = LeaderboardEntry::query()
-            ->where('scope', $scope)
-            ->where('period', $period)
-            ->where('period_key', $periodKey)
-            // The working category's boards: the ones its students are shown.
-            ->where('exam_category_id', ExamCategory::boardId(AdminCategory::id()))
-            ->where('subject_id', $request->integer('subject_id'))
-            // Class boards are not built yet; 0 keeps them out if they ever are.
-            ->where('grade_id', 0)
-            ->when($scopeId, fn ($q, $id) => $q->where('scope_id', $id));
 
         // Every area of the board for the area picker, before narrowing to one.
         $allAreas = $scope === RankScope::Overall ? [] : $report->areaNames(
@@ -60,6 +53,22 @@ final class ReportController extends AdminController
                 ->where('grade_id', 0)
                 ->distinct()->pluck('scope_id')->map(fn ($id): int => (int) $id)->all(),
         );
+
+        // Only one area (every student in Kerala): that is the board, no need to pick it.
+        if ($scopeId === 0 && count($allAreas) === 1) {
+            $scopeId = (int) array_key_first($allAreas);
+        }
+
+        $board = LeaderboardEntry::query()
+            ->where('scope', $scope)
+            ->where('period', $period)
+            ->where('period_key', $periodKey)
+            // The working category's boards: the ones its students are shown.
+            ->where('exam_category_id', ExamCategory::boardId(AdminCategory::id()))
+            ->where('subject_id', $request->integer('subject_id'))
+            // Class boards are not built yet; 0 keeps them out if they ever are.
+            ->where('grade_id', 0)
+            ->when($scopeId, fn ($q, $id) => $q->where('scope_id', $id));
 
         $entries = (clone $board)
             ->with(['student.grade', 'student.school'])
