@@ -8,6 +8,7 @@ use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Models\DailyUserStat;
 use App\Models\ExamCategory;
+use App\Models\Subject;
 use App\Services\Ranking\LeaderboardBuilder;
 use Illuminate\Console\Command;
 
@@ -30,7 +31,7 @@ final class RebuildLeaderboards extends Command
     protected $signature = 'quiz:rebuild-leaderboards
                             {--period=* : daily, weekly, monthly, yearly, all_time. Defaults to all.}
                             {--subjects : also build the per-subject boards}
-                            {--categories : also build the per-exam-category boards}';
+                            {--categories : no longer needed - every category\'s boards are always built}';
 
     protected $description = 'Rebuild leaderboard entries from the daily rollup';
 
@@ -44,8 +45,14 @@ final class RebuildLeaderboards extends Command
             return self::FAILURE;
         }
 
-        $subjectIds = $this->option('subjects') ? $this->activeSubjectIds() : [];
-        $categoryIds = $this->option('categories') ? $this->activeCategoryIds() : [];
+        // subject id => the category its board is kept under.
+        $subjects = $this->option('subjects') ? $this->activeSubjects() : [];
+
+        // Students are ranked inside their own exam category, so every
+        // category's main boards are built every time - they are the boards the
+        // app shows. The board of everybody (category 0) stays, for the admin
+        // panel's reports.
+        $categoryIds = $this->activeCategoryIds();
 
         $boards = 0;
         $rows = 0;
@@ -56,8 +63,8 @@ final class RebuildLeaderboards extends Command
                 $rows += $builder->build($scope, $period);
                 $boards++;
 
-                foreach ($subjectIds as $subjectId) {
-                    $rows += $builder->build($scope, $period, subjectId: $subjectId);
+                foreach ($subjects as $subjectId => $categoryId) {
+                    $rows += $builder->build($scope, $period, subjectId: $subjectId, examCategoryId: $categoryId);
                     $boards++;
                 }
 
@@ -75,11 +82,8 @@ final class RebuildLeaderboards extends Command
             implode(', ', array_map(fn (RankPeriod $p): string => $p->value, $periods)),
         ));
 
-        if ($subjectIds === [] || $categoryIds === []) {
-            $this->comment('Skipped: '
-                .($subjectIds === [] ? 'per-subject boards ' : '')
-                .($categoryIds === [] ? 'per-category boards' : '')
-                .' - pass --subjects / --categories to include them.');
+        if ($subjects === []) {
+            $this->comment('Skipped: per-subject boards - pass --subjects to include them.');
         }
 
         return self::SUCCESS;
@@ -101,18 +105,22 @@ final class RebuildLeaderboards extends Command
     }
 
     /**
-     * Only subjects anyone has actually answered - building empty boards for the
-     * rest is pure waste.
+     * Subjects anybody has answered, each with the category its board belongs
+     * to - a subject is one category's, so its board is that category's too.
      *
-     * @return list<int>
+     * @return array<int, int> subject id => board category id
      */
-    private function activeSubjectIds(): array
+    private function activeSubjects(): array
     {
-        return DailyUserStat::query()
+        $ids = DailyUserStat::query()
             ->where('subject_id', '!=', 0)
             ->distinct()
-            ->pluck('subject_id')
-            ->map(fn (int $id): int => $id)
+            ->pluck('subject_id');
+
+        return Subject::query()
+            ->whereIn('id', $ids)
+            ->pluck('exam_category_id', 'id')
+            ->map(fn (?int $categoryId): int => ExamCategory::boardId($categoryId))
             ->all();
     }
 

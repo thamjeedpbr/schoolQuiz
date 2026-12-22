@@ -9,6 +9,7 @@ use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Http\Resources\LeaderboardEntryResource;
 use App\Http\Resources\StudentSummaryResource;
+use App\Models\ExamCategory;
 use App\Models\LeaderboardEntry;
 use App\Models\Student;
 use App\Models\TopperAward;
@@ -34,8 +35,12 @@ final class LeaderboardController extends BaseController
     private const STUDENT_RELATIONS = ['student.grade', 'student.school', 'student.examCategory'];
 
     /**
-     * One board. Scope decides who a student is ranked against; subject, exam
-     * category and class are filters that combine with any scope.
+     * One board. Scope decides who a student is ranked against; subject and
+     * class are filters that combine with any scope.
+     *
+     * Always the student's own exam category's board. `exam_category_id` is
+     * still accepted from older apps and ignored: which category a child is
+     * ranked in comes from their token, never from the query string.
      *
      * The scope id defaults to the caller's own school, district and so on, so the
      * app can ask for "my school this month" without knowing any ids.
@@ -71,7 +76,7 @@ final class LeaderboardController extends BaseController
         $entries = LeaderboardEntry::query()
             ->board(
                 $scope, $period, $periodKey, $scopeId,
-                $request->integer('exam_category_id'),
+                ExamCategory::boardId($student->exam_category_id),
                 $request->integer('subject_id'),
                 $request->integer('grade_id'),
             )
@@ -103,7 +108,8 @@ final class LeaderboardController extends BaseController
         $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::Weekly;
         $periodKey = PeriodKey::for($period);
         $subjectId = $request->integer('subject_id');
-        $examCategoryId = $request->integer('exam_category_id');
+        // Their own category's boards, whatever the query string asks for.
+        $examCategoryId = ExamCategory::boardId($student->exam_category_id);
 
         $ranks = [];
 
@@ -194,7 +200,7 @@ final class LeaderboardController extends BaseController
         return $this->ok([
             'certificates_enabled' => $enabled,
             'title' => $enabled
-                ? $titles->forBoard($student, $scope, $period, $request->integer('exam_category_id'))
+                ? $titles->forBoard($student, $scope, $period)
                 : null,
         ]);
     }
@@ -220,7 +226,7 @@ final class LeaderboardController extends BaseController
             ->where('scope_id', $request->integer('scope_id') ?: $this->scopeIdFor($student, $scope))
             ->where('period', $period)
             ->where('subject_id', $request->integer('subject_id'))
-            ->where('exam_category_id', $request->integer('exam_category_id'))
+            ->where('exam_category_id', ExamCategory::boardId($student->exam_category_id))
             ->when(
                 $request->filled('period_key'),
                 fn ($q) => $q->where('period_key', $request->string('period_key')),

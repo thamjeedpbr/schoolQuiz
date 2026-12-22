@@ -29,19 +29,26 @@ Each scope can additionally be filtered by **exam category**, subject and grade,
 `grade_id = 0` all grades — **`0`, never `NULL`**, because MySQL unique indexes do not
 deduplicate NULLs.
 
-**Exam category is a filter, not a scope.** Keeping it orthogonal is what lets it combine
-with every scope: `scope=overall, exam_category=LSS` is the plain LSS board, while
-`scope=district, scope_id=EKM, exam_category=USS` is the USS board for that district. A
-student's category is denormalised onto `daily_student_stats` at answer time, so it is a
-group-by column like any other.
+**Exam category is a filter, not a scope** - and for students it is not optional.
+Every board a student is shown is **their own category's** (`ExamCategory::boardId()`):
+`scope=overall` for an LSS child is the LSS board, `scope=district` the LSS board for
+their district. The category comes from the student's token; an `exam_category_id` in the
+query string is accepted from old app builds and ignored. The category-`0` boards (every
+category together) are still built, for the admin panel's reports only.
+
+**Points stay in the category they were earned in.** A student's category is copied onto
+the answer and onto `daily_student_stats` at answer time, and the rollup row is keyed by
+it, so a child who switches category starts again on the new category's boards while
+their old points stay on the old ones - even when the switch happens mid-day. A row with
+category `0` (a student who had none) counts towards the default category's boards.
 
 Period keys come from `Support\PeriodKey`, the single source of truth for what "this week"
 means: `2026-07-28`, `2026-W31`, `2026-07`, `2026`, `ALL`.
 
 ## Layer 1 — `daily_student_stats`
 
-The rollup fact table: one row per (user, date, subject), plus one per (user, date) with
-`subject_id = 0` for all-subjects totals. It carries the student's school, sub-district,
+The rollup fact table: one row per (student, date, exam category, subject), plus one per
+(student, date, exam category) with `subject_id = 0` for all-subjects totals. It carries the student's school, sub-district,
 district, state, grade **and exam category** denormalised, so every ranking scope is a
 single-table `GROUP BY` with no joins.
 
@@ -83,8 +90,10 @@ Two details that are easy to get wrong and are covered by tests:
   not "rank 1 of school 0".
 
 `quiz:rebuild-leaderboards` builds a **bounded, reported set**: every scope × the chosen
-periods for all-subjects/all-categories, plus per-subject and per-category boards behind
-`--subjects` and `--categories`. The full product of scope × subject × category × class
+periods for every active exam category (always - these are the boards students see) and
+for all categories together (the admin reports), plus per-subject boards behind
+`--subjects`, each filed under its subject's category. `--categories` is accepted and
+no longer needed. The full product of scope × subject × category × class
 runs to thousands of boards nobody asks for, so what was skipped is printed rather than
 silently omitted — a missing board and an empty board look identical otherwise.
 
@@ -113,15 +122,15 @@ every board a screen offers needing a scheduled job behind it.
 
 ## Layer 3 — `topper_awards`
 
-When a period closes, the top N of each (scope, subject, grade, period) is copied into
+When a period closes, the top N of each (scope, exam category, subject, grade, period) is copied into
 `topper_awards` with an optional badge. Leaderboard rows can be rebuilt freely afterwards;
 "March's district topper in Maths" stays correct forever.
 
 ## Student-facing endpoints
 
 ```
-GET /api/v1/leaderboards?scope=school&period=monthly&exam_category_id=&subject_id=&grade_id=
-GET /api/v1/toppers?scope=district&period=monthly&exam_category_id=
+GET /api/v1/leaderboards?scope=school&period=monthly&subject_id=&grade_id=
+GET /api/v1/toppers?scope=district&period=monthly
 GET /api/v1/me/rank?period=weekly&subject_id=
 ```
 

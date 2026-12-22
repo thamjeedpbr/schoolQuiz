@@ -6,6 +6,7 @@ namespace App\Services\Ranking;
 
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
+use App\Models\ExamCategory;
 use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,11 @@ final class LeaderboardBuilder
         $filters = 'stat_date BETWEEN ? AND ? AND subject_id = ?';
 
         if ($examCategoryId !== 0) {
-            $filters .= ' AND exam_category_id = ?';
+            // A student with no category is the default category's (the same
+            // reading as everywhere else), and their rows carry 0.
+            $filters .= $examCategoryId === ExamCategory::defaultId()
+                ? ' AND exam_category_id IN (?, 0)'
+                : ' AND exam_category_id = ?';
             $filterBindings[] = $examCategoryId;
         }
 

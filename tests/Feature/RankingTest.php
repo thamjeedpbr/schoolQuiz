@@ -272,8 +272,9 @@ describe('endpoints', function () {
         scoreOn($this->rival, 300);
         scoreOn($this->me, 200);
 
+        // The boards the app shows: the students' own exam category's.
         foreach (RankScope::cases() as $scope) {
-            $this->builder->build($scope, RankPeriod::Weekly);
+            $this->builder->build($scope, RankPeriod::Weekly, examCategoryId: (int) $this->me->exam_category_id);
         }
     });
 
@@ -367,7 +368,7 @@ describe('endpoints', function () {
     it('reports null for a scope the student is not part of', function () {
         $noSchool = makeStudent(4);
         scoreOn($noSchool, 10);
-        $this->builder->build(RankScope::Overall, RankPeriod::Weekly);
+        $this->builder->build(RankScope::Overall, RankPeriod::Weekly, examCategoryId: (int) $noSchool->exam_category_id);
 
         $response = actingAsStudent($noSchool)->getJson('/api/v1/me/rank?period=weekly');
 
@@ -411,7 +412,7 @@ describe('toppers', function () {
         $yesterday = CarbonImmutable::yesterday();
         scoreOn($winner, 500, date: $yesterday->toDateString());
 
-        $this->builder->build(RankScope::Overall, RankPeriod::Daily, $yesterday);
+        $this->builder->build(RankScope::Overall, RankPeriod::Daily, $yesterday, examCategoryId: (int) $winner->exam_category_id);
         $this->artisan('quiz:archive-toppers', ['--period' => 'daily'])->assertSuccessful();
 
         $response = actingAsStudent($winner)->getJson('/api/v1/toppers?scope=overall&period=daily');
@@ -426,8 +427,12 @@ describe('scheduled commands', function () {
         $user = makeStudent(4);
         scoreOn($user, 100);
 
+        // Six scopes for the board of everybody, and six for each active exam
+        // category - the boards students see are always built.
+        $boards = 6 * (1 + ExamCategory::query()->active()->count());
+
         $this->artisan('quiz:rebuild-leaderboards', ['--period' => ['daily']])
-            ->expectsOutputToContain('Built 6 boards')
+            ->expectsOutputToContain("Built {$boards} boards")
             ->expectsOutputToContain('Skipped')
             ->assertSuccessful();
     });

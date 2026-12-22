@@ -61,7 +61,7 @@ it('gives a certificate for any place on the board, not only the top ten', funct
         certificateScore(makeStudent(4, ['school_id' => $school->id]), 1000 - $i);
     }
     certificateScore($me, 10);
-    $this->builder->build(RankScope::School, RankPeriod::Monthly);
+    $this->builder->build(RankScope::School, RankPeriod::Monthly, examCategoryId: (int) $me->exam_category_id);
 
     expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
 
@@ -80,7 +80,7 @@ it('gives a certificate for any place on the board, not only the top ten', funct
         ]);
 });
 
-it('reads the exam-category board the leaderboard shows', function () {
+it('reads the student own exam category board, whatever the query asks', function () {
     $school = School::factory()->create();
     $me = makeStudent(4, ['school_id' => $school->id]);
     $rival = makeStudent(4, ['school_id' => $school->id]);
@@ -90,10 +90,11 @@ it('reads the exam-category board the leaderboard shows', function () {
     $category = (int) $me->exam_category_id;
     $this->builder->build(RankScope::School, RankPeriod::Daily, examCategoryId: $category);
 
-    // Only the category board exists, so the unfiltered board has nothing.
-    expect(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=daily')->json('data.title'))
-        ->toBeNull()
-        ->and(actingAsStudent($me)->getJson("/api/v1/me/certificate?scope=school&period=daily&exam_category_id={$category}")->json('data.title.rank'))
+    // The board of everybody (category 0) is not one a student is shown, and an
+    // old app still sending exam_category_id cannot point it anywhere else.
+    expect(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=daily')->json('data.title.rank'))
+        ->toBe(2)
+        ->and(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=daily&exam_category_id=0')->json('data.title.rank'))
         ->toBe(2);
 });
 
@@ -102,7 +103,7 @@ it('has nothing for a board the student is not on', function () {
     $rival = makeStudent(4);
 
     certificateScore($rival, 100);
-    $this->builder->build(RankScope::Overall, RankPeriod::Weekly);
+    $this->builder->build(RankScope::Overall, RankPeriod::Weekly, examCategoryId: (int) $rival->exam_category_id);
 
     expect(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=overall&period=weekly')->json('data.title'))->toBeNull()
         ->and(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=weekly')->json('data.title'))->toBeNull();
@@ -116,7 +117,7 @@ describe('switched off', function () {
         $this->me = makeStudent(4, ['school_id' => $school->id]);
         certificateScore($this->me, 300);
         certificateScore(makeStudent(4, ['school_id' => $school->id]), 100);
-        $this->builder->build(RankScope::School, RankPeriod::Daily);
+        $this->builder->build(RankScope::School, RankPeriod::Daily, examCategoryId: (int) $this->me->exam_category_id);
     });
 
     it('offers no congratulations on the home screen', function () {

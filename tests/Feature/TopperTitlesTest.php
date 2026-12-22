@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Models\DailyUserStat;
+use App\Models\ExamCategory;
 use App\Models\School;
 use App\Models\Student;
 use App\Services\Ranking\LeaderboardBuilder;
@@ -46,13 +47,19 @@ function topperScore(Student $student, int $points, ?string $date = null): void
     );
 }
 
+/** Every board a student is shown: their exam category's (the default one here). */
 function buildAllBoards(LeaderboardBuilder $builder, ?CarbonImmutable $at = null): void
 {
     foreach (RankPeriod::cases() as $period) {
         foreach (RankScope::cases() as $scope) {
-            $builder->build($scope, $period, $at);
+            $builder->build($scope, $period, $at, examCategoryId: topperBoard());
         }
     }
+}
+
+function topperBoard(): int
+{
+    return ExamCategory::boardId(null);
 }
 
 it('lists every current board the student tops, widest scope and longest period first', function () {
@@ -109,7 +116,7 @@ it('stops at tenth place - eleventh earns nothing', function () {
         topperScore(makeStudent(4, ['school_id' => $school->id]), 1000 - $i);
     }
     topperScore($me, 10);
-    $this->builder->build(RankScope::School, RankPeriod::Daily);
+    $this->builder->build(RankScope::School, RankPeriod::Daily, examCategoryId: topperBoard());
 
     expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
 
@@ -128,9 +135,9 @@ it('names first places first, then the widest board, the longest period and the 
     topperScore($star, 500);
     topperScore($me, 300);
     topperScore($classmate, 100);
-    $this->builder->build(RankScope::School, RankPeriod::Daily);
-    $this->builder->build(RankScope::District, RankPeriod::Daily);
-    $this->builder->build(RankScope::School, RankPeriod::Monthly);
+    $this->builder->build(RankScope::School, RankPeriod::Daily, examCategoryId: topperBoard());
+    $this->builder->build(RankScope::District, RankPeriod::Daily, examCategoryId: topperBoard());
+    $this->builder->build(RankScope::School, RankPeriod::Monthly, examCategoryId: topperBoard());
 
     $titles = collect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))
         ->map(fn (array $t): string => "{$t['scope']}/{$t['period']}/{$t['rank']}")
@@ -159,20 +166,21 @@ it('forgets a closed period - last week is not this week', function () {
     topperScore($rival, 100, $lastWeek->toDateString());
 
     foreach ([RankPeriod::Daily, RankPeriod::Weekly] as $period) {
-        $this->builder->build(RankScope::School, $period, $lastWeek);
+        $this->builder->build(RankScope::School, $period, $lastWeek, examCategoryId: topperBoard());
     }
 
     expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
 });
 
-it('ignores subject and exam category boards', function () {
+it('ignores the board of everybody, which no student is shown', function () {
     $school = School::factory()->create();
     $me = makeStudent(4, ['school_id' => $school->id]);
     $rival = makeStudent(4, ['school_id' => $school->id]);
 
     topperScore($me, 300);
     topperScore($rival, 100);
-    $this->builder->build(RankScope::School, RankPeriod::Daily, examCategoryId: (int) $me->exam_category_id);
+    // Category 0: every category together, kept for the admin reports only.
+    $this->builder->build(RankScope::School, RankPeriod::Daily);
 
     expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
 });
@@ -185,7 +193,7 @@ it('never names a school the student has since left', function () {
 
     topperScore($me, 300);
     topperScore($rival, 100);
-    $this->builder->build(RankScope::School, RankPeriod::Daily);
+    $this->builder->build(RankScope::School, RankPeriod::Daily, examCategoryId: topperBoard());
 
     $me->update(['school_id' => $new->id]);
 

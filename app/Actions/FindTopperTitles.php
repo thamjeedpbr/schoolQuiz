@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
+use App\Models\ExamCategory;
 use App\Models\LeaderboardEntry;
 use App\Models\Student;
 use App\Support\PeriodKey;
@@ -64,7 +65,8 @@ final class FindTopperTitles
         $entries = LeaderboardEntry::query()
             ->where('student_id', $student->id)
             ->where('rank', '<=', max(1, (int) config('quiz.ranking.certificate_max_rank')))
-            ->where('exam_category_id', 0)
+            // Their own category's boards: those are the ones they are ranked on.
+            ->where('exam_category_id', ExamCategory::boardId($student->exam_category_id))
             ->where('subject_id', 0)
             ->where('grade_id', 0)
             ->where(function (Builder $q): void {
@@ -115,7 +117,7 @@ final class FindTopperTitles
      *
      * @return array{scope: string, scope_id: int, place: string|null, period: string, period_key: string, rank: int, points: int, out_of: int, as_of: string|null}|null
      */
-    public function forBoard(Student $student, RankScope $scope, RankPeriod $period, int $examCategoryId = 0): ?array
+    public function forBoard(Student $student, RankScope $scope, RankPeriod $period): ?array
     {
         $student->loadMissing(['grade', 'school', 'subDistrict', 'district', 'state']);
 
@@ -126,7 +128,7 @@ final class FindTopperTitles
         }
 
         $entry = LeaderboardEntry::query()
-            ->board($scope, $period, PeriodKey::for($period), $scopeId, $examCategoryId)
+            ->board($scope, $period, PeriodKey::for($period), $scopeId, ExamCategory::boardId($student->exam_category_id))
             ->where('student_id', $student->id)
             ->first();
 

@@ -156,9 +156,13 @@ on `users.exam_category_id` by `StudentObserver`; overlapping categories are res
 `order` (lowest wins). While `exam_category_locked` is false the category always tracks
 the class — a deliberate override sets the id and the lock together, never inferred.
 
-Categories now separate **the feed** as well as rankings: a student is served only
-their own category's questions (classes ≤ theirs within it). For now every class is
-ticked against LSS, so every student is on LSS.
+Each category is its own track ([`docs/exam-tracks-plan.md`](docs/exam-tracks-plan.md)):
+a student is served only their own category's questions (classes ≤ theirs within it),
+sees only its subjects, level ladder and banners, and is **ranked only on its boards**.
+Points stay in the category they were earned in - `daily_student_stats` is keyed by
+category, so switching category starts again on the new boards. Null on a row means the
+default category (`ExamCategory::defaultId()`, lowest `order`), never "all". For now every
+class is ticked against LSS, so every student is on LSS.
 
 ## Non-negotiable rules
 
@@ -316,6 +320,8 @@ it. The tests that must never be deleted or weakened:
 - two children on one account keep separate answers, points, streaks and mediums
 - a token for one child cannot read or write another child's data
 - the incremental daily rollup equals a full recomputation from `question_responses`
+- a student is ranked only on their own exam category's boards, and points earned in one
+  category never count on another's, even after a switch the same day
 - a scoped board excludes students who are not part of that scope (no school = not
   "rank 1 of school 0")
 

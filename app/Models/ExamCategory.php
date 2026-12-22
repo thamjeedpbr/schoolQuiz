@@ -77,6 +77,18 @@ final class ExamCategory extends BaseModel
     }
 
     /**
+     * The exam category a student's leaderboards are kept under.
+     *
+     * Every board a student is ranked on is their own category's - an LSS child
+     * is never ranked against a PSC candidate. No category means the default
+     * one; with no categories at all it is 0, the board of everybody.
+     */
+    public static function boardId(?int $categoryId): int
+    {
+        return $categoryId ?? self::defaultId() ?? 0;
+    }
+
+    /**
      * Narrows a query to the rows of one exam category - the wall between tracks.
      *
      * A null category (a student, or a row, that has none) means the default
