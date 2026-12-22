@@ -186,6 +186,18 @@ final class QuestionGroup extends BaseModel implements HasMedia
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now));
     }
 
+    /**
+     * Groups of one exam category, and no other. Null means the default
+     * category; see ExamCategory::narrow().
+     *
+     * @param  Builder<QuestionGroup>  $query
+     * @return Builder<QuestionGroup>
+     */
+    public function scopeInExamCategory(Builder $query, ?int $categoryId): Builder
+    {
+        return ExamCategory::narrow($query, 'question_groups.exam_category_id', $categoryId);
+    }
+
     /** The same rule as scopeLive, answered per row for the admin listing. */
     public function isLive(): bool
     {

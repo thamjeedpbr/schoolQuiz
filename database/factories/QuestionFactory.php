@@ -8,6 +8,7 @@ use App\Enums\ContentStatus;
 use App\Enums\Difficulty;
 use App\Enums\Medium;
 use App\Enums\QuestionType;
+use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Question;
 use App\Models\Subject;
@@ -59,6 +60,13 @@ final class QuestionFactory extends Factory
     {
         return $this->state(fn (): array => [
             'grade_id' => Grade::query()->where('number', $number)->value('id'),
+        ]);
+    }
+
+    public function inExamCategory(string $code): static
+    {
+        return $this->state(fn (): array => [
+            'exam_category_id' => ExamCategory::query()->where('code', $code)->value('id'),
         ]);
     }
 

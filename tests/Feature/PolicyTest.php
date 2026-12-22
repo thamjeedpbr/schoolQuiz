@@ -139,7 +139,9 @@ describe('rate limits', function () {
         $parent->assignRole('student');
 
         $first = Student::factory()->forAccount($parent)->inGrade(4)->create();
-        $second = Student::factory()->forAccount($parent)->inGrade(6)->create();
+        // Same class (and so the same exam category) as the first, so both are
+        // served the class-4 questions below.
+        $second = Student::factory()->forAccount($parent)->inGrade(4)->create();
 
         // Without a subscription the account is on the free tier, where the
         // random feed is locked - and this test is about rate limits, not plans.

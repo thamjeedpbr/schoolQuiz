@@ -8,6 +8,7 @@ use App\Enums\QuestionStateStatus;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
 use App\Models\Badge;
+use App\Models\ExamCategory;
 use App\Models\Level;
 use App\Models\Question;
 use App\Models\QuestionResponse;
@@ -64,6 +65,13 @@ final class RecordAnswer
      */
     public function __invoke(Student $student, Question $question, array $answer, int $timeTakenMs = 0): array
     {
+        // Never a question from another exam category - not even one this
+        // student was served or got wrong before they switched category. The
+        // tracks keep separate scores, so an answer may only ever count in its own.
+        if (! ExamCategory::holds($student->exam_category_id, $question->exam_category_id)) {
+            throw new ServeExpiredException;
+        }
+
         $question->loadMissing('options');
         $grader = $this->graders->for($question->type);
 

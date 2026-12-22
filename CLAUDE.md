@@ -47,8 +47,12 @@ account-level token hit an endpoint that acts for a child.
 **There are no quizzes.** No quiz, level, paper or attempt entity exists. There is a
 single question bank and a continuous feed:
 
-- Questions are tagged `grade + subject + difficulty + type + status`.
-- A student in grade *N* is served questions from **all grades ≤ N**, plus every
+- Questions are tagged `exam category + grade + subject + difficulty + type + status`.
+- A student is served **only their own exam category's questions** - everywhere a
+  question is handed out, revision included (`ExamCategory::narrow()`). A question
+  with no category belongs to the default category (LSS), never to every category.
+  See [`docs/exam-tracks-plan.md`](docs/exam-tracks-plan.md).
+- Within it, a student in grade *N* is served questions from **all grades ≤ N**, plus every
   question with **no class at all** — general knowledge and reasoning suit any child,
   so `questions.grade_id` is nullable and null means "any class", not missing data.
 - A question retired for one child is still served to a sibling who has not seen it.
@@ -152,8 +156,9 @@ on `users.exam_category_id` by `StudentObserver`; overlapping categories are res
 `order` (lowest wins). While `exam_category_locked` is false the category always tracks
 the class — a deliberate override sets the id and the lock together, never inferred.
 
-Categories group **rankings and tags**, not the feed: a class-6 student is still served
-questions from classes 1–6.
+Categories now separate **the feed** as well as rankings: a student is served only
+their own category's questions (classes ≤ theirs within it). For now every class is
+ticked against LSS, so every student is on LSS.
 
 ## Non-negotiable rules
 
@@ -301,6 +306,8 @@ it. The tests that must never be deleted or weakened:
 - the feed hands out one question at a time
 - a retry scores less than a first-time correct answer, and never zero
 - a grade-*N* student receives only grade ≤ *N* questions
+- a student is never served, and may never answer, another exam category's question -
+  in the feed, in revision, in a group or in the daily quiz
 - a student receives only questions in their own medium, and answering one retires its
   translation twin
 - the feed payload contains no `is_correct` / `explanation` keys

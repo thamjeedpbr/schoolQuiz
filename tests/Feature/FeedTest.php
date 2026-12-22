@@ -278,7 +278,9 @@ it('reports how many wrong questions are waiting', function () {
 describe('questions with no class', function () {
     it('serves them to a student in any class', function () {
         $young = makeStudent(2);
-        $old = makeStudent(9);
+        // Class 9, on the same exam category as the class-2 child: "any class"
+        // means any class inside a category, never across categories.
+        $old = onExamCategory(makeStudent(9), 'LSS');
 
         // No class at all: general knowledge, which suits every child.
         Question::factory()->count(3)->subject('GK')->withOptions()

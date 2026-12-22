@@ -80,6 +80,9 @@ final class ServeGroupQuestions
             // the wrong primary key and reservation blew up on the foreign key.
             ->select('questions.*')
             ->servable()
+            // Belt and braces, as with the medium below: a question filed in
+            // another category's group is not served rather than leaking across.
+            ->inExamCategory($student->exam_category_id)
             // A group is written in one medium and so are its questions. Filtering
             // again is belt and braces: a question added to the wrong group is
             // silently not served rather than shown to a child who cannot read it.
