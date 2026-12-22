@@ -36,7 +36,7 @@ Sending is queued (`SendPushNotification`, `DeliverPushBroadcast`), so it needs
   falling back to the other language when one was left blank.
 - `data` (all strings): `notification_id`, `type`, and `student_id`,
   `support_ticket_id`, `badge_id`, `broadcast_id` where they apply.
-- Browsers get `webpush.fcm_options.link` = `{FRONTEND_URL}/notifications` (only
+- Browsers get `webpush.fcm_options.link` = `{FRONTEND_URL}/app/notifications` (only
   when https — FCM rejects anything else).
 - **No colour, icon styling or layout**, per the brand rule in CLAUDE.md.
 
@@ -63,6 +63,5 @@ reinstall: registering it drops the sign-in's previous one.
 - **Android (Flutter):** `firebase_messaging`; send the FCM token to `POST /devices`
   with `platform: android` and `Accept-Language` on every launch and on
   `onTokenRefresh`; `DELETE /devices` on sign-out.
-- **Web (Nuxt):** the Firebase JS SDK with the project's web config and VAPID key, a
-  `firebase-messaging-sw.js` service worker, ask permission from a user gesture, then
-  `POST /devices` with `platform: web`.
+- **Web (Nuxt):** built - see `../schoolQuiz-Frontend/docs/push-notifications.md`. It
+  needs the same Firebase project's web config and VAPID key in its environment.
