@@ -1,0 +1,201 @@
+# Plan: separate exam tracks (LSS, USS, NMMS, PSC, CAT, …)
+
+Status: **proposal — not built.** Decisions marked **[decide]** need an answer before
+Phase 1 starts.
+
+## The goal in one paragraph
+
+Today there is one shared question bank, and the exam category (LSS / USS / NMMS) is a
+label used mainly for rankings. The new rule: **each exam category is its own world.**
+A student belongs to exactly one category, and everything learning-related — questions,
+subjects, topics, levels/journey, question groups, daily quiz, banners, leaderboards —
+belongs to one category and is never mixed with another. Geography (state, district,
+sub-district, school), grades, accounts, plans and settings stay shared. Some
+categories use classes (LSS, USS, NMMS); others do not (PSC, CAT).
+
+In the admin panel, the administrator picks a **working category** at the top of every
+screen (default: LSS). Every category-owned screen then shows and creates only that
+category's data.
+
+## What already exists (and helps)
+
+| Piece | Today | Change needed |
+|---|---|---|
+| `exam_categories` + `exam_category_grade` | Data-driven, admin CRUD, `is_active`, `is_published` | Add "uses classes" flag |
+| `students.exam_category_id` + `exam_category_locked` | Derived from class unless locked | Becomes the student's **chosen track**, always set |
+| `questions.exam_category_id` | Nullable, a tag; feed ignores it | **Required**, feed filters on it |
+| `question_responses.exam_category_id` | Stamped on every answer | None |
+| `daily_student_stats` / `leaderboard_entries` | Already keyed by `exam_category_id` (0 = all) | Stop building/serving the `0` "all categories" board for students |
+| `question_groups.exam_category_id` | Nullable | Required |
+| subjects, topics, levels, banners, daily quizzes | No category | Add a category |
+
+So rankings are about 80% done already. The work is mostly in the feed, taxonomy and
+the admin panel.
+
+## Core rules (go into CLAUDE.md once built)
+
+1. **A student has exactly one exam category**, always set (`NOT NULL` after backfill).
+   It is chosen, not derived. The class only *suggests* a default at registration
+   (`ExamCategory::forGrade()`), it never moves the student afterwards.
+2. **Every category-owned row has a non-null `exam_category_id`.** No "null = all
+   categories". A question shared by two tracks is two rows (same idea as two mediums).
+3. **A category either uses classes or does not** (`exam_categories.uses_grades`).
+   - Uses classes: a student picks one of the classes ticked against the category; the
+     "grade ≤ N" rule applies inside the category.
+   - No classes (PSC, CAT): `students.grade_id` is null, questions have no class, the
+     class filter is skipped, the **grade leaderboard scope is hidden**, and the class
+     picker never shows.
+4. **The feed filters on category first**: `questions.exam_category_id =
+   student.exam_category_id`, then medium, class, level, etc. as today. This applies in
+   `ServeQuestions::pool()`, `::revision()`, level replay, Fix-it Box,
+   `ServeGroupQuestions`, daily quiz building and WhatsApp.
+5. **Leaderboards are always per category.** The API ignores any `exam_category_id` a
+   client sends and uses the student's own. The `0` (all categories) board stays for
+   admin reports only.
+6. **The admin working category is a session value**, not a URL parameter. A
+   middleware resolves it (default: lowest `order` active category, i.e. LSS) and shares
+   it with every view. Category-owned screens filter by it, and new records are created
+   in it. Opening a record from another category by URL redirects/refuses rather than
+   silently editing across categories.
+7. **Colour and layout still never travel in the API.** A category may carry a name,
+   short name and icon only (already the case).
+
+## What is per-category and what is shared
+
+| Per category | Shared by all |
+|---|---|
+| Questions (+ options, translations) | Accounts (`users`), students' personal details |
+| Subjects, topics | States, districts, sub-districts, schools |
+| Levels (journey) | Grades (the class list itself) |
+| Question groups | Plans, prices, subscriptions **[decide]** |
+| Daily quiz | Settings, WhatsApp, help desk, AI models |
+| Home banners | Badges, daily rewards **[decide]** |
+| Leaderboards, toppers | Admin users and roles |
+| AI generation batches, imports | |
+
+## Decisions needed before building
+
+1. **[decided] A student can switch category, and progress is kept per category.**
+   LSS points stay in LSS, PSC points stay in PSC; switching never carries anything
+   across, and switching back finds the old progress intact. Needs a new
+   `student_category_progress` table keyed `(student_id, exam_category_id)` holding
+   points, level, coins-earned-from-answers, streak, totals and accuracy. Every read of
+   `students.points_total` / `level` / `streak_*` / `total_*` moves to the row for the
+   student's current category (the `students` columns become a cache of the current
+   row, or are dropped). Retirement state (`student_question_states`) needs no change:
+   questions never cross categories. Adds about a week, and touches `RecordAnswer`,
+   level-up, streaks, badges and the rollup — each gets a "switching does not carry
+   points" test.
+2. **[decide] Subscriptions:** one plan unlocks all categories (recommended, no change),
+   or plans sold per category?
+3. **[decide] Badges and daily login rewards:** shared (recommended — they reward
+   behaviour, not content) or per category?
+4. **[decide] Subjects:** separate rows per category (recommended — "Maths" for LSS and
+   for PSC are different things with different topics), or one subject row shared via a
+   pivot?
+5. **[decided] Existing data is all LSS.** Migration
+   `2026_12_22_100000_default_everything_to_lss` puts every student, question, group,
+   subject, topic, level, banner, daily quiz, answer and daily stat on LSS, ticks every
+   class against LSS so new students land there too, and makes LSS the column default.
+
+## Phased build
+
+Each phase ships on its own, with tests, and leaves the app working.
+
+### Phase 1 — Schema and backfill
+- `exam_categories.uses_grades` (bool, default true). Seed PSC / CAT as inactive,
+  `uses_grades = false`.
+- Add `exam_category_id` (FK) to `subjects`, `topics` (via subject, but stored for
+  indexing), `levels`, `banners`, `daily_quizzes`, `ai_generation_batches` (exists).
+- Backfill: every null `exam_category_id` → LSS (or the category from
+  `scopeForExamCategory`'s grade fallback for questions). Students: anyone with null
+  gets `forGrade()` or LSS. Then make the columns `NOT NULL`.
+- Unique keys that must widen: `subjects.code` → `(exam_category_id, code)`,
+  `levels.level_number` → `(exam_category_id, level_number)`,
+  `daily_quizzes (date, grade_id, medium)` → `(date, exam_category_id, grade_id, medium)`
+  with `grade_id` as sentinel `0` for no-class categories (rule 7: no NULL in unique
+  keys).
+- Drop the derivation in `StudentObserver` (keep geography sync); `exam_category_locked`
+  becomes meaningless — drop it in a later cleanup migration.
+
+### Phase 2 — Feed and serving (the important one)
+- `ServeQuestions::pool()` and `::revision()`: `where exam_category_id = student's`.
+  Skip the class filter when the category has no classes.
+- Level replay, Fix-it Box, `ServeGroupQuestions`, `QuizQuestions` (WhatsApp),
+  daily quiz builder: same filter.
+- `Question::scopeForExamCategory()` simplifies to a plain `where` (the
+  untagged-by-grade fallback goes away).
+- `RecordAnswer`: refuse a question from another category (defence in depth).
+- Tests (new, must-never-delete list): a student is never served another category's
+  question — in the feed, in revision once the bank is exhausted, in groups, in the
+  daily quiz; a no-class student is served class-less questions only.
+
+### Phase 3 — Taxonomy and content per category
+- Subjects, topics, levels, question groups, banners, daily quizzes filtered by
+  category everywhere they are read (Catalog API, journey, home).
+- Question save/import/AI/MCP validation: subject, topic, level and group must belong to
+  the question's category.
+- `levels` per category: each track has its own journey. Level is still computed from
+  `points_total` (rule unchanged), against the student's category's levels.
+- Empty states: a category with no subjects → the app hides the subject picker; no
+  banners → no carousel; no daily quiz → the card is hidden. The API just returns empty
+  lists; no special flags.
+
+### Phase 4 — Rankings
+- `LeaderboardController`: force `exam_category_id` to the student's category; drop the
+  query parameter (keep accepting it for old app builds, ignore it).
+- `LeaderboardBuilder` / `RebuildLeaderboards`: stop building the category-`0` boards
+  for student scopes (keep them for admin reports if wanted).
+- Hide the `grade` scope for no-class categories (scope list in the API reflects it).
+- Toppers (`ArchiveToppers`, `FindTopperTitles`) per category.
+- Test: a scoped board never contains a student from another category.
+
+### Phase 5 — Admin panel working-category switcher
+- Header dropdown on every page: "Working on: LSS ▾". Stored in session,
+  `Support\AdminCategory::current()`; middleware shares it to views.
+- Dashboard: all counts (students, questions, answers today, subscriptions active in
+  this category) for the working category.
+- Scoped screens: questions (list, form, bulk edit, import, AI generate, import prompt),
+  subjects, topics, levels, question groups, banners, daily quizzes, students list,
+  leaderboard and question-bank reports.
+- Unscoped screens: schools, geography, grades, exam categories themselves, plans,
+  subscriptions, users/roles, settings, WhatsApp, AI models, help desk (shows category
+  as a column/filter).
+- Exam category form: add "Uses classes" toggle; hide the class ticks when off.
+- MCP tools: every write tool takes an `exam_category` argument (required), and
+  `list_lookups` lists categories; never read the panel session from MCP.
+
+### Phase 6 — Student API and registration
+- Registration and `POST /students`: `exam_category_id` required; `grade_id` required
+  only if the category uses classes and must be one of its ticked classes.
+- `GET /catalog/exam-categories`: add `uses_grades` and the allowed classes (already
+  includes grades).
+- `PATCH /students/{id}`: category change per decision 1.
+- WhatsApp sign-up flow: ask category, then class only if needed.
+- Frontend (`../schoolQuiz-Frontend`, separate repo): category picker first, class
+  picker conditional, hide subject filter / grade board when empty or not applicable.
+  Labels follow the brand guide.
+
+### Phase 7 — Docs and cleanup
+- Update `CLAUDE.md` (the "grade ≤ N" rule becomes "same category, then grade ≤ N";
+  new must-never-delete tests), `docs/feed-engine.md`, `docs/ranking.md`,
+  `docs/database.md`, `docs/daily-quiz.md`, `docs/api.md`, `docs/admin-panel.md`.
+- Drop `exam_category_locked`.
+
+## Risks
+
+- **Revision leak.** `ServeQuestions::revision()` is the path that leaked `is_general`
+  before; it must get the category filter too, with its own test.
+- **Unique-key migrations** on `subjects`, `levels`, `daily_quizzes` on a live DB —
+  run in a maintenance window; backfill before tightening to `NOT NULL`.
+- **Old app builds** still send `exam_category_id` to leaderboards and may not send it
+  at registration — default to the class's category (LSS) so they keep working.
+- **Points across categories** (decision 1): any read of `students.points_total` left
+  behind after the move to per-category progress would leak points across tracks —
+  grep for every one.
+
+## Rough size
+
+Phase 1–2: 3–4 days. Phase 3: 3 days. Phase 4: 1–2 days. Phase 5: 3–4 days.
+Phase 6 backend: 1–2 days (frontend separate). Per-category progress (decision 1) adds
+about a week.

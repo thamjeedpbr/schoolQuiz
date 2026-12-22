@@ -73,6 +73,9 @@ final class DemoSeeder extends Seeder
         $this->varySubscriptions();
         $this->banners();
 
+        // The question factory leaves the category empty; everything is LSS for now.
+        $this->call(DefaultExamCategorySeeder::class);
+
         $this->command->info('Rebuilding leaderboards...');
         Artisan::call('quiz:rebuild-leaderboards', ['--subjects' => true, '--categories' => true]);
 
@@ -210,7 +213,7 @@ final class DemoSeeder extends Seeder
             'Fathima', 4, $schools['kazhakkoottam'], Medium::Malayalam, isDefault: true,
         ));
 
-        // Classic USS candidate: class 7.
+        // A class-7 student - on LSS too, like everyone for now.
         $students->push($this->student(
             $this->account('Arjun Menon', 'uss@demo.test', '9847000003'),
             'Arjun', 7, $schools['perumbavoor'], Medium::English, isDefault: true,

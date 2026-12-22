@@ -25,6 +25,8 @@ final class DatabaseSeeder extends Seeder
             ExamCategorySeeder::class,
             QuestionSeeder::class,
             GamificationSeeder::class,
+            // Last: puts anything seeded without an exam category on LSS.
+            DefaultExamCategorySeeder::class,
         ]);
     }
 }

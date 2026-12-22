@@ -138,7 +138,7 @@ final class QuestionSeeder extends Seeder
                 'shared' => [
                     'grade_id' => $grade(6),
                     'subject_id' => $subject('BASIC_SCIENCE'),
-                    'exam_category_id' => $exam('USS'),
+                    'exam_category_id' => $exam('LSS'),
                     'type' => QuestionType::Match->value,
                     'difficulty' => Difficulty::Medium->value,
                     'status' => ContentStatus::Active->value,
@@ -232,7 +232,7 @@ final class QuestionSeeder extends Seeder
                 'shared' => [
                     'grade_id' => $grade(7),
                     'subject_id' => $subject('MATHS'),
-                    'exam_category_id' => $exam('USS'),
+                    'exam_category_id' => $exam('LSS'),
                     'type' => QuestionType::Mcq->value,
                     'difficulty' => Difficulty::Hard->value,
                     'status' => ContentStatus::Active->value,
