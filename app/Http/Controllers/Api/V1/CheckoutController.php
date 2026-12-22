@@ -48,8 +48,11 @@ final class CheckoutController extends BaseController
             'extra_students' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
 
+        // Both switches: a plan whose Active box is unticked has stopped
+        // selling, whatever its prices still say.
         $price = PlanPrice::query()
             ->where('is_active', true)
+            ->whereHas('plan', fn ($plan) => $plan->where('is_active', true))
             ->with('plan')
             ->findOrFail($validated['plan_price_id']);
 

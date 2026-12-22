@@ -10,11 +10,13 @@ use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\User;
 use App\Support\AppSettings;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Who is on what, and the one screen where an administrator can change it.
@@ -47,9 +49,21 @@ final class SubscriptionController extends AdminController
                 $status = $request->string('status')->value();
 
                 // "None" is a real answer worth filtering for, not a missing one.
-                $status === 'none'
-                    ? $q->whereDoesntHave('subscription')
-                    : $q->whereHas('subscription', fn (Builder $s) => $s->where('status', $status));
+                if ($status === 'none') {
+                    $q->whereDoesntHave('subscription');
+
+                    return;
+                }
+
+                // Filtered by what is true now, as the list shows it: a trial
+                // whose end date has passed is expired even before the nightly
+                // sweep rewrites its status.
+                $q->whereHas('subscription', fn (Builder $s) => $status === SubscriptionStatus::Expired->value
+                    ? $s->where(fn (Builder $e) => $e->where('status', $status)->orWhere('ends_at', '<', now()))
+                    : $s->where('status', $status)->when(
+                        SubscriptionStatus::from($status)->grantsAccess(),
+                        fn (Builder $live) => $live->where('ends_at', '>=', now()),
+                    ));
             })
             ->orderBy('name')
             ->paginate(25)
@@ -103,6 +117,15 @@ final class SubscriptionController extends AdminController
             'ends_at' => ['required', 'date'],
             'reason' => ['required', 'string', 'max:500'],
         ]);
+
+        // "Expired" with a future end date grants nothing, which is never what
+        // somebody extending a family means. Refused rather than guessed at.
+        if ($validated['status'] === SubscriptionStatus::Expired->value
+            && CarbonImmutable::parse($validated['ends_at'])->endOfDay()->isFuture()) {
+            throw ValidationException::withMessages([
+                'status' => 'An expired subscription gives no access. Choose Active (or Free trial) to extend it.',
+            ]);
+        }
 
         $grant($user, $validated, $request->user());
 

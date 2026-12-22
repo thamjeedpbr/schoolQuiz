@@ -68,7 +68,10 @@
                             <select name="status" class="w-full rounded border-slate-300 text-sm shadow-sm">
                                 @foreach ($statuses as $value => $label)
                                     <option value="{{ $value }}"
-                                        @selected(old('status', $subscription?->status->value ?? 'active') === $value)>
+                                        {{-- An ended subscription preselects Active: the usual reason to open
+                                         this form for one is to extend it, and leaving "Expired"
+                                         selected would save a new date that still grants nothing. --}}
+                                        @selected(old('status', $subscription?->isEntitled() ? $subscription->status->value : 'active') === $value)>
                                         {{ $label }}
                                     </option>
                                 @endforeach
@@ -153,7 +156,7 @@
                     <dl class="space-y-2 text-sm">
                         <div class="flex justify-between">
                             <dt class="text-slate-500">Status</dt>
-                            <dd class="font-medium">{{ $subscription->status->label() }}</dd>
+                            <dd class="font-medium">{{ $subscription->isEntitled() || ! $subscription->status->grantsAccess() ? $subscription->status->label() : 'Expired (was '.$subscription->status->label().')' }}</dd>
                         </div>
                         <div class="flex justify-between">
                             <dt class="text-slate-500">Entitled</dt>
