@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\Enums\AnswerSource;
 use App\Enums\QuestionStateStatus;
 use App\Exceptions\QuestionAlreadyAnsweredException;
 use App\Exceptions\ServeExpiredException;
@@ -63,13 +62,7 @@ final class RecordAnswer
      *     is_revision: bool,
      * }
      */
-    public function __invoke(
-        Student $student,
-        Question $question,
-        array $answer,
-        int $timeTakenMs = 0,
-        AnswerSource $source = AnswerSource::App,
-    ): array
+    public function __invoke(Student $student, Question $question, array $answer, int $timeTakenMs = 0): array
     {
         $question->loadMissing('options');
         $grader = $this->graders->for($question->type);
@@ -79,7 +72,7 @@ final class RecordAnswer
         // the same question both read `served`, both pass the checks, and both
         // score - a double-tap on a slow connection doubles the points. With it,
         // the second request waits, re-reads `correct`, and is refused.
-        $outcome = DB::transaction(function () use ($student, $question, $grader, $answer, $timeTakenMs, $source): array {
+        $outcome = DB::transaction(function () use ($student, $question, $grader, $answer, $timeTakenMs): array {
             $state = UserQuestionState::query()
                 ->where('student_id', $student->id)
                 ->where('question_id', $question->id)
@@ -90,7 +83,7 @@ final class RecordAnswer
             // Scored like any other repeat attempt, but the question stays
             // retired - see reviseAnswer().
             if ($state?->status === QuestionStateStatus::Correct) {
-                return $this->reviseAnswer($student, $question, $grader, $answer, $state, $source);
+                return $this->reviseAnswer($student, $question, $grader, $answer, $state);
             }
 
             $this->assertAnswerable($state);
@@ -113,7 +106,7 @@ final class RecordAnswer
 
             $response = $this->writeResponse(
                 $student, $question, $result->normalisedAnswer, $result->isCorrect,
-                $attempt, $isScored, $points, $timeTakenMs, $source,
+                $attempt, $isScored, $points, $timeTakenMs,
             );
 
             $this->updateStates($student, $question, $state, $result->isCorrect);
@@ -204,7 +197,6 @@ final class RecordAnswer
         Grader $grader,
         array $answer,
         UserQuestionState $state,
-        AnswerSource $source,
     ): array {
         // Revision writes a response row now, so it has to count against a
         // lapsed family's daily allowance like every other answer.
@@ -224,7 +216,7 @@ final class RecordAnswer
 
         $response = $this->writeResponse(
             $student, $question, $result->normalisedAnswer, $result->isCorrect,
-            $attempt, $isScored, $points, 0, $source,
+            $attempt, $isScored, $points, 0,
         );
 
         // Only the attempt counter moves. Status, retired_at and the translation
@@ -290,7 +282,6 @@ final class RecordAnswer
         bool $isScored,
         int $points,
         int $timeTakenMs,
-        AnswerSource $source = AnswerSource::App,
     ): QuestionResponse {
         return QuestionResponse::query()->create([
             'student_id' => $student->id,
@@ -307,7 +298,6 @@ final class RecordAnswer
             'is_first_attempt' => $attempt === 1,
             'attempt_number' => $attempt,
             'is_scored' => $isScored,
-            'source' => $source,
 
             'student_grade_id' => $student->grade_id,
             'exam_category_id' => $student->exam_category_id,
