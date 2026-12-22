@@ -116,7 +116,7 @@
     <main class="flex-1 min-w-0">
         {{-- Heading and actions stack on narrow screens; the buttons wrap as
              whole buttons and never break their own label across lines. --}}
-        <header class="bg-white border-b border-slate-200 px-4 py-4 sm:px-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
+        <header class="bg-white border-b border-slate-200 px-4 py-4 sm:px-6 flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between xl:gap-6">
             <div class="min-w-0">
                 <h1 class="text-lg font-semibold text-slate-900">@yield('heading', 'Admin')</h1>
                 @hasSection('subheading')
@@ -124,7 +124,7 @@
                 @endif
             </div>
             @hasSection('actions')
-                <div class="flex flex-wrap items-center gap-2 md:shrink-0 md:justify-end *:whitespace-nowrap">@yield('actions')</div>
+                <div class="flex flex-wrap items-center gap-2 xl:shrink-0 xl:justify-end *:whitespace-nowrap">@yield('actions')</div>
             @endif
         </header>
 
