@@ -91,9 +91,7 @@
                         <x-admin.field name="topic_id" label="Topic" type="select"
                                        :options="$topics" />
 
-                        <x-admin.field name="exam_category_id" label="Exam pattern" type="select"
-                                       :options="$examCategories"
-                                       help="LSS, USS… steers the style and tags the questions." />
+                        <x-admin.exam-category :category="$formCategory" />
                     </div>
 
                     <div class="grid gap-4 sm:grid-cols-2">

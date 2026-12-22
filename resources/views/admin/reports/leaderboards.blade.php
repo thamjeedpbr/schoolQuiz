@@ -9,7 +9,6 @@
         <x-admin.field name="scope" label="Scope" type="select" required :options="$scopes" :value="$scope->value" />
         <x-admin.field name="period" label="Period" type="select" required :options="$periods" :value="$period->value" />
         <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjectOptions" :value="request('subject_id')" placeholder="All subjects" />
-        <x-admin.field name="exam_category_id" label="Exam" type="select" :options="$categoryOptions" :value="request('exam_category_id')" placeholder="All exams" />
         <div class="flex items-end gap-2">
             <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Show</button>
             <a href="{{ route('admin.reports.leaderboards') }}" class="text-sm text-slate-600 underline">Reset</a>

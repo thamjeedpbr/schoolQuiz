@@ -30,6 +30,7 @@ use App\Http\Controllers\Admin\SupportTicketController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WhatsAppConnectionController;
+use App\Http\Controllers\Admin\WorkingCategoryController;
 use App\Http\Controllers\SupportAttachmentController;
 use App\Models\AiModel;
 use Illuminate\Support\Facades\Route;
@@ -65,6 +66,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
     Route::middleware(['auth', 'admin'])->group(function (): void {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // The exam category every scoped screen shows (the sidebar dropdown).
+        Route::post('working-category', WorkingCategoryController::class)->name('working-category');
 
         /*
         | Questions - the only screen with a workflow beyond plain CRUD.

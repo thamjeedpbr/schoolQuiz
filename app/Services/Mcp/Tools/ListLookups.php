@@ -37,7 +37,7 @@ final class ListLookups extends Tool
 
     public function description(): string
     {
-        return 'Ids and names of classes (grades), subjects, topics, exam categories (LSS/USS…), levels and question groups, plus the allowed values for type, difficulty, medium and status. Use these ids in create_questions / update_question - never invent one. Pass `sections` to fetch only some, and `subject_id` to narrow topics.';
+        return 'Ids and names of classes (grades), subjects, topics, exam categories (LSS/USS…), levels and question groups, plus the allowed values for type, difficulty, medium and status. Use these ids in create_questions / update_question - never invent one. Each exam category is a separate track with its own subjects, topics, levels and groups: a question\'s subject, topic, level and group must all carry its own `exam_category_id` (null on a question means the first category, LSS). Pass `exam_category_id` to list one category\'s, `sections` to fetch only some, and `subject_id` to narrow topics.';
     }
 
     public function inputSchema(): array
@@ -45,6 +45,7 @@ final class ListLookups extends Tool
         return self::schema([
             'sections' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => self::SECTIONS], 'description' => 'Default: all.'],
             'subject_id' => ['type' => 'integer', 'description' => 'Only topics of this subject.'],
+            'exam_category_id' => ['type' => 'integer', 'description' => 'Only this exam category\'s subjects, topics, levels and question groups.'],
         ]);
     }
 
@@ -58,21 +59,27 @@ final class ListLookups extends Tool
         ];
         $out = [];
 
+        // One category's, when asked. Never the admin panel's working category:
+        // a connection has no panel session, and asks for what it means.
+        $category = isset($args['exam_category_id']) ? (int) $args['exam_category_id'] : null;
+        $narrow = fn ($query) => $category === null ? $query : $query->inExamCategory($category);
+        $tag = fn (?int $id): array => ['exam_category_id' => $id ?? ExamCategory::defaultId()];
+
         if ($want('grades')) {
             $out['grades'] = Grade::query()->orderBy('number')->get()
                 ->map(fn (Grade $g): array => ['id' => $g->id, 'class' => $g->number, ...$names($g), 'active' => $g->is_active, ...QuestionPresenter::stamps($g)])->all();
         }
 
         if ($want('subjects')) {
-            $out['subjects'] = Subject::query()->orderBy('order')->get()
-                ->map(fn (Subject $s): array => ['id' => $s->id, 'code' => $s->code, ...$names($s), 'active' => $s->is_active, ...QuestionPresenter::stamps($s)])->all();
+            $out['subjects'] = $narrow(Subject::query())->orderBy('order')->get()
+                ->map(fn (Subject $s): array => ['id' => $s->id, 'code' => $s->code, ...$tag($s->exam_category_id), ...$names($s), 'active' => $s->is_active, ...QuestionPresenter::stamps($s)])->all();
         }
 
         if ($want('topics')) {
-            $out['topics'] = Topic::query()
+            $out['topics'] = $narrow(Topic::query())
                 ->when(isset($args['subject_id']), fn ($q) => $q->where('subject_id', (int) $args['subject_id']))
                 ->orderBy('subject_id')->orderBy('order')->get()
-                ->map(fn (Topic $t): array => ['id' => $t->id, 'subject_id' => $t->subject_id, 'grade_id' => $t->grade_id, ...$names($t), 'active' => $t->is_active, ...QuestionPresenter::stamps($t)])->all();
+                ->map(fn (Topic $t): array => ['id' => $t->id, 'subject_id' => $t->subject_id, ...$tag($t->getAttribute('exam_category_id')), 'grade_id' => $t->grade_id, ...$names($t), 'active' => $t->is_active, ...QuestionPresenter::stamps($t)])->all();
         }
 
         if ($want('exam_categories')) {
@@ -81,14 +88,14 @@ final class ListLookups extends Tool
         }
 
         if ($want('levels')) {
-            $out['levels'] = Level::query()->orderBy('level_number')->get()
-                ->map(fn (Level $l): array => ['id' => $l->id, 'level_number' => $l->level_number, 'title' => QuestionPresenter::label($l, 'title'), ...QuestionPresenter::stamps($l)])->all();
+            $out['levels'] = $narrow(Level::query())->orderBy('exam_category_id')->orderBy('level_number')->get()
+                ->map(fn (Level $l): array => ['id' => $l->id, 'level_number' => $l->level_number, ...$tag($l->exam_category_id), 'title' => QuestionPresenter::label($l, 'title'), ...QuestionPresenter::stamps($l)])->all();
         }
 
         if ($want('question_groups')) {
-            $out['question_groups'] = QuestionGroup::query()->orderBy('order')->get()
+            $out['question_groups'] = $narrow(QuestionGroup::query())->orderBy('order')->get()
                 ->map(fn (QuestionGroup $g): array => [
-                    'id' => $g->id, 'name' => $g->name, 'type' => $g->type->value,
+                    'id' => $g->id, 'name' => $g->name, 'type' => $g->type->value, ...$tag($g->exam_category_id),
                     'medium' => $g->medium->value, 'active' => $g->is_active,
                     ...QuestionPresenter::stamps($g),
                 ])->all();

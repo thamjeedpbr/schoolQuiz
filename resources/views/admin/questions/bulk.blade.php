@@ -76,8 +76,7 @@
                                    :options="$statuses" :value="$shared['status'] ?? null"
                                    help="Only Active is served to students." />
 
-                    <x-admin.field name="exam_category_id" label="Exam tag" type="select"
-                                   :options="$examCategories" :value="$shared['exam_category_id'] ?? null" />
+                    <x-admin.exam-category :category="$formCategory" />
 
                     <x-admin.field name="level_id" label="Level" type="select"
                                    :options="$levels" :value="$shared['level_id'] ?? null"

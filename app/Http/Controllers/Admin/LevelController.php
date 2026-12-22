@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\RecalculateLevelCurve;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Level;
+use App\Support\AdminCategory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -40,11 +41,19 @@ final class LevelController extends AdminController
         return 'Level';
     }
 
+    protected function inWorkingCategory(): bool
+    {
+        return true;
+    }
+
     /** @return array<string, mixed> */
     protected function rules(Request $request, ?Model $record = null): array
     {
         return [
-            'level_number' => ['required', 'integer', 'min:1', Rule::unique('levels', 'level_number')->ignore($record)],
+            // Each exam category has its own ladder, so a number is unique within one.
+            'level_number' => ['required', 'integer', 'min:1', Rule::unique('levels', 'level_number')
+                ->where('exam_category_id', $record?->getAttribute('exam_category_id') ?? AdminCategory::id())
+                ->ignore($record)],
             // The typed value. The effective target is derived from it, and
             // from the question bank for a level switched to auto.
             'points_manual' => ['required', 'integer', 'min:0'],
@@ -72,7 +81,7 @@ final class LevelController extends AdminController
         return [
             'questionCounts' => app(RecalculateLevelCurve::class)->questionCounts(),
             'pointsPerQuestion' => (int) config('quiz.levels.auto_points_per_question'),
-            'levelsByNumber' => Level::query()->orderBy('level_number')->get()->keyBy('level_number'),
+            'levelsByNumber' => Level::query()->inExamCategory(AdminCategory::id())->orderBy('level_number')->get()->keyBy('level_number'),
         ];
     }
 }

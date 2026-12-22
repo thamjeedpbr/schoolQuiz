@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Enums\Medium;
 use App\Enums\QuestionGroupType;
 use App\Models\QuestionGroup;
+use App\Models\Subject;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -52,7 +53,13 @@ final class SaveQuestionGroup
             ],
 
             'grade_id' => ['nullable', 'integer', Rule::exists('grades', 'id')],
-            'subject_id' => ['nullable', 'integer', Rule::exists('subjects', 'id')],
+            // The set's subject is one of its own exam category's - the category
+            // sent, else the one it already has, else the default.
+            'subject_id' => ['nullable', 'integer', Rule::exists('subjects', 'id')->where(
+                fn ($q) => $q->whereIn('id', Subject::query()->inExamCategory(
+                    $request->filled('exam_category_id') ? $request->integer('exam_category_id') : $record?->exam_category_id,
+                )->select('id')),
+            )],
             'exam_category_id' => ['nullable', 'integer', Rule::exists('exam_categories', 'id')],
 
             'order' => ['required', 'integer', 'min:0', 'max:999'],

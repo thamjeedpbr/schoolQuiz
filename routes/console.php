@@ -18,9 +18,9 @@ use Illuminate\Support\Facades\Schedule;
 */
 
 // The live day, often enough to feel current without rebuilding constantly.
-// Main boards only: each exam category's (the ones students see) plus the
-// board of everybody for the admin reports - six scopes each, cheap enough to
-// run this often. `--categories` below is no longer needed and is ignored.
+// Main boards only: each exam category's - the ones students and the admin
+// reports see - six scopes each, cheap enough to run this often.
+// `--categories` below is no longer needed and is ignored.
 Schedule::command('quiz:rebuild-leaderboards --period=daily')
     ->everyTenMinutes()
     ->withoutOverlapping();

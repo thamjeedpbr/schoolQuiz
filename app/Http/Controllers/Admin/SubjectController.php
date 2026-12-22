@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Subject;
+use App\Support\AdminCategory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,11 +45,19 @@ final class SubjectController extends AdminController
         return 'Subject';
     }
 
+    protected function inWorkingCategory(): bool
+    {
+        return true;
+    }
+
     /** @return array<string, mixed> */
     protected function rules(Request $request, ?Model $record = null): array
     {
         return [
-            'code' => ['required', 'string', 'max:30', Rule::unique('subjects', 'code')->ignore($record)],
+            // Unique within the exam category: LSS and USS may both have MATHS.
+            'code' => ['required', 'string', 'max:30', Rule::unique('subjects', 'code')
+                ->where('exam_category_id', $record?->getAttribute('exam_category_id') ?? AdminCategory::id())
+                ->ignore($record)],
             'name' => ['required', 'array'],
             'name.ml' => ['required', 'string', 'max:100'],
             'name.en' => ['nullable', 'string', 'max:100'],
@@ -82,7 +91,7 @@ final class SubjectController extends AdminController
     {
         $validated = $request->validate($this->rules($request));
 
-        $subject = Subject::query()->create($this->attributes($validated, $request));
+        $subject = Subject::query()->create($this->creating($this->attributes($validated, $request)));
         $this->storeIcon($request, $subject);
 
         return redirect()->route('admin.subjects.index')->with('status', 'Subject created.');
@@ -90,6 +99,7 @@ final class SubjectController extends AdminController
 
     public function update(Request $request, Subject $subject): RedirectResponse
     {
+        $this->ensureOnScreen($subject);
         $validated = $request->validate($this->rules($request, $subject));
 
         $subject->update($this->attributes($validated, $request));
@@ -101,6 +111,7 @@ final class SubjectController extends AdminController
     /** Removes the picture and leaves the rest of the subject alone. */
     public function deleteIcon(Subject $subject): RedirectResponse
     {
+        $this->ensureOnScreen($subject);
         $subject->clearMediaCollection(Subject::ICON);
 
         return back()->with('status', 'Icon removed. The subject falls back to its initial.');

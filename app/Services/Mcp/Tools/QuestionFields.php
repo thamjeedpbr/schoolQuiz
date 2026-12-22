@@ -21,7 +21,7 @@ final class QuestionFields
             'subject_id' => ['type' => 'integer', 'description' => 'From list_lookups.'],
             'grade_id' => ['type' => ['integer', 'null'], 'description' => 'Class id from list_lookups (not the class number). null = any class. A class-N student is served questions of classes 1..N.'],
             'topic_id' => ['type' => ['integer', 'null']],
-            'exam_category_id' => ['type' => ['integer', 'null'], 'description' => 'LSS / USS / … from list_lookups.'],
+            'exam_category_id' => ['type' => ['integer', 'null'], 'description' => 'LSS / USS / … from list_lookups: the track this question is in, and only that track\'s students see it. Its subject, topic, level and group must be this category\'s (each carries exam_category_id in list_lookups). null = the first category (LSS).'],
             'level_id' => ['type' => ['integer', 'null'], 'description' => 'Pins the question to exactly one level. Usually leave null.'],
             'options' => [
                 'type' => 'array',

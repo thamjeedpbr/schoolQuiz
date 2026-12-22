@@ -6,10 +6,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\UserStatus;
 use App\Models\District;
+use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\QuestionResponse;
 use App\Models\Student;
 use App\Models\UserSubjectProgress;
+use App\Support\AdminCategory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +31,8 @@ final class UserController extends AdminController
 {
     public function index(Request $request): View
     {
-        $users = Student::query()
+        // The working category's students: each category is its own track.
+        $users = ExamCategory::narrow(Student::query(), 'students.exam_category_id', AdminCategory::id())
             ->with(['grade', 'school', 'examCategory', 'account'])
             ->when($request->filled('search'), function ($q) use ($request): void {
                 $term = $request->string('search')->value();

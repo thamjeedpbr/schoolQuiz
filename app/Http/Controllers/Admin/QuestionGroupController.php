@@ -8,17 +8,18 @@ use App\Actions\SaveQuestionGroup;
 use App\Enums\Medium;
 use App\Enums\QuestionGroupType;
 use App\Http\Controllers\Admin\Concerns\CrudController;
-use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
+use App\Support\AdminCategory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
 
 /**
  * Curated sets of questions - a passage or a video, then the questions about it.
@@ -60,6 +61,11 @@ final class QuestionGroupController extends AdminController
         return SaveQuestionGroup::rules($request, $record instanceof QuestionGroup ? $record : null);
     }
 
+    protected function inWorkingCategory(): bool
+    {
+        return true;
+    }
+
     /** @return Builder<QuestionGroup> */
     protected function query(Request $request): Builder
     {
@@ -76,10 +82,10 @@ final class QuestionGroupController extends AdminController
             'mediums' => Medium::options(),
             'grades' => Grade::query()->active()->orderBy('number')
                 ->pluck('number', 'id')->map(fn (int $n): string => "Class {$n}")->all(),
-            'subjects' => Subject::query()->active()->ordered()->get()
+            // Only sets of the working category are on this screen, so its lists are too.
+            'subjects' => Subject::query()->inExamCategory(AdminCategory::id())->active()->ordered()->get()
                 ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
-            'examCategories' => ExamCategory::query()->active()->ordered()->get()
-                ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->translate('name')])->all(),
+            'formCategory' => AdminCategory::current(),
         ];
     }
 
@@ -87,7 +93,12 @@ final class QuestionGroupController extends AdminController
     {
         $validated = $request->validate($this->rules($request));
 
-        $group = $save->create($validated, $request->user()?->getKey(), $request->file('icon'), $this->photos($request));
+        $group = $save->create(
+            $this->creating($validated),
+            $request->user()?->getKey(),
+            $request->file('icon'),
+            $this->photos($request),
+        );
 
         // Straight to the edit screen rather than the listing: a group with no
         // questions in it is not finished, and picking them is the next thing
@@ -97,6 +108,8 @@ final class QuestionGroupController extends AdminController
 
     public function update(Request $request, QuestionGroup $questionGroup, SaveQuestionGroup $save): RedirectResponse
     {
+        $this->ensureOnScreen($questionGroup);
+
         $validated = $request->validate($this->rules($request, $questionGroup));
 
         $save->update($questionGroup, $validated, $request->file('icon'), $this->photos($request));
@@ -123,6 +136,8 @@ final class QuestionGroupController extends AdminController
         if ($request->hasAny(['search', 'subject_id_filter', 'grade_id_filter', 'is_general'])) {
             $candidates = Question::query()
                 ->with(['grade', 'subject'])
+                // A set holds its own category's questions only.
+                ->inExamCategory($record->exam_category_id)
                 // This set's language, plus questions written in none - those
                 // suit a set in either language.
                 ->where(fn (Builder $q) => $q
@@ -169,9 +184,13 @@ final class QuestionGroupController extends AdminController
      */
     public function attachQuestions(Request $request, QuestionGroup $questionGroup): RedirectResponse
     {
+        $this->ensureOnScreen($questionGroup);
+
         $validated = $request->validate([
             'questions' => ['required', 'array', 'min:1'],
-            'questions.*' => ['integer', 'exists:questions,id'],
+            'questions.*' => ['integer', Rule::exists('questions', 'id')->where(
+                fn ($q) => $q->whereIn('id', Question::query()->inExamCategory($questionGroup->exam_category_id)->select('id')),
+            )],
         ]);
 
         // New questions go on the end, keeping the order already set.
@@ -193,6 +212,8 @@ final class QuestionGroupController extends AdminController
     /** Takes one question out of the group. The question itself is untouched. */
     public function detachQuestion(Request $request, QuestionGroup $questionGroup): RedirectResponse
     {
+        $this->ensureOnScreen($questionGroup);
+
         $questionGroup->questions()->detach($request->integer('question_id'));
 
         return back()->with('status', 'Question removed from the group.');
@@ -208,6 +229,8 @@ final class QuestionGroupController extends AdminController
      */
     public function toggleGeneral(Request $request, QuestionGroup $questionGroup, Question $question): RedirectResponse
     {
+        $this->ensureOnScreen($questionGroup);
+
         abort_unless($questionGroup->questions()->whereKey($question->id)->exists(), 404);
 
         $this->authorize('update', $question);
@@ -222,6 +245,8 @@ final class QuestionGroupController extends AdminController
     /** Reorders the group's questions from the numbers typed against each row. */
     public function reorderQuestions(Request $request, QuestionGroup $questionGroup): RedirectResponse
     {
+        $this->ensureOnScreen($questionGroup);
+
         $validated = $request->validate([
             'order' => ['required', 'array'],
             'order.*' => ['integer', 'min:0', 'max:999'],
@@ -236,6 +261,8 @@ final class QuestionGroupController extends AdminController
 
     public function deleteIcon(QuestionGroup $questionGroup): RedirectResponse
     {
+        $this->ensureOnScreen($questionGroup);
+
         $questionGroup->clearMediaCollection(QuestionGroup::ICON);
 
         return back()->with('status', 'Icon removed.');
@@ -247,6 +274,8 @@ final class QuestionGroupController extends AdminController
      */
     public function deletePhoto(QuestionGroup $questionGroup, int $media): RedirectResponse
     {
+        $this->ensureOnScreen($questionGroup);
+
         $questionGroup->getMedia(QuestionGroup::PHOTOS)
             ->firstWhere('id', $media)
             ?->delete();

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin\Concerns;
 
+use App\Models\ExamCategory;
+use App\Support\AdminCategory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -82,11 +84,56 @@ trait CrudController
         return $validated;
     }
 
+    /**
+     * Whether this screen shows one exam category's records - the one the panel is
+     * working on (AdminCategory). Its model must use HasExamCategory. Listing,
+     * opening, editing and deleting then see only that category's rows, and a new
+     * record is filed under it.
+     */
+    protected function inWorkingCategory(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Narrows every query this screen runs - the listing and the record it opens.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    protected function scoped(Builder $query): Builder
+    {
+        return $this->inWorkingCategory()
+            ? ExamCategory::narrow($query, $query->qualifyColumn('exam_category_id'), AdminCategory::id())
+            : $query;
+    }
+
+    /**
+     * The attributes of a record about to be created.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    protected function creating(array $attributes): array
+    {
+        return $this->inWorkingCategory()
+            ? [...$attributes, 'exam_category_id' => AdminCategory::id()]
+            : $attributes;
+    }
+
+    /** A record of another exam category is not on this screen: 404, as if it did not exist. */
+    protected function ensureOnScreen(Model $record): void
+    {
+        abort_unless($this->scoped($record->newQuery())->whereKey($record->getKey())->exists(), 404);
+    }
+
     public function index(Request $request): View
     {
         // Filters, sorts and includes come from the model's own declaration; a
         // screen that declares none gets the plain listing it had before.
-        $query = $this->filtered($this->query($request)->with($this->listWith()), $request);
+        $query = $this->filtered($this->scoped($this->query($request))->with($this->listWith()), $request);
 
         return view("admin.{$this->viewPath()}.index", [
             'records' => $query->paginate($this->perPage())->withQueryString(),
@@ -110,7 +157,7 @@ trait CrudController
     {
         $validated = $request->validate($this->rules($request));
 
-        $this->model()::query()->create($this->attributes($validated, $request));
+        $this->model()::query()->create($this->creating($this->attributes($validated, $request)));
 
         return redirect()
             ->route("{$this->routeName()}.index")
@@ -129,7 +176,7 @@ trait CrudController
     {
         $key = collect($request->route()?->parameters() ?? [])->first();
 
-        return $this->model()::query()->findOrFail($key);
+        return $this->scoped($this->model()::query())->findOrFail($key);
     }
 
     public function edit(Request $request): View

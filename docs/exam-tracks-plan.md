@@ -166,30 +166,45 @@ Each phase ships on its own, with tests, and leaves the app working.
   next answer re-filed the whole day under the new category). `RollupDailyStats` and its
   rebuild both follow the new key.
 - `quiz:rebuild-leaderboards` always builds every active category's main boards; subject
-  boards are filed under the subject's category. The category-`0` boards are still built
-  for the admin reports. `ArchiveToppers` already archived every board, so toppers are
+  boards are filed under the subject's category. (Phase 5 stopped building the
+  category-`0` boards once the admin reports moved to the working category's.) `ArchiveToppers` already archived every board, so toppers are
   per category with no change.
 - A rollup row with category `0` counts on the default category's boards.
 - Tests: `tests/Feature/ExamCategoryRankingTest.php`.
 - Not done here: hiding the `grade` scope for categories without classes waits for
   `uses_grades` (phase 6). `students.points_total`, level and streak are still one number
   per child - per-category progress (`student_category_progress`) is still to build.
-  The admin reports still read the category-`0` boards (phase 5's switcher).
 
-### Phase 5 — Admin panel working-category switcher
-- Header dropdown on every page: "Working on: LSS ▾". Stored in session,
-  `Support\AdminCategory::current()`; middleware shares it to views.
-- Dashboard: all counts (students, questions, answers today, subscriptions active in
-  this category) for the working category.
-- Scoped screens: questions (list, form, bulk edit, import, AI generate, import prompt),
-  subjects, topics, levels, question groups, banners, daily quizzes, students list,
-  leaderboard and question-bank reports.
-- Unscoped screens: schools, geography, grades, exam categories themselves, plans,
-  subscriptions, users/roles, settings, WhatsApp, AI models, help desk (shows category
-  as a column/filter).
-- Exam category form: add "Uses classes" toggle; hide the class ticks when off.
-- MCP tools: every write tool takes an `exam_category` argument (required), and
-  `list_lookups` lists categories; never read the panel session from MCP.
+### Phase 5 — Admin panel working-category switcher — **built**
+- Sidebar dropdown "Working on" on every page (`POST admin/working-category`), kept in
+  the session: `Support\AdminCategory::id()/current()`. Default category until chosen;
+  one switched off since falls back to the default. Switching from a single record's
+  page lands on the dashboard.
+- Scoped to the working category: dashboard counts (questions, students, answers),
+  questions (list, form lists, bulk add, bulk edit lists, import, import prompt, AI
+  generation), subjects, topics, levels, question sets (list, form, question picker,
+  attaching), banners, the students list, and the leaderboard, subject, school,
+  question-quality and question-bank reports.
+- `CrudController::inWorkingCategory()` switches a CRUD screen over: listing, opening,
+  editing and deleting see only that category's rows (another's is a 404), and a new
+  record is filed under it. Subject codes and level numbers are unique within it.
+- A form shows its record's category as a fixed label (`<x-admin.exam-category>`):
+  new records take the working category, existing ones keep their own - a question
+  opened from a help desk ticket shows its own category's lists. Moving a question to
+  another category is refused in bulk edit (`changes.exam_category_id` prohibited):
+  its subject, topic, level and sets would all have to move with it.
+- A set's subject must be its category's (`SaveQuestionGroup`, shared with MCP).
+- Import: a row with a blank `exam` column goes into the working category.
+- MCP: never reads the panel session. `list_lookups` tags every subject, topic, level
+  and set with its `exam_category_id` and takes `exam_category_id` to list one
+  category's; the `exam_category_id` field on questions says what it means. It stays
+  optional (null = LSS) rather than required, so existing assistant prompts keep
+  working. `create_topic` files a topic under its subject's category.
+- The leaderboard rebuild no longer builds the category-`0` boards, which nothing reads.
+- Tests: `tests/Feature/Admin/WorkingCategoryTest.php`.
+- Not done here: the "Uses classes" toggle moves to phase 6 with the `uses_grades`
+  column it needs. Help desk, subscriptions, schools and the rest stay unscoped by
+  design. Daily quizzes have no admin screen.
 
 ### Phase 6 — Student API and registration
 - Registration and `POST /students`: `exam_category_id` required; `grade_id` required

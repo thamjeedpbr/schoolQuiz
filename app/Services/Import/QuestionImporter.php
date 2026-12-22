@@ -86,8 +86,16 @@ final class QuestionImporter
         private readonly SaveQuestion $save,
     ) {}
 
-    public function import(string $path): ImportResult
+    /** Where a row with a blank `exam` column goes; null is the default category. */
+    private ?int $blankCategory = null;
+
+    /**
+     * @param  int|null  $blankCategory  the exam category for rows that name none -
+     *                                   the panel passes the one it is working on
+     */
+    public function import(string $path, ?int $blankCategory = null): ImportResult
     {
+        $this->blankCategory = $blankCategory;
         $result = new ImportResult;
         $rows = $this->reader->read($path);
 
@@ -369,7 +377,8 @@ final class QuestionImporter
     }
 
     /**
-     * The row's exam category. Blank means the default category; an unknown
+     * The row's exam category. Blank means the category the import was started
+     * in (the panel's working one), else the default category; an unknown
      * code is an error - quietly reading a misspelt "PSC" as LSS would file the
      * row in the wrong world.
      *
@@ -381,7 +390,7 @@ final class QuestionImporter
         $key = $this->key($raw);
 
         if ($key === null) {
-            return null;
+            return $this->blankCategory;
         }
 
         return $this->examCategories[$key]

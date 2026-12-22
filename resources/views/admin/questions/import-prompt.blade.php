@@ -70,8 +70,7 @@
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-3">
-                    <x-admin.field name="exam_category_id" label="Exam pattern" type="select"
-                                   :options="$examCategories" :value="request('exam_category_id')" />
+                    <x-admin.exam-category :category="$formCategory" />
 
                     <x-admin.field name="year" label="Year" type="number" :value="request('year')" />
 

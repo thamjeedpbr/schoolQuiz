@@ -48,21 +48,17 @@ final class RebuildLeaderboards extends Command
         // subject id => the category its board is kept under.
         $subjects = $this->option('subjects') ? $this->activeSubjects() : [];
 
-        // Students are ranked inside their own exam category, so every
-        // category's main boards are built every time - they are the boards the
-        // app shows. The board of everybody (category 0) stays, for the admin
-        // panel's reports.
-        $categoryIds = $this->activeCategoryIds();
+        // Students are ranked inside their own exam category, and the admin
+        // reports show the working category's boards, so each category's main
+        // boards are built every time. The board of everybody (category 0) is
+        // read by nothing any more, and is built only while no category exists.
+        $categoryIds = $this->activeCategoryIds() ?: [0];
 
         $boards = 0;
         $rows = 0;
 
         foreach ($periods as $period) {
             foreach (RankScope::cases() as $scope) {
-                // The main board: everyone, all subjects, all categories.
-                $rows += $builder->build($scope, $period);
-                $boards++;
-
                 foreach ($subjects as $subjectId => $categoryId) {
                     $rows += $builder->build($scope, $period, subjectId: $subjectId, examCategoryId: $categoryId);
                     $boards++;

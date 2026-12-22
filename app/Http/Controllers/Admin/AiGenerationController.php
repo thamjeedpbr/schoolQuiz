@@ -14,12 +14,12 @@ use App\Http\Requests\Admin\GenerateQuestionsRequest;
 use App\Jobs\GenerateAiQuestions;
 use App\Models\AiGenerationBatch;
 use App\Models\AiModel;
-use App\Models\ExamCategory;
 use App\Models\Grade;
 use App\Models\Question;
 use App\Models\Subject;
 use App\Models\Topic;
 use App\Rules\ValidQuestionPayload;
+use App\Support\AdminCategory;
 use App\Support\Sanitizer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -296,12 +296,12 @@ final class AiGenerationController extends AdminController
         return [
             'grades' => Grade::query()->active()->orderBy('number')->pluck('number', 'id')
                 ->map(fn (int $n): string => "Class {$n}")->all(),
-            'subjects' => Subject::query()->active()->ordered()->get()
+            // The working category's: a batch generates into one track.
+            'subjects' => Subject::query()->inExamCategory(AdminCategory::id())->active()->ordered()->get()
                 ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
-            'topics' => Topic::query()->active()->ordered()->get()
+            'topics' => Topic::query()->inExamCategory(AdminCategory::id())->active()->ordered()->get()
                 ->mapWithKeys(fn (Topic $t): array => [$t->id => $t->translate('name')])->all(),
-            'examCategories' => ExamCategory::query()->active()->ordered()->get()
-                ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->code])->all(),
+            'formCategory' => AdminCategory::current(),
             'types' => array_diff_key(QuestionType::options(), [QuestionType::ImageIdentify->value => true]),
             'difficulties' => Difficulty::options(),
             'mediums' => Medium::options(),

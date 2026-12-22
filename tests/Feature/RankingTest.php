@@ -427,9 +427,9 @@ describe('scheduled commands', function () {
         $user = makeStudent(4);
         scoreOn($user, 100);
 
-        // Six scopes for the board of everybody, and six for each active exam
-        // category - the boards students see are always built.
-        $boards = 6 * (1 + ExamCategory::query()->active()->count());
+        // Six scopes for each active exam category - the boards students and the
+        // admin reports see are always built.
+        $boards = 6 * ExamCategory::query()->active()->count();
 
         $this->artisan('quiz:rebuild-leaderboards', ['--period' => ['daily']])
             ->expectsOutputToContain("Built {$boards} boards")

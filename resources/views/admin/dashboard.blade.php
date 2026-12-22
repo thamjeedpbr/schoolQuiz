@@ -2,7 +2,7 @@
 
 @section('title', 'Dashboard')
 @section('heading', 'Dashboard')
-@section('subheading', 'Question bank and student activity at a glance')
+@section('subheading', 'Question bank and student activity at a glance'.($workingCategory ? ' - '.$workingCategory->code.' only' : ''))
 
 @section('content')
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

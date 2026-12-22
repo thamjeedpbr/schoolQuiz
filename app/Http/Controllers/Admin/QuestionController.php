@@ -19,6 +19,7 @@ use App\Models\Question;
 use App\Models\QuestionGroup;
 use App\Models\Subject;
 use App\Models\Topic;
+use App\Support\AdminCategory;
 use App\Support\AppSettings;
 use App\Support\Sanitizer;
 use Illuminate\Contracts\View\View;
@@ -90,6 +91,8 @@ final class QuestionController extends AdminController
         $questions = $this->filtered(
             Question::query()
                 ->select('questions.*')
+                // The category the panel is working on: the bank is one per track.
+                ->inExamCategory(AdminCategory::id())
                 ->with(self::LIST_RELATIONS)
                 // For the Delete link: only never-used questions get one.
                 ->withUsageFlags()
@@ -149,12 +152,12 @@ final class QuestionController extends AdminController
             // For "Edit selected…": which subject each topic belongs to, so the
             // topic list follows the chosen subject, and every set with its
             // language, since the panel edits questions of mixed mediums.
-            'topicSubjects' => Topic::query()->active()->pluck('subject_id', 'id')->all(),
-            'groupOptions' => QuestionGroup::query()->ordered()->get()
+            'topicSubjects' => Topic::query()->inExamCategory(AdminCategory::id())->active()->pluck('subject_id', 'id')->all(),
+            'groupOptions' => QuestionGroup::query()->inExamCategory(AdminCategory::id())->ordered()->get()
                 ->mapWithKeys(fn (QuestionGroup $g): array => [
                     $g->id => "{$g->name} · ".strtoupper($g->medium->value),
                 ])->all(),
-            ...$this->formData(),
+            ...$this->formData(AdminCategory::id()),
         ]);
     }
 
@@ -187,7 +190,11 @@ final class QuestionController extends AdminController
             ? QuestionGroup::query()->find($request->integer('group'))
             : null;
 
-        $question = new Question(['medium' => Medium::Malayalam, 'status' => ContentStatus::Draft]);
+        $question = new Question([
+            'medium' => Medium::Malayalam,
+            'status' => ContentStatus::Draft,
+            'exam_category_id' => AdminCategory::id(),
+        ]);
 
         if ($group !== null) {
             $question->fill([
@@ -202,7 +209,7 @@ final class QuestionController extends AdminController
         return $this->view('questions.form', [
             'question' => $question,
             'forGroup' => $group,
-            ...$this->formData(),
+            ...$this->formData($question->exam_category_id),
         ]);
     }
 
@@ -260,7 +267,7 @@ final class QuestionController extends AdminController
                 ->latest('id')
                 ->get(),
             'addedCount' => count($ids),
-            ...$this->formData(),
+            ...$this->formData(AdminCategory::id()),
         ]);
     }
 
@@ -290,7 +297,9 @@ final class QuestionController extends AdminController
             'twins' => $question->translation_group_id === null
                 ? collect()
                 : $question->translations()->get(),
-            ...$this->formData(),
+            // Its own category's lists, whichever the panel is on: a question
+            // opened from a help desk ticket may be another track's.
+            ...$this->formData($question->exam_category_id),
         ]);
     }
 
@@ -450,7 +459,9 @@ final class QuestionController extends AdminController
             'ids.*' => ['integer'],
             'changes' => ['nullable', 'array'],
             'changes.grade_id' => ['nullable', 'integer', Rule::exists('grades', 'id')->where('is_active', true)],
-            'changes.subject_id' => ['sometimes', 'required', 'integer', Rule::exists('subjects', 'id')->where('is_active', true)],
+            // Lists of the working category only: the selection came from its listing.
+            'changes.subject_id' => ['sometimes', 'required', 'integer', Rule::exists('subjects', 'id')->where('is_active', true)
+                ->where(fn ($q) => $q->whereIn('id', Subject::query()->inExamCategory(AdminCategory::id())->select('id')))],
             // Only with a subject, and only one of that subject's topics: a topic
             // set on its own would leave every question whose subject differs
             // filed under a topic it does not belong to.
@@ -460,14 +471,18 @@ final class QuestionController extends AdminController
                 Rule::exists('topics', 'id')->where('subject_id', is_numeric($subjectId) ? (int) $subjectId : 0),
             ],
             'changes.difficulty' => ['sometimes', 'required', Rule::enum(Difficulty::class)],
-            'changes.exam_category_id' => ['nullable', 'integer', 'exists:exam_categories,id'],
-            'changes.level_id' => ['nullable', 'integer', 'exists:levels,id'],
+            // Not offered: a question's subject, topic, level and sets are all its
+            // category's, so moving categories is not a one-field change.
+            'changes.exam_category_id' => ['prohibited'],
+            'changes.level_id' => ['nullable', 'integer', Rule::exists('levels', 'id')
+                ->where(fn ($q) => $q->whereIn('id', Level::query()->inExamCategory(AdminCategory::id())->select('id')))],
             'changes.is_premium' => ['sometimes', 'required', 'boolean'],
             'changes.is_general' => ['sometimes', 'required', 'boolean'],
             'changes.show_explanation' => ['sometimes', 'required', 'boolean'],
             'changes.year' => ['nullable', 'integer', 'min:1990', 'max:'.(date('Y') + 1)],
             'changes.source' => ['nullable', 'string', 'max:150'],
-            'add_group_id' => ['nullable', 'integer', 'exists:question_groups,id'],
+            'add_group_id' => ['nullable', 'integer', Rule::exists('question_groups', 'id')
+                ->where(fn ($q) => $q->whereIn('id', QuestionGroup::query()->inExamCategory(AdminCategory::id())->select('id')))],
             'remove_group_id' => ['nullable', 'integer', 'exists:question_groups,id', 'different:add_group_id'],
         ], [
             'changes.topic_id.prohibited' => 'Choose the subject too when changing the topic.',
@@ -839,9 +854,9 @@ final class QuestionController extends AdminController
      *
      * @return array<string, array<int, string>>
      */
-    private function groupsByMedium(): array
+    private function groupsByMedium(?int $categoryId): array
     {
-        $groups = QuestionGroup::query()->ordered()->get();
+        $groups = QuestionGroup::query()->inExamCategory($categoryId)->ordered()->get();
 
         $label = fn (QuestionGroup $g): array => [$g->id => "{$g->name} · {$g->type->label()}"];
 
@@ -855,24 +870,33 @@ final class QuestionController extends AdminController
         return $buckets;
     }
 
-    /** @return array<string, mixed> */
-    private function formData(): array
+    /**
+     * The lists a question form offers, all of one exam category's: a question's
+     * subject, topic, level and sets must be its own category's (StoreQuestionRequest
+     * refuses anything else).
+     *
+     * @return array<string, mixed>
+     */
+    private function formData(?int $categoryId): array
     {
+        $categoryId ??= ExamCategory::defaultId();
+
         return [
+            'formCategory' => $categoryId === null ? null : ExamCategory::query()->find($categoryId),
             'grades' => Grade::query()->active()->orderBy('number')->pluck('number', 'id')
                 ->map(fn (int $n): string => "Class {$n}")->all(),
-            'subjects' => Subject::query()->active()->ordered()->get()
+            'subjects' => Subject::query()->inExamCategory($categoryId)->active()->ordered()->get()
                 ->mapWithKeys(fn (Subject $s): array => [$s->id => $s->translate('name')])->all(),
-            'topics' => Topic::query()->active()->ordered()->get()
+            'topics' => Topic::query()->inExamCategory($categoryId)->active()->ordered()->get()
                 ->mapWithKeys(fn (Topic $t): array => [$t->id => $t->translate('name')])->all(),
             'examCategories' => ExamCategory::query()->active()->ordered()->get()
                 ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->code])->all(),
             // Every set, grouped by medium so the form can offer only the ones
             // that match the question - a set and its questions share a language.
-            'groupsByMedium' => $this->groupsByMedium(),
+            'groupsByMedium' => $this->groupsByMedium($categoryId),
             // The level curve, lowest first. Titled where a level has one, because
             // "Level 3 · Bright" is what an editor recognises.
-            'levels' => Level::query()->orderBy('level_number')->get()
+            'levels' => Level::query()->inExamCategory($categoryId)->orderBy('level_number')->get()
                 ->mapWithKeys(function (Level $l): array {
                     $title = $l->translate('title');
 
