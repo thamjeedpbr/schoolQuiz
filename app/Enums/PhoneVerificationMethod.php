@@ -20,6 +20,14 @@ enum PhoneVerificationMethod: string
     case Otp = 'otp';
     case Whatsapp = 'whatsapp';
 
+    /** How long an unproven attempt waits for its code or message. */
+    public function expiresMinutes(): int
+    {
+        return (int) config($this === self::Whatsapp
+            ? 'quiz.phone_verification.whatsapp_expires_minutes'
+            : 'quiz.phone_verification.expires_minutes');
+    }
+
     public function label(): string
     {
         return match ($this) {

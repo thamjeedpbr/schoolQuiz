@@ -258,7 +258,7 @@ describe('WhatsApp method', function () {
         inbound('919847022222', $r['whatsapp']['text'], event: 'message.status')->assertOk();
         $this->getJson("/api/v1/auth/phone/{$r['reference']}")->assertJsonPath('data.status', 'pending');
 
-        $this->travel(11)->minutes();
+        $this->travel(61)->minutes();
         inbound('919847022222', $r['whatsapp']['text'])->assertOk();
         $this->getJson("/api/v1/auth/phone/{$r['reference']}")->assertJsonPath('data.status', 'expired');
     });
@@ -317,7 +317,7 @@ describe('verified reply', function () {
     beforeEach(function () {
         useMethod('whatsapp');
 
-        config(['whatsapp.enabled' => true, 'quiz.phone_verification.open_app_url' => 'https://hywill.test/app']);
+        config(['whatsapp.enabled' => true, 'quiz.phone_verification.open_app_url' => 'https://hywill.test/app', 'quiz.whatsapp_assistant.site_url' => 'https://hywill.test']);
 
         QuikpairConnection::query()->create([
             'api_key' => 'qp_live_test',
@@ -340,7 +340,7 @@ describe('verified reply', function () {
             ->all();
     }
 
-    it('answers a verified number with an Open app button', function (string $purpose, string $next) {
+    it('answers a verified number with an Open app button', function (string $purpose, string $next, string $link) {
         if ($purpose === 'login') {
             makeStudent(4)->account->forceFill(['phone' => '9847022222'])->save();
         }
@@ -356,12 +356,13 @@ describe('verified reply', function () {
             ->and($sent[0]['to'])->toContain('919847022222')
             ->and($sent[0]['interactive']['type'])->toBe('cta_url')
             ->and($sent[0]['interactive']['body']['text'])->toContain('verified')->toContain($next)
-            ->and($sent[0]['interactive']['action']['parameters'])->toBe(['display_text' => 'Open app', 'url' => 'https://hywill.test/app']);
+            ->and($sent[0]['interactive']['action']['parameters']['display_text'])->toBe('Open app')
+            ->and($sent[0]['interactive']['action']['parameters']['url'])->toStartWith($link);
 
         $this->getJson("/api/v1/auth/phone/{$r['reference']}")->assertJsonPath('data.status', 'verified');
     })->with([
-        'register' => ['register', 'finish creating your account'],
-        'login' => ['login', 'signed in'],
+        'register' => ['register', 'finish creating your account', 'https://hywill.test/app'],
+        'login' => ['login', 'signed in', 'https://hywill.test/auth/whatsapp?r='],
     ]);
 
     it('opens the app address by default, not the website home page', function () {

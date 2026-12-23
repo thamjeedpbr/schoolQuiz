@@ -6,6 +6,7 @@ use App\Enums\LeaderboardRefreshGroup;
 use App\Models\Mcp\McpAuthCode;
 use App\Models\Mcp\McpClient;
 use App\Models\Mcp\McpToolCall;
+use App\Models\PendingRegistration;
 use App\Models\SignIn;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -80,6 +81,9 @@ Schedule::command('mcp:prune')->dailyAt('03:40')->withoutOverlapping();
 
 // Sign-in history older than `quiz.sign_ins.retention_days`.
 Schedule::command('model:prune', ['--model' => [SignIn::class]])->dailyAt('03:50')->withoutOverlapping();
+
+// Sign-ups saved while their number was being proven, a day later: finished or not.
+Schedule::command('model:prune', ['--model' => [PendingRegistration::class]])->hourly()->withoutOverlapping();
 
 // Sign-ins past `sanctum.expiration` (90 days), a day after they stopped working.
 // Each holds the device and IP address it was used from, and the privacy page says

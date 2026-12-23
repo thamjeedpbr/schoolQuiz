@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\AppScreen;
 use App\Enums\PhoneVerificationMethod;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
@@ -59,6 +60,8 @@ final class AppSettings
     public const DAILY_QUIZ_REMINDER_TITLE = 'daily_quiz_reminder_title';
 
     public const DAILY_QUIZ_REMINDER_BODY = 'daily_quiz_reminder_body';
+
+    public const SCREENSHOT_BLOCKED_SCREENS = 'screenshot_blocked_screens';
 
     private const CACHE_KEY = 'app_settings';
 
@@ -233,6 +236,22 @@ final class AppSettings
     public static function dailyQuizReminderBody(): array
     {
         return (array) self::get(self::DAILY_QUIZ_REMINDER_BODY);
+    }
+
+    /**
+     * The app screens that cannot be screenshotted or recorded. Everything not
+     * listed can be. An empty list is a real choice: nothing is blocked.
+     *
+     * @return list<AppScreen>
+     */
+    public static function screenshotBlockedScreens(): array
+    {
+        $blocked = (array) self::get(self::SCREENSHOT_BLOCKED_SCREENS);
+
+        return array_values(array_filter(
+            AppScreen::cases(),
+            fn (AppScreen $screen): bool => in_array($screen->value, $blocked, true),
+        ));
     }
 
     public static function get(string $key): mixed

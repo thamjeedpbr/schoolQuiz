@@ -78,11 +78,11 @@ final class PhoneVerificationController extends BaseController
         if ($purpose === PhoneVerificationPurpose::Login && ! $user->status->canLogIn()) {
             // A suspended account gets a reply shaped like success and nothing
             // behind it, never "not registered".
-            return $this->ok($this->payload(new PhoneVerification([
+            return $this->ok(self::payload(new PhoneVerification([
                 'reference' => Str::random(48),
                 'method' => AppSettings::phoneVerificationMethod(),
                 'purpose' => $purpose,
-                'expires_at' => now()->addMinutes((int) config('quiz.phone_verification.expires_minutes')),
+                'expires_at' => now()->addMinutes(AppSettings::phoneVerificationMethod()->expiresMinutes()),
             ]), null));
         }
 
@@ -92,7 +92,7 @@ final class PhoneVerificationController extends BaseController
             return $this->fail("Please wait {$result['retry_after']} seconds before trying again.", 429, errorCode: 'VERIFICATION_RATE_LIMITED');
         }
 
-        return $this->created($this->payload($result['verification'], $result['whatsapp']), 'Verification started.');
+        return $this->created(self::payload($result['verification'], $result['whatsapp']), 'Verification started.');
     }
 
     /**
@@ -181,7 +181,7 @@ final class PhoneVerificationController extends BaseController
      * @param  array{number: string, text: string, url: string}|null  $whatsapp
      * @return array<string, mixed>
      */
-    private function payload(PhoneVerification $verification, ?array $whatsapp): array
+    public static function payload(PhoneVerification $verification, ?array $whatsapp): array
     {
         return [
             'reference' => $verification->reference,

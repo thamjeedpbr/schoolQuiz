@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AppScreen;
 use App\Enums\LeaderboardRefreshGroup;
 use App\Enums\PhoneVerificationMethod;
 use App\Models\StorageConnection;
@@ -52,6 +53,11 @@ final class SettingsController extends AdminController
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
             'certificatesEnabled' => AppSettings::certificatesEnabled(),
             'certificateRankLimit' => AppSettings::certificateRankLimit() ?? -1,
+            'appScreens' => AppScreen::options(),
+            'screenshotBlocked' => array_map(
+                fn (AppScreen $screen): string => $screen->value,
+                AppSettings::screenshotBlockedScreens(),
+            ),
             'levelEndlessStep' => AppSettings::levelEndlessStep(),
             'whatsappAssistant' => AppSettings::whatsappAssistantChosen(),
             'whatsappCanConverse' => WhatsappInbound::canConverse(),
@@ -121,6 +127,9 @@ final class SettingsController extends AdminController
             'certificates_enabled' => ['sometimes', 'boolean'],
             // 1st down to this place; -1 = no limit. 0 would offer nobody one.
             'certificate_rank_limit' => ['sometimes', 'integer', 'min:-1', 'not_in:0'],
+            // One 0/1 per screen, so unticking every one still reaches us.
+            'screenshot_blocked' => ['sometimes', 'array:'.implode(',', AppScreen::values())],
+            'screenshot_blocked.*' => ['boolean'],
             'level_endless_step' => ['sometimes', ...self::LEVEL_ENDLESS_STEP_RULES],
             'whatsapp_assistant' => [
                 'sometimes',
@@ -198,6 +207,14 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::CERTIFICATE_RANK_LIMIT,
                 (int) $data['certificate_rank_limit'],
+                $request->user()?->id,
+            );
+        }
+
+        if (array_key_exists('screenshot_blocked', $data)) {
+            AppSettings::set(
+                AppSettings::SCREENSHOT_BLOCKED_SCREENS,
+                array_keys(array_filter($data['screenshot_blocked'])),
                 $request->user()?->id,
             );
         }

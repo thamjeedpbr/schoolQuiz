@@ -7,6 +7,7 @@ namespace App\Services\WhatsappAssistant;
 use App\Models\Plan;
 use App\Models\Student;
 use App\Models\Subscription;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
@@ -374,6 +375,22 @@ final class AssistantMessages
         return 'That form had expired - here is where to carry on. 👇';
     }
 
+    /** The sign-up on the website or app is finished; the Open app button is under this. */
+    public static function accountCreated(User $user): string
+    {
+        $student = $user->defaultStudent();
+        $days = Plan::trialLength();
+
+        return implode("\n", [
+            '🎉 *Welcome to '.self::brand().', '.self::name((string) $user->name).'!*',
+            '',
+            ($student === null ? 'Your account' : self::name((string) $student->name)."'s account").' is ready.'
+                .($days > 0 ? " Your {$days}-day free trial has started." : ''),
+            '',
+            'Tap *Open app* below to start - you will be signed in, no password needed.',
+        ]);
+    }
+
     public static function welcome(): string
     {
         $days = Plan::trialLength();
@@ -495,7 +512,9 @@ final class AssistantMessages
     {
         $minutes = max(1, (int) config($reset ? 'quiz.whatsapp_assistant.reset_link_minutes' : 'quiz.whatsapp_assistant.link_minutes'));
 
-        return "Works once, for {$minutes} ".($minutes === 1 ? 'minute' : 'minutes');
+        [$count, $unit] = $minutes % 60 === 0 ? [intdiv($minutes, 60), 'hour'] : [$minutes, 'minute'];
+
+        return "Works once, for {$count} ".Str::plural($unit, $count);
     }
 
     /** Cut to WhatsApp's field limits without splitting a character. */

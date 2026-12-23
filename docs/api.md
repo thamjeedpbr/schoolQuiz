@@ -22,6 +22,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/auth/register` | creates the account **and its first student**: name, password, `grade_id` (unless the chosen category has no classes), optional `exam_category_id` (see *Exam category and class* below), optional email/phone, `student_name` (required: the first student), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
+| POST | `/auth/register/start`, `/auth/register/finish` | sign-up while phone verification is on: save the form, prove the number, get a token - see [`phone-verification.md`](phone-verification.md) |
 | POST | `/auth/login` | email or phone + password → token |
 | POST | `/auth/forgot-password` | `{login}` — email or phone. **Always the same reply**, so it cannot be used to discover which accounts exist |
 | POST | `/auth/reset-password` | `{email, code, password, password_confirmation}` → a fresh token; every other device is signed out |
@@ -29,6 +30,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | GET | `/auth/me` | the account with all its students |
 | GET | `/ping` | health check; returns the app name, version and resolved locale |
 | GET | `/plans` | the price list — public, because the pricing page must be crawlable |
+| GET | `/app-config` | how the installed app should behave: `screenshots.blocked` lists the screens (`Enums\AppScreen` keys) that cannot be captured. An empty list blocks nothing; a key the app does not know is ignored |
 | GET | `/banners` | home-screen promotional cards, live ones in display order. An empty list is the normal answer |
 | GET | `/catalog/grades` | |
 | GET | `/catalog/exam-categories` | LSS / USS / NMMS / PSC with the classes that define each (`grades`), `uses_grades` (false: ask for no class) and `is_published` (open for sign-up) |

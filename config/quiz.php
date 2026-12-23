@@ -181,6 +181,9 @@ return [
             'en' => "Today's Daily Quiz is waiting for {names}. Right answers earn double points!",
             'ml' => 'ഇന്നത്തെ ഡെയ്‌ലി ക്വിസ് കാത്തിരിക്കുന്നു: {names}. ശരിയുത്തരത്തിന് ഇരട്ടി പോയിന്റ്!',
         ],
+        // The app screens that cannot be screenshotted or recorded, from
+        // Enums\AppScreen. Only the questions, until an administrator changes it.
+        'screenshot_blocked_screens' => ['questions'],
         // How often each group of leaderboards is rebuilt, in minutes; 0 means
         // nightly at 01:15. Set under System -> Settings -> Leaderboards, from
         // Services\Ranking\LeaderboardRefresher::INTERVALS (1 is the fastest:
@@ -228,15 +231,21 @@ return [
     */
 
     'phone_verification' => [
+        // A typed six-digit code. Meta's approved template states this number too.
         'expires_minutes' => 10,
+        // The message the family sends us. Its code is ten random characters, so
+        // it can safely wait longer than six digits can.
+        'whatsapp_expires_minutes' => 60,
         'max_attempts' => 5,
         'otp_length' => 6,
         // How long a proven number may wait before registration/login/reset spends it.
-        'spend_within_minutes' => 30,
+        'spend_within_minutes' => 60,
         'resend_cooldown_seconds' => 60,
         'max_per_day' => 10,
         // The word the student's message starts with: "VERIFY ABCD2345".
         'keyword' => 'VERIFY',
+        // The same for a sign-up, whose message also carries its registration ID.
+        'register_keyword' => 'REGISTER',
         // The "Open app" button on the "you're verified" WhatsApp reply. One
         // https address: a phone with the iOS/Android app opens the app (the
         // apps claim it as a Universal Link / App Link), any other phone opens
@@ -256,12 +265,12 @@ return [
         // The website the menu's buttons open. Local development sets
         // FRONTEND_URL to its own address; with none set, the live site.
         'site_url' => rtrim((string) env('FRONTEND_URL', 'https://hywill.in'), '/'),
-        // How long a sign-in link behind a button works. Short on purpose: it
-        // signs somebody in without a password.
-        'link_minutes' => 2,
+        // How long a sign-in link behind a button works. It signs somebody in
+        // without a password, so it works once and only goes to their own number.
+        'link_minutes' => 60,
         // A reset link is spent when the new password is submitted, not when it
-        // opens, so it needs time for somebody to type two passwords.
-        'reset_link_minutes' => 10,
+        // opens.
+        'reset_link_minutes' => 60,
         // Per number. Replies cap two bots answering each other; links cap how
         // many sign-in proofs one number can mint.
         'replies_per_hour' => 30,

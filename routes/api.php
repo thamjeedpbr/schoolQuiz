@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\AppConfigController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\BannerController;
 use App\Http\Controllers\Api\V1\CatalogController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Api\V1\PingController;
 use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\QuestionGroupController;
 use App\Http\Controllers\Api\V1\Auth\PhoneVerificationController;
+use App\Http\Controllers\Api\V1\Auth\RegistrationController;
 use App\Http\Controllers\Api\V1\QuikpairWebhookController;
 use App\Http\Controllers\Api\V1\RazorpayWebhookController;
 use App\Http\Controllers\Api\V1\RewardController;
@@ -46,6 +48,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     */
     Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
+        // Sign-up with phone verification on: save the form, prove the number, finish.
+        Route::post('auth/register/start', [RegistrationController::class, 'start'])->name('auth.register.start');
+        Route::post('auth/register/finish', [RegistrationController::class, 'finish'])->name('auth.register.finish');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
 
         // Both sit behind the auth limiter: forgot-password sends mail, and
@@ -100,6 +105,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     // app can draw the home screen's furniture before the child's own data lands.
     Route::get('banners', [BannerController::class, 'index'])
         ->middleware('throttle:public')->name('banners.index');
+
+    // What an administrator has set for the installed app - which screens block
+    // screenshots. Public: the app needs it before anyone has signed in.
+    Route::get('app-config', AppConfigController::class)
+        ->middleware('throttle:public')->name('app-config');
 
     // How the app works, in both languages. Public: it is help, not data.
     Route::get('tutorial', [TutorialController::class, 'index'])

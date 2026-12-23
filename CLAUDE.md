@@ -391,7 +391,10 @@ Registration, phone login and password reset can prove a phone number two ways, 
 under System → Settings (`AppSettings::phoneVerificationMethod()`: `off` | `otp` |
 `whatsapp`, default off): a typed WhatsApp OTP, or the student messaging **our** number
 with a one-time code that Quikpair's signed webhook (`POST /webhooks/quikpair`) reports.
-A proof is single-purpose, single-use and bound to its number. QuikPair is connected
+A proof is single-purpose, single-use and bound to its number. **Sign-up is saved first**
+(`pending_registrations`, encrypted, pruned after a day) and `CompleteRegistration` makes the
+account when the proof arrives, from the webhook or the waiting page. Every link we send on
+WhatsApp works once, for one hour; used or expired it ends on the login page. QuikPair is connected
 from the panel (System → WhatsApp → **Connect with QuikPair**), which stores the key,
 registers the webhook and creates the OTP template; **while connected it is the WhatsApp
 sender**, overriding `WHATSAPP_DRIVER`. With no connection and no `QUIKPAIR_WEBHOOK_SECRET`
@@ -465,6 +468,14 @@ is off until an administrator turns it on, one push per family per day. Design:
   switches on: the site-wide one under System → Settings (`AppSettings`, off until an
   admin turns it on) and the question's own `show_explanation` (on by default). The
   answer endpoints read `Question::explanationForStudent()`, never `explanation`.
+
+## Screenshots in the app
+
+Which app screens block screenshots and screen recording is an admin choice (System →
+Settings → **Screenshots in the app**): `AppSettings::screenshotBlockedScreens()`, keys
+from `Enums\AppScreen`, only `questions` by default. The app reads them from the public
+`GET /app-config` and maps its own pages to the keys, so a released key is never renamed.
+The website cannot block screenshots.
 
 ## Not built yet
 

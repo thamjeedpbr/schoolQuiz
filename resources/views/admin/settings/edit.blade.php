@@ -19,6 +19,36 @@
         </div>
 
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <h2 class="font-medium text-slate-900">Screenshots in the app</h2>
+            <p class="text-sm text-slate-500">
+                Tick a screen to block it: a screenshot or screen recording of it comes out blank or is refused.
+                Every screen left unticked can be captured.
+            </p>
+
+            <div class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                @foreach ($appScreens as $value => $label)
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        {{-- Hidden first so an unticked screen still posts a value. --}}
+                        <input type="hidden" name="screenshot_blocked[{{ $value }}]" value="0">
+                        <input type="checkbox" name="screenshot_blocked[{{ $value }}]" value="1"
+                               class="mt-0.5 rounded border-slate-300 text-slate-800 focus:ring-slate-400"
+                               @checked((bool) old("screenshot_blocked.{$value}", in_array($value, $screenshotBlocked, true)))>
+                        <span>{{ $label }}</span>
+                    </label>
+                @endforeach
+            </div>
+
+            @error('screenshot_blocked')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+            @enderror
+
+            <p class="text-xs text-slate-500">
+                Phones pick up a change the next time the app is opened. App versions from before this setting block
+                every screen until they are updated. The website cannot block screenshots - no browser allows it.
+            </p>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Certificates</h2>
 
             <x-admin.field name="certificates_enabled" type="checkbox"
@@ -137,7 +167,7 @@
             <x-admin.field name="whatsapp_assistant" type="checkbox"
                            label="Answer families who message our WhatsApp number"
                            :value="$whatsappAssistant"
-                           help="On: a family who says “hi” gets a menu - their certificate, subscribe, open the app signed in, reset their password - with each link behind a button that works once, for two minutes. A number with no account gets the sign-up link. After paying, a family who messaged us in the last day gets a “payment received” message. Turn off QuikPair's own auto-replies and self-service menu for this number (or turn on its “API only” setting), or families get two answers." />
+                           help="On: a family who says “hi” gets a menu - their certificate, subscribe, open the app signed in, reset their password - with each link behind a button that works once, for one hour. A number with no account gets the sign-up link. After paying, a family who messaged us in the last day gets a “payment received” message. Turn off QuikPair's own auto-replies and self-service menu for this number (or turn on its “API only” setting), or families get two answers." />
 
             @error('whatsapp_assistant')
                 <p class="text-sm text-red-600">{{ $message }}</p>
