@@ -354,6 +354,23 @@ carousel above the passage.
 carries `subject: {id, name}` (name by Accept-Language) so the app can group the
 unfiltered list by subject. The admin listing filters on `subject_id`, `type`, `medium`.
 
+**Special days** are the `quiz` type, played five questions at a time
+(`quiz.groups.set_size`). Nothing extra is stored: `Services\Groups\GroupSets` counts the
+group's own order off in fives and reads progress from the answers already recorded.
+
+- `GET question-groups/{id}?sets=1` returns only the current set's `questions`, plus `sets`
+  (`done` / `current` / `locked`), `report` (total, attended, pending, correct, wrong,
+  percent, points) and `certificate`. Without the parameter the answer is the whole list,
+  which is what apps released before this expect.
+- A question is **attended** once answered, right or wrong. That opens the next set. The
+  **certificate is earned only when every question is attended**; after that `questions`
+  offers the ones still wrong. Adding a question to a finished day reopens it.
+- `GET question-groups/{id}/leaderboard` is the day's own board: each question once, at the
+  most points it ever earned, daily quiz answers left out. It is read from the answers and
+  cached for a minute - never written to `leaderboard_entries`.
+- Every set in `GET question-groups` carries `progress` (total, attended, percent).
+- All of it closes with the set: after `ends_at` the page, board and certificate are 404.
+
 **Questions for one set.** From a set's screen, *New question for this group* opens the
 question form at `?group=ID`: medium, class, subject and exam tag are copied from the
 set, `is_general` is off (served only inside the set), it is appended to the end of the

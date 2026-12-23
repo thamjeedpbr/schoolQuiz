@@ -111,11 +111,16 @@ It is not the entity ruled out above, and the difference is the whole point:
 - **No attempt, no paper, no score of its own.** Answering inside a group goes through
   `RecordAnswer` into the same `question_responses` and `student_question_states` rows
   as any other answer. Points, the attempt-decay ladder, streaks and all seven
-  leaderboards are untouched. There is no group result to look up, because there isn't one.
+  leaderboards are untouched. No group result is ever stored.
 - **Retirement still wins.** A question answered correctly is gone for that student,
   and re-opening the group does not hand it back — `ServeGroupQuestions` excludes it
   rather than re-reserving it, which would otherwise un-retire it and pay full points
   on a second pass.
+- **Special days** (type `quiz`) are played five at a time with a report, a certificate
+  (earned only once **every** question is attended, right or wrong) and their own
+  leaderboard. All of it is **derived** from the answers by `Services\Groups\GroupSets` and
+  `GroupLeaderboard` - still no attempt or score table. The apps ask with `?sets=1`;
+  without it the whole list is served, which released apps rely on.
 - **`questions.level_id`** pins a question to one level. Null means any level, and
   a set level is an **exact match** — not "this level and above". A student's level is
   derived from XP and climbs on its own, so a pinned question stops being served the

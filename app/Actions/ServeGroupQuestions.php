@@ -49,6 +49,25 @@ final class ServeGroupQuestions
     }
 
     /**
+     * The same, for a special day played five at a time: only the questions of
+     * the set the child is on are handed out - and reserved, so a set that has
+     * not opened yet cannot be answered early. See GroupSets, which chooses them.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, Question>
+     */
+    public function only(Student $student, QuestionGroup $group, array $ids): Collection
+    {
+        $questions = $this->remaining($student, $group)->whereIn('questions.id', $ids)->get();
+
+        if ($questions->isNotEmpty()) {
+            $this->reserve($student, $questions);
+        }
+
+        return $questions;
+    }
+
+    /**
      * How far through the group this student is, for the progress line.
      *
      * @return array{total: int, answered: int, remaining: int}
@@ -70,15 +89,26 @@ final class ServeGroupQuestions
      *
      * @return Builder<Question>
      */
-    private function servable(Student $student, QuestionGroup $group): Builder
+    public function servable(Student $student, QuestionGroup $group): Builder
     {
-        return $group->questions()
+        return $this->eligible($group->questions()
             ->getQuery()
             // getQuery() drops the select the relation would have added on its
             // way to get(), which leaves `id` ambiguous across the join and
             // resolving to the PIVOT's id - so every question came back wearing
             // the wrong primary key and reservation blew up on the foreign key.
-            ->select('questions.*')
+            ->select('questions.*'), $student);
+    }
+
+    /**
+     * Which questions of a set a student may be asked, whichever query they come from.
+     *
+     * @param  Builder<Question>  $query
+     * @return Builder<Question>
+     */
+    public function eligible(Builder $query, Student $student): Builder
+    {
+        return $query
             ->servable()
             // Belt and braces, as with the medium below: a question filed in
             // another category's group is not served rather than leaking across.

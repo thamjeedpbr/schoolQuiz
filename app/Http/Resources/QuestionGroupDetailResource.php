@@ -24,11 +24,13 @@ final class QuestionGroupDetailResource extends BaseApiResource
     /**
      * @param  Collection<int, Question>  $questions
      * @param  array{total: int, answered: int, remaining: int}  $progress
+     * @param  array<string, mixed>|null  $sets  from GroupSets, when asked for five at a time
      */
     public function __construct(
         QuestionGroup $resource,
         private readonly Collection $questions,
         private readonly array $progress,
+        private readonly ?array $sets = null,
     ) {
         parent::__construct($resource);
     }
@@ -36,7 +38,7 @@ final class QuestionGroupDetailResource extends BaseApiResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        return [
+        $payload = [
             'id' => $this->resource->id,
             'type' => $this->resource->type->value,
             'medium' => $this->resource->medium->value,
@@ -67,6 +69,20 @@ final class QuestionGroupDetailResource extends BaseApiResource
             // marked - invites the app to offer it again.
             'progress' => $this->progress,
             'questions' => FeedQuestionResource::collection($this->questions),
+        ];
+
+        if ($this->sets === null) {
+            return $payload;
+        }
+
+        // Special days only, with `?sets=1`: `questions` is then the current
+        // set's, and these say where the child stands.
+        return [
+            ...$payload,
+            'sets' => $this->sets['sets'],
+            'current_set' => $this->sets['current_set'],
+            'report' => $this->sets['report'],
+            'certificate' => $this->sets['certificate'],
         ];
     }
 }
