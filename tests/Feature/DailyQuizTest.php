@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Medium;
+use App\Enums\QuestionType;
 use App\Models\Banner;
 use App\Models\DailyQuiz;
 use App\Models\Grade;
@@ -14,6 +15,8 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\ExamCategorySeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\TaxonomySeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -101,6 +104,22 @@ it('leaves out premium, level-pinned, group-only and draft questions', function 
     Question::factory()->inGrade(3)->withOptions()->create(['is_premium' => true]);
     Question::factory()->inGrade(3)->withOptions()->create(['is_general' => false]);
     Question::factory()->inGrade(3)->withOptions()->draft()->create();
+    $ok = Question::factory()->inGrade(3)->withOptions()->create();
+
+    expect(dailyQuestionIds(makeStudent(3)))->toBe([$ok->id]);
+});
+
+it('has five questions unless the config says otherwise', function () {
+    expect((require config_path('quiz.php'))['daily_quiz']['size'])->toBe(5);
+});
+
+it('leaves out photo questions, whatever their type', function () {
+    Storage::fake('public');
+
+    Question::factory()->inGrade(3)->withOptions()->create(['type' => QuestionType::ImageIdentify]);
+    Question::factory()->inGrade(3)->withOptions()->create()
+        ->addMedia(UploadedFile::fake()->image('shape.png'))
+        ->toMediaCollection(Question::IMAGE);
     $ok = Question::factory()->inGrade(3)->withOptions()->create();
 
     expect(dailyQuestionIds(makeStudent(3)))->toBe([$ok->id]);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\QuestionType;
 use App\Exceptions\NoDailyQuizException;
 use App\Models\DailyQuiz;
 use App\Models\ExamCategory;
@@ -36,6 +37,8 @@ use Illuminate\Support\Facades\DB;
  *   fewer than the set size.
  * - **A spread of subjects**, taken in turn, then ordered easy to hard.
  * - Group-only questions (`is_general` false) are left out, as in the feed.
+ * - **No photo questions** - neither the image-identification type nor any
+ *   other question with a picture attached. Photo Quiz is its own mode.
  */
 final class ResolveDailyQuiz
 {
@@ -175,7 +178,9 @@ final class ResolveDailyQuiz
                 ->orWhere('questions.medium', $student->medium_preference))
             ->where('questions.is_general', true)
             ->where('questions.is_premium', false)
-            ->whereNull('questions.level_id');
+            ->whereNull('questions.level_id')
+            ->where('questions.type', '!=', QuestionType::ImageIdentify)
+            ->whereDoesntHave('media', fn (Builder $q) => $q->where('collection_name', Question::IMAGE));
     }
 
     /**
