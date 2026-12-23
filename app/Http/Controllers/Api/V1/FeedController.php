@@ -128,9 +128,13 @@ final class FeedController extends BaseController
      * What this student can choose from before starting a Timed Quiz.
      *
      * Subjects and exam categories are the ones an administrator has ticked
-     * "Show in Timed Quiz"; types and difficulties are those the bank has. Send
-     * the choices back to `GET /feed/next?mode=timed` as `subject_id`,
-     * `exam_category_id`, `type` and `difficulty`. All are optional.
+     * "Show in Timed Quiz"; difficulties are those the bank has. Send the
+     * choices back to `GET /feed/next?mode=timed` as `subject_id`,
+     * `exam_category_id` and `difficulty`. All are optional.
+     *
+     * `types` is always empty: a Timed Quiz mixes every question type at random.
+     * The key stays because released apps read it, and an empty list is what
+     * makes them hide their type picker.
      */
     public function timedOptions(Request $request): JsonResponse
     {
@@ -143,10 +147,7 @@ final class FeedController extends BaseController
         return $this->ok([
             'subjects' => SubjectResource::collection($options['subjects']),
             'exam_categories' => ExamCategoryResource::collection($options['exam_categories']),
-            'types' => array_map(
-                static fn (QuestionType $type): array => ['value' => $type->value, 'label' => $type->label()],
-                $options['types'],
-            ),
+            'types' => [],
             'difficulties' => array_map(
                 static fn (Difficulty $difficulty): array => ['value' => $difficulty->value, 'label' => $difficulty->label()],
                 $options['difficulties'],

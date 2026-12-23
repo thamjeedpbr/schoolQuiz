@@ -6,7 +6,6 @@ namespace App\Support;
 
 use App\Enums\Difficulty;
 use App\Enums\Feature;
-use App\Enums\QuestionType;
 use App\Models\ExamCategory;
 use App\Models\Question;
 use App\Models\Student;
@@ -22,6 +21,8 @@ use Illuminate\Database\Eloquent\Collection;
  * category. On top of that an option is offered only when there is at least one
  * question behind it for this student, so no choice opens an empty quiz on a
  * child who has never played.
+ *
+ * Question type is deliberately not a choice: a timed run mixes every type at random.
  */
 final class TimedQuizFilters
 {
@@ -29,7 +30,6 @@ final class TimedQuizFilters
      * @return array{
      *     subjects: Collection<int, Subject>,
      *     exam_categories: Collection<int, ExamCategory>,
-     *     types: list<QuestionType>,
      *     difficulties: list<Difficulty>,
      * }
      */
@@ -41,7 +41,6 @@ final class TimedQuizFilters
             ->availableTo($student, $allows(Feature::PremiumQuestions))
             ->where(self::listedSubjects());
 
-        $types = $available()->distinct()->pluck('questions.type')->all();
         $difficulties = $available()->distinct()->pluck('questions.difficulty')->all();
 
         return [
@@ -66,12 +65,6 @@ final class TimedQuizFilters
                 ->get()
                 ->filter(fn (ExamCategory $category): bool => $available()->forExamCategory($category->id)->exists())
                 ->values(),
-
-            'types' => array_values(array_filter(
-                QuestionType::cases(),
-                fn (QuestionType $type): bool => in_array($type, $types, true)
-                    && $allows($type === QuestionType::ImageIdentify ? Feature::PhotoQuiz : Feature::TypeQuiz),
-            )),
 
             'difficulties' => array_values(array_filter(
                 Difficulty::cases(),
