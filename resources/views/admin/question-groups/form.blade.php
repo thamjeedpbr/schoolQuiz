@@ -5,6 +5,15 @@
 @section('subheading', 'A passage or a video, then the questions about it.')
 
 @section('content')
+    @if ($record->exists)
+        <x-admin.jump-links :links="[
+            'group-details' => 'Group details',
+            'group-questions' => 'Questions (' . $attached->count() . ')',
+            'add-questions' => 'Add from the bank',
+        ]" />
+    @endif
+
+    <div id="group-details" class="scroll-mt-4">
     <x-admin.form-shell :record="$record" route-name="admin.question-groups" label="group" files>
         <div class="grid gap-4 sm:grid-cols-2">
             <x-admin.field name="type" label="Type" type="select" required
@@ -124,6 +133,7 @@
                        :value="$record->is_featured ?? false"
                        help="Promotes it to the home screen, under “Start practising”. Everything active is on the Quizzes screen whether it is featured or not — this is for the few worth interrupting the home screen for." />
     </x-admin.form-shell>
+    </div>
 
     @if ($record->exists && $record->iconUrl())
         {{-- Outside the main form: HTML forbids nesting one form inside another. --}}

@@ -5,6 +5,10 @@
 @section('subheading', 'Either the app draws the card in the house colours from your words, or you supply one finished picture and it fills the whole banner.')
 
 @section('content')
+    @php
+        [$linkTo, $groupId] = App\Support\BannerLink::read($record->link_url);
+        $linkTo = old('link_to', $linkTo);
+    @endphp
     <x-admin.form-shell :record="$record" route-name="admin.banners" label="banner" files>
         <x-admin.field name="layout" label="Layout" type="select" required
                        :value="$record->layout?->value ?? App\Enums\BannerLayout::Card->value"
@@ -31,9 +35,45 @@
         <x-admin.translatable name="subtitle" label="Sub heading" :value="$record->subtitle ?? []" />
         <x-admin.translatable name="cta_label" label="Button text" :value="$record->cta_label ?? []" />
 
-        <x-admin.field name="link_url" label="Link" :value="$record->link_url"
-                       placeholder="/app/play"
-                       help="Somewhere in the app, starting with a slash (/app/leaderboards), or a full https:// address. Leave blank and the banner is not tappable — no button is shown either. For the Daily Quiz use /app/play?daily=1 — /app/play on its own is endless practice." />
+        <fieldset class="space-y-3">
+            <div>
+                <label for="link_to" class="block text-sm font-medium text-slate-700">When tapped, open</label>
+                <select id="link_to" name="link_to"
+                        class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                    <option value="">Nothing — the banner cannot be tapped</option>
+                    @foreach (App\Support\BannerLink::grouped() as $heading => $options)
+                        <optgroup label="{{ $heading }}">
+                            @foreach ($options as $value => $label)
+                                <option value="{{ $value }}" @selected($linkTo === $value)>{{ $label }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                    <optgroup label="Somewhere else">
+                        <option value="{{ App\Support\BannerLink::CUSTOM }}" @selected($linkTo === App\Support\BannerLink::CUSTOM)>Another address…</option>
+                    </optgroup>
+                </select>
+                @error('link_to')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                <p class="mt-1 text-xs text-slate-500">With nothing to open, the button is not shown either.</p>
+            </div>
+
+            <div data-link-to="{{ App\Enums\PushDestination::QuestionGroup->value }}">
+                <x-admin.field name="question_group_id" type="select" label="Question group"
+                               :options="App\Support\QuestionGroupOptions::list($groupId)" :value="$groupId"
+                               placeholder="Choose a group"
+                               help="Every child in this exam category sees the banner, but only those in the group's medium, and its class or above, can open the group." />
+            </div>
+
+            <div data-link-to="{{ App\Support\BannerLink::CUSTOM }}">
+                <x-admin.field name="link_url" label="Address"
+                               :value="$linkTo === App\Support\BannerLink::CUSTOM ? $record->link_url : null"
+                               help="A full https:// address, or a page in the app starting with a slash (/app/play?subject_id=3)." />
+            </div>
+        </fieldset>
+
+        <x-admin.field name="tap_animation" type="select" label="Animation when tapped"
+                       :options="$animations" :value="$record->tap_animation?->value"
+                       placeholder="No animation"
+                       help="Plays over the screen for about three seconds while the page above opens. App versions from before this was added just open the page." />
 
         <div>
             <label for="image" class="block text-sm font-medium text-slate-700">Picture</label>
@@ -45,7 +85,10 @@
                 <br>
                 <strong>Full image:</strong> required, and it is the whole banner. Design it
                 wide rather than tall — it is shown at the full width of a phone with nothing
-                cropped — and up to 4&nbsp;MB. PNG, JPEG, WebP or SVG either way.
+                cropped — and up to 4&nbsp;MB.
+                <br>
+                JPEG, PNG or WebP. For a picture that moves, upload an animated WebP or an
+                animated PNG; it keeps playing in the app and on the website.
             </p>
 
             @if ($record->exists && $record->imageUrl())
@@ -88,4 +131,17 @@
             @method('DELETE')
         </form>
     @endif
+
+    <script>
+        // Shows only the field the chosen link needs. Without it, both show.
+        (() => {
+            const choice = document.getElementById('link_to');
+            const refresh = () => document.querySelectorAll('[data-link-to]').forEach((el) => {
+                el.hidden = el.dataset.linkTo !== choice.value;
+            });
+
+            choice.addEventListener('change', refresh);
+            refresh();
+        })();
+    </script>
 @endsection

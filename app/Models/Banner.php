@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\BannerAnimation;
 use App\Enums\BannerLayout;
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\HasExamCategory;
@@ -22,6 +23,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property array<string, string>|null $cta_label
  * @property string|null $link_url
  * @property BannerLayout $layout
+ * @property BannerAnimation|null $tap_animation
  * @property CarbonImmutable|null $starts_at
  * @property CarbonImmutable|null $ends_at
  */
@@ -47,6 +49,7 @@ final class Banner extends BaseModel implements HasMedia
         'cta_label',
         'link_url',
         'layout',
+        'tap_animation',
         'order',
         'is_active',
         'starts_at',
@@ -60,6 +63,7 @@ final class Banner extends BaseModel implements HasMedia
     {
         return [
             'layout' => BannerLayout::class,
+            'tap_animation' => BannerAnimation::class,
             'order' => 'integer',
             'is_active' => 'boolean',
             'starts_at' => 'immutable_datetime',

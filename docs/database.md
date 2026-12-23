@@ -488,12 +488,13 @@ tinyint nullable · `payload` json (`{"coins":10,"badge_code":null}` — coins o
 
 ### `banners` — home-screen promotional cards
 `exam_category_id` FK nullable — each category has its own · `tag` **json¹** nullable · `title` **json¹** · `subtitle` **json¹** nullable ·
-`cta_label` **json¹** nullable · `link_url` varchar(500) nullable · `order` smallint ·
+`cta_label` **json¹** nullable · `link_url` varchar(500) nullable · `layout` (`card`/`image`) ·
+`tap_animation` varchar(40) nullable, a name the apps draw · `order` smallint ·
 `is_active` · `starts_at` / `ends_at` timestamps nullable.
 Indexes `(is_active, order)` and `(starts_at, ends_at)`.
 
 The illustration is a **media-library** single-file collection (`banner`), not a column.
-There is deliberately **no colour, size or layout column**: the card is drawn by the app
+There is deliberately **no colour or size column**: the card is drawn by the app
 in the house palette, so a banner cannot restyle the home screen. A null date is an open
 bound — `scopeLive()` is active *and* inside the window, and it is the only thing the API
 serves.

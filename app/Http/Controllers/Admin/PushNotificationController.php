@@ -15,12 +15,11 @@ use App\Models\PushBroadcast;
 use App\Models\QuestionGroup;
 use App\Models\User;
 use App\Services\Push\FcmClient;
-use App\Support\AdminCategory;
 use App\Support\AppSettings;
 use App\Support\PushCredentials;
+use App\Support\QuestionGroupOptions;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -73,7 +72,7 @@ final class PushNotificationController extends AdminController
                 ->all(),
             'editing' => $editing,
             'destinations' => PushDestination::grouped(),
-            'questionGroups' => $this->groupOptions($editing),
+            'questionGroups' => QuestionGroupOptions::list($editing?->destination_id),
             'planAudiences' => PlanAudience::options(),
             'repeats' => PushRepeat::options(),
             'reminder' => [
@@ -370,33 +369,5 @@ final class PushNotificationController extends AdminController
     {
         return redirect()->route('admin.push.index')
             ->withErrors(['broadcast' => 'Too late: it has already been sent or cancelled.']);
-    }
-
-    /**
-     * The sets a notification can open: this category's, running or still to
-     * come. One already chosen stays in the list whatever became of it.
-     *
-     * @return array<int, string>
-     */
-    private function groupOptions(?PushBroadcast $editing): array
-    {
-        return QuestionGroup::query()
-            ->with('grade')
-            ->where(fn (Builder $q) => $q
-                ->where(fn (Builder $q) => $q
-                    ->inExamCategory(AdminCategory::id())
-                    ->where('is_active', true)
-                    ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now())))
-                ->when($editing?->destination_id !== null, fn (Builder $q) => $q->orWhere('id', $editing?->destination_id)))
-            ->latest('id')
-            ->limit(200)
-            ->get()
-            ->mapWithKeys(fn (QuestionGroup $g): array => [$g->id => implode(' · ', array_filter([
-                $g->name,
-                $g->medium->label(),
-                $g->grade !== null ? "Class {$g->grade->number} and up" : 'Any class',
-                $g->starts_at?->isFuture() ? 'from '.$g->starts_at->format('j M') : null,
-            ]))])
-            ->all();
     }
 }

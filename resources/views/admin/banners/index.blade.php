@@ -22,7 +22,7 @@
             'Order' => fn ($r) => $r->order,
             'Title' => fn ($r) => $r->translate('title'),
             'Tag' => fn ($r) => $r->translate('tag') ?: '—',
-            'Links to' => fn ($r) => $r->link_url ?: '— no link —',
+            'Links to' => fn ($r) => App\Support\BannerLink::label($r->link_url),
             'Runs' => fn ($r) => trim(
                 ($r->starts_at?->format('d M Y') ?? 'now') . ' → ' . ($r->ends_at?->format('d M Y') ?? 'no end')
             ),
