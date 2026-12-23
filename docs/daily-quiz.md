@@ -40,7 +40,8 @@ the unique index lets one win, and the other reads the winner's set.
 
 Chosen from the student's exam category's active, `is_general` questions in the
 medium (or with no medium), **excluding** premium and level-pinned questions — both
-would make the set differ between children. The student's own class first; if it
+would make the set differ between children - and **photo questions** (the
+`image_identify` type, and any question with a picture), which have their own mode. The student's own class first; if it
 has fewer than `quiz.daily_quiz.size` questions, topped up from lower classes and
 class-less questions. In a category without classes, the whole category's pool. Subjects are taken in turn, then the set is ordered easy → hard.
 

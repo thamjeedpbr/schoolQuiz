@@ -25,6 +25,7 @@
                 <thead class="bg-slate-50 text-slate-600 text-left">
                 <tr>
                     <th class="px-4 py-2.5 font-medium">Name</th>
+                    <th class="px-4 py-2.5 font-medium">App</th>
                     <th class="px-4 py-2.5 font-medium">Class</th>
                     <th class="px-4 py-2.5 font-medium">Exam</th>
                     <th class="px-4 py-2.5 font-medium">School</th>
@@ -43,6 +44,15 @@
                                 {{ $student->name }}
                             </a>
                             <p class="text-xs text-slate-500">{{ $student->account?->email ?? $student->account?->phone }}</p>
+                        </td>
+                        <td class="px-4 py-2.5">
+                            <div class="flex gap-1">
+                                @forelse ($student->appPlatforms() as $platform)
+                                    <x-admin.device-icon :platform="$platform" />
+                                @empty
+                                    <span class="text-slate-400" title="Not signed in on a known app">—</span>
+                                @endforelse
+                            </div>
                         </td>
                         <td class="px-4 py-2.5">Class {{ $student->grade?->number }}</td>
                         <td class="px-4 py-2.5">{{ $student->examCategory?->code ?? '—' }}</td>
@@ -71,7 +81,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">No students match those filters.</td></tr>
+                    <tr><td colspan="10" class="px-4 py-10 text-center text-slate-500">No students match those filters.</td></tr>
                 @endforelse
                 </tbody>
             </table>

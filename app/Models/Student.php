@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\DevicePlatform;
 use App\Enums\Medium;
 use App\Enums\UserStatus;
 use Carbon\CarbonImmutable;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 /**
  * A child studying under an account.
@@ -115,6 +117,32 @@ final class Student extends BaseModel
     public function account(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * The sign-ins acting as this child, each one a phone or browser.
+     *
+     * @return HasMany<StudentAccessToken, $this>
+     */
+    public function accessTokens(): HasMany
+    {
+        return $this->hasMany(StudentAccessToken::class);
+    }
+
+    /**
+     * Which apps the child is signed in on, the last used first, each once.
+     *
+     * @return Collection<int, DevicePlatform>
+     */
+    public function appPlatforms(): Collection
+    {
+        return $this->accessTokens
+            ->sortByDesc(fn (StudentAccessToken $token) => $token->last_used_at ?? $token->created_at)
+            ->map(fn (StudentAccessToken $token): ?DevicePlatform => $token->clientDevice()->platform)
+            ->filter()
+            ->unique()
+            ->values()
+            ->toBase();
     }
 
     /**

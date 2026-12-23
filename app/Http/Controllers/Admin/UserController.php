@@ -38,7 +38,7 @@ final class UserController extends AdminController
     {
         // The working category's students: each category is its own track.
         $users = ExamCategory::narrow(Student::query(), 'students.exam_category_id', AdminCategory::id())
-            ->with(['grade', 'school', 'examCategory', 'account'])
+            ->with(['grade', 'school', 'examCategory', 'account', 'accessTokens'])
             ->when($request->filled('search'), function ($q) use ($request): void {
                 $term = $request->string('search')->value();
                 // Search the child's name, or the account's email and phone -
