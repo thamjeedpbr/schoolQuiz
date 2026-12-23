@@ -80,9 +80,9 @@
         <nav class="flex-1 p-3 space-y-6 text-sm">
             @foreach ($adminNav as $section => $links)
                 @php
-                    // A link may name an ability; hide it from anyone without it,
+                    // A link may name an ability (or [ability, model]); hide it from anyone without it,
                     // and the whole section when nothing in it is left.
-                    $links = array_filter($links, fn (array $link): bool => ! isset($link['can']) || (bool) auth()->user()?->can($link['can']));
+                    $links = array_filter($links, fn (array $link): bool => ! isset($link['can']) || (bool) auth()->user()?->can(...(array) $link['can']));
                 @endphp
                 @continue($links === [])
                 <div>

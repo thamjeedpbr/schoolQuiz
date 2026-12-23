@@ -5,10 +5,12 @@
 @section('subheading', 'The daily-login run. Day 1 is a new streak; the cycle wraps once a student passes the last day.')
 
 @section('actions')
-    <a href="{{ route('admin.rewards.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-        Add reward
-    </a>
+    @can('manage-records', App\Models\Reward::class)
+        <a href="{{ route('admin.rewards.create') }}"
+           class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            Add reward
+        </a>
+    @endcan
 @endsection
 
 @section('content')
@@ -27,7 +29,9 @@
                    subtitle="What a student gets on each day of their login streak, in order. Greyed days are switched off and skipped.">
         <div class="grid gap-3 p-4 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7">
             @forelse ($run as $reward)
-                <a href="{{ route('admin.rewards.edit', $reward) }}"
+                {{-- A link to the form, or a plain card for those who may not open it. --}}
+                @php $tag = auth()->user()->can('manage-records', App\Models\Reward::class) ? 'a' : 'div'; @endphp
+                <{{ $tag }} @if ($tag === 'a') href="{{ route('admin.rewards.edit', $reward) }}" @endif
                    class="rounded border p-3 text-center hover:shadow-sm {{ $reward->is_active ? 'border-violet-200 bg-violet-50' : 'border-slate-200 bg-slate-50 opacity-60' }}">
                     <p class="text-xs font-medium text-slate-500">Day {{ $reward->day_index ?? '—' }}</p>
                     <p class="mt-1 text-lg font-semibold text-slate-900">{{ number_format($reward->payload['coins'] ?? 0) }}</p>
@@ -36,7 +40,7 @@
                         <p class="mt-1 truncate text-xs text-slate-700" title="{{ $reward->translate('name') }}">{{ $reward->translate('name') }}</p>
                     @endif
                     <p class="mt-1 text-[11px] text-slate-500">{{ number_format($perReward->get($reward->id)?->total ?? 0) }} claims</p>
-                </a>
+                </{{ $tag }}>
             @empty
                 <p class="col-span-full py-6 text-center text-sm text-slate-500">No daily-login rewards yet.</p>
             @endforelse
@@ -56,6 +60,7 @@
         <x-admin.table
             :records="$records"
             route-name="admin.rewards"
+            :model="App\Models\Reward::class"
             :columns="[
                 'Type' => fn ($r) => $r->type->label(),
                 'Day' => fn ($r) => $r->day_index ?? '—',

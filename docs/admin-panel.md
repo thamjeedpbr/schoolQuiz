@@ -24,6 +24,26 @@ Roles that may sign in: `admin`, `super_admin`, `content_editor`. A student acco
 refused even with the right password, and the failure message is identical either way so
 it cannot be used to discover which accounts exist.
 
+## Who may change what
+
+`AdminPolicy` holds the one list, by model. The routes enforce it
+(`can:manage-records,{model}` on create, store, edit, update and destroy), the screens hide
+what would be refused, and the AI connector asks the same list (`PanelForm::allows`).
+
+| | admin / super_admin | content_editor |
+|---|---|---|
+| Classes, subjects, topics (`manageTaxonomy`) | ✓ | ✓ |
+| Questions, question groups, AI drafts | ✓ | ✓ - but not publish or archive (`QuestionPolicy`) |
+| Exam categories, banners, levels, badges, rewards, schools, geography (`manageSystem`) | ✓ | listings only |
+| Plans, prices, subscriptions (`manageSystem`) | ✓ | ✗ - not even to read; the menu links are hidden |
+| Students: look up, suspend, restore | ✓ | ✓ |
+| Help desk | ✓ | ✓ |
+| Settings, WhatsApp, push, AI models | ✓ | ✗ |
+
+A new panel route that changes something needs an ability on it:
+`tests/Feature/Admin/PanelPermissionsTest.php` fails until it has one, or is listed there
+as open on purpose.
+
 ## Screens
 
 | Section | Screens |
@@ -222,6 +242,7 @@ Reuse is the point, so the panel is small:
 | `Concerns\CrudController` | list/create/store/edit/update/delete for the eleven screens that are the same screen with different columns |
 | `AdminController` | view and redirect helpers |
 | `EnsureAdmin` middleware | role gate on every panel route |
+| `AdminPolicy` + the `manage-records` gate | who may change which simple record |
 | `AdminNavServiceProvider` | the sidebar, defined once |
 | `<x-admin.table>` | listing markup, empty state, pagination |
 | `<x-admin.field>` | every input type, with errors and old-input restoration |

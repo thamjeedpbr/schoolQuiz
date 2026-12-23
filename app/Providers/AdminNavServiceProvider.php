@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\Plan;
+use App\Models\PlanPrice;
+use App\Models\Subscription;
 use App\Models\SupportTicket;
 use App\Support\AdminCategory;
 use Illuminate\Support\Facades\View;
@@ -59,9 +62,9 @@ final class AdminNavServiceProvider extends ServiceProvider
                     ['label' => 'Question quality', 'route' => 'admin.reports.question-quality', 'active' => 'admin.reports.question-quality'],
                 ],
                 'Selling' => [
-                    ['label' => 'Subscriptions', 'route' => 'admin.subscriptions.index', 'active' => 'admin.subscriptions.*'],
-                    ['label' => 'Plans', 'route' => 'admin.plans.index', 'active' => 'admin.plans.*'],
-                    ['label' => 'Prices', 'route' => 'admin.plan-prices.index', 'active' => 'admin.plan-prices.*'],
+                    ['label' => 'Subscriptions', 'route' => 'admin.subscriptions.index', 'active' => 'admin.subscriptions.*', 'can' => ['manage-records', Subscription::class]],
+                    ['label' => 'Plans', 'route' => 'admin.plans.index', 'active' => 'admin.plans.*', 'can' => ['manage-records', Plan::class]],
+                    ['label' => 'Prices', 'route' => 'admin.plan-prices.index', 'active' => 'admin.plan-prices.*', 'can' => ['manage-records', PlanPrice::class]],
                 ],
                 'Gamification' => [
                     ['label' => 'Levels', 'route' => 'admin.levels.index', 'active' => 'admin.levels.*'],

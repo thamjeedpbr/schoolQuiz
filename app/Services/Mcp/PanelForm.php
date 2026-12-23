@@ -38,27 +38,14 @@ use InvalidArgumentException;
  */
 final class PanelForm
 {
-    /** The panel's own list of who changes what (AdminPolicy). */
-    private const ABILITIES = [
-        Grade::class => 'manageTaxonomy',
-        Subject::class => 'manageTaxonomy',
-        Topic::class => 'manageTaxonomy',
-        // These reach every student at once.
-        ExamCategory::class => 'manageSystem',
-        Banner::class => 'manageSystem',
-        Level::class => 'manageSystem',
-        Badge::class => 'manageSystem',
-        Reward::class => 'manageSystem',
-    ];
-
-    /** @param  class-string<Model>  $model */
+    /**
+     * The panel's own answer to who changes what.
+     *
+     * @param  class-string<Model>  $model
+     */
     public static function allows(User $user, string $model): bool
     {
-        $policy = new AdminPolicy;
-        $ability = self::ABILITIES[$model] ?? throw new InvalidArgumentException("No panel form for {$model}.");
-
-        return $policy->before($user, $ability)
-            ?? ($ability === 'manageTaxonomy' ? $policy->manageTaxonomy($user) : $policy->manageSystem($user));
+        return AdminPolicy::allows($user, $model);
     }
 
     /**
