@@ -181,6 +181,35 @@ final class PushNotificationController extends AdminController
 
     public function saveReminder(Request $request): RedirectResponse
     {
+        self::storeReminder($request, $request->user()?->id);
+
+        return $this->done('admin.push.index', self::reminderStatus());
+    }
+
+    /**
+     * What the reminder form holds before anything is typed. The AI connector's
+     * partial edit starts from it.
+     *
+     * @return array<string, mixed>
+     */
+    public static function reminderForm(): array
+    {
+        $title = AppSettings::dailyQuizReminderTitle();
+        $body = AppSettings::dailyQuizReminderBody();
+
+        return [
+            'reminder_enabled' => AppSettings::dailyQuizReminderEnabled(),
+            'reminder_time' => AppSettings::dailyQuizReminderTime(),
+            'reminder_title_en' => $title['en'] ?? null,
+            'reminder_title_ml' => $title['ml'] ?? null,
+            'reminder_body_en' => $body['en'] ?? null,
+            'reminder_body_ml' => $body['ml'] ?? null,
+        ];
+    }
+
+    /** Validates and saves the whole reminder form, for the panel and the AI connector. */
+    public static function storeReminder(Request $request, ?int $by): void
+    {
         $titleMax = (int) config('quiz.push.title_max');
         $bodyMax = (int) config('quiz.push.body_max');
         $earliest = (string) config('quiz.push.reminder_earliest');
@@ -200,7 +229,6 @@ final class PushNotificationController extends AdminController
             'reminder_body_en.required_without' => 'Write the message in English, Malayalam or both.',
         ]);
 
-        $by = $request->user()?->id;
         $text = fn (string $field): array => array_filter([
             'en' => $data["{$field}_en"] ?? null,
             'ml' => $data["{$field}_ml"] ?? null,
@@ -210,13 +238,17 @@ final class PushNotificationController extends AdminController
         AppSettings::set(AppSettings::DAILY_QUIZ_REMINDER_TIME, $data['reminder_time'], $by);
         AppSettings::set(AppSettings::DAILY_QUIZ_REMINDER_TITLE, $text('reminder_title'), $by);
         AppSettings::set(AppSettings::DAILY_QUIZ_REMINDER_BODY, $text('reminder_body'), $by);
+    }
 
-        return $this->done('admin.push.index', match (true) {
-            ! $data['reminder_enabled'] => 'Saved. The daily quiz reminder is off.',
+    /** What the saved reminder will do from now on. */
+    public static function reminderStatus(): string
+    {
+        return match (true) {
+            ! AppSettings::dailyQuizReminderEnabled() => 'Saved. The daily quiz reminder is off.',
             ! PushCredentials::ready() => 'Saved, but Firebase is not connected, so no reminder goes out yet.',
             default => 'Saved. The daily quiz reminder goes out every day at '
-                .CarbonImmutable::parse($data['reminder_time'])->format('g:i a').'.',
-        });
+                .CarbonImmutable::parse(AppSettings::dailyQuizReminderTime())->format('g:i a').'.',
+        };
     }
 
     private function compose(Request $request, SendPushBroadcast $send, ?PushBroadcast $replacing = null): RedirectResponse

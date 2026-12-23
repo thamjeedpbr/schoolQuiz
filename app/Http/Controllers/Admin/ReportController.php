@@ -9,7 +9,6 @@ use App\Enums\RankScope;
 use App\Models\DailyUserStat;
 use App\Models\District;
 use App\Models\ExamCategory;
-use App\Models\LeaderboardEntry;
 use App\Models\Question;
 use App\Models\School;
 use App\Models\Subject;
@@ -40,35 +39,13 @@ final class ReportController extends AdminController
         $scope = RankScope::tryFrom((string) $request->string('scope')) ?? RankScope::State;
         $period = RankPeriod::tryFrom((string) $request->string('period')) ?? RankPeriod::AllTime;
         $periodKey = $request->string('period_key')->value() ?: PeriodKey::for($period);
-        // An area only narrows a scoped board; overall has none.
-        $scopeId = $scope === RankScope::Overall ? 0 : $request->integer('scope_id');
+        $subjectId = $request->integer('subject_id');
+        // The working category's boards: the ones its students are shown.
+        $categoryId = ExamCategory::boardId(AdminCategory::id());
 
-        // Every area of the board for the area picker, before narrowing to one.
-        $allAreas = $scope === RankScope::Overall ? [] : $report->areaNames(
-            $scope,
-            LeaderboardEntry::query()
-                ->where('scope', $scope)->where('period', $period)->where('period_key', $periodKey)
-                ->where('exam_category_id', ExamCategory::boardId(AdminCategory::id()))
-                ->where('subject_id', $request->integer('subject_id'))
-                ->where('grade_id', 0)
-                ->distinct()->pluck('scope_id')->map(fn ($id): int => (int) $id)->all(),
+        ['board' => $board, 'scopeId' => $scopeId, 'areas' => $allAreas] = $report->open(
+            $scope, $period, $periodKey, $categoryId, $subjectId, $request->integer('scope_id'),
         );
-
-        // Only one area (every student in Kerala): that is the board, no need to pick it.
-        if ($scopeId === 0 && count($allAreas) === 1) {
-            $scopeId = (int) array_key_first($allAreas);
-        }
-
-        $board = LeaderboardEntry::query()
-            ->where('scope', $scope)
-            ->where('period', $period)
-            ->where('period_key', $periodKey)
-            // The working category's boards: the ones its students are shown.
-            ->where('exam_category_id', ExamCategory::boardId(AdminCategory::id()))
-            ->where('subject_id', $request->integer('subject_id'))
-            // Class boards are not built yet; 0 keeps them out if they ever are.
-            ->where('grade_id', 0)
-            ->when($scopeId, fn ($q, $id) => $q->where('scope_id', $id));
 
         $entries = (clone $board)
             ->with(['student.grade', 'student.school'])
@@ -85,10 +62,7 @@ final class ReportController extends AdminController
             'periodKey' => $periodKey,
             'scopeId' => $scopeId,
             'allAreas' => $allAreas,
-            ...$report->summary(
-                $board, $scope, $period,
-                $request->integer('subject_id'), ExamCategory::boardId(AdminCategory::id()), $scopeId,
-            ),
+            ...$report->summary($board, $scope, $period, $subjectId, $categoryId, $scopeId),
             ...$this->filterOptions(),
         ]);
     }

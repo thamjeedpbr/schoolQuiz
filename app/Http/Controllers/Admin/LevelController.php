@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Level;
-use App\Models\Question;
 use App\Services\Reports\JourneyOverview;
 use App\Support\AdminCategory;
 use App\Support\AppSettings;
@@ -102,13 +101,7 @@ final class LevelController extends AdminController
     protected function formData(): array
     {
         return [
-            'questionCounts' => Question::query()
-                ->servable()
-                ->whereNotNull('level_id')
-                ->groupBy('level_id')
-                ->selectRaw('level_id, count(*) as total')
-                ->toBase()
-                ->pluck('total', 'level_id'),
+            'questionCounts' => app(JourneyOverview::class)->pinnedQuestions(),
             'endlessStep' => AppSettings::levelEndlessStep(),
             'levelsByNumber' => Level::query()->inExamCategory(AdminCategory::id())->orderBy('level_number')->get()->keyBy('level_number'),
         ];
@@ -122,6 +115,6 @@ final class LevelController extends AdminController
      */
     protected function indexData(): array
     {
-        return app(JourneyOverview::class)->summary();
+        return app(JourneyOverview::class)->summary(AdminCategory::id());
     }
 }

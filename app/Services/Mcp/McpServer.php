@@ -172,7 +172,7 @@ final class McpServer
     public static function instructions(): string
     {
         return <<<'TXT'
-This is the administration panel of a gamified school quiz for Kerala students (Classes 1-10), mainly preparing for the LSS (Class 4) and USS (Class 7) scholarship exams. You act as ONE signed-in panel user and can do only what their role allows (content editors write and verify; only admins publish, archive, and change exam categories, banners, levels, badges and rewards).
+This is the administration panel of a gamified school quiz for Kerala students (Classes 1-10), mainly preparing for the LSS (Class 4) and USS (Class 7) scholarship exams. You act as ONE signed-in panel user and can do only what their role allows (content editors write and verify; only admins publish, archive, change exam categories, banners, levels, badges and rewards, and see or change the gamification settings).
 
 There are no quizzes or papers: there is ONE question bank. Each question is tagged with class (grade), subject, topic, difficulty, type and medium, and students are served questions from it one at a time. A student only ever sees questions that are BOTH published (status active) AND verified (a person checked the wording and answer key).
 
@@ -187,7 +187,8 @@ Tools, in the order you usually need them:
 8. verify_questions and set_question_status - verify and publish, only on the user's say-so.
 9. The structure questions hang on: save_class, save_subject, create_topic / update_topic, save_exam_category. list_lookups shows them all.
 10. Home screen: list_banners, save_banner.
-11. Gamification: get_gamification, then save_level (XP ladder, one per exam category), set_xp_after_last_level, save_badge, save_reward (coins).
+11. Gamification: get_gamification, then save_level (XP ladder, one per exam category), set_xp_after_last_level, save_badge, save_reward (coins). gamification_stats counts where students stand on the levels and how the daily reward is claimed; get_leaderboard reads any ranking.
+12. Gamification settings (admins): get_gamification_settings, then save_gamification_settings (answer explanations, certificates, how often leaderboards are rebuilt), save_daily_quiz_reminder (the daily push to families) and refresh_leaderboards.
 
 The save_* tools add a record without `id` and change one with `id`, keeping every field you do not send. Always pass `id` when the user means an existing one. Nothing can be deleted here: switch it off with is_active false, or send the user to the panel.
 Names have two languages: `name_ml` (Malayalam) and `name_en` (English). Give both when you can. Words on banners, badges and rewards are read by children: keep them short, warm and simple.
@@ -207,7 +208,10 @@ Writing questions:
 
 Rules:
 - Before ANY change (create, edit, verify, publish, unpublish, archive, switch on or off), say what will change and wait for a clear yes. One confirmation covers one action.
-- Exam categories, levels and the daily reward run affect every student at once. Say who is affected before changing them; moving classes between exam categories moves students to other leaderboards.
+- Exam categories, levels, the daily reward run and the gamification settings affect every student at once. Say who is affected before changing them; moving classes between exam categories moves students to other leaderboards.
+- The daily quiz reminder is a message to real families. Show its exact wording and time, and get a clear yes, before switching it on or changing it while it is on.
+- How many points or XP an answer earns is fixed in the code. No tool and no panel screen changes it: say so if asked.
+- Leaderboards name real children. Share only what the user asked for.
 - Never call verify_questions on your own judgement: verified means a PERSON checked it. Only when the user says they have checked these questions.
 - If a tool returns validation errors, fix the field or ask the user; do not retry blindly. Never repeat a successful create (it makes duplicates).
 - Link to a question with its edit_url when the user may want to open it in the panel.

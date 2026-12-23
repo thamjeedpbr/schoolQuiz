@@ -80,6 +80,12 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `set_xp_after_last_level` | ✓ admin | the XP every level past the last one costs (System → Settings) |
 | `save_badge` | ✓ admin | add or change a badge and its requirement |
 | `save_reward` | ✓ admin | add or change a reward and its coins |
+| `gamification_stats` | | the Levels and Rewards screens' summaries: students per level, claims, coins paid (counts only) |
+| `get_leaderboard` | | one board as Reports → Leaderboards shows it, any scope, period, area and subject |
+| `get_gamification_settings` | admin | explanations, certificates, leaderboard intervals and last rebuilds, the daily quiz reminder |
+| `save_gamification_settings` | ✓ admin | change those switches and intervals (System → Settings) |
+| `save_daily_quiz_reminder` | ✓ admin | the daily quiz reminder: on/off, time, wording (System → Push notifications) |
+| `refresh_leaderboards` | ✓ admin | "Refresh now" for one group of boards |
 
 Every record an assistant reads carries `created_at` and `updated_at` (questions also
 `created_by`, `verified_at`, `published_at`/`published_by`), as ISO 8601 in India time,
@@ -134,6 +140,25 @@ the same screen in the panel (`CrudController`), and here they are all the same 
   so it can never become the default one by accident.
 - An unknown field is refused rather than ignored, so an assistant cannot report a change
   that did not happen.
+
+## Gamification beyond the forms
+
+Each shares the panel's code, so the two cannot disagree:
+
+- **Settings:** `save_gamification_settings` takes from `SettingsController::rules()` the rules
+  of the fields it was sent and saves with `SettingsController::store()`. The other settings on
+  that screen (sign-up, WhatsApp, storage, screenshots) are refused as unknown fields.
+- **Reminder:** `save_daily_quiz_reminder` lays the fields sent over
+  `PushNotificationController::reminderForm()` and saves with `storeReminder()`. It messages
+  real families, so the assistant is told to show the wording and wait for a yes.
+- **Leaderboards:** the report and `get_leaderboard` both open a board through
+  `LeaderboardReport::open()`. The tool returns the report's own columns - name, class, school,
+  points, answered, accuracy - and no id or contact detail. An unknown scope or period is
+  refused, where the screen falls back to its default board.
+- **Summaries:** `JourneyOverview::summary()` is for one exam category's ladder and students;
+  the Levels screen passes its working category, the tool the one it is told.
+- **Not editable anywhere:** what an answer earns (`quiz.scoring`, `quiz.xp`) is config, changed
+  by a deploy.
 
 ## Pictures
 
@@ -216,7 +241,8 @@ tokens, result size and batch limits.
 
 ## Not built
 
-- Plans, subscriptions, students, schools, settings and the help desk are panel-only for now.
+- Plans, subscriptions, students, schools, the other settings, announcements and the help desk are
+  panel-only for now.
   Each is a new tool when wanted.
 - No listing in the ChatGPT/Claude app directories - it is a custom connector.
 

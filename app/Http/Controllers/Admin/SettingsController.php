@@ -120,7 +120,20 @@ final class SettingsController extends AdminController
 
     public function update(Request $request): RedirectResponse
     {
-        $data = $request->validate([
+        self::store($request->validate(self::rules()), $request->user()?->id);
+
+        return $this->done('admin.settings.index', 'Settings saved.');
+    }
+
+    /**
+     * The screen's rules. The AI connector's save_gamification_settings takes
+     * the ones for the fields it was sent, so the two cannot drift.
+     *
+     * @return array<string, mixed>
+     */
+    public static function rules(): array
+    {
+        return [
             'show_answer_explanations' => ['required', 'boolean'],
             'extra_students_enabled' => ['sometimes', 'boolean'],
             'require_complete_profile' => ['sometimes', 'boolean'],
@@ -163,27 +176,37 @@ final class SettingsController extends AdminController
                     }
                 },
             ],
-        ]);
+        ];
+    }
 
+    /**
+     * Saves the validated settings that were sent and leaves the rest alone.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function store(array $data, ?int $by): void
+    {
         if (array_key_exists('phone_verification_method', $data)) {
             AppSettings::set(
                 AppSettings::PHONE_VERIFICATION_METHOD,
                 $data['phone_verification_method'],
-                $request->user()?->id,
+                $by,
             );
         }
 
-        AppSettings::set(
-            AppSettings::SHOW_ANSWER_EXPLANATIONS,
-            (bool) $data['show_answer_explanations'],
-            $request->user()?->id,
-        );
+        if (array_key_exists('show_answer_explanations', $data)) {
+            AppSettings::set(
+                AppSettings::SHOW_ANSWER_EXPLANATIONS,
+                (bool) $data['show_answer_explanations'],
+                $by,
+            );
+        }
 
         if (array_key_exists('extra_students_enabled', $data)) {
             AppSettings::set(
                 AppSettings::EXTRA_STUDENTS_ENABLED,
                 (bool) $data['extra_students_enabled'],
-                $request->user()?->id,
+                $by,
             );
         }
 
@@ -191,7 +214,7 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::REQUIRE_COMPLETE_PROFILE,
                 (bool) $data['require_complete_profile'],
-                $request->user()?->id,
+                $by,
             );
         }
 
@@ -199,7 +222,7 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::CERTIFICATES_ENABLED,
                 (bool) $data['certificates_enabled'],
-                $request->user()?->id,
+                $by,
             );
         }
 
@@ -207,7 +230,7 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::CERTIFICATE_RANK_LIMIT,
                 (int) $data['certificate_rank_limit'],
-                $request->user()?->id,
+                $by,
             );
         }
 
@@ -215,7 +238,7 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::SCREENSHOT_BLOCKED_SCREENS,
                 array_keys(array_filter($data['screenshot_blocked'])),
-                $request->user()?->id,
+                $by,
             );
         }
 
@@ -223,7 +246,7 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::LEVEL_ENDLESS_STEP,
                 (int) $data['level_endless_step'],
-                $request->user()?->id,
+                $by,
             );
         }
 
@@ -231,13 +254,13 @@ final class SettingsController extends AdminController
             AppSettings::set(
                 AppSettings::WHATSAPP_ASSISTANT,
                 (bool) $data['whatsapp_assistant'],
-                $request->user()?->id,
+                $by,
             );
         }
 
         foreach (self::UPLOAD_SETTINGS as $key) {
             if (array_key_exists($key, $data)) {
-                AppSettings::set($key, $data[$key], $request->user()?->id);
+                AppSettings::set($key, $data[$key], $by);
             }
         }
 
@@ -246,11 +269,9 @@ final class SettingsController extends AdminController
                 AppSettings::set(
                     $group->settingKey(),
                     (int) $data['leaderboard_refresh'][$group->value],
-                    $request->user()?->id,
+                    $by,
                 );
             }
         }
-
-        return $this->done('admin.settings.index', 'Settings saved.');
     }
 }

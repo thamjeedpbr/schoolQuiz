@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Services\Reports;
 
 use App\Enums\UserStatus;
+use App\Models\ExamCategory;
 use App\Models\Level;
+use App\Models\Question;
 use App\Models\Student;
 use Illuminate\Support\Collection;
 
@@ -18,13 +20,18 @@ use Illuminate\Support\Collection;
  */
 final class JourneyOverview
 {
-    /** @return array<string, mixed> */
-    public function summary(): array
+    /**
+     * One exam category's journey (null = the default category): each has its own
+     * ladder, and a student's `level` is their place on their own category's.
+     *
+     * @return array<string, mixed>
+     */
+    public function summary(?int $examCategoryId): array
     {
-        $levels = Level::query()->orderBy('level_number')->get();
+        $levels = Level::query()->inExamCategory($examCategoryId)->orderBy('level_number')->get();
 
         /** @var Collection<int, int> $studentsAt level_number => students */
-        $studentsAt = Student::query()
+        $studentsAt = ExamCategory::narrow(Student::query(), 'students.exam_category_id', $examCategoryId)
             ->where('status', '!=', UserStatus::Deleted->value)
             ->selectRaw('level, count(*) as students')
             ->groupBy('level')
@@ -68,5 +75,22 @@ final class JourneyOverview
                 'title' => "Level {$level->level_number}: ".number_format($level->xp_required).' XP',
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * How many servable questions are pinned to each level.
+     *
+     * @return Collection<int, int> level id => questions
+     */
+    public function pinnedQuestions(): Collection
+    {
+        return Question::query()
+            ->servable()
+            ->whereNotNull('level_id')
+            ->groupBy('level_id')
+            ->selectRaw('level_id, count(*) as total')
+            ->toBase()
+            ->pluck('total', 'level_id')
+            ->map(fn ($n): int => (int) $n);
     }
 }

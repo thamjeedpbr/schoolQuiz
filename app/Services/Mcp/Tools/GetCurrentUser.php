@@ -55,6 +55,7 @@ final class GetCurrentUser extends Tool
                 'manage_classes_subjects_topics' => PanelForm::allows($user, Subject::class),
                 'manage_exam_categories_and_banners' => PanelForm::allows($user, Banner::class),
                 'manage_levels_badges_rewards' => PanelForm::allows($user, Level::class),
+                'manage_gamification_settings' => $user->can('manage-settings'),
             ],
             'today' => now()->toDateString(),
             'timezone' => config('app.timezone'),

@@ -31,6 +31,46 @@ final class LeaderboardReport
     public function __construct(private readonly LeaderboardRefresher $refresher) {}
 
     /**
+     * The board the filters ask for, the area it settles on, and every area
+     * there is to pick from. The admin report and the AI connector both open a
+     * board here, so they always read the same one.
+     *
+     * @return array{board: Builder<LeaderboardEntry>, scopeId: int, areas: array<int, string>}
+     */
+    public function open(RankScope $scope, RankPeriod $period, string $periodKey, int $examCategoryId, int $subjectId = 0, int $scopeId = 0): array
+    {
+        $board = LeaderboardEntry::query()
+            ->where('scope', $scope)
+            ->where('period', $period)
+            ->where('period_key', $periodKey)
+            ->where('exam_category_id', $examCategoryId)
+            ->where('subject_id', $subjectId)
+            // Class boards are not built yet; 0 keeps them out if they ever are.
+            ->where('grade_id', 0);
+
+        // An area only narrows a scoped board; overall has none.
+        if ($scope === RankScope::Overall) {
+            return ['board' => $board, 'scopeId' => 0, 'areas' => []];
+        }
+
+        $areas = $this->areaNames(
+            $scope,
+            (clone $board)->distinct()->pluck('scope_id')->map(fn ($id): int => (int) $id)->all(),
+        );
+
+        // Only one area (every student in Kerala): that is the board, no need to pick it.
+        if ($scopeId === 0 && count($areas) === 1) {
+            $scopeId = (int) array_key_first($areas);
+        }
+
+        return [
+            'board' => $board->when($scopeId, fn (Builder $q, int $id) => $q->where('scope_id', $id)),
+            'scopeId' => $scopeId,
+            'areas' => $areas,
+        ];
+    }
+
+    /**
      * @param  Builder<LeaderboardEntry>  $board  the report's filters, unpaginated
      * @return array<string, mixed>
      */

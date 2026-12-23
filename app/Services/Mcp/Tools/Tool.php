@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Mcp\Tools;
 
 use App\Http\Requests\Admin\StoreQuestionRequest;
+use App\Models\ExamCategory;
 use App\Models\Question;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\RemoteImage;
@@ -160,6 +161,37 @@ abstract class Tool
         }
 
         return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    /**
+     * A misspelt field is refused, not ignored: the assistant would otherwise
+     * report a change that never happened, or read the wrong thing.
+     *
+     * @param  array<string, mixed>  $args
+     */
+    protected function refuseUnknown(array $args): void
+    {
+        $unknown = array_diff(array_keys($args), array_keys((array) $this->inputSchema()['properties']));
+
+        if ($unknown !== []) {
+            throw new ToolError('Unknown field(s): '.implode(', ', $unknown).'.');
+        }
+    }
+
+    /**
+     * The exam category a call names, or the default one when it names none.
+     *
+     * @param  array<string, mixed>  $args
+     */
+    protected function examCategoryId(array $args): ?int
+    {
+        $asked = $args['exam_category_id'] ?? null;
+
+        if ($asked !== null && (! is_numeric($asked) || ! ExamCategory::query()->whereKey((int) $asked)->exists())) {
+            throw new ToolError('That exam category does not exist. See list_lookups.');
+        }
+
+        return $asked === null ? ExamCategory::defaultId() : (int) $asked;
     }
 
     /** @return array<string, mixed> A ChatGPT attached file (Apps SDK file param). */

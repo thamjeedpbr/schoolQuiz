@@ -113,6 +113,10 @@ abstract class SavePanelRecord extends Tool
 
         $this->refuseUnknown($args);
 
+        if (array_keys($args) === ['id']) {
+            throw new ToolError('Send at least one field to change.');
+        }
+
         $record = array_key_exists('id', $args) ? $this->find($args['id']) : null;
         $categoryId = $this->categoryFor($args, $record);
         $picture = $this->picture();
@@ -206,30 +210,7 @@ abstract class SavePanelRecord extends Tool
             return $own;
         }
 
-        if ($asked !== null && (! is_numeric($asked) || ! ExamCategory::query()->whereKey((int) $asked)->exists())) {
-            throw new ToolError('That exam category does not exist. See list_lookups.');
-        }
-
-        return $asked === null ? ExamCategory::defaultId() : (int) $asked;
-    }
-
-    /**
-     * A misspelt field is refused, not ignored: the assistant would otherwise
-     * report a change that never happened.
-     *
-     * @param  array<string, mixed>  $args
-     */
-    private function refuseUnknown(array $args): void
-    {
-        $unknown = array_diff(array_keys($args), array_keys($this->inputSchema()['properties']));
-
-        if ($unknown !== []) {
-            throw new ToolError('Unknown field(s): '.implode(', ', $unknown).'.');
-        }
-
-        if (array_keys($args) === ['id']) {
-            throw new ToolError('Send at least one field to change.');
-        }
+        return $this->examCategoryId($args);
     }
 
     private function perCategory(): bool

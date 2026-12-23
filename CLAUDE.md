@@ -432,6 +432,10 @@ tokens for Claude Code. Adapted from QuikPair's MCP server. Rules:
 - Classes, subjects, topics, exam categories, banners, levels, badges and rewards save
   through the screen's own `CrudController::save()` (`PanelForm`, `Tools\SavePanelRecord`).
   Who may change them is `AdminPolicy`; nothing is deleted, only switched off.
+- Certificates, explanations, leaderboard intervals and the daily quiz reminder save through
+  `SettingsController::rules()`/`store()` and `PushNotificationController::storeReminder()`;
+  a board is opened by `LeaderboardReport::open()`, for the panel and MCP alike. What an answer
+  earns (points, XP) stays in `config/quiz.php`, editable by neither.
 - Pictures arrive by https link, ChatGPT attachment (`openai/fileParams`) or a signed
   upload link (`get_upload_link`). Anything fetched goes through `RemoteImage` (https,
   public addresses only, 4 MB) - never fetch a chat-supplied URL any other way.
