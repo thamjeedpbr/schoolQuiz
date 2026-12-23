@@ -29,6 +29,11 @@ final class RateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('auth', fn (Request $request): Limit => Limit::perMinute(10)
             ->by($request->ip().'|'.mb_strtolower((string) $request->input('login', $request->input('email')))));
 
+        // "Is this number registered?", asked as the sign-up number is typed. Its own
+        // small allowance: enough for typing mistakes, slow for walking through numbers.
+        RateLimiter::for('phone-check', fn (Request $request): Limit => Limit::perMinute(15)
+            ->by($request->ip()));
+
         // Answering. Generous for a fast student, far below what a script would do.
         RateLimiter::for('answers', fn (Request $request): Limit => Limit::perMinute(60)
             ->by($this->actorKey($request)));

@@ -48,6 +48,10 @@ made by the family's message itself - even if the sign-up page is gone by then.
 4. The page that was waiting sees `verified` and calls `POST auth/register/finish`
    for its own session. Whichever comes first makes the account; the other finds it.
 
+The form asks for the number first (`auth/register/check`): one already registered is
+said at once, and an unfinished sign-up from the same device is filled in again, bar the
+password. The website and app keep the `reference` on the device for that.
+
 Starting again replaces the last try. `model:prune` removes rows after a day. With `otp`
 the same two calls work, but no welcome is sent on WhatsApp: the family has not messaged us,
 so free-form messages are not allowed. The older `auth/phone/start` + `auth/register`
@@ -64,6 +68,7 @@ All under `/api/v1`, all in the standard envelope.
 | `POST auth/phone/verify` `{reference, code}` | OTP method: checks the typed code. |
 | `GET auth/phone/{reference}` | Poll: `pending` · `verified` · `used` · `expired`. |
 | `POST auth/phone/login` `{reference}` | Spends a *login* proof and returns the usual token + user + student. |
+| `POST auth/register/check` `{phone, reference?}` | Asked once the number is typed, before the rest of the form shows. `registered`, `new`, or `pending` with the saved `details` (never the password) - **only** for the device holding the `reference` from its own `start`; anyone else is told `new`. |
 | `POST auth/register/start` | The sign-up form, saved until its number is proven. Answers like `auth/phone/start`, plus `registration_id`. |
 | `POST auth/register/finish` `{reference}` | Once `verified`: the usual token + user + student. Works once. `PHONE_TAKEN` if the number got an account meanwhile. |
 | `POST auth/register` + `phone_verification` | Required when a phone is given and the method is not `off`. |

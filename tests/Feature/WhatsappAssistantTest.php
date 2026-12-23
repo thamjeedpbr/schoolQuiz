@@ -668,10 +668,17 @@ describe('a number with no account', function () {
             ->and($user->students()->first())->school_id->toBe($school->id)->medium_preference->value->toBe('ml')
             ->and($user->students()->first()->dob?->toDateString())->toBe('2016-06-14');
 
-        // Ready - no password needed, nothing to set - then the menu.
+        // Ready - no password needed - with the app one tap away, then the
+        // menu to carry on here.
         $ready = collect(sent())->slice(-2)->first();
-        expect(bodyOf($ready))->toContain('Your account is ready')->toContain('No password needed')
-            ->and($last()['interactive']['body']['text'])->toContain('Welcome to');
+        expect(bodyOf($ready))->toContain('Welcome to')->toContain('no password needed')
+            ->and($ready['interactive']['action']['parameters']['display_text'])->toBe('Open app')
+            ->and(isMenu($last()))->toBeTrue()
+            ->and(bodyOf($last()))->toContain('carry on right here');
+
+        test()->postJson('/api/v1/auth/phone/login', [
+            'reference' => query($ready['interactive']['action']['parameters']['url'])['r'],
+        ])->assertOk()->assertJsonPath('data.user.id', $user->id);
     });
 
     it('lets a family stop signing up in the chat', function () {
@@ -794,8 +801,8 @@ describe('the registration form', function () {
             ->and(User::query()->where('phone', '9847000777')->exists())->toBeFalse();
 
         // Welcome, with the menu, in the chat.
-        expect(collect(sent())->last()['interactive']['body']['text'])->toContain('Welcome to')->toContain('Hi Ammu!')
-            ->and(bodyOf(collect(sent())->slice(-2)->first()))->toContain('No password needed');
+        expect(isMenu(collect(sent())->last()))->toBeTrue()
+            ->and(bodyOf(collect(sent())->slice(-2)->first()))->toContain('Welcome to')->toContain('no password needed');
 
         // Signed in with WhatsApp: the menu's Log in opens the new account.
         says('919847000999', tap: 'login');
@@ -1157,8 +1164,115 @@ describe('the daily quiz', function () {
             answerOut();
         }
 
+        // One tap to the rest of the same set, signed in.
         expect(bodyOf(collect(sent())->last()))->toContain('One question of today')->toContain('in the app')
+            ->and(query(lastLink())['next'])->toBe('/app/play?daily=1')
             ->and(menuRows()['daily'])->toBe('1 left today, in the app');
+    });
+});
+
+it('carries one daily quiz between the app and WhatsApp', function () {
+    bank();
+    $token = test()->postJson('/api/v1/auth/login', ['login' => '9847000501', 'password' => 'secret123', 'device_name' => 'app'])->json('data.token');
+    $set = fn () => test()->withToken($token)->getJson('/api/v1/daily-quiz')->assertOk()->json('data');
+    $asked = collect($set()['questions'])->pluck('id');
+    $answerInApp = function (int $id) use ($token): void {
+        $option = App\Models\Question::query()->findOrFail($id)->options()->where('is_correct', true)->value('id');
+        test()->withToken($token)->postJson('/api/v1/daily-quiz/answers', ['question_id' => $id, 'answer' => ['option_id' => $option]])->assertSuccessful();
+    };
+
+    // Two in the app, two here, and the last one back in the app.
+    $answerInApp($asked[0]);
+    $answerInApp($asked[1]);
+
+    says('919847000501', tap: 'daily');
+    expect(WhatsappChat::query()->where('phone', '9847000501')->first()->state['quiz']['current'])->toBe($asked[2]);
+    answerOut();
+    answerOut();
+    $answerInApp($asked[4]);
+
+    expect(App\Models\DailyQuizAnswer::query()->pluck('question_id')->sort()->values()->all())->toBe($asked->sort()->values()->all());
+
+    says('919847000501', tap: 'daily');
+    expect(bodyOf(collect(sent())->last()))->toContain('once a day');
+});
+
+describe('a sign-up left unfinished', function () {
+    beforeEach(function () {
+        AppSettings::set(AppSettings::PHONE_VERIFICATION_METHOD, 'whatsapp');
+        $this->signUp = fn (): array => test()->postJson('/api/v1/auth/register/start', [
+            'name' => 'Meera', 'student_name' => 'Anu', 'phone' => '9847000999', ...registrationFields(),
+            'password' => 'typed-on-web', 'password_confirmation' => 'typed-on-web',
+            'grade_id' => Grade::query()->where('number', 4)->value('id'),
+        ])->assertCreated()->json('data');
+    });
+
+    it('is finished in the chat with one tap, without the password typed on the website', function () {
+        ($this->signUp)();
+
+        says('919847000999', 'hi');
+        $offer = collect(sent())->last();
+        expect(bodyOf($offer))->toContain('Meera')->toContain('Anu')->toContain('Class 4')
+            ->and(buttonIds($offer))->toBe(['reg:resume', 'reg:restart', 'demo']);
+
+        says('919847000999', tap: 'reg:resume');
+
+        $user = User::query()->where('phone', '9847000999')->firstOrFail();
+        expect($user->name)->toBe('MEERA')
+            ->and($user->phone_verified_at)->not->toBeNull()
+            ->and($user->students()->first())->name->toBe('ANU')->school_id->not->toBeNull()
+            ->and(Illuminate\Support\Facades\Hash::check('typed-on-web', $user->password))->toBeFalse()
+            ->and(App\Models\PendingRegistration::query()->first()->details)->toBeNull()
+            ->and(isMenu(collect(sent())->last()))->toBeTrue();
+    });
+
+    it('is offered only to its own number, and can be started again', function () {
+        ($this->signUp)();
+
+        says('919847000998', 'hi');
+        expect(buttonIds(collect(sent())->last()))->toBe(['demo', 'register']);
+        says('919847000998', tap: 'reg:resume');
+        expect(User::query()->where('phone', '9847000998')->exists())->toBeFalse();
+
+        says('919847000999', tap: 'register');
+        expect(buttonIds(collect(sent())->last()))->toContain('reg:resume');
+        says('919847000999', tap: 'reg:restart');
+        expect(bodyOf(collect(sent())->last()))->toContain("parent's name");
+    });
+
+    it('carries on in the chat from the question it stopped at', function () {
+        says('919847000999', tap: 'register');
+        says('919847000999', 'Reshma');
+        says('919847000999', 'hi');
+        expect(buttonIds(collect(sent())->last()))->toBe(['reg:continue', 'reg:restart', 'demo']);
+
+        says('919847000999', tap: 'reg:continue');
+        expect(bodyOf(collect(sent())->last()))->toContain("child's name");
+    });
+
+    it('keeps the child\'s details when the form is opened again', function () {
+        publishForm();
+        $token = fn () => collect(sent())->last()['interactive']['action']['parameters']['flow_token'];
+
+        says('919847000999', tap: 'register');
+        formScreen(['action' => 'data_exchange', 'screen' => 'CHILD', 'flow_token' => $token(), 'data' => [
+            'parent_name' => 'Reshma', 'student_name' => 'Anu', 'gender' => 'female', 'dob' => '',
+            'grade_id' => (string) Grade::query()->where('number', 4)->value('id'),
+        ]])->assertOk();
+
+        says('919847000999', tap: 'register');
+        expect(formScreen(['action' => 'INIT', 'flow_token' => $token()])->json('data'))
+            ->parent_name->toBe('Reshma')->student_name->toBe('Anu');
+    });
+
+    it('offers the chat under the Open app button when the website\'s message finishes it', function () {
+        says('919847000999', ($this->signUp)()['whatsapp']['text']);
+
+        [$welcome, $menu] = collect(sent())->slice(-2)->values()->all();
+        expect($welcome['interactive']['action']['parameters']['display_text'])->toBe('Open app')
+            ->and(isMenu($menu))->toBeTrue()
+            ->and(bodyOf($menu))->toContain('carry on right here')
+            ->and(User::query()->where('phone', '9847000999')->exists())->toBeTrue();
     });
 });
 

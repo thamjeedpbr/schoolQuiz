@@ -144,7 +144,9 @@ choice or true/false, no picture, two to ten options).
   straight away, ready while the summary is read.
 - **📅 Daily Quiz** (`daily`) is in every child's menu, paid or not: today's set
   (the ones WhatsApp can show - the rest are pointed to the app), answered through
-  `RecordDailyQuizAnswer`, once each. When it is done, and whenever it is asked
+  `RecordDailyQuizAnswer`, once each. It is the app's own set and record, so a quiz
+  started in one carries on in the other; when only questions WhatsApp cannot show
+  are left, the button is *Finish in the app*, straight to them. When it is done, and whenever it is asked
   for again that day, the reply says how long until the next one opens
   (`AssistantMessages::dailyDone()`).
 - **Not paid** (a trial, or no plan): the Daily Quiz is **all** they play here -
@@ -161,6 +163,23 @@ choice or true/false, no picture, two to ten options).
 
 "hi" from a number with no account gets two buttons: **Try 5 questions** and
 **Register**. The demo and sign-up each run as a form or in the chat (above).
+
+### A sign-up left unfinished
+
+- **Saved on the website or app** (`pending_registrations`): "hi" or *Register* shows
+  the parent's and student's names and class, with **Create account** and **Start
+  again**. The message proves the number, so no code is needed. The password typed on
+  the website is **not** used - whoever typed it only claimed this number - and the
+  school is not shown, in case the number was a typing mistake.
+- **Half-way in the chat**: **Carry on** asks the question it stopped at.
+- **Half-way in the form**: a new form opened within a day keeps the names.
+
+A number that already has an account never sees sign-up: it gets the menu.
+
+### After signing up
+
+Wherever it was done, two messages: a welcome with **Open app** (signed in, once, for
+one hour), then the menu, to carry on in the chat instead.
 
 ### The free demo
 
@@ -205,7 +224,7 @@ is filled in.
 **No password is asked - in the chat or the form.** The family signs in with
 WhatsApp: the menu's *Log in*, or *Log in with WhatsApp* on the website and app.
 The account gets a random password nobody knows (`createAccount()`), and the
-welcome says "Your account is ready - no password needed" before the menu. A
+welcome says so, with an *Open app* button, before the menu. A
 family that wants a password sets one later with the menu's *Reset password*.
 
 ### The registration form (WhatsApp Flow)
