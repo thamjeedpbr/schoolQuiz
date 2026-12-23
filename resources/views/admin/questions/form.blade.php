@@ -23,6 +23,14 @@
             </div>
         @endif
 
+        @if ($isEdit && ($forGroup ?? null))
+            <input type="hidden" name="return_to_group" value="{{ $forGroup->id }}">
+            <p class="text-sm text-slate-600">
+                <a href="{{ route('admin.question-groups.edit', $forGroup) }}#group-questions" class="underline">← Back to {{ $forGroup->name }}</a>.
+                Saving takes you back there too.
+            </p>
+        @endif
+
         {{-- Tagging: what decides who is served this question --}}
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Where it belongs</h2>
@@ -170,7 +178,8 @@
             <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
                 {{ $isEdit ? 'Save changes' : 'Create question' }}
             </button>
-            <a href="{{ route('admin.questions.index') }}" class="text-sm text-slate-600 underline">Cancel</a>
+            <a href="{{ ($forGroup ?? null) ? route('admin.question-groups.edit', $forGroup).'#group-questions' : route('admin.questions.index') }}"
+               class="text-sm text-slate-600 underline">Cancel</a>
         </div>
     </form>
 

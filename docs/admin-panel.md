@@ -90,6 +90,14 @@ as a draft whatever the sheet says**. That is enforced in the importer, not the
 screen: an editor cannot publish through the form, so a `status` column in a
 spreadsheet must not be the back door.
 
+### Working on a group's questions
+
+A question group's edit screen lists its questions with their status. Each one can be
+viewed (options and right answer), edited, published, unpublished, verified or
+un-verified there, singly or by ticking several. The rules are the question bank's own
+(`ReviewGroupQuestions`, `QuestionPolicy`): editors verify, only administrators publish,
+and students see a question only when it is both published and verified.
+
 ### Linking the two language versions
 
 A question written in Malayalam and in English is **two rows**, tied together by the

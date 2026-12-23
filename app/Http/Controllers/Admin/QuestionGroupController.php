@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\ReviewGroupQuestions;
 use App\Actions\SaveQuestionGroup;
 use App\Enums\Medium;
 use App\Enums\QuestionGroupType;
@@ -169,7 +170,7 @@ final class QuestionGroupController extends AdminController
             'record' => $record,
             'label' => $this->label(),
             'routeName' => $this->routeName(),
-            'attached' => $record->questions()->with(['grade', 'subject'])->get(),
+            'attached' => $record->questions()->with(['grade', 'subject', 'verifier:id,name', 'options', 'media'])->get(),
             'candidates' => $candidates,
             ...$this->formData(),
         ]);
@@ -240,6 +241,63 @@ final class QuestionGroupController extends AdminController
         return back()->with('status', $question->is_general
             ? "Question #{$question->id} is now also served in the general feed."
             : "Question #{$question->id} is now shown only inside its group.");
+    }
+
+    /**
+     * Publish, unpublish, verify or un-verify the group's questions in place.
+     *
+     * One route for a row's own button and the buttons above the list: a row is
+     * just a list of one. Who may do what is asked per question in the action.
+     */
+    public function reviewQuestions(Request $request, QuestionGroup $questionGroup, ReviewGroupQuestions $review): RedirectResponse
+    {
+        $this->ensureOnScreen($questionGroup);
+
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(ReviewGroupQuestions::ACTIONS)],
+            'questions' => ['required', 'array', 'min:1'],
+            'questions.*' => ['integer'],
+        ], ['questions.required' => 'Tick at least one question first.']);
+
+        $result = $review(
+            $questionGroup,
+            array_values(array_map(intval(...), $validated['questions'])),
+            $validated['action'],
+            $request->user(),
+        );
+
+        // Back to the list itself: the form above it is a screen and a half
+        // long, so the message is shown there too rather than at the page top.
+        return back()
+            ->withFragment('group-questions')
+            ->with('questions_status', $this->reviewSummary($validated['action'], $result));
+    }
+
+    /** @param array{changed: int, unchanged: int, refused: int, unverified: int} $result */
+    private function reviewSummary(string $action, array $result): string
+    {
+        $done = match ($action) {
+            ReviewGroupQuestions::PUBLISH => 'published',
+            ReviewGroupQuestions::UNPUBLISH => 'unpublished',
+            ReviewGroupQuestions::VERIFY => 'verified',
+            default => 'marked as not verified',
+        };
+
+        $parts = ["{$result['changed']} question(s) {$done}."];
+
+        if ($result['unchanged'] > 0) {
+            $parts[] = "{$result['unchanged']} needed no change.";
+        }
+
+        if ($result['refused'] > 0) {
+            $parts[] = "{$result['refused']} refused — you do not have permission to do this.";
+        }
+
+        if ($result['unverified'] > 0) {
+            $parts[] = "{$result['unverified']} still hidden from students until verified.";
+        }
+
+        return implode(' ', $parts);
     }
 
     /** Reorders the group's questions from the numbers typed against each row. */

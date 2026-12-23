@@ -5,8 +5,8 @@
     rows, so the picker is a search that adds what is ticked one page at a time,
     and a save of the group must never silently rewrite its question list.
 --}}
-<div class="mt-8 max-w-3xl space-y-6">
-    <section class="rounded border border-slate-200 bg-white shadow-sm">
+<div class="mt-8 max-w-5xl space-y-6">
+    <section id="group-questions" class="scroll-mt-20 rounded border border-slate-200 bg-white shadow-sm">
         <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 class="text-sm font-semibold text-slate-800">
                 Questions in this group ({{ $attached->count() }})
@@ -27,49 +27,56 @@
             </div>
         </div>
 
+        @if (session('questions_status'))
+            <p role="status" class="border-b border-emerald-200 bg-emerald-50 px-5 py-2.5 text-sm text-emerald-800">
+                {{ session('questions_status') }}
+            </p>
+        @endif
+        @error('questions')
+            <p role="alert" class="border-b border-rose-200 bg-rose-50 px-5 py-2.5 text-sm text-rose-800">{{ $message }}</p>
+        @enderror
+
         @if ($attached->isEmpty())
             <p class="px-5 py-8 text-center text-sm text-slate-500">
                 Nothing here yet. Find questions below and add them.
             </p>
         @else
-            <ul class="divide-y divide-slate-100">
+            @php
+                $shown = $attached->filter(fn ($q) => $q->isServable() && $q->isVerified())->count();
+                $canPublish = $attached->contains(fn ($q) => auth()->user()->can('publish', $q));
+            @endphp
+
+            {{-- Acts on the ticked rows. Same form fields as a row's own buttons. --}}
+            <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50 px-5 py-2.5">
+                <label class="mr-2 inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" id="tick-all-questions" class="rounded border-slate-300">
+                    Tick all
+                </label>
+                @if ($canPublish)
+                    <button form="review-questions" name="action" value="publish"
+                            class="rounded bg-emerald-700 px-3 py-1.5 text-sm text-white hover:bg-emerald-800">Publish</button>
+                    <button form="review-questions" name="action" value="unpublish"
+                            class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100">Unpublish</button>
+                @endif
+                <button form="review-questions" name="action" value="verify"
+                        class="rounded border border-emerald-600 bg-white px-3 py-1.5 text-sm text-emerald-800 hover:bg-emerald-50">✓ Verify</button>
+                <button form="review-questions" name="action" value="unverify"
+                        class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100">Unverify</button>
+                <p class="w-full text-xs text-slate-500">
+                    {{ $shown }} of {{ $attached->count() }} can be shown to students. A question must be
+                    both published and verified.
+                </p>
+            </div>
+
+            <ol class="divide-y divide-slate-100">
                 @foreach ($attached as $question)
-                    <li class="flex items-start gap-3 px-5 py-3">
-                        <input type="number" form="reorder-questions"
-                               name="order[{{ $question->id }}]"
-                               value="{{ $question->pivot->order }}"
-                               min="0" max="999"
-                               class="w-16 shrink-0 rounded border border-slate-300 px-2 py-1 text-sm">
-
-                        <div class="min-w-0 flex-1">
-                            <p class="text-sm text-slate-800">{{ Str::limit($question->body, 140) }}</p>
-                            <p class="mt-0.5 text-xs text-slate-500">
-                                #{{ $question->id }} ·
-                                {{ $question->type->label() }} ·
-                                {{ $question->grade_id ? 'Class ' . $question->grade->number : 'Any class' }} ·
-                                {{ $question->subject?->translate('name') ?? '—' }} ·
-                                {{ $question->status->value }}
-                            </p>
-                        </div>
-
-                        {{-- Where students see it: only here, or here and in the general feed. --}}
-                        <button form="general-{{ $question->id }}" type="submit"
-                                title="{{ $question->is_general ? 'Click to show it only inside this group' : 'Click to also serve it in the general feed' }}"
-                                class="shrink-0 rounded px-2 py-1 text-xs font-medium {{ $question->is_general ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200' }}">
-                            {{ $question->is_general ? 'Group + feed' : 'This group only' }}
-                        </button>
-
-                        <button form="detach-{{ $question->id }}" type="submit"
-                                class="shrink-0 text-sm text-rose-600 underline hover:text-rose-800">
-                            Remove
-                        </button>
-                    </li>
+                    @include('admin.question-groups.partials.question-row')
                 @endforeach
-            </ul>
+            </ol>
         @endif
     </section>
 
-    <section class="rounded border border-slate-200 bg-white shadow-sm">
+    <section id="add-questions" class="scroll-mt-4 rounded border border-slate-200 bg-white shadow-sm">
         <div class="border-b border-slate-100 px-5 py-3">
             <h2 class="text-sm font-semibold text-slate-800">Add questions from the bank</h2>
             <p class="mt-0.5 text-xs text-slate-500">
@@ -162,7 +169,34 @@
         @csrf
     </form>
 
+    <form id="review-questions" method="POST"
+          action="{{ route('admin.question-groups.questions.review', $record) }}">
+        @csrf
+    </form>
+
+    <script>
+        (() => {
+            const all = document.getElementById('tick-all-questions');
+            const ticks = [...document.querySelectorAll('[data-tick-question]')];
+
+            const sync = () => {
+                const ticked = ticks.filter((tick) => tick.checked).length;
+                all.checked = ticked === ticks.length;
+                all.indeterminate = ticked > 0 && ticked < ticks.length;
+            };
+
+            all.addEventListener('change', () => ticks.forEach((tick) => { tick.checked = all.checked; }));
+            ticks.forEach((tick) => tick.addEventListener('change', sync));
+        })();
+    </script>
+
     @foreach ($attached as $question)
+        <form id="review-{{ $question->id }}" method="POST"
+              action="{{ route('admin.question-groups.questions.review', $record) }}">
+            @csrf
+            <input type="hidden" name="questions[]" value="{{ $question->id }}">
+        </form>
+
         <form id="detach-{{ $question->id }}" method="POST"
               action="{{ route('admin.question-groups.questions.detach', $record) }}">
             @csrf @method('DELETE')

@@ -177,6 +177,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('question-groups.questions.detach');
         Route::post('question-groups/{questionGroup}/reorder', [QuestionGroupController::class, 'reorderQuestions'])
             ->name('question-groups.questions.reorder');
+        // Publish, unpublish, verify or un-verify, one row or every ticked one.
+        Route::post('question-groups/{questionGroup}/questions/review', [QuestionGroupController::class, 'reviewQuestions'])
+            ->name('question-groups.questions.review');
         Route::post('question-groups/{questionGroup}/questions/{question}/general', [QuestionGroupController::class, 'toggleGeneral'])
             ->name('question-groups.questions.general');
         Route::delete('question-groups/{questionGroup}/icon', [QuestionGroupController::class, 'deleteIcon'])

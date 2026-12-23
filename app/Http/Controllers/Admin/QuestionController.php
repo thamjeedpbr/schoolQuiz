@@ -290,10 +290,14 @@ final class QuestionController extends AdminController
         return $this->done('admin.questions.bulk', "Question #{$question->id} added. Write the next one below.");
     }
 
-    public function edit(Question $question): View
+    public function edit(Question $question, Request $request): View
     {
         return $this->view('questions.form', [
             'question' => $question->load(self::FORM_RELATIONS),
+            // Opened from a set's screen: saving or cancelling goes back there.
+            'forGroup' => $request->filled('group')
+                ? $question->groups->firstWhere('id', $request->integer('group'))
+                : null,
             'twins' => $question->translation_group_id === null
                 ? collect()
                 : $question->translations()->get(),
@@ -308,6 +312,20 @@ final class QuestionController extends AdminController
         $save->update($question, $request->validated());
         $this->storeImage($request, $question);
         $this->syncGroups($request, $question);
+
+        // Opened from a set's screen: back to its list, not the question's page.
+        // The save may have moved it to another set, so only the set's own
+        // existence is asked, not whether the question is still in it.
+        $group = $request->filled('return_to_group')
+            ? QuestionGroup::query()->find($request->integer('return_to_group'))
+            : null;
+
+        if ($group !== null) {
+            return redirect()
+                ->route('admin.question-groups.edit', $group)
+                ->withFragment('group-questions')
+                ->with('questions_status', "Question #{$question->id} updated.");
+        }
 
         return $this->done('admin.questions.edit', 'Question updated.', [$question]);
     }
