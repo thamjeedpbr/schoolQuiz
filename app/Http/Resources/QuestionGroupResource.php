@@ -19,6 +19,12 @@ use Illuminate\Http\Request;
  */
 final class QuestionGroupResource extends BaseApiResource
 {
+    /** @param  array<int, array{total: int, attended: int, percent: int}>  $progress  by group id */
+    public function __construct(QuestionGroup $resource, private readonly array $progress = [])
+    {
+        parent::__construct($resource);
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -46,6 +52,8 @@ final class QuestionGroupResource extends BaseApiResource
             // How many questions it holds, so a tile can say "8 questions" without
             // the app fetching the group to count them.
             'question_count' => $this->resource->questions_count ?? $this->resource->questions()->count(),
+            // How far this child is, counting only what they can be asked.
+            'progress' => $this->progress[$this->resource->id] ?? ['total' => 0, 'attended' => 0, 'percent' => 0],
         ];
     }
 }

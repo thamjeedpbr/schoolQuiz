@@ -48,6 +48,16 @@ enum QuestionGroupType: string
         return $this === self::ReadAndAnswer;
     }
 
+    /**
+     * Whether this type is played five questions at a time, with a report, a
+     * certificate and its own leaderboard - the apps' "Special day". A passage or
+     * a video is not cut up: its questions belong together.
+     */
+    public function hasSets(): bool
+    {
+        return $this === self::Quiz;
+    }
+
     /** The plan feature that opens a group of this type. */
     public function feature(): Feature
     {

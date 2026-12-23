@@ -234,6 +234,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->name('question-groups.index');
         Route::get('question-groups/{questionGroup}', [QuestionGroupController::class, 'show'])
             ->name('question-groups.show');
+        // One special day's own board - not one of the seven, see GroupLeaderboard.
+        Route::get('question-groups/{questionGroup}/leaderboard', [QuestionGroupController::class, 'leaderboard'])
+            ->middleware('feature:leaderboards')->name('question-groups.leaderboard');
 
         // Each route below is one feature a plan can include or leave out - see
         // App\Enums\Feature. The feed and the question groups are several

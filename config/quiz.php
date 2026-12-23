@@ -54,6 +54,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Special days (question groups of type `quiz`)
+    |--------------------------------------------------------------------------
+    | Played `set_size` questions at a time: the next set opens once every
+    | question of the one before has been answered, right or wrong. The day's
+    | own leaderboard is read from the answers and kept this many seconds.
+    */
+
+    'groups' => [
+        'set_size' => 5,
+        'leaderboard_cache_seconds' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Difficulty progression
     |--------------------------------------------------------------------------
     | Per student, per subject. Promote easy -> medium -> hard once the rolling

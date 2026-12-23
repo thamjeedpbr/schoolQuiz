@@ -10,6 +10,9 @@ use App\Enums\QuestionGroupType;
 use App\Http\Resources\QuestionGroupDetailResource;
 use App\Http\Resources\QuestionGroupResource;
 use App\Models\QuestionGroup;
+use App\Models\Student;
+use App\Services\Groups\GroupLeaderboard;
+use App\Services\Groups\GroupSets;
 use App\Support\CurrentStudent;
 use App\Support\CurrentSubscription;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +29,8 @@ use Illuminate\Validation\Rule;
  *
  * Answering happens through `POST /answers` exactly as it does for the feed, so
  * points, the attempt-decay ladder, streaks and every leaderboard are the same
- * here as anywhere else. There is no group score and no attempt record.
+ * here as anywhere else. There is no attempt record: a special day's report and
+ * board are read back from those same answers.
  *
  * @group Question groups
  */
@@ -51,7 +55,7 @@ final class QuestionGroupController extends BaseController
      * An empty list is the normal answer, not an error - most of the time there
      * is nothing running and the home screen simply has no section for it.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, GroupSets $sets): JsonResponse
     {
         $student = CurrentStudent::from($request);
 
@@ -88,7 +92,11 @@ final class QuestionGroupController extends BaseController
             ->filter(fn (QuestionGroup $group): bool => $group->questions_count > 0)
             ->values();
 
-        return $this->ok(QuestionGroupResource::collection($groups));
+        $progress = $sets->progressFor($student, $groups->pluck('id')->map(intval(...))->all());
+
+        return $this->ok($groups->map(
+            fn (QuestionGroup $group): QuestionGroupResource => new QuestionGroupResource($group, $progress),
+        ));
     }
 
     /**
@@ -101,26 +109,20 @@ final class QuestionGroupController extends BaseController
      *
      * The payload contains no `is_correct` and no `explanation`, because the
      * questions go through FeedQuestionResource, which has no such fields.
+     *
+     * `?sets=1` plays a special day (type `quiz`) five questions at a time:
+     * `questions` holds only what is left of the current set, and `sets`,
+     * `report` and `certificate` say where the child stands. The next set opens
+     * when every question of this one is answered, right or wrong; when all are,
+     * the certificate is earned and `questions` offers the ones still wrong.
+     * Asked for rather than automatic, because apps already released walk the
+     * whole list and would stop after five. Ignored for the other types.
      */
-    public function show(Request $request, QuestionGroup $questionGroup, ServeGroupQuestions $serve, AssertAnswerAllowance $allowance): JsonResponse
+    public function show(Request $request, QuestionGroup $questionGroup, ServeGroupQuestions $serve, AssertAnswerAllowance $allowance, GroupSets $groupSets): JsonResponse
     {
         $student = CurrentStudent::from($request);
 
-        // The same gate as the listing, re-applied. Without it a class-2 child
-        // could open a class-9 passage by guessing an id, and an expired group
-        // would stay playable for anyone who kept the link.
-        //
-        // 404 rather than 403: which groups exist for other children is not
-        // this one's business.
-        $visible = QuestionGroup::query()
-            ->live()
-            ->whereKey($questionGroup->id)
-            ->inExamCategory($student->exam_category_id)
-            ->where('medium', $student->medium_preference)
-            ->when($student->classLimit() !== null, fn ($q) => $q->forGradeUpTo($student->classLimit()))
-            ->exists();
-
-        abort_unless($visible, 404);
+        $this->assertVisible($student, $questionGroup);
 
         // After the visibility check, so a locked group this child could not
         // see anyway is still a 404 rather than an advert for a plan.
@@ -130,10 +132,54 @@ final class QuestionGroupController extends BaseController
         // allowance is spent is stopped here, as the feed stops them.
         $allowance($student);
 
+        $sets = $request->boolean('sets') && $questionGroup->type->hasSets()
+            ? $groupSets->for($student, $questionGroup)
+            : null;
+
         return $this->ok(new QuestionGroupDetailResource(
             $questionGroup,
-            $serve($student, $questionGroup),
+            $sets === null
+                ? $serve($student, $questionGroup)
+                : $serve->only($student, $questionGroup, $sets['next_question_ids']),
             $serve->progress($student, $questionGroup),
+            $sets,
         ));
+    }
+
+    /**
+     * A special day's own leaderboard: the best children in this one set.
+     *
+     * Each question counts once, at the most points it ever earned. `my_rank` is
+     * the child asking (null until they score), and `me` their own row when it is
+     * below the places listed. Only type `quiz` has a board; the others answer 404.
+     */
+    public function leaderboard(Request $request, QuestionGroup $questionGroup, GroupLeaderboard $board): JsonResponse
+    {
+        $student = CurrentStudent::from($request);
+
+        abort_unless($questionGroup->type->hasSets(), 404);
+        $this->assertVisible($student, $questionGroup);
+        CurrentSubscription::assert($student, $questionGroup->type->feature());
+
+        return $this->ok($board->for($student, $questionGroup));
+    }
+
+    /**
+     * The same gate as the listing, re-applied. Without it a class-2 child could
+     * open a class-9 passage by guessing an id, and an expired group would stay
+     * playable for anyone who kept the link.
+     *
+     * 404 rather than 403: which groups exist for other children is not this
+     * one's business.
+     */
+    private function assertVisible(Student $student, QuestionGroup $group): void
+    {
+        abort_unless(QuestionGroup::query()
+            ->live()
+            ->whereKey($group->id)
+            ->inExamCategory($student->exam_category_id)
+            ->where('medium', $student->medium_preference)
+            ->when($student->classLimit() !== null, fn ($q) => $q->forGradeUpTo($student->classLimit()))
+            ->exists(), 404);
     }
 }
