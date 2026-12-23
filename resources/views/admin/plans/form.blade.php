@@ -21,23 +21,21 @@
                        :value="$record->trial_days ?? 0"
                        hint="How long a new student's free trial lasts, when this is the plan new students in its category start on. A plan with prices stays for sale either way." />
 
+        {{-- One kind of access: only the FREE plan has anything to choose (Plan::allows). --}}
+        @if ($record->exists && $record->isFree())
         <x-admin.field name="includes_premium" label="Includes premium questions" type="checkbox"
                        :value="$record->includes_premium" />
 
         <div>
             <span class="block text-sm font-medium text-slate-700">Features included</span>
             <p class="text-xs text-slate-500">
-                Anything left unticked shows a lock in the app and opens the plans page.
-                A paid plan always includes the FREE plan's features as well.
-                The Daily Quiz is always included: it is open to everyone, once a day.
+                What a child with no trial or plan may use. Anything left unticked shows a lock
+                in the app and opens the plans page. The Daily Quiz is always included.
             </p>
 
-            {{-- A new plan starts with every box ticked: forgetting to tick them
-                 would sell a plan that unlocks nothing. --}}
             @php
-                $selected = old('features', $record->exists
-                    ? ($record->features ?? array_map(fn ($f) => $f->value, \App\Enums\Feature::storable()))
-                    : array_map(fn ($f) => $f->value, \App\Enums\Feature::storable()));
+                $selected = old('features', $record->features
+                    ?? array_map(fn ($f) => $f->value, \App\Enums\Feature::freeDefaults()));
             @endphp
 
             <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -57,6 +55,12 @@
             @error('features')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
             @error('features.*')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
         </div>
+
+        @else
+            <p class="text-sm text-slate-600">
+                A trial or paid plan opens everything, premium questions included.
+            </p>
+        @endif
 
         <x-admin.field name="is_default" label="New students start here (free trial)" type="checkbox"
                        :value="$record->is_default"

@@ -76,31 +76,24 @@ final class CurrentSubscription
     /**
      * Every feature this student may use right now.
      *
-     * An entitled student gets their plan's features - and the free ones too,
-     * so a paid plan can never offer less than paying nothing. Anyone else,
-     * lapsed, never subscribed or no student at all, gets the FREE plan's.
+     * A trial or paid plan opens everything. Anyone else - lapsed, never
+     * subscribed or no student at all - gets the FREE plan's list.
      *
      * An entitled subscription with no plan row - a trial started before any
-     * plan was seeded, which StartTrial allows on purpose - gets everything but
-     * premium, which is what "entitled" meant before plans had features.
+     * plan was seeded, which StartTrial allows on purpose - is entitled all the
+     * same.
      *
      * @return list<Feature>
      */
     public static function featuresFor(?Student $student): array
     {
-        $free = self::freeFeatures();
         $subscription = $student === null ? null : self::forStudent($student);
 
         if ($subscription === null || ! $subscription->isEntitled()) {
-            return $free;
+            return self::freeFeatures();
         }
 
-        $paid = $subscription->plan?->featureList() ?? Feature::storable();
-
-        return array_values(array_filter(
-            Feature::cases(),
-            fn (Feature $f): bool => in_array($f, $paid, true) || in_array($f, $free, true),
-        ));
+        return $subscription->plan?->featureList() ?? Feature::cases();
     }
 
     public static function allows(?Student $student, Feature $feature): bool

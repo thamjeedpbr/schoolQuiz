@@ -259,7 +259,9 @@ category's own plans **replace** the general ones on its price list
 category (`PLAN_NOT_FOR_CATEGORY`). Every student gets a **7-day trial once in each
 category they are in** (`StartTrial::forStudent` - at registration, `POST /students`,
 and from `StudentObserver`/`ResyncExamCategories` when the category changes); the trial
-is an ordinary row, so one code path answers "what may this child do". Each plan covers
+is an ordinary row, so one code path answers "what may this child do". **A trial or paid
+plan opens everything**, premium included (`Plan::allows()`); there are no tiers, and only
+the FREE plan has features to tick. Each plan covers
 one student; `max_students` (5) is a plain cap on children per account. Extra child
 slots are retired (`AppSettings::extraStudentsEnabled()` is always false).
 

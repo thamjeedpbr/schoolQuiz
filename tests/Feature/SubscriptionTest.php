@@ -269,23 +269,11 @@ describe('a lapsed account', function () {
 });
 
 describe('premium questions', function () {
-    it('are hidden from an account whose plan does not include them', function () {
+    it('are served on any trial or paid plan, whatever its row says', function () {
         [, $account] = registerAccount();
         $student = $account->students()->firstOrFail();
 
         subscriptionOf($account)->plan->forceFill(['includes_premium' => false])->save();
-
-        Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()
-            ->create(['is_premium' => true]);
-
-        // Absent from the pool, rather than served and then refused.
-        expect(actingAsStudent($student)->getJson('/api/v1/feed/next'))
-            ->toBeErrorEnvelope('NO_QUESTIONS_AVAILABLE');
-    });
-
-    it('are served while the plan includes them', function () {
-        [, $account] = registerAccount();
-        $student = $account->students()->firstOrFail();
 
         Question::factory()->count(5)->inGrade(4)->subject('MATHS')->withOptions()
             ->create(['is_premium' => true]);

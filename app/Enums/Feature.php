@@ -11,8 +11,9 @@ use App\Enums\Concerns\HasEnumHelpers;
  *
  * The list lives in code, not in a table, because each entry needs a check
  * somewhere on the server to mean anything - a feature an administrator could
- * invent in a form would be a checkbox that locks nothing. WHICH plan gets
- * which feature is data (`plans.features`), and changes without a deploy.
+ * invent in a form would be a checkbox that locks nothing. A trial or paid plan
+ * opens all of it; WHICH features the FREE plan has is data (`plans.features`),
+ * and changes without a deploy.
  *
  * Premium questions are the one exception to where the data lives: they are
  * `plans.includes_premium`, which predates this list. Plan::allows() reads it,

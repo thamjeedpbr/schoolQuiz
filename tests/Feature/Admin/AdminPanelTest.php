@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Enums\ContentStatus;
-use App\Enums\Feature;
 use App\Enums\Medium;
 use App\Models\AiModel;
 use App\Models\Badge;
@@ -922,12 +921,21 @@ describe('subscriptions in the panel', function () {
         expect($plan->fresh()->features)->toBe([]);
     });
 
-    it('ticks every feature on a new plan by default', function () {
-        $html = $this->actingAs($this->admin)->get(route('admin.plans.create'))->assertOk()->getContent();
+    it('offers features to tick on the FREE plan only, as every other plan opens everything', function () {
+        $this->actingAs($this->admin)->get(route('admin.plans.create'))
+            ->assertOk()
+            ->assertSee('opens everything')
+            ->assertDontSee('name="features[]"', false);
 
-        foreach (Feature::storable() as $feature) {
-            expect($html)->toMatch('/value="'.$feature->value.'"\s+checked/');
-        }
+        $free = Plan::free() ?? Plan::query()->create([
+            'code' => config('quiz.subscription.free_plan_code'),
+            'name' => ['ml' => 'സൗജന്യം', 'en' => 'Free'],
+            'included_students' => 1,
+        ]);
+
+        $this->actingAs($this->admin)->get(route('admin.plans.edit', $free))
+            ->assertOk()
+            ->assertSee('name="features[]"', false);
     });
 
     it('opens the edit form with the plan\'s saved name and description filled in', function () {

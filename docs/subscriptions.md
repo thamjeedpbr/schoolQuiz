@@ -247,29 +247,28 @@ This is the ugliest corner of the whole feature and it needs a test of its own.
 ### 6. Features — what each plan opens
 
 *Added 2026-09-21.* Option B above was the whole story until plans had features: a
-lapsed family could still play every mode, just five answers a day. Now each plan lists
-the **features** it includes, and anything missing shows a 🔒 in the app and sends the
+lapsed family could still play every mode, just five answers a day. Now the FREE plan lists
+the **features** it includes, and for a child on it anything missing shows a 🔒 in the app and sends the
 child to the plans page.
 
 | | |
 |---|---|
 | The list | `App\Enums\Feature` — code, because every entry needs a server check to mean anything |
-| Per plan | `plans.features`, a JSON list of codes, ticked in the admin plan form |
-| Premium | still `plans.includes_premium`; `Plan::allows(Feature::PremiumQuestions)` reads it |
+| Trial and paid | everything, premium included, whatever the row holds (`Plan::allows`, since 2026-12-23) |
+| Free tier's list | `plans.features` on the FREE row, ticked in the admin plan form |
+| Premium on the free tier | `plans.includes_premium` on the FREE row |
 | Free tier | the plan whose code is `config('quiz.subscription.free_plan_code')` (`FREE`) — no prices, never sold |
 
 **Who gets what** (`CurrentSubscription::featuresFor`):
 
-- **Entitled** (trial or paid) → the plan's features **plus** the free ones. A paid plan can
-  never offer less than paying nothing, whatever is ticked.
-- **Entitled with no plan row** (a trial started before plans were seeded) → every feature
-  but premium.
+- **Entitled** (trial or paid, with or without a plan row) → everything. There is one kind of
+  access, not tiers.
 - **Lapsed, or no subscription** → the FREE plan's features. If that row is missing,
   `Feature::freeDefaults()`.
 
 **Defaults.** Free: Daily Quiz, progress, journey, badges, leaderboards, daily reward.
-Trial and Family: everything. All of it is editable in the admin panel, except the
-Daily Quiz, which every plan has (`Plan::allows()`).
+That list is editable in the admin panel, except the Daily Quiz, which is always open.
+Trial and paid plans open everything and have nothing to tick.
 
 **The daily quiz is outside the lapsed allowance.** It neither spends nor is refused by
 `lapsed_daily_limit` — it is already one set a day, and a child allowed five of its ten
