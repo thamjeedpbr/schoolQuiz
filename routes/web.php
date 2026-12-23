@@ -35,6 +35,21 @@ use App\Http\Controllers\Admin\WhatsAppConnectionController;
 use App\Http\Controllers\Admin\WorkingCategoryController;
 use App\Http\Controllers\SupportAttachmentController;
 use App\Models\AiModel;
+use App\Models\Badge;
+use App\Models\Banner;
+use App\Models\District;
+use App\Models\ExamCategory;
+use App\Models\Grade;
+use App\Models\Level;
+use App\Models\Plan;
+use App\Models\PlanPrice;
+use App\Models\Reward;
+use App\Models\School;
+use App\Models\State;
+use App\Models\SubDistrict;
+use App\Models\Subject;
+use App\Models\Subscription;
+use App\Models\Topic;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -171,45 +186,68 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         /*
         | Everything below is the same screen with different columns, which is why
         | they all share CrudController.
+        |
+        | Every panel user may read the listings (Selling aside). Who may change a record - and so
+        | open its form - is AdminPolicy's list, looked up by model.
         */
-        Route::resource('grades', GradeController::class)->except('show');
-        Route::resource('subjects', SubjectController::class)->except('show');
+        $writes = ['create', 'store', 'edit', 'update', 'destroy'];
+        $manages = fn (string $model): string => "can:manage-records,{$model}";
+
+        Route::resource('grades', GradeController::class)->except('show')
+            ->middlewareFor($writes, $manages(Grade::class));
+        Route::resource('subjects', SubjectController::class)->except('show')
+            ->middlewareFor($writes, $manages(Subject::class));
         // The icon is media-library-backed, hence the extra delete route - the
         // same shape as the banner illustration below.
         Route::delete('subjects/{subject}/icon', [SubjectController::class, 'deleteIcon'])
-            ->name('subjects.icon.destroy');
-        Route::resource('topics', TopicController::class)->except('show');
-        Route::resource('exam-categories', ExamCategoryController::class)->except('show');
-        Route::resource('schools', SchoolController::class)->except('show');
-        Route::resource('states', StateController::class)->except('show');
-        Route::resource('districts', DistrictController::class)->except('show');
-        Route::resource('sub-districts', SubDistrictController::class)->except('show');
+            ->middleware($manages(Subject::class))->name('subjects.icon.destroy');
+        Route::resource('topics', TopicController::class)->except('show')
+            ->middlewareFor($writes, $manages(Topic::class));
+        Route::resource('exam-categories', ExamCategoryController::class)->except('show')
+            ->middlewareFor($writes, $manages(ExamCategory::class));
+        Route::resource('schools', SchoolController::class)->except('show')
+            ->middlewareFor($writes, $manages(School::class));
+        Route::resource('states', StateController::class)->except('show')
+            ->middlewareFor($writes, $manages(State::class));
+        Route::resource('districts', DistrictController::class)->except('show')
+            ->middlewareFor($writes, $manages(District::class));
+        Route::resource('sub-districts', SubDistrictController::class)->except('show')
+            ->middlewareFor($writes, $manages(SubDistrict::class));
         /*
          * Selling. Plans and prices are ordinary CRUD; subscriptions are not -
          * they belong to an account that already has one, so the operations are
          * grant, extend and re-slot rather than create and delete.
+         *
+         * Administrators only, reading included: families' contact details and
+         * what they pay are not an editor's business.
          */
-        Route::resource('plans', PlanController::class)->except('show');
-        Route::resource('plan-prices', PlanPriceController::class)->except('show');
+        Route::resource('plans', PlanController::class)->except('show')
+            ->middleware($manages(Plan::class));
+        Route::resource('plan-prices', PlanPriceController::class)->except('show')
+            ->middleware($manages(PlanPrice::class));
 
         Route::get('subscriptions', [AdminSubscriptionController::class, 'index'])
-            ->name('subscriptions.index');
+            ->middleware($manages(Subscription::class))->name('subscriptions.index');
         Route::get('subscriptions/{user}', [AdminSubscriptionController::class, 'show'])
-            ->name('subscriptions.show');
+            ->middleware($manages(Subscription::class))->name('subscriptions.show');
         Route::patch('subscriptions/{user}', [AdminSubscriptionController::class, 'update'])
-            ->name('subscriptions.update');
+            ->middleware($manages(Subscription::class))->name('subscriptions.update');
 
         /*
         | Home-screen banners. The illustration is media-library-backed, hence the
         | extra route to drop it without editing anything else.
         */
-        Route::resource('banners', BannerController::class)->except('show');
+        Route::resource('banners', BannerController::class)->except('show')
+            ->middlewareFor($writes, $manages(Banner::class));
         Route::delete('banners/{banner}/image', [BannerController::class, 'deleteImage'])
-            ->name('banners.image.destroy');
+            ->middleware($manages(Banner::class))->name('banners.image.destroy');
 
-        Route::resource('levels', LevelController::class)->except('show');
-        Route::resource('badges', BadgeController::class)->except('show');
-        Route::resource('rewards', RewardController::class)->except('show');
+        Route::resource('levels', LevelController::class)->except('show')
+            ->middlewareFor($writes, $manages(Level::class));
+        Route::resource('badges', BadgeController::class)->except('show')
+            ->middlewareFor($writes, $manages(Badge::class));
+        Route::resource('rewards', RewardController::class)->except('show')
+            ->middlewareFor($writes, $manages(Reward::class));
 
         /*
         | Students are read-mostly: look up, inspect activity and certificates, suspend.

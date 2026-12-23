@@ -5,16 +5,19 @@
 @section('subheading', 'The promotional cards at the top of the student home screen. Shown in order, lowest number first.')
 
 @section('actions')
-    <a href="{{ route('admin.banners.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-        Add banner
-    </a>
+    @can('manage-records', App\Models\Banner::class)
+        <a href="{{ route('admin.banners.create') }}"
+           class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            Add banner
+        </a>
+    @endcan
 @endsection
 
 @section('content')
     <x-admin.table
         :records="$records"
         route-name="admin.banners"
+        :model="App\Models\Banner::class"
         :columns="[
             'Order' => fn ($r) => $r->order,
             'Title' => fn ($r) => $r->translate('title'),

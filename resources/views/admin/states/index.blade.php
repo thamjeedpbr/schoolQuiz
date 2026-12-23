@@ -5,10 +5,12 @@
 @section('subheading', 'Top of the geography chain that schools hang from, with how many students each has brought in.')
 
 @section('actions')
-    <a href="{{ route('admin.states.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-        Add
-    </a>
+    @can('manage-records', App\Models\State::class)
+        <a href="{{ route('admin.states.create') }}"
+           class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            Add
+        </a>
+    @endcan
 @endsection
 
 @use('App\Services\Reports\Enrolment')
@@ -40,6 +42,7 @@
     <x-admin.table
         :records="$records"
         route-name="admin.states"
+        :model="App\Models\State::class"
         :columns="[
             'Code' => fn ($r) => $r->code,
             'English name' => fn ($r) => $r->name_en,

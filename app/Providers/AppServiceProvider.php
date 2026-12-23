@@ -8,6 +8,7 @@ use App\Contracts\PaymentGateway;
 use App\Models\Question;
 use App\Models\Student;
 use App\Models\User;
+use App\Policies\AdminPolicy;
 use App\Policies\QuestionPolicy;
 use App\Policies\StudentPolicy;
 use App\Services\Payments\FakeGateway;
@@ -91,5 +92,8 @@ class AppServiceProvider extends ServiceProvider
 
         // System -> Settings: switches that change what every student sees.
         Gate::define('manage-settings', fn (User $user): bool => $user->hasAnyRole(['super_admin', 'admin']));
+
+        // Who changes which of the panel's simple records: AdminPolicy's list, by model.
+        Gate::define('manage-records', AdminPolicy::allows(...));
     }
 }

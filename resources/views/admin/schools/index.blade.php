@@ -7,10 +7,12 @@
 @use('App\Services\Reports\Enrolment')
 
 @section('actions')
-    <a href="{{ route('admin.schools.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-        Add school
-    </a>
+    @can('manage-records', App\Models\School::class)
+        <a href="{{ route('admin.schools.create') }}"
+           class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            Add school
+        </a>
+    @endcan
 @endsection
 
 @section('content')
@@ -42,6 +44,7 @@
     <x-admin.table
         :records="$records"
         route-name="admin.schools"
+        :model="App\Models\School::class"
         :columns="[
             'Code' => fn ($r) => $r->code,
             'Name' => fn ($r) => $r->name_en,

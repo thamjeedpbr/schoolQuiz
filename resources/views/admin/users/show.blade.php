@@ -272,7 +272,7 @@
                         @else
                             <span class="text-slate-500">None (lapsed)</span>
                         @endif
-                        @if ($account)
+                        @if ($account && auth()->user()->can('manage-records', App\Models\Subscription::class))
                             <a href="{{ route('admin.subscriptions.show', ['user' => $account, 'student' => $student->id]) }}" class="block text-xs text-slate-700 underline">Manage {{ $student->name }}'s plan</a>
                         @endif
                     </dd>

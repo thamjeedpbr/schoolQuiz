@@ -5,16 +5,19 @@
 @section('subheading', 'Achievements. Adding one is a row here, not a code change.')
 
 @section('actions')
-    <a href="{{ route('admin.badges.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-        Add badge
-    </a>
+    @can('manage-records', App\Models\Badge::class)
+        <a href="{{ route('admin.badges.create') }}"
+           class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            Add badge
+        </a>
+    @endcan
 @endsection
 
 @section('content')
     <x-admin.table
         :records="$records"
         route-name="admin.badges"
+        :model="App\Models\Badge::class"
         :columns="[
             'Code' => fn ($r) => $r->code,
             'Name' => fn ($r) => $r->translate('name'),
