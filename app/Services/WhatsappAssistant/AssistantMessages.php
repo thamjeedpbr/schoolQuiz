@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsappAssistant;
 
+use App\Models\Grade;
+use App\Models\PendingRegistration;
 use App\Models\Plan;
 use App\Models\Student;
 use App\Models\Subscription;
@@ -31,11 +33,9 @@ final class AssistantMessages
         return Str::title(Str::lower(trim($name)));
     }
 
-    public static function greeting(string $name, ?Subscription $subscription, ?string $title, bool $welcome = false): string
+    public static function greeting(string $name, ?Subscription $subscription, ?string $title): string
     {
-        $lines = $welcome
-            ? [self::welcome(), '', 'Hi '.self::name($name).'! 👋']
-            : ['Hi '.self::name($name).'! 👋'];
+        $lines = ['Hi '.self::name($name).'! 👋'];
 
         if ($title !== null) {
             $lines[] = '';
@@ -213,9 +213,11 @@ final class AssistantMessages
         };
 
         $lines[] = '';
-        $lines[] = $paid
+        $lines[] = ($status['left'] ?? 0) > 0
+            ? 'Tap below to finish it - your answers here are already counted.'
+            : ($paid
             ? 'Want more? Tap below to keep practising.'
-            : "Don't want to wait? Subscribe for unlimited questions - tap below, you'll be signed in and taken straight to the plans.";
+            : "Don't want to wait? Subscribe for unlimited questions - tap below, you'll be signed in and taken straight to the plans.");
 
         return implode("\n", $lines);
     }
@@ -335,9 +337,41 @@ final class AssistantMessages
         return "Type your *school's full name* (in English letters).";
     }
 
-    public static function registered(): string
+    /** Signed up on WhatsApp itself: no password was chosen, so how to log in later. */
+    public static function registered(User $user): string
     {
-        return "🎉 *Your account is ready!*\n\nNo password needed - you log in with this WhatsApp number. Tap *Log in* in the menu any time, or choose *Log in with WhatsApp* on the website or app.";
+        return self::accountCreated($user).' Next time, choose *Log in with WhatsApp* there.';
+    }
+
+    /** The menu under the Open app button, for a family staying in the chat. */
+    public static function carryOnHere(): string
+    {
+        return "Or carry on right here in WhatsApp. 👇 It's the same account - your points and today's *Daily Quiz* are shared with the app.";
+    }
+
+    /**
+     * A sign-up saved on the website or app for this number. The names and class
+     * are enough to recognise it; the school is left out, because a mistyped
+     * number would show it to somebody else.
+     */
+    public static function signUpSaved(PendingRegistration $pending): string
+    {
+        $details = $pending->formDetails() ?? [];
+        $class = Grade::query()->whereKey($details['grade_id'] ?? null)->value('number');
+
+        return implode("\n", [
+            'Welcome back! 👋 We kept your sign-up:',
+            '',
+            'Parent: *'.self::name((string) ($details['name'] ?? '')).'*',
+            'Student: *'.self::name((string) ($details['student_name'] ?? '')).'*'.($class === null ? '' : " (Class {$class})"),
+            '',
+            'Is this you? Tap *Create account* - nothing to type again.',
+        ]);
+    }
+
+    public static function signUpUnfinished(): string
+    {
+        return "Welcome back! 👋 You're part-way through signing up. Carry on where you stopped, or start again?";
     }
 
     public static function registrationCancelled(): string
@@ -389,13 +423,6 @@ final class AssistantMessages
             '',
             'Tap *Open app* below to start - you will be signed in, no password needed.',
         ]);
-    }
-
-    public static function welcome(): string
-    {
-        $days = Plan::trialLength();
-
-        return '🎉 *Welcome to '.self::brand().'!*'.($days > 0 ? " Your {$days}-day free trial has started." : '');
     }
 
     public static function inactive(): string

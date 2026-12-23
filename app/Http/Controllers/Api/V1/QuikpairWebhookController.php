@@ -74,7 +74,13 @@ final class QuikpairWebhookController extends BaseController
                 // A saved sign-up becomes an account here. If that fails the proof
                 // still stands, and the waiting page's `register/finish` tries again.
                 $registered = rescue(fn () => $complete($verification));
-                AfterResponse::run(static fn () => app(SendPhoneVerifiedReply::class)($verification, $from, $registered));
+                AfterResponse::run(static function () use ($verification, $from, $registered): void {
+                    app(SendPhoneVerifiedReply::class)($verification, $from, $registered);
+
+                    if ($registered !== null) {
+                        app(WhatsappAssistant::class)->carryOnHere($from, $registered);
+                    }
+                });
             } else {
                 $this->converse($from, $messageId, null, $text);
             }

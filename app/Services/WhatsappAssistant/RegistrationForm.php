@@ -11,6 +11,7 @@ use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\District;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\PendingRegistration;
 use App\Models\QuikpairConnection;
 use App\Models\School;
 use App\Models\SubDistrict;
@@ -21,6 +22,7 @@ use App\Services\WhatsApp\Drivers\QuikpairWhatsappService;
 use App\Support\AfterResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -89,12 +91,18 @@ final class RegistrationForm
         $connection = QuikpairConnection::current();
         $token = 'sq_'.Str::random(40);
 
+        // A form left half-way today: what it was told about the child is kept.
+        $before = WhatsappFlowSession::query()
+            ->where('phone', $chat->phone)->where('purpose', self::PURPOSE)
+            ->whereNull('completed_at')->where('created_at', '>', now()->subDay())
+            ->latest('id')->first();
+
         WhatsappFlowSession::query()->create([
             'token_hash' => hash('sha256', $token),
             'purpose' => self::PURPOSE,
             'phone' => $chat->phone,
             'wa_id' => $chat->wa_id,
-            'answers' => [],
+            'answers' => Arr::only((array) $before?->answers, self::FIELDS['CHILD']),
             'expires_at' => now()->addHours(max(1, (int) config('quiz.whatsapp_assistant.form_hours'))),
         ]);
 
@@ -264,7 +272,7 @@ final class RegistrationForm
             return $error;
         }
 
-        return DB::transaction(function () use ($data): User {
+        return DB::transaction(function () use ($data, $phone): User {
             $fields = array_intersect_key($this->prepared($data), $this->rules($data));
             ['user' => $user, 'student' => $student] = ($this->register)($fields, 'WhatsApp');
 
@@ -273,6 +281,9 @@ final class RegistrationForm
             $user->forceFill(['phone_verified_at' => now()])->save();
             $user->tokens()->delete();
             ($this->recordSignIn)($user, $student, SignInMethod::WhatsappRegistration, 'WhatsApp');
+
+            // A sign-up saved on the website or app for this number is done with.
+            PendingRegistration::query()->where('phone', $phone)->whereNull('completed_at')->update(['details' => null]);
 
             return $user;
         });
@@ -378,9 +389,9 @@ final class RegistrationForm
      * The exams open for sign-up (active and published), as the website shows
      * them - LSS alone today, while the others are "coming soon".
      *
-     * @return \Illuminate\Support\Collection<int, ExamCategory>
+     * @return Collection<int, ExamCategory>
      */
-    public static function signUpCategories(): \Illuminate\Support\Collection
+    public static function signUpCategories(): Collection
     {
         return ExamCategory::query()->active()->where('is_published', true)->ordered()->get()->toBase();
     }
@@ -407,9 +418,9 @@ final class RegistrationForm
      * The classes sign-up offers: the chosen exam's, or - before one is chosen -
      * those of every exam open for sign-up; every active class if none has any.
      *
-     * @return \Illuminate\Support\Collection<int, Grade>
+     * @return Collection<int, Grade>
      */
-    public static function signUpGrades(?int $categoryId = null): \Illuminate\Support\Collection
+    public static function signUpGrades(?int $categoryId = null): Collection
     {
         $categories = $categoryId !== null ? [$categoryId] : self::signUpCategories()->pluck('id')->all();
 

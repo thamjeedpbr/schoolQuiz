@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 
 /**
@@ -54,6 +55,26 @@ final class PendingRegistration extends BaseModel
     public function account(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * What the sign-up form may be filled in with again. A list of what is let
+     * out, so the password hash - or a field added later - never is.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function formDetails(): ?array
+    {
+        if ($this->details === null) {
+            return null;
+        }
+
+        $fields = [
+            'name', 'student_name', 'gender', 'dob', 'exam_category_id', 'grade_id',
+            'district_id', 'sub_district_id', 'school_id', 'school_name_other', 'medium_preference',
+        ];
+
+        return array_merge(array_fill_keys($fields, null), Arr::only($this->details, $fields));
     }
 
     /** @return Builder<self> */

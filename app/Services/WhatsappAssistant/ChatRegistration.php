@@ -7,6 +7,7 @@ namespace App\Services\WhatsappAssistant;
 use App\Models\District;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\PendingRegistration;
 use App\Models\School;
 use App\Models\SubDistrict;
 use App\Models\User;
@@ -32,6 +33,15 @@ final class ChatRegistration
 
     /** The Cancel button under every question that wants a typed answer. */
     public const CANCEL = 'reg:cancel';
+
+    /** Make the account from the sign-up saved on the website or app. */
+    public const RESUME = 'reg:resume';
+
+    /** Ask the question this chat stopped at again. */
+    public const CARRY_ON = 'reg:continue';
+
+    /** Forget what was given so far and sign up from the first question. */
+    public const RESTART = 'reg:restart';
 
     /** Each step, and the RegisterRequest fields it settles. */
     private const STEPS = [
@@ -61,6 +71,23 @@ final class ChatRegistration
     public static function active(WhatsappChat $chat): bool
     {
         return isset($chat->state['register']['step']);
+    }
+
+    /** Whether anything was answered before this chat's sign-up stopped. */
+    public static function unfinished(WhatsappChat $chat): bool
+    {
+        return self::active($chat) && ($chat->state['register']['answers'] ?? []) !== [];
+    }
+
+    /**
+     * Finish a sign-up saved on the website or app. This number's own message is
+     * the proof, so no code is needed. The password typed there is NOT used:
+     * whoever typed it only claimed this number, and must not get a way into its
+     * account.
+     */
+    public function resume(WhatsappChat $chat, PendingRegistration $pending): ?User
+    {
+        return $this->finish($chat, array_filter($pending->formDetails() ?? [], fn (mixed $v): bool => $v !== null));
     }
 
     public function start(WhatsappChat $chat): void

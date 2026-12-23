@@ -6,9 +6,11 @@ namespace App\Services\WhatsappAssistant;
 
 use App\Actions\FindTopperTitles;
 use App\Actions\IssueWhatsappSignInLink;
+use App\Actions\SendPhoneVerifiedReply;
 use App\Enums\Feature;
 use App\Facades\WhatsApp;
 use App\Http\Controllers\Whatsapp\CertificateController;
+use App\Models\PendingRegistration;
 use App\Models\QuikpairConnection;
 use App\Models\Student;
 use App\Models\Subscription;
@@ -260,6 +262,16 @@ final class WhatsappAssistant
     {
         $body = ($score === null ? '' : $score."\n\n").self::nothingLeftText($student, $daily);
 
+        // The rest of today's set is waiting in the app: straight to it.
+        if (($daily || QuizQuestions::dailyOnly($student)) && (QuizQuestions::dailyStatus($student)['left'] ?? 0) > 0) {
+            // The link signs in as the account's default child, whose daily quiz
+            // is not this one's.
+            $path = $user->defaultStudent()?->id === $student->id ? '/app/play?daily=1' : '/app';
+            $this->withLink($to, $user, fn (): string => $this->links->signIn($user, $path), $body, 'Finish in the app');
+
+            return;
+        }
+
         if ($daily && ! QuizQuestions::dailyOnly($student)) {
             $this->sender()->sendButtons($to, $body, [
                 ['id' => ChatQuiz::START, 'title' => '📝 Answer questions'],
@@ -280,9 +292,8 @@ final class WhatsappAssistant
     }
 
     /**
-     * Just registered through the WhatsApp form or the chat: welcome, and the
-     * menu. Signed up in the chat, no password was ever chosen, so a button to
-     * choose one comes first.
+     * Just registered through the WhatsApp form or the chat: welcome with an
+     * Open app button, then the menu to carry on here instead.
      */
     public function welcome(User $user): void
     {
@@ -295,13 +306,42 @@ final class WhatsappAssistant
         $chat->forceFill(['user_id' => $user->id, 'state' => null])->save();
 
         try {
-            $this->sender()->sendText($chat->wa_id, AssistantMessages::registered());
-
-            $student = $chat->studentFor($user);
-            $this->menu($chat->wa_id, $user, $student, $this->subscriptionOf($student), welcome: true);
+            $this->sender()->sendLink(
+                $chat->wa_id,
+                AssistantMessages::registered($user),
+                SendPhoneVerifiedReply::LABEL,
+                $this->links->signIn($user),
+                ['footer' => AssistantMessages::linkFooter()],
+            );
+            $this->offerChat($chat, $user);
         } catch (WhatsAppException $e) {
             Log::warning('WhatsApp assistant could not welcome a new account.', ['code' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * A sign-up from the website or app just finished with the message from
+     * $waId. SendPhoneVerifiedReply has sent the Open app button; this is the
+     * menu under it, for a family that would rather stay in the chat.
+     */
+    public function carryOnHere(string $waId, User $user): void
+    {
+        if ($user->phone === null || ! AppSettings::whatsappAssistantEnabled()) {
+            return;
+        }
+
+        $chat = WhatsappChat::query()->updateOrCreate(
+            ['phone' => $user->phone],
+            ['wa_id' => $waId, 'user_id' => $user->id, 'last_inbound_at' => now(), 'state' => null],
+        );
+
+        $this->send(fn () => $this->offerChat($chat, $user));
+    }
+
+    private function offerChat(WhatsappChat $chat, User $user): void
+    {
+        $student = $chat->studentFor($user);
+        $this->menu($chat->wa_id, $user, $student, $this->subscriptionOf($student), body: AssistantMessages::carryOnHere());
     }
 
     private function answer(WhatsappChat $chat, ?User $user, ?string $choice, ?string $text): void
@@ -356,6 +396,26 @@ final class WhatsappAssistant
         $signingUp = ChatRegistration::owns($choice) || ($choice === null && ChatRegistration::active($chat));
         $greeting = $choice === null && in_array(Str::lower(trim((string) $text)), ['hi', 'hello', 'hai', 'menu', 'start'], true);
 
+        $pending = PendingRegistration::query()
+            ->where('phone', $chat->phone)->whereNull('completed_at')->whereNotNull('details')
+            ->latest('id')->first();
+
+        if ($choice === ChatRegistration::RESTART || ($choice === ChatRegistration::RESUME && $pending === null)) {
+            $this->signUp($chat);
+
+            return;
+        }
+
+        if ($choice === ChatRegistration::RESUME) {
+            $user = (new ChatRegistration($send, $this->registration))->resume($chat, $pending);
+
+            if ($user !== null) {
+                $this->welcome($user);
+            }
+
+            return;
+        }
+
         if ($signingUp && ! $greeting) {
             $user = (new ChatRegistration($send, $this->registration))->handle($chat, $choice, $text);
 
@@ -374,15 +434,46 @@ final class WhatsappAssistant
             return;
         }
 
+        if (Demo::owns($choice)) {
+            (new Demo($send))->handle($chat, (string) $choice);
+
+            return;
+        }
+
+        $demo = Demo::left($chat) ? [['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions']] : [];
+        $restart = ['id' => ChatRegistration::RESTART, 'title' => '✏️ Start again'];
+
         match (true) {
-            Demo::owns($choice) => (new Demo($send))->handle($chat, (string) $choice),
-            $choice === self::REGISTER && $this->usesForm('register') => $this->registration->send($send, $chat),
-            $choice === self::REGISTER => (new ChatRegistration($send, $this->registration))->start($chat),
+            // Signing up already, here or on the website or app: carry on with
+            // that rather than ask everything again.
+            ChatRegistration::unfinished($chat) => $send->sendButtons($chat->wa_id, AssistantMessages::signUpUnfinished(), [
+                ['id' => ChatRegistration::CARRY_ON, 'title' => '▶️ Carry on'], $restart, ...$demo,
+            ]),
+            $pending !== null => $send->sendButtons($chat->wa_id, AssistantMessages::signUpSaved($pending), [
+                ['id' => ChatRegistration::RESUME, 'title' => '✅ Create account'], $restart, ...$demo,
+            ]),
+            $choice === self::REGISTER => $this->signUp($chat),
             default => $send->sendButtons($chat->wa_id, AssistantMessages::notRegistered(), [
-                ...(Demo::left($chat) ? [['id' => Demo::START, 'title' => '🎯 Try '.QuizQuestions::setSize().' questions']] : []),
+                ...$demo,
                 ['id' => self::REGISTER, 'title' => '✍️ Register'],
             ]),
         };
+    }
+
+    /** Sign-up from the start: the form when chosen and published, else the chat. */
+    private function signUp(WhatsappChat $chat): void
+    {
+        if ($this->usesForm('register')) {
+            $state = (array) ($chat->state ?? []);
+            unset($state['register']);
+            $chat->forceFill(['state' => $state])->save();
+
+            $this->registration->send($this->sender(), $chat);
+
+            return;
+        }
+
+        (new ChatRegistration($this->sender(), $this->registration))->start($chat);
     }
 
     /** A registered child's questions: the form when chosen and published, else the chat. */
@@ -426,7 +517,7 @@ final class WhatsappAssistant
      * yet" - so the options are one tap away, never a Menu button that only
      * sends this.
      */
-    private function menu(string $to, User $user, ?Student $student, ?Subscription $subscription, bool $welcome = false, ?string $body = null): void
+    private function menu(string $to, User $user, ?Student $student, ?Subscription $subscription, ?string $body = null): void
     {
         $rows = [];
         $title = $this->bestTitle($user, $student);
@@ -468,7 +559,7 @@ final class WhatsappAssistant
 
         $this->sender()->sendList(
             $to,
-            $body ?? AssistantMessages::greeting($student->name ?? $user->name, $subscription, $title, $welcome),
+            $body ?? AssistantMessages::greeting($student->name ?? $user->name, $subscription, $title),
             [['title' => 'Menu', 'rows' => $rows]],
             ['button' => '☰ Menu'],
         );

@@ -238,3 +238,44 @@ it('forgets saved sign-ups after a day', function () {
     expect(PendingRegistration::query()->count())->toBe(0)
         ->and(PhoneVerification::query()->count())->toBe(1);
 });
+
+describe('checking the number first', function () {
+    it('says whether a number is registered', function () {
+        makeStudent(4)->account->forceFill(['phone' => '9847011111'])->save();
+
+        $this->postJson('/api/v1/auth/register/check', ['phone' => '+91 98470 11111'])->assertOk()->assertJsonPath('data.status', 'registered');
+        $this->postJson('/api/v1/auth/register/check', ['phone' => '9847022222'])->assertOk()->assertJsonPath('data.status', 'new');
+        $this->postJson('/api/v1/auth/register/check', ['phone' => '12345'])->assertStatus(422);
+    });
+
+    it('gives the saved form back to the device that started it, without the password', function () {
+        $data = startSignUp();
+
+        $details = $this->postJson('/api/v1/auth/register/check', ['phone' => '9847022222', 'reference' => $data['reference']])
+            ->assertOk()->assertJsonPath('data.status', 'pending')->json('data.details');
+
+        expect($details)->toMatchArray(['name' => 'MEERA', 'student_name' => 'AMMU', 'gender' => 'female'])
+            ->and($details['school_id'])->not->toBeNull()
+            ->and($details)->not->toHaveKeys(['password', 'phone']);
+    });
+
+    it('never shows a saved sign-up to anybody else', function () {
+        $mine = startSignUp();
+        $other = startSignUp(['phone' => '9847033333', 'student_name' => 'Appu']);
+
+        foreach ([null, 'made-up', $other['reference']] as $reference) {
+            $this->postJson('/api/v1/auth/register/check', ['phone' => '9847022222', 'reference' => $reference])
+                ->assertOk()->assertJsonPath('data.status', 'new')->assertJsonPath('data.details', null);
+        }
+
+        expect($mine['reference'])->not->toBe($other['reference']);
+    });
+
+    it('says registered once the sign-up is finished', function () {
+        $data = startSignUp();
+        messageUs($data['whatsapp']['text']);
+
+        $this->postJson('/api/v1/auth/register/check', ['phone' => '9847022222', 'reference' => $data['reference']])
+            ->assertJsonPath('data.status', 'registered')->assertJsonPath('data.details', null);
+    });
+});

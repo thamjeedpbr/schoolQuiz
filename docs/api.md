@@ -22,6 +22,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/auth/register` | creates the account **and its first student**: name, password, `grade_id` (unless the chosen category has no classes), optional `exam_category_id` (see *Exam category and class* below), optional email/phone, `student_name` (required: the first student), optional `school_id` **or** `school_name_other`, optional `medium_preference` |
+| POST | `/auth/register/check` | is this number free? `registered`, `new`, or this device's own `pending` sign-up to fill the form in with |
 | POST | `/auth/register/start`, `/auth/register/finish` | sign-up while phone verification is on: save the form, prove the number, get a token - see [`phone-verification.md`](phone-verification.md) |
 | POST | `/auth/login` | email or phone + password → token |
 | POST | `/auth/forgot-password` | `{login}` — email or phone. **Always the same reply**, so it cannot be used to discover which accounts exist |

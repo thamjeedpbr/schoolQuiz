@@ -13,11 +13,14 @@ use App\Enums\PhoneVerificationMethod;
 use App\Enums\PhoneVerificationPurpose;
 use App\Enums\SignInMethod;
 use App\Http\Controllers\Api\V1\BaseController;
+use App\Http\Requests\Auth\CheckRegistrationPhoneRequest;
 use App\Http\Requests\Auth\StartRegistrationRequest;
 use App\Http\Resources\StudentResource;
 use App\Http\Resources\UserResource;
+use App\Models\PendingRegistration;
 use App\Models\User;
 use App\Support\AppSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +33,41 @@ use Illuminate\Support\Facades\DB;
  */
 final class RegistrationController extends BaseController
 {
+    /**
+     * Look up a number before the rest of the sign-up form is shown.
+     *
+     * `registered`: it has an account. `pending`: a sign-up saved from this very
+     * device is waiting, and `details` fills the form in again (never the password).
+     * `new`: anything else.
+     *
+     * Someone else's unfinished sign-up answers `new`: the details name a child and
+     * their school, so only the holder of the `reference` that `auth/register/start`
+     * gave out may read them back.
+     *
+     * @unauthenticated
+     */
+    public function check(CheckRegistrationPhoneRequest $request): JsonResponse
+    {
+        $phone = $request->string('phone')->value();
+
+        if (User::query()->where('phone', $phone)->exists()) {
+            return $this->ok(['status' => 'registered', 'details' => null]);
+        }
+
+        $pending = $request->filled('reference')
+            ? PendingRegistration::query()
+                ->where('phone', $phone)
+                ->whereNull('completed_at')
+                ->whereHas('verification', fn (Builder $q) => $q->where('reference', $request->string('reference')->value()))
+                ->first()
+            : null;
+
+        return $this->ok([
+            'status' => $pending?->details === null ? 'new' : 'pending',
+            'details' => $pending?->formDetails(),
+        ]);
+    }
+
     /**
      * Save a sign-up and begin verifying its number.
      *

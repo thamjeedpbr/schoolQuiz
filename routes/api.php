@@ -69,6 +69,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->name('auth.phone.login');
     });
 
+    Route::post('auth/register/check', [RegistrationController::class, 'check'])
+        ->middleware('throttle:phone-check')->name('auth.register.check');
+
     // Polled every couple of seconds while the student is in WhatsApp, so it sits
     // behind the generous public limiter, not the 10-a-minute auth one.
     Route::middleware('throttle:public')->group(function (): void {
