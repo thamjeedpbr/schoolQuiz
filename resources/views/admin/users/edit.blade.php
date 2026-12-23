@@ -75,8 +75,15 @@
                 </div>
             </div>
             <div>
-                <label for="school_search" class="block text-sm font-medium text-slate-700">School</label>
-                <input type="search" id="school_search" placeholder="Type to narrow the list by name or code" class="{{ $select }} border-slate-300">
+                <label for="school_search" id="school_label" class="block text-sm font-medium text-slate-700">School</label>
+                {{-- One box to type in and pick from. The select behind it holds the value,
+                     and is what is left without JavaScript. --}}
+                <div id="school_picker" class="relative" hidden>
+                    <input type="text" id="school_search" role="combobox" aria-expanded="false" aria-controls="school_list"
+                           aria-autocomplete="list" autocomplete="off" class="{{ $select }} border-slate-300">
+                    <ul id="school_list" role="listbox" aria-labelledby="school_label" hidden
+                        class="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-slate-300 bg-white py-1 text-sm shadow-lg"></ul>
+                </div>
                 <select id="school_id" name="school_id" data-url="{{ route('admin.users.school-options') }}" class="{{ $select }} border-slate-300">
                     <option value="">— not in the list —</option>
                     @foreach ($schools as $option)
@@ -126,11 +133,14 @@
             const sub = document.getElementById('sub_district_id');
             const school = document.getElementById('school_id');
             const search = document.getElementById('school_search');
+            const picker = document.getElementById('school_picker');
+            const list = document.getElementById('school_list');
             const status = document.getElementById('school_status');
             const typed = document.getElementById('school_name_other');
             const allSubs = [...sub.options].slice(1);
             let schools = [...school.options].slice(1).map(function (o) { return { id: o.value, name: o.text }; });
             let request = 0;
+            let active = -1;
 
             function showSubs() {
                 const chosen = sub.value;
@@ -142,21 +152,89 @@
                 sub.disabled = district.value === '';
             }
 
-            function showSchools() {
-                const chosen = school.value;
-                const term = search.value.trim().toLowerCase();
+            // The select keeps one option, the chosen school: it is only the form value.
+            function chosenName() {
+                return school.value === '' ? '' : school.options[school.selectedIndex].text;
+            }
+
+            function open() {
+                // The chosen school's own name is not a search: show everything.
+                const words = search.value === chosenName() ? [] : search.value.toLowerCase().split(/\s+/).filter(Boolean);
+                const found = schools.filter(function (s) {
+                    const name = s.name.toLowerCase();
+                    return words.every(function (word) { return name.includes(word); });
+                });
+
+                list.replaceChildren(...found.map(function (s) {
+                    const item = document.createElement('li');
+                    item.id = 'school_option_' + s.id;
+                    item.setAttribute('role', 'option');
+                    item.setAttribute('aria-selected', 'false');
+                    item.className = 'cursor-pointer px-3 py-2 hover:bg-slate-100';
+                    item.textContent = s.name;
+                    // mousedown, so the box does not lose focus before the pick.
+                    item.addEventListener('mousedown', function (e) { e.preventDefault(); pick(s); });
+                    return item;
+                }));
+
+                if (found.length === 0) {
+                    const none = document.createElement('li');
+                    none.className = 'px-3 py-2 text-slate-500';
+                    none.textContent = schools.length ? 'No school matches. Clear the box and type its name below.' : 'No schools to show.';
+                    list.append(none);
+                }
+
+                active = -1;
+                search.removeAttribute('aria-activedescendant');
+                list.hidden = false;
+                search.setAttribute('aria-expanded', 'true');
+            }
+
+            function close() {
+                list.hidden = true;
+                search.setAttribute('aria-expanded', 'false');
+                search.removeAttribute('aria-activedescendant');
+            }
+
+            function choose(s) {
                 school.length = 1;
-                schools.filter(function (s) { return String(s.id) === chosen || s.name.toLowerCase().includes(term); })
-                    .forEach(function (s) { school.add(new Option(s.name, s.id)); });
-                school.value = chosen;
+                if (s) school.add(new Option(s.name, s.id, true, true));
+                else school.value = '';
+                search.value = chosenName();
+            }
+
+            function pick(s) {
+                choose(s);
+                typed.value = '';
+                close();
+            }
+
+            function highlight(step) {
+                const items = list.querySelectorAll('[role="option"]');
+                if (items.length === 0) return;
+                if (items[active]) {
+                    items[active].classList.remove('bg-slate-100');
+                    items[active].setAttribute('aria-selected', 'false');
+                }
+                active = (active + step + items.length) % items.length;
+                items[active].classList.add('bg-slate-100');
+                items[active].setAttribute('aria-selected', 'true');
+                items[active].scrollIntoView({ block: 'nearest' });
+                search.setAttribute('aria-activedescendant', items[active].id);
+            }
+
+            // A school already chosen stays editable even with no sub district on record.
+            function ready() {
+                search.disabled = sub.value === '' && school.value === '';
+                search.placeholder = search.disabled ? 'Choose a sub district first' : 'Type a school name or code';
             }
 
             async function loadSchools() {
                 const mine = ++request;
                 schools = [];
-                school.value = '';
-                search.value = '';
-                showSchools();
+                close();
+                choose(null);
+                ready();
                 status.textContent = '';
                 if (sub.value === '') return;
 
@@ -164,11 +242,11 @@
                 try {
                     const response = await fetch(school.dataset.url + '?sub_district_id=' + encodeURIComponent(sub.value), { headers: { Accept: 'application/json' } });
                     if (!response.ok) throw new Error(response.status);
-                    const list = await response.json();
+                    const found = await response.json();
                     if (mine !== request) return;
-                    schools = list;
-                    showSchools();
-                    status.textContent = list.length + ' schools';
+                    schools = found;
+                    status.textContent = found.length + ' schools';
+                    if (document.activeElement === search) open();
                 } catch (e) {
                     if (mine === request) status.textContent = 'The schools could not be loaded. Choose the sub district again.';
                 }
@@ -176,12 +254,41 @@
 
             district.addEventListener('change', function () { showSubs(); loadSchools(); });
             sub.addEventListener('change', loadSchools);
-            search.addEventListener('input', showSchools);
+            search.addEventListener('focus', function () { search.select(); open(); });
+            search.addEventListener('click', open);
+            search.addEventListener('input', open);
+            search.addEventListener('blur', function () {
+                // Emptied means no school; half-typed text goes back to the chosen one.
+                if (search.value.trim() === '') choose(null);
+                search.value = chosenName();
+                close();
+            });
+            search.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (list.hidden) open();
+                    highlight(e.key === 'ArrowDown' ? 1 : -1);
+                } else if (e.key === 'Enter' && !list.hidden) {
+                    // Picks from the list; never saves the form half-searched.
+                    e.preventDefault();
+                    const item = list.querySelectorAll('[role="option"]')[active === -1 ? 0 : active];
+                    if (item) pick(schools.find(function (s) { return item.id === 'school_option_' + s.id; }));
+                } else if (e.key === 'Escape' && !list.hidden) {
+                    e.preventDefault();
+                    search.value = chosenName();
+                    close();
+                }
+            });
             // One or the other, never both.
-            school.addEventListener('change', function () { if (school.value !== '') typed.value = ''; });
-            typed.addEventListener('input', function () { if (typed.value !== '') school.value = ''; });
+            typed.addEventListener('input', function () { if (typed.value !== '') choose(null); });
 
             showSubs();
+
+            // Swap the plain select for the searchable box.
+            school.hidden = true;
+            picker.hidden = false;
+            choose(schools.find(function (s) { return s.id === school.value; }) || null);
+            ready();
         })();
     </script>
 @endsection
