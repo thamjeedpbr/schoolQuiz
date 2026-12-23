@@ -139,3 +139,27 @@ it('shows each device on the student page with its icon and details', function (
         // Push tokens are credentials, not details.
         ->assertDontSee('fcm-1');
 });
+
+it('shows which apps each child is signed in on in the students list', function () {
+    $sibling = makeStudent(4);
+
+    actingAsStudent($this->student)->getJson('/api/v1/auth/me', ANDROID_APP)->assertOk();
+    $this->travel(1)->minutes();
+    // Two browsers are still one icon, and the last used app comes first.
+    actingAsStudent($this->student)->getJson('/api/v1/auth/me', ['User-Agent' => CHROME_ON_WINDOWS])->assertOk();
+    actingAsStudent($this->student)->getJson('/api/v1/auth/me', ['User-Agent' => CHROME_ON_WINDOWS])->assertOk();
+
+    expect($this->student->appPlatforms()->all())->toBe([DevicePlatform::Web, DevicePlatform::Android])
+        ->and($sibling->appPlatforms()->all())->toBe([]);
+
+    $this->flushHeaders();
+
+    $html = $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.users.index'))
+        ->assertOk()
+        ->assertSeeInOrder(['aria-label="Web browser"', 'aria-label="Android app"'], false)
+        ->assertSee('Not signed in on a known app')
+        ->getContent();
+
+    expect(substr_count($html, 'aria-label="Web browser"'))->toBe(1);
+});
