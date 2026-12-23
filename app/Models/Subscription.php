@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Feature;
 use App\Enums\SubscriptionStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -128,7 +129,7 @@ final class Subscription extends BaseModel
     /** Whether premium questions may be served under this subscription. */
     public function allowsPremium(): bool
     {
-        return $this->isEntitled() && (bool) $this->plan?->includes_premium;
+        return $this->isEntitled() && ($this->plan?->allows(Feature::PremiumQuestions) ?? true);
     }
 
     /**

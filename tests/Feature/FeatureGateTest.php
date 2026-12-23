@@ -203,49 +203,27 @@ describe('question groups', function () {
 });
 
 describe('where the free list comes from', function () {
-    it('gives a paid plan the free features even when they are unticked', function () {
-        $student = makeStudent(4);
-        $plan = subscriptionOf($student->account)->plan;
-        $plan->forceFill(['features' => [Feature::RandomQuiz->value]])->save();
-
-        $features = actingAsStudent($student)->getJson('/api/v1/auth/me')->json('data.features');
-
-        expect($features)->toContain(Feature::RandomQuiz->value)
-            ->toContain(Feature::DailyQuiz->value)
-            ->not->toContain(Feature::TimedQuiz->value);
-    });
-
-    it('never locks a paying family out when features were never configured', function () {
-        // A server that has the code but not the migration: every plan's
-        // features read as null. Paying for a plan must still open it.
-        Plan::query()->update(['features' => null]);
-
+    it('opens everything on a trial or paid plan, whatever its row ticks', function (?array $features) {
+        Plan::query()->where('code', '!=', config('quiz.subscription.free_plan_code'))
+            ->update(['features' => $features === null ? null : json_encode($features), 'includes_premium' => false]);
         $student = makeStudent(4);
 
         expect(actingAsStudent($student)->getJson('/api/v1/auth/me')->json('data.features'))
-            ->toEqualCanonicalizing(featureCodes(Feature::cases()));
-
-        actingAsStudent($student)->getJson('/api/v1/feed/next?mode=timed')->assertOk();
-
-        // And the free tier stays at its defaults, not everything.
-        expect(CurrentSubscription::featuresFor(lapsedStudent()))
-            ->toEqualCanonicalizing(Feature::freeDefaults());
-    });
+            ->toEqualCanonicalizing(featureCodes(Feature::cases()))
+            ->and(subscriptionOf($student->account)->allowsPremium())->toBeTrue();
+    })->with([
+        'nothing ticked' => [[]],
+        'one ticked' => [[Feature::RandomQuiz->value]],
+        'never configured' => [null],
+    ]);
 
     it('survives a server where the features column does not exist yet', function () {
         // Code deployed, migration not run: the row arrives with no `features`
-        // attribute at all, and strict mode throws on reading one.
-        $family = Plan::query()->select(['id', 'code', 'includes_premium'])->where('code', 'FAMILY')->firstOrFail();
+        // attribute at all.
+        $free = Plan::query()->select(['id', 'code', 'includes_premium'])
+            ->where('code', config('quiz.subscription.free_plan_code'))->firstOrFail();
 
-        expect($family->allows(Feature::TimedQuiz))->toBeTrue()
-            ->and($family->featureList())->toHaveCount(count(Feature::cases()));
-    });
-
-    it('honours a plan an admin deliberately left with no features', function () {
-        $student = makeStudent(4);
-        subscriptionOf($student->account)->plan->forceFill(['features' => []])->save();
-
-        expect(actingAsStudent($student)->getJson('/api/v1/feed/next'))->toBeErrorEnvelope('FEATURE_LOCKED');
+        expect($free->featureList())->toEqualCanonicalizing(Feature::freeDefaults());
     });
 
     it('falls back to the built-in list when the FREE row is gone', function () {

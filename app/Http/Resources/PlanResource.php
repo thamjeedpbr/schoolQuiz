@@ -41,7 +41,7 @@ final class PlanResource extends BaseApiResource
             'exam_category_id' => $this->resource->exam_category_id,
             // One plan covers one student; each child carries their own.
             'included_students' => 1,
-            'includes_premium' => $this->resource->includes_premium,
+            'includes_premium' => $this->resource->allows(Feature::PremiumQuestions),
             'trial_days' => $this->resource->trial_days,
             'is_trial' => $this->resource->isTrial(),
             // What nobody pays for. Listed so the pricing page can show what

@@ -189,34 +189,35 @@ final class Plan extends BaseModel
         return $this->code === config('quiz.subscription.free_plan_code');
     }
 
+    /**
+     * There is one kind of access: a trial or a paid plan opens everything,
+     * premium questions included, whatever was ever ticked on its row. Only the
+     * FREE plan - what a lapsed or never-subscribed child falls back to - is a
+     * list an administrator chooses.
+     */
     public function allows(Feature $feature): bool
     {
+        if (! $this->isFree()) {
+            return true;
+        }
+
         if ($feature === Feature::PremiumQuestions) {
             return $this->includes_premium;
         }
 
-        // Free for everyone, paid or not, on every plan - never a tick-box an
-        // administrator can lose. Once a day is what limits it.
+        // Never a tick-box an administrator can lose. Once a day is what limits it.
         if ($feature === Feature::DailyQuiz) {
             return true;
         }
 
-        // Null is "never configured", not "nothing": a plan row from before
-        // features existed, or a server where the features migration has not
-        // run yet. Reading that as an empty list locked every paying family
-        // out of what they paid for, so a sold plan gets everything and the
-        // free tier gets its defaults. An empty ARRAY is a real choice made in
-        // the admin form, and is honoured.
-        //
-        // Checked against the raw attributes rather than read directly: when the
-        // column does not exist at all, reading `$this->features` under
-        // Model::shouldBeStrict() throws instead of returning null.
+        // Null is "never configured", not "nothing": an empty ARRAY is a real
+        // choice made in the admin form, and is honoured. Checked against the
+        // raw attributes because on a server where the features migration has
+        // not run, reading `$this->features` under Model::shouldBeStrict() throws.
         $features = array_key_exists('features', $this->getAttributes()) ? $this->features : null;
 
         if ($features === null) {
-            return $this->isFree()
-                ? in_array($feature, Feature::freeDefaults(), true)
-                : true;
+            return in_array($feature, Feature::freeDefaults(), true);
         }
 
         return in_array($feature->value, $features, true);

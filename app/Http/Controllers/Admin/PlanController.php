@@ -122,7 +122,7 @@ final class PlanController extends AdminController
      * Refused for a plan anything still depends on.
      *
      * Deleting cascades to its prices and leaves its subscribers on "no plan",
-     * which reads as "every feature but premium" - and a checkout already paid
+     * which hides what they bought - and a checkout already paid
      * at one of its prices would then fail to apply after the money was taken.
      * The FREE plan is what every unpaid family gets, and the default is where
      * new accounts land. Untick Active instead: it stops selling, nothing breaks.
@@ -136,8 +136,7 @@ final class PlanController extends AdminController
             $plan->isFree() => 'The FREE plan is what every unpaid family gets, so it cannot be deleted.',
             $plan->is_default => 'New students start on this plan. Make another plan the default first.',
             $plan->subscriptions()->exists() => 'Families are on this plan. Untick Active to stop selling it instead.',
-            Payment::query()->whereIn('plan_price_id', $plan->prices()->select('id'))->exists()
-                => 'Payments were made for this plan. Untick Active to stop selling it instead.',
+            Payment::query()->whereIn('plan_price_id', $plan->prices()->select('id'))->exists() => 'Payments were made for this plan. Untick Active to stop selling it instead.',
             default => null,
         };
 
