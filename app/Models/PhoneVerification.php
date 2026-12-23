@@ -80,9 +80,12 @@ final class PhoneVerification extends BaseModel
         return $query
             ->whereNotNull('verified_at')
             ->whereNull('consumed_at')
-            ->where('verified_at', '>', now()->subMinutes((int) config('quiz.phone_verification.spend_within_minutes')))
-            // A sign-in link from the WhatsApp assistant lives for minutes, not the
-            // half hour a proof the family made themselves gets.
-            ->where(fn (Builder $q) => $q->whereNull('usable_until')->orWhere('usable_until', '>', now()));
+            // A link we sent carries its own end; a proof the family made is good
+            // for `spend_within_minutes` from when it was proven.
+            ->where(fn (Builder $q) => $q
+                ->where('usable_until', '>', now())
+                ->orWhere(fn (Builder $own) => $own
+                    ->whereNull('usable_until')
+                    ->where('verified_at', '>', now()->subMinutes((int) config('quiz.phone_verification.spend_within_minutes')))));
     }
 }

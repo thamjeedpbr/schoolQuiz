@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\ClaimPhoneVerification;
+use App\Actions\CompleteRegistration;
 use App\Actions\SendPhoneVerifiedReply;
 use App\Models\QuikpairConnection;
 use App\Services\WhatsappAssistant\WhatsappAssistant;
@@ -30,7 +31,7 @@ use Illuminate\Http\Request;
  */
 final class QuikpairWebhookController extends BaseController
 {
-    public function handle(Request $request, ClaimPhoneVerification $claim): JsonResponse
+    public function handle(Request $request, ClaimPhoneVerification $claim, CompleteRegistration $complete): JsonResponse
     {
         if (! $this->signatureIsValid($request)) {
             return $this->fail('Bad signature.', 400, errorCode: 'WEBHOOK_NOT_VERIFIED');
@@ -70,7 +71,10 @@ final class QuikpairWebhookController extends BaseController
             // and in the chat by a "verified" reply with an Open app button (sent
             // after QuikPair has had its 200); anything else is somebody talking to us.
             if (($verification = $claim($from, $text)) !== null) {
-                AfterResponse::run(static fn () => app(SendPhoneVerifiedReply::class)($verification, $from));
+                // A saved sign-up becomes an account here. If that fails the proof
+                // still stands, and the waiting page's `register/finish` tries again.
+                $registered = rescue(fn () => $complete($verification));
+                AfterResponse::run(static fn () => app(SendPhoneVerifiedReply::class)($verification, $from, $registered));
             } else {
                 $this->converse($from, $messageId, null, $text);
             }

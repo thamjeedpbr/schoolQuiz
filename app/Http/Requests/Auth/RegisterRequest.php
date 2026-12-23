@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
 
-final class RegisterRequest extends BaseFormRequest
+class RegisterRequest extends BaseFormRequest
 {
     use ChoosesExamCategory;
 

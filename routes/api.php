@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\PingController;
 use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\QuestionGroupController;
 use App\Http\Controllers\Api\V1\Auth\PhoneVerificationController;
+use App\Http\Controllers\Api\V1\Auth\RegistrationController;
 use App\Http\Controllers\Api\V1\QuikpairWebhookController;
 use App\Http\Controllers\Api\V1\RazorpayWebhookController;
 use App\Http\Controllers\Api\V1\RewardController;
@@ -47,6 +48,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     */
     Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
+        // Sign-up with phone verification on: save the form, prove the number, finish.
+        Route::post('auth/register/start', [RegistrationController::class, 'start'])->name('auth.register.start');
+        Route::post('auth/register/finish', [RegistrationController::class, 'finish'])->name('auth.register.finish');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
 
         // Both sit behind the auth limiter: forgot-password sends mail, and

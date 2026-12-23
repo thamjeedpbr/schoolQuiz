@@ -39,7 +39,7 @@ final class StartPhoneVerification
     /**
      * @return array{verification: PhoneVerification, whatsapp: array{number: string, text: string, url: string}|null, retry_after: int|null}
      */
-    public function __invoke(string $phone, PhoneVerificationPurpose $purpose, ?string $ip = null, ?User $user = null): array
+    public function __invoke(string $phone, PhoneVerificationPurpose $purpose, ?string $ip = null, ?User $user = null, ?string $registrationId = null): array
     {
         $method = AppSettings::phoneVerificationMethod();
 
@@ -76,7 +76,7 @@ final class StartPhoneVerification
             'phone' => $phone,
             'otp_hash' => $otp !== null ? Hash::make($otp) : null,
             'claim_hash' => $claim !== null ? hash('sha256', $claim) : null,
-            'expires_at' => now()->addMinutes((int) config('quiz.phone_verification.expires_minutes')),
+            'expires_at' => now()->addMinutes($method->expiresMinutes()),
             'request_ip' => $ip,
         ]);
 
@@ -86,7 +86,7 @@ final class StartPhoneVerification
 
         return [
             'verification' => $verification,
-            'whatsapp' => $claim !== null ? $this->link($claim) : null,
+            'whatsapp' => $claim !== null ? $this->link($claim, $registrationId) : null,
             'retry_after' => null,
         ];
     }
@@ -94,7 +94,9 @@ final class StartPhoneVerification
     /** Seconds until another may be started for this number, or null when one may. */
     private function retryAfter(string $phone, PhoneVerificationPurpose $purpose): ?int
     {
-        $base = PhoneVerification::query()->where('phone', $phone)->where('purpose', $purpose->value);
+        // `usable_until` marks a link we issued, not an attempt somebody started: a
+        // welcome message must not make the family wait to log in.
+        $base = PhoneVerification::query()->where('phone', $phone)->where('purpose', $purpose->value)->whereNull('usable_until');
 
         $today = (clone $base)->where('created_at', '>=', now()->startOfDay())->count();
 
@@ -147,11 +149,13 @@ final class StartPhoneVerification
     }
 
     /** @return array{number: string, text: string, url: string} */
-    private function link(string $claim): array
+    private function link(string $claim, ?string $registrationId): array
     {
         // Never empty here: AppSettings treats the mode as off without a number.
         $number = (string) WhatsappInbound::number();
-        $text = config('quiz.phone_verification.keyword').' '.$claim;
+        $text = $registrationId === null
+            ? config('quiz.phone_verification.keyword').' '.$claim
+            : AuthMessages::registrationRequest($claim, $registrationId);
 
         return [
             'number' => $number,

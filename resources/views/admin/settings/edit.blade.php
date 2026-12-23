@@ -167,7 +167,7 @@
             <x-admin.field name="whatsapp_assistant" type="checkbox"
                            label="Answer families who message our WhatsApp number"
                            :value="$whatsappAssistant"
-                           help="On: a family who says “hi” gets a menu - their certificate, subscribe, open the app signed in, reset their password - with each link behind a button that works once, for two minutes. A number with no account gets the sign-up link. After paying, a family who messaged us in the last day gets a “payment received” message. Turn off QuikPair's own auto-replies and self-service menu for this number (or turn on its “API only” setting), or families get two answers." />
+                           help="On: a family who says “hi” gets a menu - their certificate, subscribe, open the app signed in, reset their password - with each link behind a button that works once, for one hour. A number with no account gets the sign-up link. After paying, a family who messaged us in the last day gets a “payment received” message. Turn off QuikPair's own auto-replies and self-service menu for this number (or turn on its “API only” setting), or families get two answers." />
 
             @error('whatsapp_assistant')
                 <p class="text-sm text-red-600">{{ $message }}</p>

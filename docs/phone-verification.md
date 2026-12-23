@@ -30,8 +30,28 @@ Two things must agree: the one-time code in the text **and** the sender number o
 inbound message. The sender is supplied by WhatsApp and cannot be forged by the student;
 the code ties the message to one attempt. Forwarding somebody else's code from another
 phone fails the number check. The code is random (10 chars, ~8e14), single-use, expires
-in 10 minutes and is stored as a sha256 hash — not encrypted, because there is nothing
+in an hour (`whatsapp_expires_minutes`; a typed OTP keeps 10 minutes) and is stored as a sha256 hash — not encrypted, because there is nothing
 to decrypt: we look the message's code up and compare.
+
+## Signing up: the form is saved first
+
+With verification on, sign-up is saved before the number is proven, so the account is
+made by the family's message itself - even if the sign-up page is gone by then.
+
+1. `POST auth/register/start` checks the whole form and keeps it in
+   `pending_registrations` with a registration ID (`HW` + 8 digits). The details are
+   encrypted and hold the password only as a hash.
+2. The family sends us the ready-made message: `REGISTER <code>` and
+   `Registration ID: HW…`. The code, the ID and the sender's number must all agree.
+3. The webhook creates the account (`CompleteRegistration`), wipes the saved details, and
+   replies with a **welcome by name** and an **Open app** button that signs them in.
+4. The page that was waiting sees `verified` and calls `POST auth/register/finish`
+   for its own session. Whichever comes first makes the account; the other finds it.
+
+Starting again replaces the last try. `model:prune` removes rows after a day. With `otp`
+the same two calls work, but no welcome is sent on WhatsApp: the family has not messaged us,
+so free-form messages are not allowed. The older `auth/phone/start` + `auth/register`
+pair still works, for app versions already installed.
 
 ## API
 
@@ -44,13 +64,15 @@ All under `/api/v1`, all in the standard envelope.
 | `POST auth/phone/verify` `{reference, code}` | OTP method: checks the typed code. |
 | `GET auth/phone/{reference}` | Poll: `pending` · `verified` · `used` · `expired`. |
 | `POST auth/phone/login` `{reference}` | Spends a *login* proof and returns the usual token + user + student. |
+| `POST auth/register/start` | The sign-up form, saved until its number is proven. Answers like `auth/phone/start`, plus `registration_id`. |
+| `POST auth/register/finish` `{reference}` | Once `verified`: the usual token + user + student. Works once. `PHONE_TAKEN` if the number got an account meanwhile. |
 | `POST auth/register` + `phone_verification` | Required when a phone is given and the method is not `off`. |
 | `POST auth/forgot-password` | With `whatsapp` and a phone typed, returns `method`, `reference`, `whatsapp` instead of sending a code. Email resets and the `otp` method are unchanged. |
 | `POST auth/reset-password` + `verification` | Instead of `code`, spend a completed *reset* proof. |
 | `POST webhooks/quikpair` | Quikpair → us. Signed; see below. |
 
 A proof is **single-purpose** (a register proof cannot sign anyone in or reset a
-password), **single-use**, bound to its number, and spendable for 30 minutes after it
+password), **single-use**, bound to its number, and spendable for an hour after it
 was proven. Errors: `PHONE_NOT_VERIFIED` (422), `PHONE_TAKEN`, `NOT_REGISTERED`,
 `VERIFICATION_RATE_LIMITED` (429), `PHONE_VERIFICATION_DISABLED` (409).
 
@@ -106,10 +128,13 @@ refused.** Not IP-throttled; answers 200 to any signed message, matched or not.
 - The WhatsApp method needs nothing sent by us to work, so it has no template or
   24-hour-window problem, but it does need the business number to be connected in Quikpair.
 - Once a code matches, we reply in the chat (`SendPhoneVerifiedReply`, after the
-  webhook's 200): "✅ Your number is verified!" and an **Open app** button. Only a
-  matching code gets it, and a failed send is only logged. The button is one https
-  address, `quiz.phone_verification.open_app_url` (`APP_OPEN_URL`, default the
-  website's `/app`). Opening the app when it is installed is the phone's job:
+  webhook's 200): the welcome above, or "✅ Your number is verified!", with an **Open
+  app** button. Only a matching code gets it, and a failed send is only logged. The
+  button is a one-time sign-in link (`/auth/whatsapp?r=…`, or the reset page), good for
+  one hour. Used or expired, it goes to the login page - or straight into the app where
+  somebody is already signed in. With no account yet (older apps' sign-up) it is
+  `quiz.phone_verification.open_app_url` (`APP_OPEN_URL`, default the website's
+  `/app`). Opening the app when it is installed is the phone's job:
   the iOS app (Associated Domains + `/.well-known/apple-app-site-association`) and
   the Android app (`autoVerify` intent filter + `/.well-known/assetlinks.json`)
   must claim that address on the website's domain. Without that, the button opens

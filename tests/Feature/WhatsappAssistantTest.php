@@ -257,7 +257,7 @@ describe('the links', function () {
 
         expect($url)->toStartWith('https://hywill.test/auth/whatsapp?')
             ->and(query($url)['next'])->toBe('/app')
-            ->and(collect(sent())->last()['interactive']['footer']['text'])->toBe('Works once, for 2 minutes');
+            ->and(collect(sent())->last()['interactive']['footer']['text'])->toBe('Works once, for 1 hour');
 
         expect(PhoneVerification::query()->where('reference', $r)->first())
             ->phone->toBe('9847000501')
@@ -271,11 +271,20 @@ describe('the links', function () {
         test()->postJson('/api/v1/auth/phone/login', ['reference' => $r])->assertStatus(422);
     });
 
-    it('stops working after two minutes', function () {
+    it('still works after 59 minutes', function () {
         says('919847000501', tap: 'login');
         $r = query(lastLink())['r'];
 
-        $this->travel(3)->minutes();
+        $this->travel(59)->minutes();
+
+        test()->postJson('/api/v1/auth/phone/login', ['reference' => $r])->assertOk();
+    });
+
+    it('stops working after an hour', function () {
+        says('919847000501', tap: 'login');
+        $r = query(lastLink())['r'];
+
+        $this->travel(61)->minutes();
 
         test()->postJson('/api/v1/auth/phone/login', ['reference' => $r])->assertStatus(422);
     });
@@ -400,8 +409,8 @@ describe('the links', function () {
             ->and($q['login'])->toBe('9847000501')
             ->and($q['via'])->toBe('whatsapp');
 
-        // Typing two passwords takes longer than two minutes, so a reset link has ten.
-        $this->travel(5)->minutes();
+        // Good for the hour, like every link we send.
+        $this->travel(55)->minutes();
 
         test()->postJson('/api/v1/auth/reset-password', [
             'login' => $q['login'],

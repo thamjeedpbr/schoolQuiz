@@ -30,6 +30,16 @@ final class AuthMessages
         ]);
     }
 
+    /** What a family signing up sends US: the code, and the saved sign-up it is for. */
+    public static function registrationRequest(string $claim, string $registrationId): string
+    {
+        return implode("\n", [
+            '*'.config('app.name').' registration*',
+            config('quiz.phone_verification.register_keyword').' '.$claim,
+            'Registration ID: '.$registrationId,
+        ]);
+    }
+
     public static function verificationOtp(string $code): string
     {
         $minutes = (int) config('quiz.phone_verification.expires_minutes');

@@ -391,7 +391,10 @@ Registration, phone login and password reset can prove a phone number two ways, 
 under System → Settings (`AppSettings::phoneVerificationMethod()`: `off` | `otp` |
 `whatsapp`, default off): a typed WhatsApp OTP, or the student messaging **our** number
 with a one-time code that Quikpair's signed webhook (`POST /webhooks/quikpair`) reports.
-A proof is single-purpose, single-use and bound to its number. QuikPair is connected
+A proof is single-purpose, single-use and bound to its number. **Sign-up is saved first**
+(`pending_registrations`, encrypted, pruned after a day) and `CompleteRegistration` makes the
+account when the proof arrives, from the webhook or the waiting page. Every link we send on
+WhatsApp works once, for one hour; used or expired it ends on the login page. QuikPair is connected
 from the panel (System → WhatsApp → **Connect with QuikPair**), which stores the key,
 registers the webhook and creates the OTP template; **while connected it is the WhatsApp
 sender**, overriding `WHATSAPP_DRIVER`. With no connection and no `QUIKPAIR_WEBHOOK_SECRET`

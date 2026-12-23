@@ -28,18 +28,18 @@ identity it acts on:
 
 A sign-in link is an ordinary `phone_verifications` row - the same proof the
 website's WhatsApp log-in spends - created already verified for the sender's
-number, with `usable_until` set `quiz.whatsapp_assistant.link_minutes` (2) from now:
+number, with `usable_until` set `quiz.whatsapp_assistant.link_minutes` (60) from now:
 
 | Menu item | Proof purpose | Opens |
 |---|---|---|
 | Log in | `login` | `/auth/whatsapp?r=…` → `POST auth/phone/login` → `/app` |
 | Subscribe | `login` | … → `/app/subscription` |
-| Reset password | `reset` | `/auth/reset-password?login=…&verification=…` (10 minutes: spent on submit) |
+| Reset password | `reset` | `/auth/reset-password?login=…&verification=…` (`reset_link_minutes`, also 60: spent on submit) |
 
 The URL is never shown: it travels inside a WhatsApp **link button** (`cta_url`).
-It works **once**, for **two minutes**, and the website removes it from the address
-bar before spending it. Opening it later gets "this link has expired - send *menu*
-for a new one". Spending happens on a POST from the page, never on the GET, so a
+It works **once**, for **one hour**, and the website removes it from the address
+bar before spending it. Opening it later goes to
+the login page, which says why. Spending happens on a POST from the page, never on the GET, so a
 link preview or a browser prefetch cannot use it up.
 
 `usable_until` is new and only the assistant sets it; every other proof keeps the
