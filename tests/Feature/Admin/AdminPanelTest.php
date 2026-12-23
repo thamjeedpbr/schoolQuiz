@@ -172,6 +172,7 @@ describe('every screen loads', function () {
     it('renders each edit form', function () {
         $this->seed(PlanSeeder::class);
         School::factory()->create();
+        makeStudent();
         Question::factory()->create();
         AiModel::factory()->create();
         Banner::factory()->create();

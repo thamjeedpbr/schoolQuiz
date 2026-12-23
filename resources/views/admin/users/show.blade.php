@@ -24,6 +24,9 @@
 
 @section('actions')
     <a href="{{ route('admin.users.index') }}" class="text-sm text-slate-600 underline">Back to students</a>
+    @can('manage-records', App\Models\Student::class)
+        <a href="{{ route('admin.users.edit', $student) }}" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Edit profile</a>
+    @endcan
 @endsection
 
 @section('content')

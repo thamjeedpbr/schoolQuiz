@@ -15,6 +15,7 @@ use App\Models\PlanPrice;
 use App\Models\Reward;
 use App\Models\School;
 use App\Models\State;
+use App\Models\Student;
 use App\Models\SubDistrict;
 use App\Models\Subject;
 use App\Models\Subscription;
@@ -26,7 +27,7 @@ use InvalidArgumentException;
 /**
  * The catch-all for admin-panel records that have no rules of their own -
  * classes, subjects, topics, exam categories, banners, schools, geography, levels,
- * badges, rewards, plans, prices and subscriptions.
+ * badges, rewards, plans, prices, subscriptions and editing a student's profile.
  *
  * Content editors maintain the taxonomy questions hang off; only administrators
  * change the reward economy or the school master list, because those affect every
@@ -49,6 +50,8 @@ final class AdminPolicy
         Badge::class => 'manageSystem',
         Reward::class => 'manageSystem',
         School::class => 'manageSystem',
+        // A child's details and their family's login.
+        Student::class => 'manageSystem',
         State::class => 'manageSystem',
         District::class => 'manageSystem',
         SubDistrict::class => 'manageSystem',

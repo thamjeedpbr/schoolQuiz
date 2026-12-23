@@ -2,7 +2,7 @@
 
 @section('title', 'Students')
 @section('heading', 'Students')
-@section('subheading', 'Children on parent accounts. Look one up, see their activity, suspend them. Progress is derived from what they actually did and is not editable.')
+@section('subheading', 'Children on parent accounts. Look one up, see their activity, edit their profile, suspend them. Progress is derived from what they actually did and is not editable.')
 
 @section('content')
     <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -78,6 +78,10 @@
                         <td class="px-4 py-2.5 text-right">
                             <a href="{{ route('admin.users.show', $student) }}"
                                class="text-slate-700 hover:text-slate-900 underline">View</a>
+                            @can('manage-records', App\Models\Student::class)
+                                <a href="{{ route('admin.users.edit', $student) }}"
+                                   class="ml-2 text-slate-700 hover:text-slate-900 underline">Edit</a>
+                            @endcan
                         </td>
                     </tr>
                 @empty
