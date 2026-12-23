@@ -15,7 +15,8 @@ use Database\Seeders\TaxonomySeeder;
 
 /*
  * Timed Quiz: administrators choose which subjects and exam categories are
- * listed, and a student narrows the run by subject, category, type and difficulty.
+ * listed, and a student narrows the run by subject, category and difficulty.
+ * Question type is never a choice: every type comes mixed.
  */
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -64,12 +65,12 @@ describe('the options', function () {
         expect($codes())->not->toContain('LSS');
     });
 
-    it('offers only the types and difficulties the bank has', function () {
+    it('offers only the difficulties the bank has, and never a question type', function () {
         timedQuestions('MATHS', attributes: ['type' => QuestionType::TrueFalse]);
 
         $data = actingAsStudent($this->student)->getJson('/api/v1/feed/timed-options')->json('data');
 
-        expect(array_column($data['types'], 'value'))->toBe([QuestionType::TrueFalse->value])
+        expect($data['types'])->toBe([])
             ->and(array_column($data['difficulties'], 'value'))->toBe([Difficulty::Easy->value]);
     });
 
@@ -85,6 +86,20 @@ describe('the options', function () {
 });
 
 describe('the run', function () {
+    it('mixes every question type', function () {
+        timedQuestions('MATHS', count: 1, attributes: ['type' => QuestionType::Mcq]);
+        timedQuestions('MATHS', count: 1, attributes: ['type' => QuestionType::TrueFalse]);
+        timedQuestions('MATHS', count: 1, attributes: ['type' => QuestionType::ImageIdentify]);
+
+        // Each serve reserves its question, so three serves empty the bank.
+        $types = collect(range(1, 3))->map(fn () => actingAsStudent($this->student)
+            ->getJson('/api/v1/feed/next?mode=timed')->assertOk()->json('data.0.type'));
+
+        expect($types->all())->toEqualCanonicalizing([
+            QuestionType::Mcq->value, QuestionType::TrueFalse->value, QuestionType::ImageIdentify->value,
+        ]);
+    });
+
     it('leaves out unlisted subjects when none is chosen', function () {
         timedQuestions('MATHS', count: 2);
         timedQuestions('ENGLISH', count: 12);
