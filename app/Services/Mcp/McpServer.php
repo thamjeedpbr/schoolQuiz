@@ -183,7 +183,7 @@ Tools, in the order you usually need them:
 4. create_questions - add 1-50 questions as unverified drafts; shared fields go in `defaults`.
 5. update_question, link_translation, create_topic - edits.
 6. Question groups (curated sets: themed quiz, read-and-answer passage with photos, watch-and-answer video): get_question_group, create_question_group, update_question_group, add_questions_to_group, remove_questions_from_group, reorder_question_group, remove_question_group_photo.
-7. Pictures: set_question_image, or `image` / `image_url` on update_question (a question has ONE picture; a new one replaces and deletes the old; options are text only), and photos/icon on create_question_group / update_question_group.
+7. Pictures: set_question_image, or `image` / `image_url` on update_question (a question has ONE picture; a new one replaces and deletes the old; options are text only), `image_url` on each new question, and photos/icon on create_question_group / update_question_group (to REPLACE a group photo, send the new one with the old one's id in `remove_photo_ids`). Also save_banner, save_badge and save_reward (`image`) and save_subject (`icon`); a new one replaces the old. A badge also has an emoji (`icon`), shown when it has no image. Classes, topics, exam categories and levels have no picture: say so if asked.
 8. verify_questions and set_question_status - verify and publish, only on the user's say-so.
 9. The structure questions hang on: save_class, save_subject, create_topic / update_topic, save_exam_category. list_lookups shows them all.
 10. Home screen: list_banners, save_banner.

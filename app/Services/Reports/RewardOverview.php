@@ -30,6 +30,7 @@ final class RewardOverview
         $from = $today->subDays(self::DAYS - 1);
 
         $run = Reward::query()
+            ->with('media')
             ->where('type', RewardType::DailyLogin)
             ->orderBy('day_index')
             ->get();

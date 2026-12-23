@@ -73,7 +73,7 @@ path (`/app/play`) or a full external URL, and the client decides how to open ea
 | GET | `/me/progress` | points, XP, level (with `xp_into_level` and `xp_to_next` for the bar), streak, totals, and per subject `answered`, `correct`, `accuracy`, `points` and mastery |
 | GET | `/me/stats?period=weekly` | answered / correct / accuracy / time |
 | GET | `/me/review` | wrong questions due for re-practice |
-| GET | `/me/badges` | every active badge (plus retired ones already earned) with `progress` / `target` / `percent`, `after_level` and `locked` |
+| GET | `/me/badges` | every active badge (plus retired ones already earned) with `progress` / `target` / `percent`, `after_level` and `locked`; `icon_url` is the uploaded picture (null: draw the emoji in `icon`) |
 | GET | `/me/rank?period=&subject_id=` | rank, points and `out_of` for **every** scope of the student's own exam category in one call; `null` for scopes the student is not part of (and for `grade` in a category without classes). An `exam_category_id` from old builds is ignored |
 | GET | `/me/top-ranks` | every **current** main board (all subjects, categories, classes) the student is in the top `quiz.ranking.certificate_max_rank` (10) of, with at least `quiz.ranking.title_min_board` students; widest scope, then longest period, then better rank first. Feeds the home topper banner and certificate (the app shows only the first, best one). `certificates_enabled`; while that is off (System → Settings → Certificates) `titles` is always empty. Feature `leaderboards` |
 | GET | `/me/certificate?scope=&period=` | the leaderboard's certificate: the student's own place on that one live board (same filters as `/leaderboards`), at any rank unless an admin set a limit (System → Settings → *Leaderboard certificates go down to place*, `certificate_rank_limit`, default -1 = no limit). `{certificates_enabled, title}`; `title` has the `/me/top-ranks` shape, null when ranked below that limit, not on the board, the board has fewer than `title_min_board` students, or certificates are switched off. Feature `leaderboards` |
@@ -102,7 +102,7 @@ Adding a child past the plan's limit returns **`STUDENT_LIMIT_REACHED`** (409) c
 showing a dead end.
 | GET | `/leaderboards?scope=&period=&subject_id=&scope_id=` | Always the student's own exam category's board; an `exam_category_id` from old builds is ignored. Scope defaults to the caller's own school/district etc, so the app needs no ids. `SCOPE_NOT_AVAILABLE` when the student is not part of that scope, and for `grade` in a category without classes. Only the top `quiz.ranking.board_size` (10) places, one page (`page` ignored, `per_page` may ask for fewer); `meta.me` is the caller's own row when they are below those places (null when inside them or not on the board), `meta.out_of` the whole board's size |
 | GET | `/toppers?scope=&period=&period_key=` | Archived winners of closed periods; defaults to the last closed one |
-| GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed |
+| GET | `/rewards` | the daily-login cycle, today's position and whether it is still unclaimed; each reward's `icon_url` is its uploaded picture, or null |
 | POST | `/rewards/daily/claim` | grants today's coins (never points); idempotent per day, a repeat returns `REWARD_ALREADY_CLAIMED` |
 
 ### Devices and the inbox

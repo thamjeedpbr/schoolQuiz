@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Models\Concerns\HasActiveFlag;
+use App\Models\Concerns\HasIconImage;
 use App\Models\Concerns\HasOrdering;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Spatie\MediaLibrary\HasMedia;
 
 /**
  * An achievement. `criteria` is JSON read by EvaluateBadges, so what a badge takes
@@ -16,9 +18,10 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property array{type: string, value?: int|float, subject_code?: string, after_level?: int} $criteria
  * @property Pivot|null $pivot
  */
-final class Badge extends BaseModel
+final class Badge extends BaseModel implements HasMedia
 {
     use HasActiveFlag;
+    use HasIconImage;
     use HasOrdering;
 
     protected $fillable = ['code', 'name', 'description', 'icon', 'criteria', 'order', 'is_active'];

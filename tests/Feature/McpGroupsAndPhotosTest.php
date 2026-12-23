@@ -344,6 +344,82 @@ it('says so when a picture is sent where it cannot go, instead of dropping it', 
         ->and(callTool($this->token, 'update_question', ['id' => $question->id, 'new_photo' => 'x'])[0]['error'])->toContain('new_photo')
         ->and($question->fresh()->options)->toHaveCount(4);
 
-    [$result] = callTool($this->token, 'create_questions', ['questions' => [['body' => 'x', 'image_url' => 'https://images.example/a.jpg']]]);
+    [$result] = callTool($this->token, 'create_questions', ['questions' => [['body' => 'x', 'image' => ['download_url' => 'https://images.example/a.jpg', 'file_id' => 'f']]]]);
     expect($result['created'])->toBe([])->and($result['failed'][0]['message'])->toContain('set_question_image');
+});
+
+/** @return array<string, mixed> */
+function pictureQuestion(int $subject, string $url): array
+{
+    return [
+        'body' => 'Which animal is this?', 'type' => 'image_identify', 'difficulty' => 'easy', 'medium' => 'en', 'subject_id' => $subject,
+        'options' => [['body' => 'Cat', 'is_correct' => true], ['body' => 'Dog', 'is_correct' => false]],
+        'image_url' => $url,
+    ];
+}
+
+it('creates questions together with their pictures, and costs only the one whose picture is refused', function () {
+    Http::fake(['images.example/bad.jpg' => fn () => Http::response('not a picture', 200), '*' => fn () => Http::response(fakeJpeg(), 200)]);
+
+    [$result] = callTool($this->token, 'create_questions', ['questions' => [
+        pictureQuestion($this->maths, 'https://images.example/cat.jpg'),
+        pictureQuestion($this->maths, 'https://images.example/bad.jpg'),
+        pictureQuestion($this->maths, 'https://internal.example/x.jpg'),
+    ]]);
+
+    expect($result['created'])->toHaveCount(1)
+        ->and(array_column($result['failed'], 'index'))->toBe([1, 2])
+        ->and(Question::query()->count())->toBe(1)
+        ->and(Question::query()->firstOrFail()->getFirstMedia(Question::IMAGE)?->file_name)->toBe('cat.jpg');
+});
+
+it('writes picture questions into a group, and saves nothing when one picture is refused', function () {
+    Http::fake(['images.example/bad.jpg' => fn () => Http::response('not a picture', 200), '*' => fn () => Http::response(fakeJpeg(), 200)]);
+    $group = ['type' => 'quiz', 'medium' => 'en', 'name' => 'Animals'];
+
+    [, $isError] = callTool($this->token, 'create_question_group', [...$group, 'questions' => [
+        pictureQuestion($this->maths, 'https://images.example/cat.jpg'), pictureQuestion($this->maths, 'https://images.example/bad.jpg'),
+    ]]);
+    expect($isError)->toBeTrue()->and(QuestionGroup::query()->count())->toBe(0)->and(Question::query()->count())->toBe(0);
+
+    [$made, $isError] = callTool($this->token, 'create_question_group', [...$group, 'questions' => [pictureQuestion($this->maths, 'https://images.example/cat.jpg')]]);
+    expect($isError)->toBeFalse()
+        ->and(Question::query()->findOrFail($made['new_questions'][0]['id'])->imageUrl())->not->toBeNull();
+});
+
+it('replaces group photos and the icon, even on a full group, and keeps the old when the new is refused', function () {
+    Http::fake([
+        'images.example/bad.jpg' => fn () => Http::response('not a picture', 200),
+        'images.example/*.png' => fn () => Http::response(UploadedFile::fake()->image('i.png', 40, 40)->getContent(), 200),
+        '*' => fn () => Http::response(fakeJpeg(), 200),
+    ]);
+    [$group] = callTool($this->token, 'create_question_group', [
+        'type' => 'read_and_answer', 'medium' => 'en', 'name' => 'Full', 'reference_text' => 'Text',
+        'photo_urls' => array_map(fn (int $i): string => "https://images.example/{$i}.jpg", range(1, QuestionGroup::MAX_PHOTOS)),
+        'icon_url' => 'https://images.example/old.png',
+    ]);
+    $model = QuestionGroup::query()->findOrFail($group['id']);
+    $old = $model->getMedia(QuestionGroup::PHOTOS)->first();
+    $oldIcon = $model->getFirstMedia(QuestionGroup::ICON);
+    $disk = Storage::disk(config('media-library.disk_name'));
+    $update = fn (array $args): array => callTool($this->token, 'update_question_group', ['id' => $group['id'], ...$args]);
+
+    // No room without taking one off; a refused picture or a wrong id changes nothing.
+    expect($update(['photo_urls' => ['https://images.example/new.jpg']])[0]['errors'])->toHaveKey('photos')
+        ->and($update(['photo_urls' => ['https://images.example/bad.jpg'], 'remove_photo_ids' => [$old->id]])[1])->toBeTrue()
+        ->and($update(['remove_photo_ids' => [$old->id, 999999]])[0]['error'])->toContain('999999')
+        ->and($update(['photo' => 'x'])[0]['error'])->toContain('photo')
+        ->and($model->fresh()->getMedia(QuestionGroup::PHOTOS))->toHaveCount(QuestionGroup::MAX_PHOTOS);
+    $disk->assertExists($old->getPathRelativeToRoot());
+
+    [$edited, $isError] = $update(['photo_urls' => ['https://images.example/new.jpg'], 'remove_photo_ids' => [$old->id], 'icon_url' => 'https://images.example/new.png']);
+    expect($isError)->toBeFalse()
+        ->and($edited['photos'])->toHaveCount(QuestionGroup::MAX_PHOTOS)
+        ->and(array_column($edited['photos'], 'id'))->not->toContain($old->id)
+        ->and($edited['photos'][QuestionGroup::MAX_PHOTOS - 1]['url'])->toContain('new')
+        ->and($model->fresh()->getMedia(QuestionGroup::ICON)->pluck('file_name')->all())->toBe(['new.png']);
+    $disk->assertMissing($old->getPathRelativeToRoot());
+    $disk->assertMissing($oldIcon->getPathRelativeToRoot());
+
+    expect($update(['remove_icon' => true])[0]['icon_url'])->toBeNull();
 });

@@ -39,6 +39,8 @@ final class CreateQuestionGroup extends SaveGroupTool
 
     public function handle(array $args, McpContext $context): array
     {
+        $this->refuseUnknown($args);
+
         $input = ['order' => 0, 'is_active' => false, 'is_featured' => false, ...$this->fields($args)];
 
         // Checked before anything is saved, so a wrong-medium question does not

@@ -247,8 +247,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->middlewareFor($writes, $manages(Level::class));
         Route::resource('badges', BadgeController::class)->except('show')
             ->middlewareFor($writes, $manages(Badge::class));
+        Route::delete('badges/{badge}/icon', [BadgeController::class, 'deleteIcon'])
+            ->middleware($manages(Badge::class))->name('badges.icon.destroy');
         Route::resource('rewards', RewardController::class)->except('show')
             ->middlewareFor($writes, $manages(Reward::class));
+        Route::delete('rewards/{reward}/icon', [RewardController::class, 'deleteIcon'])
+            ->middleware($manages(Reward::class))->name('rewards.icon.destroy');
 
         /*
         | Students: look up, inspect activity and certificates, suspend. An

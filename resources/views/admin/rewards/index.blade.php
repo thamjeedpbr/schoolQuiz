@@ -33,6 +33,9 @@
                 @php $tag = auth()->user()->can('manage-records', App\Models\Reward::class) ? 'a' : 'div'; @endphp
                 <{{ $tag }} @if ($tag === 'a') href="{{ route('admin.rewards.edit', $reward) }}" @endif
                    class="rounded border p-3 text-center hover:shadow-sm {{ $reward->is_active ? 'border-violet-200 bg-violet-50' : 'border-slate-200 bg-slate-50 opacity-60' }}">
+                    @if ($reward->iconUrl())
+                        <img src="{{ $reward->iconUrl() }}" alt="" class="mx-auto mb-1 h-10 w-10 object-contain">
+                    @endif
                     <p class="text-xs font-medium text-slate-500">Day {{ $reward->day_index ?? '—' }}</p>
                     <p class="mt-1 text-lg font-semibold text-slate-900">{{ number_format($reward->payload['coins'] ?? 0) }}</p>
                     <p class="text-xs text-slate-500">coins</p>

@@ -6,7 +6,9 @@ namespace App\Models;
 
 use App\Enums\RewardType;
 use App\Models\Concerns\HasActiveFlag;
+use App\Models\Concerns\HasIconImage;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\MediaLibrary\HasMedia;
 
 /**
  * A claimable reward. The daily-login cycle is a set of rows with day_index 1..N;
@@ -16,9 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array{coins?: int, badge_code?: string|null} $payload
  * @property int|null $day_index
  */
-final class Reward extends BaseModel
+final class Reward extends BaseModel implements HasMedia
 {
     use HasActiveFlag;
+    use HasIconImage;
 
     protected $fillable = ['type', 'day_index', 'name', 'payload', 'is_active'];
 

@@ -10,7 +10,9 @@ use App\Models\Reward;
 use App\Services\Reports\RewardOverview;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -52,6 +54,7 @@ final class RewardController extends AdminController
             'name.en' => ['nullable', 'string', 'max:100'],
             'coins' => ['required', 'integer', 'min:0'],
             'is_active' => ['boolean'],
+            'icon_image' => Reward::ICON_RULES,
         ];
     }
 
@@ -61,6 +64,9 @@ final class RewardController extends AdminController
      */
     protected function attributes(array $validated, Request $request): array
     {
+        // A file, not a column.
+        unset($validated['icon_image']);
+
         $payload = [
             'coins' => (int) $validated['coins'],
             'badge_code' => null,
@@ -75,6 +81,30 @@ final class RewardController extends AdminController
     protected function query(Request $request): Builder
     {
         return Reward::query()->orderBy('type')->orderBy('day_index');
+    }
+
+    /** One picture each: a new upload replaces the old one. */
+    protected function afterSave(Model $record, Request $request): void
+    {
+        $image = $request->file('icon_image');
+
+        if ($record instanceof Reward && $image instanceof UploadedFile) {
+            $record->addMedia($image)->toMediaCollection(Reward::ICON);
+        }
+    }
+
+    /** Removes the picture and leaves the rest of the reward alone. */
+    public function deleteIcon(Reward $reward): RedirectResponse
+    {
+        $reward->clearMediaCollection(Reward::ICON);
+
+        return back()->with('status', 'Image removed.');
+    }
+
+    /** @return list<string> */
+    protected function listWith(): array
+    {
+        return ['media'];
     }
 
     /** @return array<string, mixed> */

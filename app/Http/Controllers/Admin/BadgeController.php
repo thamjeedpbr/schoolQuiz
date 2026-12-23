@@ -8,7 +8,9 @@ use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Badge;
 use App\Models\Subject;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -68,6 +70,7 @@ final class BadgeController extends AdminController
             'icon' => ['nullable', 'string', 'max:16'],
             'order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['boolean'],
+            'icon_image' => Badge::ICON_RULES,
         ];
     }
 
@@ -77,6 +80,9 @@ final class BadgeController extends AdminController
      */
     protected function attributes(array $validated, Request $request): array
     {
+        // A file, not a column.
+        unset($validated['icon_image']);
+
         $criteria = [
             'type' => $validated['criteria_type'],
             'value' => (int) $validated['criteria_value'],
@@ -98,6 +104,30 @@ final class BadgeController extends AdminController
         );
 
         return [...$validated, 'criteria' => $criteria];
+    }
+
+    /** One picture each: a new upload replaces the old one. */
+    protected function afterSave(Model $record, Request $request): void
+    {
+        $image = $request->file('icon_image');
+
+        if ($record instanceof Badge && $image instanceof UploadedFile) {
+            $record->addMedia($image)->toMediaCollection(Badge::ICON);
+        }
+    }
+
+    /** Removes the picture and leaves the rest of the badge alone. */
+    public function deleteIcon(Badge $badge): RedirectResponse
+    {
+        $badge->clearMediaCollection(Badge::ICON);
+
+        return back()->with('status', 'Image removed.');
+    }
+
+    /** @return list<string> */
+    protected function listWith(): array
+    {
+        return ['media'];
     }
 
     /** @return array<string, mixed> */

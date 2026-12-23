@@ -226,6 +226,7 @@ final class ProgressController extends BaseController
         // A badge switched off in the panel stops being offered, but a child who
         // already earned it keeps it.
         $badges = Badge::query()
+            ->with('media')
             ->where(fn (Builder $q) => $q->where('is_active', true)->orWhereIn('id', $earnedIds))
             ->ordered()
             ->get()

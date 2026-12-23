@@ -7,6 +7,7 @@ namespace App\Services\Mcp\Tools;
 use App\Actions\SaveQuestion;
 use App\Http\Requests\Admin\StoreQuestionRequest;
 use App\Models\Question;
+use App\Services\Mcp\ImageAttacher;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\QuestionPresenter;
 use App\Services\Mcp\ToolError;
@@ -21,7 +22,10 @@ use App\Services\Mcp\ToolError;
  */
 final class CreateQuestions extends Tool
 {
-    public function __construct(private readonly SaveQuestion $save) {}
+    public function __construct(
+        private readonly SaveQuestion $save,
+        private readonly ImageAttacher $attach,
+    ) {}
 
     public function name(): string
     {
@@ -37,7 +41,7 @@ final class CreateQuestions extends Tool
     {
         $max = (int) config('mcp.max_questions_per_call');
 
-        return "Adds 1-{$max} questions to the bank as unverified drafts (students never see them until verified and published). Put what they share (subject_id, grade_id, medium, difficulty, type, topic_id, …) in `defaults`; each item in `questions` overrides it. Each question is validated and saved separately: the reply lists the ids created and, for any that failed, the index and the field errors to fix. Look up ids with list_lookups first, and check search_questions for duplicates. A picture is added afterwards, with set_question_image or get_upload_link.";
+        return "Adds 1-{$max} questions to the bank as unverified drafts (students never see them until verified and published). Put what they share (subject_id, grade_id, medium, difficulty, type, topic_id, …) in `defaults`; each item in `questions` overrides it. Each question is validated and saved separately: the reply lists the ids created and, for any that failed, the index and the field errors to fix. Look up ids with list_lookups first, and check search_questions for duplicates. A question's picture goes with it as `image_url` (an https link); one the user attached or has on their device is added afterwards, with set_question_image or get_upload_link.";
     }
 
     public function inputSchema(): array
@@ -50,7 +54,7 @@ final class CreateQuestions extends Tool
                 'type' => 'array',
                 'minItems' => 1,
                 'maxItems' => (int) config('mcp.max_questions_per_call'),
-                'items' => ['type' => 'object', 'properties' => $fields],
+                'items' => ['type' => 'object', 'properties' => QuestionFields::forNew()],
             ],
         ], ['questions']);
     }
@@ -87,11 +91,16 @@ final class CreateQuestions extends Tool
 
                 $data = $this->validateWith(
                     StoreQuestionRequest::class,
-                    QuestionFields::toFormInput([...$defaults, ...$item]),
+                    QuestionFields::toFormInput([...$defaults, ...array_diff_key($item, ['image_url' => true])]),
                     $context,
                 );
 
+                $picture = $this->newQuestionPicture($item);
                 $question = $this->save->create($data, $context->user->id);
+
+                if ($picture !== null) {
+                    $this->attach->questionImage($question, $picture);
+                }
 
                 if (($data['question_group_id'] ?? null) !== null) {
                     $question->groups()->syncWithoutDetaching([(int) $data['question_group_id']]);

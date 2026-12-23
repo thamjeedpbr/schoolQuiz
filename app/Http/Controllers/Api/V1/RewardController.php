@@ -29,6 +29,7 @@ final class RewardController extends BaseController
         $cycle = Reward::query()
             ->where('type', RewardType::DailyLogin)
             ->active()
+            ->with('media')
             ->orderBy('day_index')
             ->get();
 
