@@ -38,6 +38,7 @@ final class ContentPresenter
                 'active' => $record->is_active,
                 'in_timed_quiz' => $record->in_timed_quiz,
                 'has_icon' => $record->iconUrl() !== null,
+                'icon_url' => $record->iconUrl(),
             ],
             $record instanceof Topic => [
                 'subject_id' => $record->subject_id,
@@ -86,6 +87,7 @@ final class ContentPresenter
                 ...self::words($record, 'name'),
                 ...self::words($record, 'description'),
                 'icon' => $record->icon,
+                'image_url' => $record->iconUrl(),
                 'criteria_type' => $record->criteria['type'],
                 'criteria_value' => $record->target(),
                 'criteria_subject_code' => $record->criteria['subject_code'] ?? null,
@@ -98,6 +100,7 @@ final class ContentPresenter
                 'day_index' => $record->day_index,
                 ...self::words($record, 'name'),
                 'coins' => (int) ($record->payload['coins'] ?? 0),
+                'image_url' => $record->iconUrl(),
                 'is_active' => $record->is_active,
             ],
             default => throw new InvalidArgumentException('No presenter for '.$record::class.'.'),

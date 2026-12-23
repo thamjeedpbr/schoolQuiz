@@ -62,7 +62,7 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `set_question_image` | ✓ | a question's picture (set, replace or remove) |
 | `get_question_group` | | one group in full: passage/video, photos with ids, questions in order |
 | `create_question_group` | ✓ | a group (starts inactive), with photos/icon, existing questions (`question_ids`) and new ones written straight into it (`questions`) - one call |
-| `update_question_group` | ✓ | changes only the fields sent; photos are added, the icon replaced |
+| `update_question_group` | ✓ | changes only the fields sent; the icon is replaced, photos are added - or replaced, with the old ones in `remove_photo_ids`; `remove_icon` |
 | `add_questions_to_group` | ✓ | append existing questions (`ids`) and/or new ones (`new_questions`) to a question group |
 | `remove_questions_from_group` | ✓ | take questions out of a group (the questions stay) |
 | `reorder_question_group` | ✓ | the order of a group's questions; takes the complete list |
@@ -78,8 +78,8 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `get_gamification` | | the level ladders, badges (with how many earned each) and rewards |
 | `save_level` | ✓ admin | add or change a level and the XP it needs |
 | `set_xp_after_last_level` | ✓ admin | the XP every level past the last one costs (System → Settings) |
-| `save_badge` | ✓ admin | add or change a badge and its requirement |
-| `save_reward` | ✓ admin | add or change a reward and its coins |
+| `save_badge` | ✓ admin | add or change a badge, its requirement, emoji and image |
+| `save_reward` | ✓ admin | add or change a reward, its coins and image |
 | `gamification_stats` | | the Levels and Rewards screens' summaries: students per level, claims, coins paid (counts only) |
 | `get_leaderboard` | | one board as Reports → Leaderboards shows it, any scope, period, area and subject |
 | `get_gamification_settings` | admin | explanations, certificates, leaderboard intervals and last rebuilds, the daily quiz reminder |
@@ -169,7 +169,7 @@ hands a chat attachment to a connector added by URL. What each route does:
 |---|---|---|
 | ChatGPT attachment | ChatGPT (Apps SDK file params; not guaranteed in developer mode) | tools declare `_meta["openai/fileParams"]` (`image`, `photos`, `icon`); ChatGPT sends `{download_url, file_id, …}` and the server downloads it |
 | Web link | every client | `image_url`, `photo_urls`, `icon_url` - an https link the server downloads |
-| Upload link | every client | `get_upload_link` returns a signed URL (30 min, one question, group, banner or subject, one user); the person opens it and picks the file. Claude Code can `curl -F "files[]=@photo.jpg" "<link>"` (JSON back) |
+| Upload link | every client | `get_upload_link` returns a signed URL (30 min, one question, group, banner, subject, badge or reward, one user); the person opens it and picks the file. Claude Code can `curl -F "files[]=@photo.jpg" "<link>"` (JSON back) |
 
 Claude passes attachments only to connectors listed in Anthropic's Connectors Directory
 (the experimental `io.modelcontextprotocol/files` extension); a connector added by URL gets
@@ -182,7 +182,14 @@ offered - the model would have to type out every byte.
   enforced while streaming.
 - **A question has one picture.** A new one, from either tool or the upload link, replaces the
   old and deletes its file. Options are text only. A picture sent where it cannot go (on a
-  new question, in an option) is refused, never silently dropped.
+  option, on a level) is refused, never silently dropped.
+- **A new question brings its picture** as `image_url` in create_questions and in a group's new
+  questions; it is downloaded and checked before that question is saved.
+- **Replacing a group photo** is one update_question_group call: the new photo and the old one's
+  id. The old one goes only once the new one is in, and does not count towards the ten.
+- **A badge has an emoji and an optional image** (`icon`, and `image` / `image_url` on save_badge);
+  the image is shown instead of the emoji. A reward has the image only. Classes, topics, exam
+  categories and levels have no picture.
 - **Every picture passes the panel's rules** (`ImageAttacher`): the question form's
   `image` rule, `SaveQuestionGroup`'s `icon`/`photos` rules.
 - **The upload page** (`/mcp/upload/{target}/{id}`, `UploadController`) trusts only its

@@ -111,6 +111,10 @@ abstract class SavePanelRecord extends Tool
             throw new ToolError("Your role does not allow changing a {$this->label()}. Ask an administrator.");
         }
 
+        if ($this->picture() === null && array_intersect(['image', 'image_url', 'icon_url', 'photo', 'photo_url', 'picture', 'picture_url'], array_keys($args)) !== []) {
+            throw new ToolError("A {$this->label()} has no picture, here or in the panel. Nothing was changed.");
+        }
+
         $this->refuseUnknown($args);
 
         if (array_keys($args) === ['id']) {

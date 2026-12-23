@@ -47,10 +47,11 @@ final class GetGamification extends Tool
                 ->orderBy('exam_category_id')->orderBy('level_number')->get()
                 ->map(ContentPresenter::present(...))->all(),
             'badges' => Badge::query()
+                ->with('media')
                 ->withCount(['students as earned_by' => fn (Builder $q) => $q->whereNotNull('badge_student.earned_at')])
                 ->ordered()->get()
                 ->map(fn (Badge $b): array => [...ContentPresenter::present($b), 'earned_by_students' => (int) $b->getAttribute('earned_by')])->all(),
-            'rewards' => Reward::query()->orderBy('type')->orderBy('day_index')->get()
+            'rewards' => Reward::query()->with('media')->orderBy('type')->orderBy('day_index')->get()
                 ->map(ContentPresenter::present(...))->all(),
         ];
     }

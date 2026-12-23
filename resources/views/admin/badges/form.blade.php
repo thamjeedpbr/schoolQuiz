@@ -4,12 +4,14 @@
 @section('heading', $record->exists ? 'Edit badge' : 'New badge')
 
 @section('content')
-    <x-admin.form-shell :record="$record" route-name="admin.badges" label="badge">
+    <x-admin.form-shell :record="$record" route-name="admin.badges" label="badge" files>
         <x-admin.field name="code" label="Code" required :value="$record->code"
                        help="Short uppercase key, e.g. SUPER_HERO." />
 
-        <x-admin.field name="icon" label="Picture" :value="$record->icon"
-                       help="One emoji, e.g. 🏎️. It is what the student sees unlock." />
+        <x-admin.field name="icon" label="Emoji" :value="$record->icon"
+                       help="One emoji, e.g. 🏎️. Shown when there is no image below, and always in older versions of the app." />
+
+        <x-admin.icon-image :record="$record" help="Shown instead of the emoji." />
 
         <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
         <x-admin.translatable name="description" label="Description" :value="$record->description ?? []" />
@@ -34,4 +36,6 @@
         <x-admin.field name="order" label="Display order" type="number" :value="$record->order" />
         <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
     </x-admin.form-shell>
+
+    <x-admin.icon-image-remove :record="$record" :action="$record->exists ? route('admin.badges.icon.destroy', $record) : ''" />
 @endsection

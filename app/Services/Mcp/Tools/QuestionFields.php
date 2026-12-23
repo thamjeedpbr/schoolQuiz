@@ -59,6 +59,20 @@ final class QuestionFields
     }
 
     /**
+     * A NEW question's fields: the same, plus its picture. A link only - ChatGPT
+     * passes attachments in top-level arguments, never inside a list.
+     *
+     * @return array<string, mixed>
+     */
+    public static function forNew(): array
+    {
+        return [
+            ...self::properties(),
+            'image_url' => ['type' => 'string', 'description' => 'https link to the question\'s picture (JPEG, PNG or WebP, up to 4 MB). For one the user attached or has on their device, create the question first, then use set_question_image or get_upload_link.'],
+        ];
+    }
+
+    /**
      * Tool arguments as the panel form posts them: medium "any" becomes null
      * (the form's "Any medium").
      *
@@ -73,7 +87,7 @@ final class QuestionFields
     public static function toFormInput(array $question): array
     {
         if (array_intersect(self::PICTURE_KEYS, array_keys($question)) !== []) {
-            throw new ToolError('A picture cannot be sent with a new question. Create the question without it, then add the picture with set_question_image or get_upload_link.');
+            throw new ToolError('Send a new question\'s picture as `image_url`, an https link, on the question itself (not in `defaults`). For a picture attached in the chat or on the user\'s device, create the question first, then use set_question_image or get_upload_link.');
         }
 
         foreach (is_array($question['options'] ?? null) ? $question['options'] : [] as $option) {

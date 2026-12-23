@@ -73,12 +73,15 @@ final class PanelForm
         return [$saved, $controller instanceof ExamCategoryController ? $controller->movedStudents() : 0];
     }
 
-    /** Puts a picture on an existing banner or subject, replacing the one it has. */
-    public function setPicture(Banner|Subject $record, UploadedFile $picture): void
+    /** Puts a picture on an existing banner, subject, badge or reward, replacing the one it has. */
+    public function setPicture(Banner|Subject|Badge|Reward $record, UploadedFile $picture): void
     {
         $field = $record instanceof Banner ? 'image' : 'icon_image';
 
-        $this->save($record::class, self::values($record), [$field => $picture], $record, $record->exam_category_id);
+        // Badges and rewards belong to every exam category.
+        $category = $record instanceof Banner || $record instanceof Subject ? $record->exam_category_id : null;
+
+        $this->save($record::class, self::values($record), [$field => $picture], $record, $category);
         $record->touch();
     }
 

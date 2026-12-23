@@ -25,14 +25,14 @@ final class GetUploadLink extends Tool
 
     public function description(): string
     {
-        return 'A private link (valid 30 minutes) where the user uploads pictures from their phone or computer straight to one question (question_image) or question group (group_photos, read-and-answer only, up to 10; group_icon, PNG/WebP), home banner (banner_image) or subject (subject_icon). Use it when the user wants to add a photo they have on their device - you cannot pass a chat attachment through yourself. Give the user the link and ask them to tell you when done; then get_question / get_question_group / list_banners / list_lookups shows the result. Claude Code can instead run: curl -F "files[]=@photo.jpg" "<link>".';
+        return 'A private link (valid 30 minutes) where the user uploads pictures from their phone or computer straight to one question (question_image) or question group (group_photos, read-and-answer only, up to 10; group_icon, PNG/WebP), home banner (banner_image), subject (subject_icon), badge (badge_image) or reward (reward_image). Use it when the user wants to add a photo they have on their device - you cannot pass a chat attachment through yourself. Give the user the link and ask them to tell you when done; then get_question / get_question_group / list_banners / list_lookups / get_gamification shows the result. Claude Code can instead run: curl -F "files[]=@photo.jpg" "<link>".';
     }
 
     public function inputSchema(): array
     {
         return self::schema([
             'target' => ['type' => 'string', 'enum' => UploadLinks::TARGETS],
-            'id' => ['type' => 'integer', 'description' => 'The id of that question, group, banner or subject.'],
+            'id' => ['type' => 'integer', 'description' => 'The id of that question, group, banner, subject, badge or reward.'],
         ], ['target', 'id']);
     }
 
@@ -52,7 +52,7 @@ final class GetUploadLink extends Tool
         $id = (int) ($args['id'] ?? 0);
         $subject = UploadLinks::subject($target, $id)
             ?? throw new ToolError(match ($target) {
-                'question_image' => 'Question', 'banner_image' => 'Banner', 'subject_icon' => 'Subject', default => 'Question group'
+                'question_image' => 'Question', 'banner_image' => 'Banner', 'subject_icon' => 'Subject', 'badge_image' => 'Badge', 'reward_image' => 'Reward', default => 'Question group'
             }." #{$id} does not exist.");
 
         match (true) {

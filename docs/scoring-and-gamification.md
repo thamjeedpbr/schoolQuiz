@@ -168,6 +168,10 @@ but no screen shows one and the two streak badges are switched off.
 (`{"coins": 10, "badge_code": null}`). Rewards pay coins only — never points, so
 opening the app every day cannot move a leaderboard or a level.
 
+A badge and a reward may each carry one uploaded picture (`Models\Concerns\HasIconImage`), sent as
+`icon_url`, downscaled. Null is normal: the app then draws the badge's emoji (`icon`), or its own
+reward artwork.
+
 Claiming is idempotent through **unique `(student_id, reward_id, claimed_for_date)`** on
 `reward_claims` — a double-tapped claim button cannot double-award. A second attempt
 returns `REWARD_ALREADY_CLAIMED`.

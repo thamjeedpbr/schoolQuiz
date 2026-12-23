@@ -7,6 +7,7 @@ namespace App\Services\Mcp\Tools;
 use App\Http\Requests\Admin\StoreQuestionRequest;
 use App\Models\ExamCategory;
 use App\Models\Question;
+use App\Services\Mcp\ImageAttacher;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\RemoteImage;
 use App\Services\Mcp\ToolError;
@@ -129,6 +130,26 @@ abstract class Tool
     public function validateQuestion(array $input, McpContext $context): array
     {
         return $this->validateWith(StoreQuestionRequest::class, $input, $context);
+    }
+
+    /**
+     * The picture a new question names in `image_url`, downloaded and checked by
+     * the question form's own rule, before anything is saved.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    public function newQuestionPicture(array $item): ?UploadedFile
+    {
+        $url = $item['image_url'] ?? null;
+
+        if ($url === null || $url === '') {
+            return null;
+        }
+
+        $picture = app(RemoteImage::class)->fetch($url, 'image_url');
+        app(ImageAttacher::class)->checkQuestionImage($picture);
+
+        return $picture;
     }
 
     /** @param  array<string, mixed>  $args */

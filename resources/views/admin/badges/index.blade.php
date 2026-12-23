@@ -19,6 +19,7 @@
         route-name="admin.badges"
         :model="App\Models\Badge::class"
         :columns="[
+            'Picture' => fn ($r) => view('admin.badges._picture', ['badge' => $r]),
             'Code' => fn ($r) => $r->code,
             'Name' => fn ($r) => $r->translate('name'),
             'Requirement' => fn ($r) => (App\Http\Controllers\Admin\BadgeController::CRITERIA_TYPES[$r->criteria['type'] ?? ''] ?? $r->criteria['type'] ?? '—').': '.($r->criteria['value'] ?? '—'),

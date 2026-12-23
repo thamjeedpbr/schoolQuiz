@@ -26,11 +26,12 @@ final class SaveQuestionGroup
 {
     /**
      * Validation rules. `$request` carries the input (and files) being checked,
-     * `$record` the group being edited, for the photo cap.
+     * `$record` the group being edited, for the photo cap - less the `$removing`
+     * photos that go in the same save.
      *
      * @return array<string, mixed>
      */
-    public static function rules(Request $request, ?QuestionGroup $record = null): array
+    public static function rules(Request $request, ?QuestionGroup $record = null, int $removing = 0): array
     {
         return [
             'type' => ['required', Rule::enum(QuestionGroupType::class)],
@@ -78,8 +79,8 @@ final class SaveQuestionGroup
             'photos' => [
                 'nullable', 'array',
                 Rule::prohibitedIf(fn (): bool => $request->input('type') !== QuestionGroupType::ReadAndAnswer->value),
-                function (string $attribute, mixed $value, Closure $fail) use ($record): void {
-                    $existing = $record instanceof QuestionGroup ? $record->getMedia(QuestionGroup::PHOTOS)->count() : 0;
+                function (string $attribute, mixed $value, Closure $fail) use ($record, $removing): void {
+                    $existing = $record instanceof QuestionGroup ? $record->getMedia(QuestionGroup::PHOTOS)->count() - $removing : 0;
 
                     if (is_array($value) && $existing + count($value) > QuestionGroup::MAX_PHOTOS) {
                         $fail('A set can carry at most '.QuestionGroup::MAX_PHOTOS.' photos.');

@@ -36,8 +36,9 @@ abstract class SaveGroupTool extends Tool
     /**
      * @param  array<string, mixed>  $input
      * @param  array<string, mixed>  $args
+     * @param  list<int>  $removing  photos that go once the new ones are in
      */
-    protected function persist(array $input, array $args, McpContext $context, ?QuestionGroup $group): QuestionGroup
+    protected function persist(array $input, array $args, McpContext $context, ?QuestionGroup $group, array $removing = []): QuestionGroup
     {
         $context->authorize('create', Question::class);
 
@@ -52,7 +53,7 @@ abstract class SaveGroupTool extends Tool
         $files = array_filter(['icon' => $icon, 'photos' => $photos === [] ? null : $photos]);
 
         $request = Request::create('/', 'POST', $input, files: $files);
-        $validator = Validator::make([...$input, ...$files], SaveQuestionGroup::rules($request, $group));
+        $validator = Validator::make([...$input, ...$files], SaveQuestionGroup::rules($request, $group, count($removing)));
 
         if ($validator->fails()) {
             throw new ToolError('Validation failed. Fix these fields and try again.', ['errors' => $validator->errors()->toArray()]);

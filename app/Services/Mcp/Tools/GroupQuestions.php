@@ -8,9 +8,11 @@ use App\Actions\SaveQuestion;
 use App\Enums\Medium;
 use App\Models\Question;
 use App\Models\QuestionGroup;
+use App\Services\Mcp\ImageAttacher;
 use App\Services\Mcp\McpContext;
 use App\Services\Mcp\QuestionPresenter;
 use App\Services\Mcp\ToolError;
+use Illuminate\Http\UploadedFile;
 
 /**
  * New questions written straight into a group - the MCP twin of the panel's
@@ -34,7 +36,7 @@ final class GroupQuestions
      */
     public static function schema(string $description): array
     {
-        $fields = QuestionFields::properties();
+        $fields = QuestionFields::forNew();
         unset($fields['question_group_id']);
 
         $fields['is_general'] = [
@@ -55,7 +57,7 @@ final class GroupQuestions
      * the group's fields as defaults. Throws once, listing every failure.
      *
      * @param  array<string, mixed>  $group  medium, grade_id, subject_id, exam_category_id
-     * @return list<array<string, mixed>>
+     * @return list<array{data: array<string, mixed>, picture: UploadedFile|null}>
      *
      * @throws ToolError
      */
@@ -97,14 +99,14 @@ final class GroupQuestions
                 }
 
                 unset($item['question_group_id']);
-                $input = QuestionFields::toFormInput(['is_general' => false, ...$defaults, ...$item]);
+                $input = QuestionFields::toFormInput(['is_general' => false, ...$defaults, ...array_diff_key($item, ['image_url' => true])]);
 
                 // A group and its questions share one medium; null ("any") suits both.
                 if (($input['medium'] ?? null) !== null && $input['medium'] !== $medium) {
                     throw new ToolError("The group is in medium \"{$medium}\"; this question must be too (or \"any\").");
                 }
 
-                $valid[] = $tool->validateQuestion($input, $context);
+                $valid[] = ['data' => $tool->validateQuestion($input, $context), 'picture' => $tool->newQuestionPicture($item)];
             } catch (ToolError $e) {
                 $failed[] = ['index' => $index, 'message' => $e->getMessage(), ...$e->details];
             }
@@ -120,7 +122,7 @@ final class GroupQuestions
     /**
      * Saves checked questions and appends them to the group, in order.
      *
-     * @param  list<array<string, mixed>>  $validated
+     * @param  list<array{data: array<string, mixed>, picture: UploadedFile|null}>  $validated
      * @return list<int> the new question ids
      */
     public static function save(QuestionGroup $group, array $validated, McpContext $context): array
@@ -133,10 +135,15 @@ final class GroupQuestions
         $next = (int) $group->questions()->max('question_group_question.order') + 1;
         $ids = [];
 
-        foreach ($validated as $i => $data) {
+        foreach ($validated as $i => ['data' => $data, 'picture' => $picture]) {
             unset($data['question_group_id']);
             $question = $save->create($data, $context->user->id);
             $group->questions()->syncWithoutDetaching([$question->id => ['order' => $next + $i]]);
+
+            if ($picture !== null) {
+                app(ImageAttacher::class)->questionImage($question, $picture);
+            }
+
             $ids[] = $question->id;
         }
 

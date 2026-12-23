@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Mcp;
 
 use App\Http\Controllers\Controller;
+use App\Models\Badge;
 use App\Models\Banner;
 use App\Models\Question;
 use App\Models\QuestionGroup;
+use App\Models\Reward;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Mcp\ImageAttacher;
@@ -39,7 +41,7 @@ final class UploadController extends Controller
 
         if ($subject instanceof Question) {
             abort_unless($user->can('update', $subject), 403);
-        } elseif ($subject instanceof Banner || $subject instanceof Subject) {
+        } elseif (! $subject instanceof QuestionGroup) {
             abort_unless(PanelForm::allows($user, $subject::class), 403);
         }
 
@@ -61,7 +63,7 @@ final class UploadController extends Controller
                     $subject instanceof Question => count($files) === 1
                         ? $attach->questionImage($subject, $files[0])
                         : throw new ToolError('A question has one picture - choose one file.'),
-                    $subject instanceof Banner, $subject instanceof Subject => count($files) === 1
+                    $subject instanceof Banner, $subject instanceof Subject, $subject instanceof Badge, $subject instanceof Reward => count($files) === 1
                         ? $form->setPicture($subject, $files[0])
                         : throw new ToolError('Only one picture fits here - choose one file.'),
                     $target === 'group_icon' => count($files) === 1
@@ -89,6 +91,8 @@ final class UploadController extends Controller
                 $subject instanceof QuestionGroup => $subject->name,
                 $subject instanceof Banner => $subject->translate('title') ?? "Banner #{$subject->id}",
                 $subject instanceof Subject => $subject->translate('name') ?? "Subject #{$subject->id}",
+                $subject instanceof Badge => $subject->translate('name') ?? "Badge #{$subject->id}",
+                $subject instanceof Reward => $subject->translate('name') ?? "Reward #{$subject->id}",
                 default => "Question #{$subject->id}",
             },
             'multiple' => $target === 'group_photos',

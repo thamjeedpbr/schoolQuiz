@@ -26,7 +26,10 @@ final class BadgeResource extends BaseApiResource
             'code' => $this->resource->code,
             'name' => $this->whenAdmin('name'),
             'description' => $this->whenAdmin('description'),
+            // `icon_url` is the uploaded picture, or null; `icon` the emoji to draw
+            // without one. Two fields, as for a subject.
             'icon' => $this->resource->icon,
+            'icon_url' => $this->resource->iconUrl(),
 
             'target' => $target,
             'progress' => min($progress, $target ?: $progress),

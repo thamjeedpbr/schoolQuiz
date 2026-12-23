@@ -285,3 +285,68 @@ it('reorders a group from its complete list, and refuses a partial one', functio
     expect($refused['missing'])->toBe([$ids[2]])
         ->and($group->questions()->pluck('questions.id')->all())->toBe(array_reverse($ids));
 });
+
+it('replaces and removes a subject icon and a banner picture, deleting the old file', function () {
+    Http::fake(['*' => fn () => Http::response(UploadedFile::fake()->image('p.png', 40, 40)->getContent(), 200)]);
+    $disk = Storage::disk(config('media-library.disk_name'));
+    $banner = Banner::query()->create(['exam_category_id' => $this->uss, 'title' => ['en' => 'Card'], 'order' => 0]);
+    $subject = Subject::query()->create(['exam_category_id' => $this->uss, 'code' => 'ART3', 'name' => ['ml' => 'കല']]);
+
+    foreach ([['save_banner', 'image', 'image_url', Banner::IMAGE, $banner], ['save_subject', 'icon', 'icon_url', Subject::ICON, $subject]] as [$tool, $argument, $shown, $collection, $record]) {
+        contentTool($this->admin, $tool, ['id' => $record->id, "{$argument}_url" => 'https://images.example/old.png']);
+        $old = $record->fresh()->getFirstMedia($collection);
+
+        [$result, $error] = contentTool($this->admin, $tool, ['id' => $record->id, "{$argument}_url" => 'https://images.example/new.png']);
+        expect($error)->toBeFalse()
+            ->and($record->fresh()->getMedia($collection)->pluck('file_name')->all())->toBe(['new.png'])
+            ->and($result['record'][$shown])->not->toBeNull();
+        $disk->assertMissing($old->getPathRelativeToRoot());
+
+        [$result] = contentTool($this->admin, $tool, ['id' => $record->id, "remove_{$argument}" => true]);
+        expect($result['record'][$shown])->toBeNull();
+    }
+});
+
+it('sets, replaces and removes a badge and a reward image, keeping the emoji and everything else', function () {
+    Http::fake(['*/bad.png' => fn () => Http::response('not a picture', 200), '*' => fn () => Http::response(UploadedFile::fake()->image('p.png', 40, 40)->getContent(), 200)]);
+    $disk = Storage::disk(config('media-library.disk_name'));
+    $badge = Badge::query()->where('icon', '!=', '')->firstOrFail();
+    $reward = Reward::query()->where('day_index', 1)->firstOrFail();
+
+    foreach (['save_badge' => $badge, 'save_reward' => $reward] as $tool => $record) {
+        $before = $record->fresh()->getAttributes();
+        contentTool($this->admin, $tool, ['id' => $record->id, 'image_url' => 'https://images.example/old.png']);
+        $old = $record->fresh()->getFirstMedia($record::ICON);
+
+        [$result, $error] = contentTool($this->admin, $tool, ['id' => $record->id, 'image_url' => 'https://images.example/new.png']);
+        expect($error)->toBeFalse()
+            ->and($record->fresh()->getMedia($record::ICON)->pluck('file_name')->all())->toHaveCount(1)
+            ->and($result['record']['image_url'])->toBe($record->fresh()->iconUrl())->not->toBeNull()
+            ->and(collect($record->fresh()->getAttributes())->except('updated_at')->all())->toEqual(collect($before)->except('updated_at')->all());
+        $disk->assertMissing($old->getPathRelativeToRoot());
+
+        [$result, $error] = contentTool($this->admin, $tool, ['id' => $record->id, 'image_url' => 'https://images.example/bad.png']);
+        expect($error)->toBeTrue()->and($result['errors'])->toHaveKey('icon_image')->and($record->fresh()->iconUrl())->not->toBeNull();
+
+        contentTool($this->admin, $tool, ['id' => $record->id, 'remove_image' => true]);
+        expect($record->fresh()->iconUrl())->toBeNull();
+    }
+
+    // A new one brings its image, and the emoji still changes on its own.
+    [$made] = contentTool($this->admin, 'save_badge', ['code' => 'STAR', 'name_ml' => 'താരം', 'criteria_type' => 'level', 'criteria_value' => 5, 'image_url' => 'https://images.example/a.png']);
+    expect($made['record']['image_url'])->not->toBeNull();
+    expect(contentTool($this->admin, 'save_badge', ['id' => $badge->id, 'icon' => '🚀'])[0]['record']['icon'])->toBe('🚀');
+
+    expect(contentTool($this->admin, 'save_level', ['id' => Level::query()->firstOrFail()->id, 'icon_url' => 'https://images.example/a.png'])[0]['error'])->toContain('no picture');
+});
+
+it('takes badge and reward images through the upload link, for administrators only', function () {
+    foreach (['badge_image' => Badge::query()->firstOrFail(), 'reward_image' => Reward::query()->firstOrFail()] as $target => $record) {
+        [$link] = contentTool($this->admin, 'get_upload_link', ['target' => $target, 'id' => $record->id]);
+        $this->get($link['upload_url'])->assertOk();
+        $this->post($link['upload_url'], ['files' => [UploadedFile::fake()->image('p.png', 40, 40)]], ['Accept' => 'application/json'])->assertOk();
+
+        expect($record->fresh()->iconUrl())->not->toBeNull()
+            ->and(contentTool($this->editor, 'get_upload_link', ['target' => $target, 'id' => $record->id])[1])->toBeTrue();
+    }
+});

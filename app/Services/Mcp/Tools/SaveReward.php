@@ -21,7 +21,7 @@ final class SaveReward extends SavePanelRecord
 
     public function description(): string
     {
-        return 'Adds a reward, or changes one when `id` is given (only the fields sent). Rewards pay coins only, never points or XP. daily_login rewards are the daily run: one per day_index, 1, 2, 3… with no gaps, and the run restarts after the last active one, so adding or switching off a day changes its length for every student. A new one needs type and coins and starts switched OFF unless is_active is true.';
+        return 'Adds a reward, or changes one when `id` is given (only the fields sent). Rewards pay coins only, never points or XP. daily_login rewards are the daily run: one per day_index, 1, 2, 3… with no gaps, and the run restarts after the last active one, so adding or switching off a day changes its length for every student. A new one needs type and coins and starts switched OFF unless is_active is true. Its picture is optional: `image` (ChatGPT attachment) or `image_url`, or get_upload_link with target reward_image; a new one replaces the old.';
     }
 
     protected function model(): string
@@ -52,5 +52,10 @@ final class SaveReward extends SavePanelRecord
     protected function defaults(): array
     {
         return ['is_active' => false];
+    }
+
+    protected function picture(): array
+    {
+        return ['field' => 'icon_image', 'argument' => 'image', 'collection' => Reward::ICON];
     }
 }
