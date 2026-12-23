@@ -159,8 +159,10 @@ the only place a "done today" record exists. Full design:
   allowance (`AssertAnswerAllowance`) and the daily scoring cap.
 - They **never touch `student_question_states`** — a daily answer neither retires a
   question nor schedules a review.
-- The set excludes premium and level-pinned questions, because both would make it differ
-  between children.
+- What it draws from is an admin's choice per exam category (Content → Daily quiz,
+  `Support\DailyQuizRules`): subjects, classes, difficulty, types, size, and whether
+  premium, level-pinned, group-only and photo questions count (by default none do).
+  Published, verified, own category and own medium are not choices.
 - It is **open to every child, paid or not** (`Plan::allows()`), and once done the apps
   and WhatsApp say how long until the next one (`DailyQuiz::nextOpensAt()`).
 - Do not grow this into a general quiz system. A second quiz-like feature belongs on
