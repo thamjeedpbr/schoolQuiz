@@ -135,8 +135,23 @@ constraint rather than a missing feature:
   like somebody else's product. The API sends no styling at all, and a test asserts the
   payload's keys to keep it that way.
 
-`link_url` is either an in-app path (`/app/play`) or a full `https://` address; anything
-else is rejected at validation. A banner with no link is a notice, and the app then
+**When tapped, open** is a dropdown of the screens a notification can open (Daily Quiz, a
+question group, Rankings, Plans…), plus *Another address…* for anything else. The choice
+is stored as a path in `link_url` (`Support\BannerLink`), which every released app
+already opens, so nothing changed in the API. Two are left out: Home, where the banner
+already is, and the help desk, which the website has no page for. A question group must
+be in the banner's exam category, have questions and be live when the banner starts.
+Banners are not aimed at a class or medium, so some children who see one may be unable
+to open its group.
+
+**Animation when tapped** names an animation the apps draw themselves
+(`Enums\BannerAnimation`, so far `republic_day`), played over the page as it opens. The API
+sends only the name; an app that does not know it plays nothing. A picture can move by
+itself too: animated WebP and animated PNG are stored untouched. GIF is refused, and the
+Android app cannot draw an SVG banner.
+
+A typed address is either an in-app path (`/app/play`) or a full `https://` address;
+anything else is rejected at validation. A banner with no link is a notice, and the app then
 draws no button — a button that does nothing is worse than no button.
 
 **Runs** are optional on both ends: blank start means "on as soon as it is active",

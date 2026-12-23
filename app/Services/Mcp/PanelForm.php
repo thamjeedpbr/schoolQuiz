@@ -104,6 +104,7 @@ final class PanelForm
             $record instanceof Banner => [
                 ...$record->only(['tag', 'title', 'subtitle', 'cta_label', 'link_url', 'order', 'is_active']),
                 'layout' => ($record->layout ?? BannerLayout::Card)->value,
+                'tap_animation' => $record->tap_animation?->value,
                 'starts_at' => $record->starts_at?->format('Y-m-d H:i:s'),
                 'ends_at' => $record->ends_at?->format('Y-m-d H:i:s'),
             ],

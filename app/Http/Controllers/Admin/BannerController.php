@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\BannerAnimation;
 use App\Enums\BannerLayout;
+use App\Enums\PushDestination;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Banner;
+use App\Models\QuestionGroup;
+use App\Support\AdminCategory;
+use App\Support\BannerLink;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Home-screen banners.
@@ -47,6 +54,11 @@ final class BannerController extends AdminController
     /** @return array<string, mixed> */
     protected function rules(Request $request, ?Model $record = null): array
     {
+        // Fields the chosen link does not use are dropped, not validated: the form
+        // hides them, so an error there would be one nobody can see.
+        $chosen = $request->has('link_to');
+        $linkTo = $request->input('link_to');
+
         return [
             'tag' => ['nullable', 'array'],
             'tag.ml' => ['nullable', 'string', 'max:40'],
@@ -64,9 +76,18 @@ final class BannerController extends AdminController
             'cta_label.ml' => ['nullable', 'string', 'max:30'],
             'cta_label.en' => ['nullable', 'string', 'max:30'],
 
+            // What a tap opens: a screen from the list, or an address typed below.
+            // Left out altogether (the AI connector may), link_url stands alone.
+            'link_to' => ['sometimes', 'nullable', Rule::in([...BannerLink::keys(), BannerLink::CUSTOM])],
+            'question_group_id' => $linkTo === PushDestination::QuestionGroup->value
+                ? ['required', 'integer']
+                : ['exclude'],
+
             // Either somewhere inside the app (/app/play?subject_id=3) or a full
             // external URL. Both are legitimate; the app decides how to open it.
-            'link_url' => ['nullable', 'string', 'max:500', 'regex:#^(https?://|/)#'],
+            'link_url' => $chosen && $linkTo !== BannerLink::CUSTOM
+                ? ['exclude']
+                : [$chosen ? 'required' : 'nullable', 'string', 'max:500', 'regex:#^(https?://|/)#'],
 
             // Two named layouts the app knows how to draw. Not a style field.
             //
@@ -74,6 +95,8 @@ final class BannerController extends AdminController
             // it out means "whatever it already is" - which for a new row is the
             // column default, the house card.
             'layout' => ['sometimes', Rule::enum(BannerLayout::class)],
+
+            'tap_animation' => ['sometimes', 'nullable', Rule::enum(BannerAnimation::class)],
 
             'order' => ['required', 'integer', 'min:0', 'max:999'],
             'is_active' => ['boolean'],
@@ -127,6 +150,9 @@ final class BannerController extends AdminController
             'layouts' => collect(BannerLayout::cases())
                 ->mapWithKeys(fn (BannerLayout $l): array => [$l->value => $l->label()])
                 ->all(),
+            'animations' => collect(BannerAnimation::cases())
+                ->mapWithKeys(fn (BannerAnimation $a): array => [$a->value => $a->label()])
+                ->all(),
         ];
     }
 
@@ -159,7 +185,59 @@ final class BannerController extends AdminController
         // `image` is a file, not a column.
         unset($validated['image']);
 
+        if (array_key_exists('link_to', $validated) && $validated['link_to'] !== BannerLink::CUSTOM) {
+            $validated['link_url'] = $this->chosenPath($validated, $request);
+        }
+
+        // Only the path is stored.
+        unset($validated['link_to'], $validated['question_group_id']);
+
         return $validated;
+    }
+
+    /** @param  array<string, mixed>  $validated */
+    private function chosenPath(array $validated, Request $request): ?string
+    {
+        if ($validated['link_to'] === null) {
+            return null;
+        }
+
+        $groupId = isset($validated['question_group_id']) ? (int) $validated['question_group_id'] : null;
+        $path = BannerLink::path(PushDestination::from($validated['link_to']), $groupId);
+
+        // A banner already pointing at a set can still be edited or switched off
+        // after that set has ended.
+        $current = $request->route('banner');
+        $current = $current === null ? null : Banner::query()->whereKey($current)->value('link_url');
+
+        if ($groupId !== null && $path !== $current) {
+            $this->assertGroupOpens($groupId, $validated['starts_at'] ?? null);
+        }
+
+        return $path;
+    }
+
+    /** A set nobody can open would be a tap that leads nowhere. */
+    private function assertGroupOpens(int $groupId, ?string $startsAt): void
+    {
+        $now = CarbonImmutable::now();
+        $from = $startsAt === null ? $now : $now->max(CarbonImmutable::parse($startsAt));
+
+        $group = QuestionGroup::query()
+            ->inExamCategory(AdminCategory::id())
+            ->withCount('questions')
+            ->find($groupId);
+
+        $problem = match (true) {
+            $group === null => 'That question group does not exist in this exam category.',
+            $group->questions_count === 0 => 'That question group has no questions in it yet.',
+            ! $group->isLive($from) => 'That question group is not live when this banner starts. Check that it is active, and its dates.',
+            default => null,
+        };
+
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['question_group_id' => $problem]);
+        }
     }
 
     /** Single-file collection, so a new upload replaces the old one. */
