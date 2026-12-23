@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * class 4 and below prepare for LSS" is a row in exam_category_grade, never a
  * condition in code. Changing the pattern is an admin action.
  *
+ * @property array<string, mixed>|null $daily_quiz_rules
  * @property-read Collection<int, Grade> $grades
  */
 final class ExamCategory extends BaseModel
@@ -29,7 +30,7 @@ final class ExamCategory extends BaseModel
 
     protected $fillable = [
         'code', 'name', 'short_name', 'description', 'icon', 'order', 'is_active', 'is_published', 'in_timed_quiz',
-        'uses_grades',
+        'uses_grades', 'daily_quiz_rules',
     ];
 
     /** @var list<string> */
@@ -43,6 +44,7 @@ final class ExamCategory extends BaseModel
             'in_timed_quiz' => 'boolean',
             'is_published' => 'boolean',
             'uses_grades' => 'boolean',
+            'daily_quiz_rules' => 'array',
         ];
     }
 

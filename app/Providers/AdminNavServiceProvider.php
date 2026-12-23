@@ -37,6 +37,7 @@ final class AdminNavServiceProvider extends ServiceProvider
                     // that now hang off it (Str::is accepts a list).
                     ['label' => 'Questions', 'route' => 'admin.questions.index', 'active' => ['admin.questions.*', 'admin.ai.*', 'admin.ai-models.*']],
                     ['label' => 'Question groups', 'route' => 'admin.question-groups.index', 'active' => 'admin.question-groups.*'],
+                    ['label' => 'Daily quiz', 'route' => 'admin.daily-quiz.index', 'active' => 'admin.daily-quiz.*'],
                     ['label' => 'Classes', 'route' => 'admin.grades.index', 'active' => 'admin.grades.*'],
                     ['label' => 'Subjects', 'route' => 'admin.subjects.index', 'active' => 'admin.subjects.*'],
                     ['label' => 'Topics', 'route' => 'admin.topics.index', 'active' => 'admin.topics.*'],

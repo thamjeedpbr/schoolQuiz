@@ -38,12 +38,30 @@ The first request of the day for a class and medium builds the set; everyone
 after that gets the same one. Two concurrent first requests both try to insert,
 the unique index lets one win, and the other reads the winner's set.
 
-Chosen from the student's exam category's active, `is_general` questions in the
-medium (or with no medium), **excluding** premium and level-pinned questions — both
-would make the set differ between children - and **photo questions** (the
-`image_identify` type, and any question with a picture), which have their own mode. The student's own class first; if it
-has fewer than `quiz.daily_quiz.size` questions, topped up from lower classes and
-class-less questions. In a category without classes, the whole category's pool. Subjects are taken in turn, then the set is ordered easy → hard.
+Chosen from the student's exam category's published, verified questions in the
+medium (or with no medium), narrowed by that category's **rules** (below). The
+student's own class first, topped up as the rules allow. In a category without
+classes, the whole category's pool. Subjects are taken in turn, then the set is
+ordered easy → hard.
+
+### The rules
+
+Panel: Content → **Daily quiz**, for the working category. Saved in
+`exam_categories.daily_quiz_rules` (JSON); null means the defaults. Read through
+`Support\DailyQuizRules`, and the pool through `Services\DailyQuiz\DailyQuizPool`,
+which the screen's counts use too.
+
+| Rule | Default |
+|---|---|
+| Questions a day (1–20) | `quiz.daily_quiz.size` |
+| Subjects | all (the unticked ones are stored, so a new subject is in) |
+| Difficulty, question types | all |
+| Classes | own, then lower and class-less; or own only; or also higher |
+| Premium, level-pinned, group-only, photo questions | left out |
+
+Allowing premium, level-pinned or group-only questions does not make the set
+differ between children - it shows them to everyone. Sets already built today do
+not change. Only administrators may save the rules.
 
 A student who has answered anything today **keeps that set** until midnight, even
 if their class or medium changes - otherwise switching would open a second quiz

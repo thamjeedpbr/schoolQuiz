@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\Enums\QuestionType;
 use App\Exceptions\NoDailyQuizException;
 use App\Models\DailyQuiz;
 use App\Models\ExamCategory;
-use App\Models\Grade;
 use App\Models\Question;
 use App\Models\Student;
+use App\Services\DailyQuiz\DailyQuizPool;
+use App\Support\DailyQuizRules;
 use App\Support\PeriodKey;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,22 +26,20 @@ use Illuminate\Support\Facades\DB;
  * what makes that true under concurrency: two children opening it at the same
  * moment both try to insert, one wins, and the other reads the winner's set.
  *
- * What goes in, and why it differs from the feed:
+ * What goes in:
  *
- * - **Nothing student-specific.** The feed filters on what THIS child has
- *   retired, their level and their family's plan. A shared set cannot, so
- *   premium questions and questions pinned to a level are left out entirely -
- *   including them would make the set different for different children.
- * - **The child's own class first.** A Class 3 set is Class 3 questions,
- *   topped up from lower classes and class-less questions only if Class 3 has
- *   fewer than the set size.
+ * - **Nothing student-specific** - not what this child has retired, their level
+ *   or their plan, or the set would differ between children.
+ * - **What the category's rules allow** (DailyQuizRules, set in the panel):
+ *   subjects, difficulties, types, and whether premium, level-pinned, group-only
+ *   and photo questions count. By default none of those four do.
+ * - **The child's own class first**, then whatever classes the rules allow.
  * - **A spread of subjects**, taken in turn, then ordered easy to hard.
- * - Group-only questions (`is_general` false) are left out, as in the feed.
- * - **No photo questions** - neither the image-identification type nor any
- *   other question with a picture attached. Photo Quiz is its own mode.
  */
 final class ResolveDailyQuiz
 {
+    public function __construct(private readonly DailyQuizPool $pool) {}
+
     /** @throws NoDailyQuizException */
     public function __invoke(Student $student): DailyQuiz
     {
@@ -125,62 +123,27 @@ final class ResolveDailyQuiz
     /** @return Collection<int, Question> */
     private function pick(Student $student): Collection
     {
-        $size = (int) config('quiz.daily_quiz.size');
-        // A category without classes: the whole category's pool, no class first.
-        if ($student->classLimit() === null) {
-            return $this->spread($this->pool($student), $size)
-                ->sortBy(static fn (Question $q): int => $q->difficulty->level())
-                ->values();
-        }
+        $categoryId = $student->exam_category_id ?? ExamCategory::defaultId();
+        $rules = DailyQuizRules::forCategory($categoryId);
+        $pool = fn (): Builder => $this->pool->query($categoryId, $student->medium_preference, $rules);
 
-        $gradeNumber = (int) $student->loadMissing('grade')->grade?->number;
-
-        // Their own class first.
-        $picked = $this->spread(
-            $this->pool($student)->where('questions.grade_id', $student->grade_id),
-            $size,
+        $steps = $this->pool->classSteps(
+            $student->classLimit() === null ? null : (int) $student->grade_id,
+            $rules,
         );
 
-        // Topped up from the classes below and from class-less questions.
-        if ($picked->count() < $size) {
-            $lower = Grade::query()
-                ->where('is_active', true)
-                ->where('number', '<', $gradeNumber)
-                ->pluck('id');
+        $picked = new Collection;
 
+        foreach ($steps as $step) {
             $picked = $picked->merge($this->spread(
-                $this->pool($student)
-                    ->whereNotIn('questions.id', $picked->pluck('id'))
-                    ->where(fn (Builder $q) => $q
-                        ->whereIn('questions.grade_id', $lower)
-                        ->orWhereNull('questions.grade_id')),
-                $size - $picked->count(),
+                $step($pool())->whereNotIn('questions.id', $picked->pluck('id')),
+                $rules->size - $picked->count(),
             ));
         }
 
         return $picked
             ->sortBy(static fn (Question $q): int => $q->difficulty->level())
             ->values();
-    }
-
-    /**
-     * Everything any child of this class and medium could be given.
-     *
-     * @return Builder<Question>
-     */
-    private function pool(Student $student): Builder
-    {
-        return Question::query()
-            ->servable()
-            ->inExamCategory($student->exam_category_id)
-            ->where(fn (Builder $q) => $q
-                ->whereNull('questions.medium')
-                ->orWhere('questions.medium', $student->medium_preference))
-            ->where('questions.is_general', true)
-            ->where('questions.is_premium', false)
-            ->whereNull('questions.level_id')
-            ->where('questions.type', '!=', QuestionType::ImageIdentify)
-            ->whereDoesntHave('media', fn (Builder $q) => $q->where('collection_name', Question::IMAGE));
     }
 
     /**

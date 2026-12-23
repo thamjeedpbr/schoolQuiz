@@ -220,6 +220,7 @@ sub-topic) · `name` **json¹** · `order` · `is_active`. Index `(subject_id, g
 | `is_published` | boolean | offered on the registration form; unpublished renders as a "Coming soon" card |
 | `uses_grades` | boolean | default true. False (PSC, CAT): no class is asked for, nothing served is limited by class, no class board, and no class is ticked |
 | `in_timed_quiz` | boolean | default true — listed in the Timed Quiz filters |
+| `daily_quiz_rules` | json | nullable — what its daily quiz draws from ([daily-quiz.md](daily-quiz.md)) |
 
 `is_published` is deliberately separate from `is_active`. An unpublished category is
 still a real category — questions can be tagged against it, and a student whose class

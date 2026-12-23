@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AiModelController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BadgeController;
 use App\Http\Controllers\Admin\BannerController;
+use App\Http\Controllers\Admin\DailyQuizController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DistrictController;
 use App\Http\Controllers\Admin\ExamCategoryController;
@@ -183,6 +184,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::delete('question-groups/{questionGroup}/photos/{media}', [QuestionGroupController::class, 'deletePhoto'])
             ->whereNumber('media')
             ->name('question-groups.photos.destroy');
+
+        // What the daily quiz is built from, for the working category. It reaches
+        // every student in it, so changing it is an administrator's.
+        Route::get('daily-quiz', [DailyQuizController::class, 'index'])->name('daily-quiz.index');
+        Route::put('daily-quiz', [DailyQuizController::class, 'update'])
+            ->middleware('can:manage-records,'.ExamCategory::class)->name('daily-quiz.update');
 
         /*
         | Everything below is the same screen with different columns, which is why
