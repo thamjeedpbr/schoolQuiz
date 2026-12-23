@@ -181,6 +181,9 @@ return [
             'en' => "Today's Daily Quiz is waiting for {names}. Right answers earn double points!",
             'ml' => 'ഇന്നത്തെ ഡെയ്‌ലി ക്വിസ് കാത്തിരിക്കുന്നു: {names}. ശരിയുത്തരത്തിന് ഇരട്ടി പോയിന്റ്!',
         ],
+        // The app screens that cannot be screenshotted or recorded, from
+        // Enums\AppScreen. Only the questions, until an administrator changes it.
+        'screenshot_blocked_screens' => ['questions'],
         // How often each group of leaderboards is rebuilt, in minutes; 0 means
         // nightly at 01:15. Set under System -> Settings -> Leaderboards, from
         // Services\Ranking\LeaderboardRefresher::INTERVALS (1 is the fastest:

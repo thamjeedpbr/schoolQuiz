@@ -466,6 +466,14 @@ is off until an administrator turns it on, one push per family per day. Design:
   admin turns it on) and the question's own `show_explanation` (on by default). The
   answer endpoints read `Question::explanationForStudent()`, never `explanation`.
 
+## Screenshots in the app
+
+Which app screens block screenshots and screen recording is an admin choice (System →
+Settings → **Screenshots in the app**): `AppSettings::screenshotBlockedScreens()`, keys
+from `Enums\AppScreen`, only `questions` by default. The app reads them from the public
+`GET /app-config` and maps its own pages to the keys, so a released key is never renamed.
+The website cannot block screenshots.
+
 ## Not built yet
 
 Do not assume these exist because `docs/` mentions them:

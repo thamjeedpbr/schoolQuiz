@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\AppConfigController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\BannerController;
 use App\Http\Controllers\Api\V1\CatalogController;
@@ -100,6 +101,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     // app can draw the home screen's furniture before the child's own data lands.
     Route::get('banners', [BannerController::class, 'index'])
         ->middleware('throttle:public')->name('banners.index');
+
+    // What an administrator has set for the installed app - which screens block
+    // screenshots. Public: the app needs it before anyone has signed in.
+    Route::get('app-config', AppConfigController::class)
+        ->middleware('throttle:public')->name('app-config');
 
     // How the app works, in both languages. Public: it is help, not data.
     Route::get('tutorial', [TutorialController::class, 'index'])

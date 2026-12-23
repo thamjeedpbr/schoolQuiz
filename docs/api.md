@@ -29,6 +29,7 @@ where no student is known (the public catalog), falling back to `ml`.
 | GET | `/auth/me` | the account with all its students |
 | GET | `/ping` | health check; returns the app name, version and resolved locale |
 | GET | `/plans` | the price list — public, because the pricing page must be crawlable |
+| GET | `/app-config` | how the installed app should behave: `screenshots.blocked` lists the screens (`Enums\AppScreen` keys) that cannot be captured. An empty list blocks nothing; a key the app does not know is ignored |
 | GET | `/banners` | home-screen promotional cards, live ones in display order. An empty list is the normal answer |
 | GET | `/catalog/grades` | |
 | GET | `/catalog/exam-categories` | LSS / USS / NMMS / PSC with the classes that define each (`grades`), `uses_grades` (false: ask for no class) and `is_published` (open for sign-up) |
