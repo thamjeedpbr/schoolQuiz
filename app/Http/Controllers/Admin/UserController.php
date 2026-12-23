@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\EditStudentProfile;
 use App\Actions\FindTopperTitles;
+use App\Enums\Medium;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Whatsapp\CertificateController;
+use App\Http\Requests\Admin\UpdateStudentProfileRequest;
 use App\Models\District;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\School;
 use App\Models\Student;
-use App\Support\AdminCategory;
+use App\Models\SubDistrict;
 use App\Services\Certificates\CertificateImage;
 use App\Services\Reports\StudentOverview;
+use App\Support\AdminCategory;
 use App\Support\AppSettings;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,14 +30,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
- * Students, read-mostly.
+ * Students.
  *
  * A student is a child on an account, not the account itself - so this lists
  * children, and the account's email and phone are shown for support.
  *
- * Deliberately not full CRUD: an admin can look a student up, see their activity
- * and suspend an account, but does not edit answers, points or progress - those are
- * derived from what the student actually did.
+ * Deliberately not full CRUD: an admin can look a student up, see their activity,
+ * suspend an account and correct what sign-up collected, but does not create or
+ * delete children, or edit answers, points or progress - those are derived from
+ * what the student actually did.
  */
 final class UserController extends AdminController
 {
@@ -105,7 +113,61 @@ final class UserController extends AdminController
         ]);
     }
 
-    /** Suspend or restore an account. Nothing else about a student is editable here. */
+    public function edit(Student $student): View
+    {
+        $student->load(['account', 'school']);
+
+        // What the child has now is always offered, even if since switched off.
+        $live = fn (Builder $q, ?int $current) => $q
+            ->where(fn (Builder $w) => $w->where('is_active', true)->orWhere('id', $current));
+
+        return $this->view('users.edit', [
+            'student' => $student,
+            'grades' => Grade::query()->orderBy('number')->pluck('number', 'id')
+                ->map(fn (int $n): string => "Class {$n}")->all(),
+            'categories' => ExamCategory::query()->tap(fn (Builder $q) => $live($q, $student->exam_category_id))
+                ->orderBy('order')->get()
+                ->mapWithKeys(fn (ExamCategory $c): array => [$c->id => $c->translate('name')])->all(),
+            'districts' => District::query()->tap(fn (Builder $q) => $live($q, $student->district_id))
+                ->orderBy('name_en')->pluck('name_en', 'id')->all(),
+            'subDistricts' => SubDistrict::query()->tap(fn (Builder $q) => $live($q, $student->sub_district_id))
+                ->orderBy('name_en')->get(['id', 'name_en', 'district_id']),
+            'schools' => $this->schoolsIn(
+                (int) (old('sub_district_id') ?? $student->sub_district_id),
+                $student->school_id,
+            ),
+            'media' => Medium::options(),
+        ]);
+    }
+
+    public function update(UpdateStudentProfileRequest $request, Student $student, EditStudentProfile $editStudent): RedirectResponse
+    {
+        $editStudent($student, $request->validated());
+
+        return $this->done('admin.users.show', 'Profile saved.', ['student' => $student]);
+    }
+
+    /** The school dropdown, filled once a sub district is picked. */
+    public function schoolOptions(Request $request): JsonResponse
+    {
+        return response()->json($this->schoolsIn($request->integer('sub_district_id')));
+    }
+
+    /** @return list<array{id: int, name: string}> */
+    private function schoolsIn(int $subDistrictId, ?int $current = null): array
+    {
+        return School::query()
+            ->where(fn (Builder $q) => $q
+                ->where(fn (Builder $live) => $live->where('sub_district_id', $subDistrictId)->where('is_active', true))
+                ->orWhere('id', $current))
+            ->orderBy('name_en')
+            ->get(['id', 'name_en', 'code'])
+            ->map(fn (School $school): array => ['id' => $school->id, 'name' => $school->displayName()])
+            ->values()
+            ->all();
+    }
+
+    /** Suspend or restore an account. */
     public function updateStatus(Request $request, Student $student): RedirectResponse
     {
         $data = $request->validate([

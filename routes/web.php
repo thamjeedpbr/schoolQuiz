@@ -46,6 +46,7 @@ use App\Models\PlanPrice;
 use App\Models\Reward;
 use App\Models\School;
 use App\Models\State;
+use App\Models\Student;
 use App\Models\SubDistrict;
 use App\Models\Subject;
 use App\Models\Subscription;
@@ -250,8 +251,15 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->middlewareFor($writes, $manages(Reward::class));
 
         /*
-        | Students are read-mostly: look up, inspect activity and certificates, suspend.
+        | Students: look up, inspect activity and certificates, suspend. An
+        | administrator may also correct what sign-up collected.
         */
+        Route::get('school-options', [UserController::class, 'schoolOptions'])
+            ->middleware($manages(Student::class))->name('users.school-options');
+        Route::get('users/{student}/edit', [UserController::class, 'edit'])
+            ->middleware($manages(Student::class))->name('users.edit');
+        Route::put('users/{student}', [UserController::class, 'update'])
+            ->middleware($manages(Student::class))->name('users.update');
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::get('users/{student}', [UserController::class, 'show'])->name('users.show');
         Route::patch('users/{student}/status', [UserController::class, 'updateStatus'])->name('users.status');
