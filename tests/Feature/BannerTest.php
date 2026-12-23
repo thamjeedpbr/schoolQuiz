@@ -63,7 +63,7 @@ it('never sends styling to the client', function (): void {
     $banner = $this->getJson('/api/v1/banners')->json('data.0');
 
     expect(array_keys($banner))->toBe([
-        'id', 'tag', 'title', 'subtitle', 'cta_label', 'link_url', 'layout', 'image_url',
+        'id', 'tag', 'title', 'subtitle', 'cta_label', 'link_url', 'layout', 'image_url', 'tap_animation',
     ]);
 });
 

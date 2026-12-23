@@ -12,6 +12,7 @@ use App\Models\Level;
 use App\Models\Reward;
 use App\Models\Subject;
 use App\Models\Topic;
+use App\Support\BannerLink;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
@@ -67,8 +68,11 @@ final class ContentPresenter
                 ...self::words($record, 'title'),
                 ...self::words($record, 'subtitle'),
                 ...self::words($record, 'cta_label'),
+                'link_to' => BannerLink::read($record->link_url)[0],
+                'question_group_id' => BannerLink::read($record->link_url)[1],
                 'link_url' => $record->link_url,
                 'layout' => $record->layout->value,
+                'tap_animation' => $record->tap_animation?->value,
                 'order' => $record->order,
                 'is_active' => $record->is_active,
                 'starts_at' => QuestionPresenter::date($record->starts_at),

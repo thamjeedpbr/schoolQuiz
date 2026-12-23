@@ -165,6 +165,44 @@ it('makes a banner switched off, with a picture from a link and India-time dates
     expect($banner->fresh()->imageUrl())->toBeNull();
 });
 
+it('points a banner at a screen by name, and keeps it when something else is edited', function () {
+    [$made] = contentTool($this->admin, 'save_banner', ['title_en' => 'Ranks', 'link_to' => 'leaderboards']);
+    $banner = Banner::query()->findOrFail($made['record']['id']);
+
+    expect($banner->link_url)->toBe('/app/leaderboards')
+        ->and($made['record']['link_to'])->toBe('leaderboards');
+
+    contentTool($this->admin, 'save_banner', ['id' => $banner->id, 'subtitle_en' => 'See yours']);
+    expect($banner->fresh()->link_url)->toBe('/app/leaderboards');
+
+    contentTool($this->admin, 'save_banner', ['id' => $banner->id, 'link_to' => null]);
+    expect($banner->fresh()->link_url)->toBeNull();
+});
+
+it('keeps an animated picture moving, and sets the tap animation', function () {
+    // Two frames, larger than the size below which nothing is compressed.
+    $frames = new Imagick;
+    foreach (['orange', 'green'] as $colour) {
+        $frame = new Imagick;
+        $frame->newImage(600, 300, $colour, 'webp');
+        $frame->addNoiseImage(Imagick::NOISE_GAUSSIAN);
+        $frame->setImageDelay(20);
+        $frames->addImage($frame);
+    }
+    $animated = $frames->getImagesBlob();
+    expect($animated)->toContain('ANIM')->and(strlen($animated))->toBeGreaterThan((int) config('quiz.uploads.skip_below_kb') * 1024);
+    Http::fake(['pics.test/*' => Http::response($animated)]);
+
+    [$made] = contentTool($this->admin, 'save_banner', [
+        'title_en' => 'Republic Day', 'layout' => 'image', 'image_url' => 'https://pics.test/flag.webp',
+        'link_to' => 'daily_quiz', 'tap_animation' => 'republic_day',
+    ]);
+    $banner = Banner::query()->findOrFail($made['record']['id']);
+
+    expect($made['record']['tap_animation'])->toBe('republic_day')
+        ->and(stream_get_contents($banner->getFirstMedia(Banner::IMAGE)->stream()))->toBe($animated);
+})->skip(! extension_loaded('imagick'), 'Needs Imagick to make an animated picture.');
+
 it('refuses a full-image banner without a picture, and a field that does not exist', function () {
     $before = Banner::query()->count();
 

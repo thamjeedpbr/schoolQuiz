@@ -39,6 +39,8 @@ final class BannerResource extends BaseApiResource
                 ? BannerLayout::Image->value
                 : BannerLayout::Card->value,
             'image_url' => $this->media(Banner::IMAGE),
+            // A name the app draws itself, not styling. Unknown to it: plays nothing.
+            'tap_animation' => $this->resource->tap_animation?->value,
         ];
     }
 }
