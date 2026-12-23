@@ -45,6 +45,12 @@ final class McpTools
         Tools\SetXpAfterLastLevel::class,
         Tools\SaveBadge::class,
         Tools\SaveReward::class,
+        Tools\GamificationStats::class,
+        Tools\GetLeaderboard::class,
+        Tools\GetGamificationSettings::class,
+        Tools\SaveGamificationSettings::class,
+        Tools\SaveDailyQuizReminder::class,
+        Tools\RefreshLeaderboards::class,
     ];
 
     /**
