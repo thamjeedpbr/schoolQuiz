@@ -9,6 +9,6 @@
         <x-admin.field name="xp_required" label="XP required" type="number" required
                        :value="$record->xp_required"
                        help="The total XP that opens this level. Only this number moves it - adding questions does not. Students who already hold the level keep it if you raise this." />
-        <x-admin.translatable name="title" label="Title" :value="$record->title ?? []" />
+        <x-admin.translatable name="title" required label="Title" :value="$record->title ?? []" />
     </x-admin.form-shell>
 @endsection

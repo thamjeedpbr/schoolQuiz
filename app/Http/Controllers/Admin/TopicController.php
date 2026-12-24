@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Grade;
+use App\Models\Question;
 use App\Models\Subject;
 use App\Models\Topic;
 use App\Support\AdminCategory;
@@ -81,5 +82,15 @@ final class TopicController extends AdminController
     protected function listWith(): array
     {
         return ['subject', 'grade'];
+    }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var Topic $record */
+        return match (true) {
+            Question::query()->where('topic_id', $record->id)->exists() => 'Questions are filed under this topic. Untick Active instead.',
+            $record->children()->exists() => 'This topic has topics under it. Delete them first, or untick Active instead.',
+            default => null,
+        };
     }
 }

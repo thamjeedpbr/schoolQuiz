@@ -15,7 +15,9 @@
 @endphp
 
 @section('content')
-    <x-admin.panel title="Questions for a new set" subtitle="Published and verified questions that match the rules below.">
+    <x-admin.jump-links :links="['counts' => 'Questions per class', 'rules' => 'Rules']" />
+
+    <x-admin.panel id="counts" title="Questions for a new set" subtitle="Published and verified questions that match the rules below.">
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-left text-xs text-slate-500">
@@ -70,7 +72,7 @@
         </x-admin.panel>
     </div>
 
-    <form method="POST" action="{{ route('admin.daily-quiz.update') }}" class="bg-white border border-slate-200 rounded shadow-sm p-4 space-y-5">
+    <form id="rules" method="POST" data-guard action="{{ route('admin.daily-quiz.update') }}" class="scroll-mt-4 card p-4 space-y-5">
         @csrf
         @method('PUT')
 
@@ -102,7 +104,7 @@
                             @php $saved = $name === 'subjects' ? ! in_array($value, $rules->excludedSubjectIds, true) : in_array($value, $rules->{$name}, true); @endphp
                             <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                                 <input type="checkbox" name="{{ $name }}[]" value="{{ $value }}" @checked($ticked($name, $value, $saved))
-                                       class="rounded border-slate-300 text-slate-800 focus:ring-slate-400">
+                                       class="rounded border-slate-300 text-slate-800 focus:ring-brand-200">
                                 {{ $label }}
                             </label>
                         @endforeach
@@ -122,7 +124,7 @@
         </fieldset>
 
         @if ($canEdit)
-            <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Save rules</button>
+            <button class="btn btn-primary">Save rules</button>
         @else
             <p class="text-sm text-slate-500">Only an administrator can change these.</p>
         @endif

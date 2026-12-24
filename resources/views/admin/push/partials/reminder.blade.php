@@ -1,6 +1,6 @@
 {{-- The automatic daily quiz reminder: on/off, time and wording. --}}
 <form method="POST" action="{{ route('admin.push.reminder.save') }}"
-      class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+      class="card p-5 space-y-4">
     @csrf
     @method('PUT')
     <div class="flex items-start justify-between gap-4">
@@ -41,7 +41,7 @@
         @endif
     </p>
 
-    <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+    <button type="submit" class="btn btn-primary">
         Save reminder
     </button>
 </form>

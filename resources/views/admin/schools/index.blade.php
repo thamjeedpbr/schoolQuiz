@@ -9,14 +9,14 @@
 @section('actions')
     @can('manage-records', App\Models\School::class)
         <a href="{{ route('admin.schools.create') }}"
-           class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+           class="btn btn-primary">
             Add school
         </a>
     @endcan
 @endsection
 
 @section('content')
-    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form method="GET" data-filters class="card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-admin.field name="search" label="Search name or code" :value="request('search')" />
         <x-admin.field name="state_id" label="State" type="select"
                        :options="$states" :value="request('state_id')" placeholder="Any state" />
@@ -32,7 +32,7 @@
                        :options="['1' => 'Active only', '0' => 'Inactive only']" :value="request('is_active')" placeholder="Active and inactive" />
         @include('admin.partials.enrolment-filters')
         <div class="flex items-end gap-2">
-            <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Filter</button>
+            <button type="submit" class="btn btn-primary">Filter</button>
             <a href="{{ route('admin.schools.index') }}" class="text-sm text-slate-600 underline">Reset</a>
         </div>
     </form>

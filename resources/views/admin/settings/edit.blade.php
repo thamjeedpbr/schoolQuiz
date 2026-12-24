@@ -5,11 +5,13 @@
 @section('subheading', 'Site-wide switches. Changes take effect for students straight away.')
 
 @section('content')
-    <form method="POST" action="{{ route('admin.settings.update') }}" class="max-w-3xl space-y-5">
+    <x-admin.jump-links :links="['answers' => 'Answers', 'screenshots-in-the-app' => 'Screenshots in the app', 'certificates' => 'Certificates', 'levels' => 'Levels', 'leaderboards' => 'Leaderboards', 'phone-verification' => 'Phone verification', 'whatsapp-assistant' => 'WhatsApp assistant', 'complete-profiles' => 'Complete profiles', 'storage' => 'Uploads and storage']" />
+
+    <form method="POST" data-guard action="{{ route('admin.settings.update') }}" class="max-w-3xl space-y-5">
         @csrf
         @method('PUT')
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="answers" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Answers</h2>
 
             <x-admin.field name="show_answer_explanations" type="checkbox"
@@ -18,7 +20,7 @@
                            help="Off: no student sees any explanation. On: each question's explanation is shown, except on questions where “Show the explanation after answering” has been unticked." />
         </div>
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="screenshots-in-the-app" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Screenshots in the app</h2>
             <p class="text-sm text-slate-500">
                 Tick a screen to block it: a screenshot or screen recording of it comes out blank or is refused.
@@ -31,7 +33,7 @@
                         {{-- Hidden first so an unticked screen still posts a value. --}}
                         <input type="hidden" name="screenshot_blocked[{{ $value }}]" value="0">
                         <input type="checkbox" name="screenshot_blocked[{{ $value }}]" value="1"
-                               class="mt-0.5 rounded border-slate-300 text-slate-800 focus:ring-slate-400"
+                               class="mt-0.5 rounded border-slate-300 text-slate-800 focus:ring-brand-200"
                                @checked((bool) old("screenshot_blocked.{$value}", in_array($value, $screenshotBlocked, true)))>
                         <span>{{ $label }}</span>
                     </label>
@@ -48,7 +50,7 @@
             </p>
         </div>
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="certificates" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Certificates</h2>
 
             <x-admin.field name="certificates_enabled" type="checkbox"
@@ -74,7 +76,7 @@
                             <label for="home-rank-{{ $scope }}" class="block text-sm text-slate-700">{{ $label }}</label>
                             <input id="home-rank-{{ $scope }}" type="number" min="1" name="home_certificate_rank[{{ $scope }}]"
                                    value="{{ old('home_certificate_rank.'.$scope, $homeCertificateRanks[$scope]) }}"
-                                   class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                                   class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200">
                             @error('home_certificate_rank.'.$scope)
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                             @enderror
@@ -84,7 +86,7 @@
             </fieldset>
         </div>
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="levels" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Levels</h2>
 
             <x-admin.field name="level_endless_step" type="number" required
@@ -93,7 +95,7 @@
                            help="Levels never run out. After the last level listed under Gamification → Levels, every further level costs this much XP. Raising it never takes a level away from a student." />
         </div>
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="leaderboards" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Leaderboards</h2>
             <p class="text-sm text-slate-500">
                 Ranks are worked out in batches, not on every answer. Pick how often each group of boards is
@@ -110,7 +112,7 @@
                     </label>
                     <div class="mt-1 flex flex-wrap items-center gap-3">
                         <select id="lb-{{ $row['group']->value }}" name="leaderboard_refresh[{{ $row['group']->value }}]"
-                                class="block rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                                class="block rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200">
                             @foreach ($leaderboardIntervals as $minutes => $label)
                                 <option value="{{ $minutes }}" @selected((int) old($key, $row['interval']) === $minutes)>{{ $label }}</option>
                             @endforeach
@@ -148,7 +150,7 @@
 
         @include('admin.settings._uploads')
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-3">
+        <div id="phone-verification" class="scroll-mt-4 card p-5 space-y-3">
             <h2 class="font-medium text-slate-900">Phone verification</h2>
             <p class="text-sm text-slate-500">
                 How a phone number is proven at registration, phone login and password reset.
@@ -183,7 +185,7 @@
             @endunless
         </div>
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="whatsapp-assistant" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">WhatsApp assistant</h2>
 
             <x-admin.field name="whatsapp_assistant" type="checkbox"
@@ -208,7 +210,7 @@
             @endif
         </div>
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="complete-profiles" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Complete profiles</h2>
 
             <x-admin.field name="require_complete_profile" type="checkbox"
@@ -219,7 +221,7 @@
 
         {{-- Retired: each child carries their own plan, so there is no family plan to add a child to. --}}
         @if (\App\Support\AppSettings::extraStudentsEnabled())
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="plans" class="scroll-mt-4 card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Plans</h2>
 
             <x-admin.field name="extra_students_enabled" type="checkbox"
@@ -229,10 +231,10 @@
         </div>
         @endif
 
-        <button type="submit"
-                class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-            Save settings
-        </button>
+        <div class="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 bg-slate-100/95 px-1 py-3 backdrop-blur-sm">
+            <button type="submit" class="btn btn-primary">Save settings</button>
+            <span data-unsaved hidden class="text-xs text-amber-700">Unsaved changes</span>
+        </div>
     </form>
 
     {{-- "Refresh now" buttons sit inside the settings form; these are what they submit. --}}

@@ -6,18 +6,18 @@
 @section('content')
     <div class="max-w-xl">
         @if ($ticket === null)
-            <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-2">
+            <div class="card p-5 space-y-2">
                 <h2 class="font-medium text-slate-900">This sign-in link has expired</h2>
                 <p class="text-sm text-slate-600">Start connecting again from your AI assistant.</p>
             </div>
         @elseif (! $allowed)
-            <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-2">
+            <div class="card p-5 space-y-2">
                 <h2 class="font-medium text-slate-900">You can't connect an assistant</h2>
                 <p class="text-sm text-slate-600">{{ $reason }}</p>
             </div>
         @else
             <form method="POST" action="{{ route('admin.mcp.approve') }}"
-                  class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+                  class="card p-5 space-y-4">
                 @csrf
                 <input type="hidden" name="request" value="{{ $sealed }}">
 
@@ -56,7 +56,7 @@
                         Allow
                     </button>
                     <button type="submit" formaction="{{ route('admin.mcp.deny') }}"
-                            class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            class="btn btn-secondary">
                         Deny
                     </button>
                 </div>

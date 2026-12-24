@@ -21,7 +21,7 @@
         </div>
 
         <form method="POST" action="{{ route('admin.login.attempt') }}"
-              class="bg-white border border-slate-200 rounded shadow-sm p-6 space-y-4">
+              class="card p-6 space-y-4">
             @csrf
 
             @if ($errors->any())
@@ -35,7 +35,7 @@
             <x-admin.field name="remember" label="Keep me signed in" type="checkbox" />
 
             <button type="submit"
-                    class="w-full rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                    class="w-full btn btn-primary">
                 Sign in
             </button>
         </form>

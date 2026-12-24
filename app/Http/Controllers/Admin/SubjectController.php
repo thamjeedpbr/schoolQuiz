@@ -117,4 +117,14 @@ final class SubjectController extends AdminController
             $record->addMedia($icon)->toMediaCollection(Subject::ICON);
         }
     }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var Subject $record */
+        return match (true) {
+            $record->questions()->exists() => 'This subject has questions, and deleting it would delete them all. Untick Active instead.',
+            $record->topics()->exists() => 'This subject has topics. Delete or move them first, or untick Active instead.',
+            default => null,
+        };
+    }
 }

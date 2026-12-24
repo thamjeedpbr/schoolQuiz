@@ -51,13 +51,32 @@ as open on purpose.
 | **Content** | Questions, Classes, Subjects, Topics, Exam categories, Home banners |
 | **Schools** | Schools, States, Districts, Sub districts |
 | **Students** | Students (read-mostly) — children on parent accounts |
-| **Reports** | Leaderboards, Subjects, Schools & districts, Question quality |
+| **Reports** | Question bank counts, Leaderboards, Subject activity, School activity, Question quality |
 | **Selling** | Subscriptions, Plans, Prices |
 | **Gamification** | Levels, Badges, Rewards |
 
-The dashboard shows question-bank and activity counts, the questions students get wrong
-most often — usually a mis-tagged difficulty or a bad answer key — and drafts waiting to
-go live.
+The dashboard shows question-bank and activity counts, what needs attention (help desk
+messages, published questions nobody has verified, drafts), answers a day over two weeks,
+the questions students get wrong most often — usually a mis-tagged difficulty or a bad
+answer key — and drafts waiting to go live.
+
+## Deleting
+
+Most of these tables cascade: a class or a subject takes every question under it. So a
+record in use is refused with the reason and switched off (Active) instead.
+`CrudController::deletionBlockedBy()` is the hook; a new CRUD screen whose table anything
+points at must override it (`tests/Feature/Admin/PanelSafetyTest.php`).
+
+## Shared look
+
+Buttons, cards, inputs and pills are the classes in `resources/css/app.css` (`btn
+btn-primary`, `card`, `input`, `pill`, `row-action`), in the house purple (`brand-*`). Use
+them rather than repeating utilities. Run `npm run build` after changing a view.
+
+- `data-confirm="Question?"` (and `data-confirm-button`) on a form asks first, in the
+  panel's own dialog.
+- `data-guard` on a form warns before unsaved changes are lost and ignores a second click
+  on Save. `x-admin.form-shell` has it already.
 
 ## Questions
 

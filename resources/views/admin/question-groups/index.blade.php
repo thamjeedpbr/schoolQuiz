@@ -6,7 +6,7 @@
 
 @section('actions')
     <a href="{{ route('admin.question-groups.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+       class="btn btn-primary">
         Add group
     </a>
 @endsection
@@ -31,7 +31,7 @@
                        :value="request('type')" placeholder="Any type" />
         <x-admin.field name="medium" label="Medium" type="select" :options="$mediums"
                        :value="request('medium')" placeholder="Any medium" />
-        <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Filter</button>
+        <button type="submit" class="btn btn-primary">Filter</button>
         @if (request()->hasAny(['subject_id', 'type', 'medium']))
             <a href="{{ route('admin.question-groups.index') }}" class="text-sm text-slate-600 underline">Reset</a>
         @endif

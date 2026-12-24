@@ -8,7 +8,7 @@
 --}}
         {{-- Options: MCQ, true/false, image identification --}}
         <div data-for-type="mcq true_false image_identify"
-             class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+             class="card p-5 space-y-4">
             <div>
                 <h2 class="font-medium text-slate-900">Answer options</h2>
                 <p class="text-xs text-slate-500">
@@ -34,8 +34,8 @@
                         </label>
                         <input type="text" name="options[{{ $i }}][body]"
                                value="{{ $option['body'] ?? '' }}"
-                               placeholder="Option {{ $i + 1 }}"
-                               class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                               placeholder="Option {{ $i + 1 }}" aria-label="Option {{ $i + 1 }}"
+                               class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200">
                         <input type="hidden" name="options[{{ $i }}][order]" value="{{ $i }}">
                     </div>
                 @endfor
@@ -48,7 +48,7 @@
 
         {{-- Payload: match pairs and fill-in-the-blank answers --}}
         <div data-for-type="match fill_blank"
-             class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+             class="card p-5 space-y-4">
             <div>
                 <h2 class="font-medium text-slate-900" data-for-type="match">Match pairs</h2>
                 <h2 class="font-medium text-slate-900" data-for-type="fill_blank">Blanks</h2>
@@ -68,11 +68,11 @@
                         <div class="grid gap-2 sm:grid-cols-2">
                             <input type="text" name="payload[pairs][{{ $i }}][left]"
                                    value="{{ $payload['pairs'][$i]['left'] ?? '' }}"
-                                   placeholder="Left {{ $i + 1 }}"
+                                   placeholder="Left {{ $i + 1 }}" aria-label="Left {{ $i + 1 }}"
                                    class="rounded border border-slate-300 px-3 py-2 text-sm">
                             <input type="text" name="payload[pairs][{{ $i }}][right]"
                                    value="{{ $payload['pairs'][$i]['right'] ?? '' }}"
-                                   placeholder="Right {{ $i + 1 }}"
+                                   placeholder="Right {{ $i + 1 }}" aria-label="Right {{ $i + 1 }}"
                                    class="rounded border border-slate-300 px-3 py-2 text-sm">
                         </div>
                     @endfor
@@ -93,10 +93,10 @@
                         <div class="flex gap-2">
                             <input type="number" name="payload[blanks][{{ $i }}][position]"
                                    value="{{ $payload['blanks'][$i]['position'] ?? $i + 1 }}"
-                                   class="w-20 rounded border border-slate-300 px-3 py-2 text-sm" placeholder="#">
+                                   class="w-20 rounded border border-slate-300 px-3 py-2 text-sm" placeholder="#" aria-label="Blank {{ $i + 1 }} position">
                             <input type="text" name="payload[blanks][{{ $i }}][accepted]"
                                    value="{{ $accepted }}"
-                                   placeholder="Accepted answers, comma separated"
+                                   placeholder="Accepted answers, comma separated" aria-label="Blank {{ $i + 1 }} accepted answers"
                                    class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm">
                         </div>
                     @endfor

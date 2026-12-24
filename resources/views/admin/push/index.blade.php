@@ -8,7 +8,7 @@
     <div class="max-w-3xl space-y-5">
 
         {{-- Connection --}}
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div class="card p-5 space-y-4">
             <div class="flex items-start justify-between gap-4">
                 <div>
                     <h2 class="font-medium text-slate-900">Firebase</h2>
@@ -36,7 +36,7 @@
                         </form>
                         @if ($fromPanel)
                             <form method="POST" action="{{ route('admin.push.credentials.remove') }}"
-                                  onsubmit="return confirm('Stop every push notification? The in-app inbox carries on.')">
+                                  data-confirm="Stop every push notification? The in-app inbox carries on.">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="rounded border border-rose-300 px-3 py-2 text-sm text-rose-700 hover:bg-rose-50">
@@ -72,7 +72,7 @@
                                class="mt-1 block text-sm text-slate-700">
                     </div>
                     <x-admin.field name="credentials_json" type="textarea" label="…or paste it" :rows="4" />
-                    <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                    <button type="submit" class="btn btn-primary">
                         Save and test
                     </button>
                 </form>
@@ -89,7 +89,7 @@
         @include('admin.push.partials.scheduled')
 
         {{-- History --}}
-        <div class="bg-white border border-slate-200 rounded shadow-sm">
+        <div class="card">
             <h2 class="px-5 pt-5 font-medium text-slate-900">Sent</h2>
             @if ($broadcasts->isEmpty())
                 <p class="px-5 py-4 text-sm text-slate-500">Nothing sent yet.</p>

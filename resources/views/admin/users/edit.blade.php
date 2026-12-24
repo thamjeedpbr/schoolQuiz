@@ -7,8 +7,8 @@
 @php
     $account = $student->account;
     $mayEditAccount = ! $account->hasAnyRole(['super_admin', 'admin', 'content_editor']);
-    $card = 'bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4';
-    $select = 'mt-1 block w-full rounded border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400';
+    $card = 'card p-5 space-y-4';
+    $select = 'mt-1 block w-full rounded border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200';
     $district = (string) old('district_id', $student->district_id);
     $subDistrict = (string) old('sub_district_id', $student->sub_district_id);
     $school = (string) old('school_id', $student->school_id);
@@ -19,7 +19,7 @@
 @endsection
 
 @section('content')
-    <form method="POST" action="{{ route('admin.users.update', $student) }}" class="max-w-3xl space-y-5" autocomplete="off">
+    <form method="POST" data-guard action="{{ route('admin.users.update', $student) }}" class="max-w-3xl space-y-5" autocomplete="off">
         @csrf
         @method('PUT')
 
@@ -122,7 +122,7 @@
         </section>
 
         <div class="flex items-center gap-3">
-            <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Save changes</button>
+            <button type="submit" class="btn btn-primary">Save changes</button>
             <a href="{{ route('admin.users.show', $student) }}" class="text-sm text-slate-600 hover:text-slate-900 underline">Cancel</a>
         </div>
     </form>

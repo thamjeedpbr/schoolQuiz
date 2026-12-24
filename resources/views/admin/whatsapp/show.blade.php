@@ -17,7 +17,7 @@
 
     <div class="max-w-3xl space-y-5">
         @if ($connection === null)
-            <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+            <div class="card p-5 space-y-4">
                 <h2 class="font-medium text-slate-900">Not connected</h2>
                 <p class="text-sm text-slate-600">
                     Messages currently go through <code>{{ $driver }}</code>{{ $enabled ? '' : ' - and WHATSAPP_ENABLED is off, so nothing is sent' }}.
@@ -35,7 +35,7 @@
                 </form>
             </div>
         @else
-            <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-3">
+            <div class="card p-5 space-y-3">
                 <div class="flex items-center justify-between">
                     <h2 class="font-medium text-slate-900">Connected to QuikPair</h2>
                     <span class="{{ $badge(true) }}">Sending through QuikPair</span>
@@ -94,7 +94,7 @@
                         <button class="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">Reconnect</button>
                     </form>
                     <form method="POST" action="{{ route('admin.whatsapp.disconnect') }}"
-                          onsubmit="return confirm('Disconnect QuikPair? Messages will go back to {{ config('whatsapp.default') }}.')">
+                          data-confirm="Disconnect QuikPair? Messages will go back to {{ config('whatsapp.default') }}.">
                         @csrf @method('DELETE')
                         <button class="rounded border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50">Disconnect</button>
                     </form>
@@ -102,7 +102,7 @@
             </div>
         @endif
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4" id="assistant">
+        <div class="card p-5 space-y-4" id="assistant">
             <div class="flex items-center justify-between">
                 <h2 class="font-medium text-slate-900">WhatsApp assistant</h2>
                 @if ($assistantWorking)
@@ -242,7 +242,7 @@
             @endif
         </div>
 
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 text-sm text-slate-600">
+        <div class="card p-5 text-sm text-slate-600">
             Phone verification is currently <strong>{{ $method->label() }}</strong>.
             Change it under <a class="underline" href="{{ route('admin.settings.index') }}">Settings</a>.
         </div>

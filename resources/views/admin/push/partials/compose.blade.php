@@ -7,7 +7,7 @@
 @endphp
 <form method="POST" id="compose"
       action="{{ $editing ? route('admin.push.update', $editing) : route('admin.push.send') }}"
-      class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+      class="card p-5 space-y-4">
     @csrf
     @if ($editing) @method('PUT') @endif
     <h2 class="font-medium text-slate-900">{{ $editing ? 'Change a scheduled notification' : 'Send a notification' }}</h2>
@@ -29,7 +29,7 @@
             <div>
                 <label for="destination" class="block text-sm font-medium text-slate-700">Screen</label>
                 <select id="destination" name="destination"
-                        class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                        class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200">
                     @foreach ($destinations as $heading => $options)
                         <optgroup label="{{ $heading }}">
                             @foreach ($options as $value => $label)
@@ -100,7 +100,7 @@
     </fieldset>
 
     <div class="flex items-center gap-3">
-        <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+        <button type="submit" class="btn btn-primary">
             <span data-show-when="when" data-show-value="now">Send now</span>
             <span data-show-when="when" data-show-value="later">{{ $editing ? 'Save changes' : 'Schedule' }}</span>
         </button>

@@ -6,7 +6,7 @@
     and a save of the group must never silently rewrite its question list.
 --}}
 <div class="mt-8 max-w-5xl space-y-6">
-    <section id="group-questions" class="scroll-mt-20 rounded border border-slate-200 bg-white shadow-sm">
+    <section id="group-questions" class="scroll-mt-20 card">
         <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 class="text-sm font-semibold text-slate-800">
                 Questions in this group ({{ $attached->count() }})
@@ -14,7 +14,7 @@
 
             <div class="flex items-center gap-4">
             <a href="{{ route('admin.questions.create', ['group' => $record->id]) }}"
-               class="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+               class="btn btn-primary btn-sm">
                 New question for this group
             </a>
 
@@ -56,12 +56,12 @@
                     <button form="review-questions" name="action" value="publish"
                             class="rounded bg-emerald-700 px-3 py-1.5 text-sm text-white hover:bg-emerald-800">Publish</button>
                     <button form="review-questions" name="action" value="unpublish"
-                            class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100">Unpublish</button>
+                            class="btn btn-secondary btn-sm">Unpublish</button>
                 @endif
                 <button form="review-questions" name="action" value="verify"
                         class="rounded border border-emerald-600 bg-white px-3 py-1.5 text-sm text-emerald-800 hover:bg-emerald-50">✓ Verify</button>
                 <button form="review-questions" name="action" value="unverify"
-                        class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100">Unverify</button>
+                        class="btn btn-secondary btn-sm">Unverify</button>
                 <p class="w-full text-xs text-slate-500">
                     {{ $shown }} of {{ $attached->count() }} can be shown to students. A question must be
                     both published and verified.
@@ -76,7 +76,7 @@
         @endif
     </section>
 
-    <section id="add-questions" class="scroll-mt-4 rounded border border-slate-200 bg-white shadow-sm">
+    <section id="add-questions" class="scroll-mt-4 card">
         <div class="border-b border-slate-100 px-5 py-3">
             <h2 class="text-sm font-semibold text-slate-800">Add questions from the bank</h2>
             <p class="mt-0.5 text-xs text-slate-500">
@@ -102,7 +102,7 @@
                            :value="request('is_general')" placeholder="Anywhere" />
 
             <div class="flex items-end gap-2">
-                <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">
+                <button type="submit" class="btn btn-primary">
                     Find
                 </button>
                 <a href="{{ route('admin.question-groups.edit', $record) }}"
@@ -151,7 +151,7 @@
 
                 <div class="flex items-center justify-between border-t border-slate-100 px-5 py-3">
                     <button type="submit"
-                            class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                            class="btn btn-primary">
                         Add ticked questions
                     </button>
 

@@ -186,7 +186,7 @@ trait CrudController
     public function save(Request $request, ?Model $record = null): Model
     {
         $validated = $request->validate($this->rules($request, $record));
-        $attributes = $this->attributes($validated, $request);
+        $attributes = $this->withOrder($this->attributes($validated, $request), $record);
 
         if ($record === null) {
             $record = $this->model()::query()->create($this->creating($attributes));
@@ -197,6 +197,28 @@ trait CrudController
         $this->afterSave($record, $request);
 
         return $record;
+    }
+
+    /**
+     * A display order left blank: a new record goes last, an existing one keeps
+     * its place. The column is never null.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    protected function withOrder(array $attributes, ?Model $record): array
+    {
+        if (! array_key_exists('order', $attributes) || $attributes['order'] !== null) {
+            return $attributes;
+        }
+
+        if ($record !== null) {
+            unset($attributes['order']);
+
+            return $attributes;
+        }
+
+        return [...$attributes, 'order' => (int) $this->scoped($this->model()::query())->max('order') + 1];
     }
 
     /** What is stored outside the row itself - an uploaded picture. */
@@ -245,9 +267,30 @@ trait CrudController
             ->with('status', "{$this->label()} updated.");
     }
 
+    /**
+     * Why this record may not be deleted, or null when nothing depends on it.
+     *
+     * Deleting is for mistakes. Most of these tables cascade - a class or a
+     * subject takes every question under it - so a record in use is refused
+     * and switched off (Active) instead.
+     */
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        return null;
+    }
+
     public function destroy(Request $request): RedirectResponse
     {
-        $this->record($request)->delete();
+        $record = $this->record($request);
+        $reason = $this->deletionBlockedBy($record);
+
+        if ($reason !== null) {
+            return redirect()
+                ->route("{$this->routeName()}.index")
+                ->withErrors(['delete' => $reason]);
+        }
+
+        $record->delete();
 
         return redirect()
             ->route("{$this->routeName()}.index")

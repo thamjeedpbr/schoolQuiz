@@ -35,20 +35,20 @@
         </div>
     @endif
 
-    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <form method="GET" data-filters class="card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <x-admin.field name="status" label="Status" type="select" :options="$statuses" :value="$status" placeholder="Any status" />
         <x-admin.field name="category" label="About" type="select" :options="$categories" :value="request('category')" placeholder="Anything" />
         <x-admin.field name="question_id" label="Question ID" type="number" :value="request('question_id')" />
         <x-admin.field name="search" label="Student name" :value="request('search')" />
         <div class="flex items-end gap-2">
-            <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Filter</button>
+            <button type="submit" class="btn btn-primary">Filter</button>
             <a href="{{ route('admin.support.index') }}" class="text-sm text-slate-600 underline">Reset</a>
         </div>
     </form>
 
     <p class="text-sm text-slate-500">{{ number_format($tickets->total()) }} conversations</p>
 
-    <div class="bg-white border border-slate-200 rounded shadow-sm overflow-hidden">
+    <div class="card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="bg-slate-50 text-slate-600 text-left">

@@ -35,13 +35,13 @@
 @endphp
 
 <div class="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-    <div class="rounded border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="card p-4">
         <div class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ ucfirst($places) }}</div>
         <div class="mt-1 text-2xl font-semibold text-slate-900">{{ $n($totals['places']) }}</div>
         <div class="mt-1 text-xs text-slate-400">{{ $n($totals['places_with_students']) }} with at least one student</div>
     </div>
     @foreach (Enrolment::FIGURES as $key => $label)
-        <div class="rounded border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="card p-4">
             <div class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</div>
             <div class="mt-1 text-2xl font-semibold {{ $colour[$key][0] }}">
                 {{ $n($totals[$key]) }}
@@ -55,7 +55,7 @@
 </div>
 
 @if ($registered > 0)
-    <div class="bg-white border border-slate-200 rounded shadow-sm p-4 space-y-2">
+    <div class="card p-4 space-y-2">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h2 class="text-sm font-semibold text-slate-800">From registered to paying</h2>
             @if ($enrolment->from || $enrolment->to)

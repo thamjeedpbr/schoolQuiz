@@ -5,15 +5,15 @@
 @section('subheading', 'Questions almost nobody gets right are usually mis-tagged difficulty or a wrong answer key.')
 
 @section('content')
-    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-3">
+    <form method="GET" data-filters class="card p-4 grid gap-3 sm:grid-cols-3">
         <x-admin.field name="minimum" label="Minimum answers" type="number" :value="$minimum"
                        help="Ignore questions too few students have seen to judge." />
         <div class="flex items-end">
-            <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Show</button>
+            <button class="btn btn-primary">Show</button>
         </div>
     </form>
 
-    <div class="bg-white border border-slate-200 rounded shadow-sm overflow-hidden">
+    <div class="card overflow-hidden">
         <table class="min-w-full text-sm">
             <thead class="bg-slate-50 text-slate-600 text-left">
             <tr>
@@ -34,7 +34,7 @@
                         </a>
                     </td>
                     <td class="px-4 py-2.5">
-                        Class {{ $question->grade?->number }}<br>
+                        {{ $question->grade ? 'Class '.$question->grade->number : 'Any class' }}<br>
                         <span class="text-xs">{{ $question->subject?->translate('name') }}</span>
                     </td>
                     <td class="px-4 py-2.5">{{ $question->difficulty->label() }}</td>

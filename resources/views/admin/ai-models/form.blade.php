@@ -31,7 +31,7 @@
                  ships without waiting for a deploy. --}}
             <input type="text" id="model_id" name="model_id" list="model-suggestions" required
                    value="{{ old('model_id', $record->model_id) }}" autocomplete="off"
-                   class="mt-1 block w-full rounded border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400 {{ $errors->has('model_id') ? 'border-rose-400' : 'border-slate-300' }}">
+                   class="mt-1 block w-full rounded border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200 {{ $errors->has('model_id') ? 'border-rose-400' : 'border-slate-300' }}">
             <datalist id="model-suggestions"></datalist>
             <p class="mt-1 text-xs text-slate-500">
                 Exactly as the provider names it. Start typing for suggestions — they are
@@ -49,7 +49,7 @@
             </label>
             <input type="password" id="api_key" name="api_key" autocomplete="off" value=""
                    placeholder="{{ $record->exists ? 'Leave blank to keep the current key' : '' }}"
-                   class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
+                   class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
                    @unless ($record->exists) required @endunless>
             <p class="mt-1 text-xs text-slate-500">
                 Stored encrypted. It is never shown again — on edit, leaving this blank keeps
@@ -70,7 +70,7 @@
     @if ($record->exists)
         <form method="POST" action="{{ route('admin.ai-models.test', $record) }}" class="mt-4">
             @csrf
-            <button class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <button class="btn btn-secondary">
                 Test connection
             </button>
             <span class="ml-2 text-xs text-slate-500">Sends one tiny prompt on the stored key.</span>
@@ -101,7 +101,7 @@
 
                 hint.innerHTML =
                     (info.free ? 'Has a free tier. ' : '') +
-                    'Get a key at <a class="text-indigo-600 hover:underline" target="_blank" rel="noopener" href="' +
+                    'Get a key at <a class="text-brand-600 hover:underline" target="_blank" rel="noopener" href="' +
                     info.key_url + '">' + info.key_url + '</a>';
             };
 

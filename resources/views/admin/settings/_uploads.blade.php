@@ -1,5 +1,5 @@
 {{-- Settings -> Uploads and storage. Sits inside the settings form. --}}
-<div id="storage" class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+<div id="storage" class="card p-5 space-y-4">
     <h2 class="font-medium text-slate-900">Uploads and storage</h2>
     <p class="text-sm text-slate-500">
         Where new uploads are kept. Files already uploaded stay where they are and keep working.

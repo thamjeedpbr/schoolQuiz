@@ -3,19 +3,112 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ * The panel is light only. Without this, `dark:` classes in Laravel's own
+ * pagination view follow the computer's setting and draw black page links on a
+ * white screen.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* The house purple (#6A1B9A, `brand-600` in the app's design system). */
+    --color-brand-50: #f8f2fc;
+    --color-brand-100: #efe0f7;
+    --color-brand-200: #dcbfec;
+    --color-brand-300: #c08fdb;
+    --color-brand-400: #a05cc6;
+    --color-brand-500: #8432b1;
+    --color-brand-600: #6a1b9a;
+    --color-brand-700: #58157f;
+    --color-brand-800: #451163;
+    --color-brand-900: #2d0b41;
+    --color-brand-950: #1d072b;
+}
+
+@layer base {
+    /* One visible focus ring for keyboard users, on every control. */
+    :where(a, button, input, select, textarea, summary):focus-visible {
+        outline: 2px solid var(--color-brand-400);
+        outline-offset: 2px;
+    }
+
+    :where(button, summary, select, [role='button']):not(:disabled) {
+        cursor: pointer;
+    }
+
+    :where(input[type='checkbox'], input[type='radio']) {
+        accent-color: var(--color-brand-600);
+    }
 }
 
 /*
- * Admin listings: cells stay on one line, so "Class 3" or a date never breaks
- * mid-phrase and a narrow screen scrolls the table sideways instead. Cells that
- * hold real prose (a question, a school name) opt back in with
- * `whitespace-normal` - a utility, so it wins over this layer.
+ * The panel's shared look. Screens use these names rather than repeating the
+ * utilities, so a button or a card changes here once. Utilities still win.
  */
 @layer components {
+    /*
+     * Listings: cells stay on one line, so "Class 3" or a date never breaks
+     * mid-phrase and a narrow screen scrolls the table sideways instead. Cells
+     * that hold real prose (a question, a school name) opt back in with
+     * `whitespace-normal`.
+     */
     .admin-content table :where(th, td) {
         white-space: nowrap;
+    }
+
+    .card {
+        @apply rounded-xl border border-slate-200 bg-white shadow-xs;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-sm {
+        @apply px-3 py-1.5;
+    }
+
+    .btn-primary {
+        @apply bg-brand-600 text-white hover:bg-brand-700;
+    }
+
+    .btn-secondary {
+        @apply border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900;
+    }
+
+    .btn-danger {
+        @apply bg-rose-600 text-white hover:bg-rose-700;
+    }
+
+    .input {
+        @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none;
+    }
+
+    .input-error {
+        @apply border-rose-400 bg-rose-50/40;
+    }
+
+    .row-action {
+        @apply inline-flex items-center rounded-md px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-200/70 hover:text-slate-900;
+    }
+
+    .row-action-danger {
+        @apply text-rose-600 hover:bg-rose-100 hover:text-rose-800;
+    }
+
+    /* Edit and Delete stay in reach while a wide listing scrolls sideways. */
+    .cell-actions {
+        @apply sticky right-0 bg-white text-right group-hover:bg-slate-50;
+    }
+
+    thead .cell-actions {
+        @apply bg-slate-50;
+    }
+
+    .pill {
+        @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
     }
 }

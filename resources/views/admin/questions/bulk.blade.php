@@ -7,12 +7,12 @@
 @section('actions')
     @if ($addedCount > 0)
         <a href="{{ route('admin.questions.bulk', ['new' => 1]) }}"
-           class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+           class="btn btn-secondary">
             Start a new batch
         </a>
     @endif
     <a href="{{ route('admin.questions.index') }}"
-       class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+       class="btn btn-secondary">
         Done — back to the bank
     </a>
 @endsection
@@ -31,14 +31,14 @@
         $currentType = old('type', $shared['type'] ?? 'mcq');
     @endphp
 
-    <form method="POST" action="{{ route('admin.questions.bulk.store') }}"
+    <form method="POST" data-guard action="{{ route('admin.questions.bulk.store') }}"
           enctype="multipart/form-data" id="bulk-form"
           class="max-w-4xl space-y-5">
         @csrf
 
         {{-- Chosen once, carried to every question in the batch --}}
         <details id="shared" @if ($sharedOpen) open @endif
-                 class="group bg-white border border-slate-200 rounded shadow-sm">
+                 class="group card">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
                 <div class="min-w-0">
                     <h2 class="font-medium text-slate-900">Where these questions belong</h2>
@@ -105,7 +105,7 @@
         </details>
 
         {{-- The question being written now --}}
-        <div id="question-card" class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div id="question-card" class="card p-5 space-y-4">
             <div class="flex items-baseline justify-between gap-3">
                 <h2 class="font-medium text-slate-900">Question {{ $addedCount + 1 }}</h2>
                 @if ($addedCount > 0)
@@ -135,7 +135,7 @@
 
         @include('admin.questions.partials.answers')
 
-        <details class="bg-white border border-slate-200 rounded shadow-sm"
+        <details class="card"
                  @if ($errors->hasAny(['explanation', 'image', 'points']) || old('explanation')) open @endif>
             <summary class="cursor-pointer list-none p-5 font-medium text-slate-900">
                 Explanation, picture and points
@@ -150,7 +150,7 @@
                     <label for="image" class="block text-sm font-medium text-slate-700">Picture</label>
                     <p class="text-xs text-slate-500">For image-identification questions. JPEG, PNG or WebP, up to 4&nbsp;MB.</p>
                     <input type="file" id="image" name="image" accept="image/*"
-                           class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-sm file:text-white hover:file:bg-slate-700">
+                           class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-sm file:text-white hover:file:bg-brand-700">
                     @error('image')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                 </div>
 
@@ -162,7 +162,7 @@
         </details>
 
         <div class="flex flex-wrap items-center gap-3">
-            <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            <button type="submit" class="btn btn-primary">
                 Save &amp; add next
             </button>
             <span class="text-xs text-slate-500">or press Ctrl + Enter</span>
@@ -170,7 +170,7 @@
     </form>
 
     @if ($added->isNotEmpty())
-        <div class="mt-8 max-w-4xl bg-white border border-slate-200 rounded shadow-sm">
+        <div class="mt-8 max-w-4xl card">
             <h2 class="border-b border-slate-100 p-5 font-medium text-slate-900">
                 Added in this batch ({{ $addedCount }})
             </h2>

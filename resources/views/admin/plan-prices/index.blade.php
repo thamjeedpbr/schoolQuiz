@@ -6,7 +6,7 @@
 
 @section('actions')
     <a href="{{ route('admin.plan-prices.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+       class="btn btn-primary">
         Add price
     </a>
 @endsection

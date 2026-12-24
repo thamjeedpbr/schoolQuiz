@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
+use App\Models\ExamCategory;
 use App\Models\Level;
+use App\Models\Question;
+use App\Models\Student;
 use App\Services\Reports\JourneyOverview;
 use App\Support\AdminCategory;
 use App\Support\AppSettings;
@@ -116,5 +119,16 @@ final class LevelController extends AdminController
     protected function indexData(): array
     {
         return app(JourneyOverview::class)->summary(AdminCategory::id());
+    }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var Level $record */
+        return match (true) {
+            Question::query()->where('level_id', $record->id)->exists() => 'Questions are pinned to this level, and without it they would be served on every level. Move them first.',
+            ExamCategory::narrow(Student::query(), 'students.exam_category_id', $record->exam_category_id)
+                ->where('level', $record->level_number)->exists() => 'Students are on this level. Edit it instead.',
+            default => null,
+        };
     }
 }

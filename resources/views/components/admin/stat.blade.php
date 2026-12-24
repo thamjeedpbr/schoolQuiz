@@ -5,7 +5,7 @@
 --}}
 @props(['label', 'value', 'hint' => null, 'size' => 'sm'])
 
-<div {{ $attributes->class(['bg-white border border-slate-200 rounded shadow-sm', $size === 'lg' ? 'p-4' : 'p-3']) }}>
+<div {{ $attributes->class(['card', $size === 'lg' ? 'p-4' : 'p-3']) }}>
     <p class="{{ $size === 'lg' ? 'text-sm' : 'text-xs' }} text-slate-500">{{ $label }}</p>
     <p class="mt-0.5 font-semibold text-slate-900 {{ $size === 'lg' ? 'text-lg' : 'text-base' }}">{{ $value }}</p>
     @if ($hint)

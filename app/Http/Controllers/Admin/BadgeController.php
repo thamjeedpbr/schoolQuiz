@@ -139,4 +139,13 @@ final class BadgeController extends AdminController
                 ->mapWithKeys(fn (Subject $s): array => [$s->code => $s->translate('name')])->all(),
         ];
     }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var Badge $record */
+        return match (true) {
+            $record->students()->exists() => 'Students have earned this badge, and deleting it would take it from them. Untick Active instead.',
+            default => null,
+        };
+    }
 }

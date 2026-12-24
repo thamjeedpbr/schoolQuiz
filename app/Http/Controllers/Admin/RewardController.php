@@ -122,4 +122,13 @@ final class RewardController extends AdminController
     {
         return app(RewardOverview::class)->summary();
     }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var Reward $record */
+        return match (true) {
+            $record->claims()->exists() => 'Students have claimed this reward, and deleting it would erase their claims. Untick Active instead.',
+            default => null,
+        };
+    }
 }

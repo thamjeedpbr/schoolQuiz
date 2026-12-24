@@ -9,7 +9,7 @@
         <x-admin.field name="code" label="Code" required :value="$record->code"
                        help="Short uppercase key, e.g. LSS." />
 
-        <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
+        <x-admin.translatable name="name" required label="Name" :value="$record->name ?? []" />
 
         <x-admin.field name="short_name" label="Short name" :value="$record->short_name" />
 
@@ -31,7 +31,7 @@
                     <label class="flex items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
                         <input type="checkbox" name="grades[]" value="{{ $id }}"
                                @checked(in_array($id, $selected))
-                               class="rounded border-slate-300 text-slate-800 focus:ring-slate-400">
+                               class="rounded border-slate-300 text-slate-800 focus:ring-brand-200">
                         {{ $label }}
                     </label>
                 @endforeach
@@ -48,7 +48,7 @@
         </script>
 
         <x-admin.field name="order" label="Priority order" type="number" :value="$record->order"
-                       help="Lowest wins when a class belongs to more than one category." />
+                       help="Lowest wins when a class belongs to more than one category, and is the default category. Leave blank to put it last." />
 
         <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true"
                        help="Whether the category can be used at all - questions can still be tagged and it can still be derived for a student while this is off." />

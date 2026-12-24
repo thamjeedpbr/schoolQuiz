@@ -30,12 +30,12 @@
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="lg:col-span-2 space-y-6">
             @if ($student === null)
-                <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-500">
+                <div class="card p-5 text-sm text-slate-500">
                     This account has no children yet. A child gets a free trial the moment they are added.
                 </div>
             @else
             {{-- Granting by hand. Support needs this before any gateway exists. --}}
-            <div class="rounded-lg border border-slate-200 bg-white p-5">
+            <div class="card p-5">
                 <h2 class="mb-1 text-base font-semibold text-slate-900">
                     {{ $subscription ? 'Grant or change access' : 'Add a subscription' }} for {{ $student->name }}
                     <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-600">
@@ -147,13 +147,13 @@
                         <p class="text-sm text-rose-600">{{ $message }}</p>
                     @enderror
 
-                    <button class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                    <button class="btn btn-primary">
                         Save
                     </button>
                 </form>
             </div>
 
-            <div class="rounded-lg border border-slate-200 bg-white p-5">
+            <div class="card p-5">
                 <h2 class="mb-4 text-base font-semibold text-slate-900">{{ $student->name }}'s history</h2>
 
                 @forelse ($subscription?->events ?? [] as $event)
@@ -178,7 +178,7 @@
         </div>
 
         <div class="space-y-6">
-            <div class="rounded-lg border border-slate-200 bg-white p-5">
+            <div class="card p-5">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Right now{{ $student ? ' — '.$student->name : '' }}</h2>
 
                 @if ($subscription)
@@ -222,7 +222,7 @@
                 @endif
             </div>
 
-            <div class="rounded-lg border border-slate-200 bg-white p-5">
+            <div class="card p-5">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Children</h2>
 
                 <ul class="space-y-2 text-sm">

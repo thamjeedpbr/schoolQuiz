@@ -1,5 +1,5 @@
 {{-- What is waiting for its time. --}}
-<div class="bg-white border border-slate-200 rounded shadow-sm">
+<div class="card">
     <h2 class="px-5 pt-5 font-medium text-slate-900">Scheduled</h2>
     @error('broadcast')
         <p class="px-5 pt-2 text-sm text-rose-600">{{ $message }}</p>
@@ -38,7 +38,7 @@
                             <div class="flex justify-end gap-3">
                                 <a href="{{ route('admin.push.index', ['edit' => $broadcast->id]) }}#compose" class="text-slate-700 underline">Edit</a>
                                 <form method="POST" action="{{ route('admin.push.cancel', $broadcast) }}"
-                                      onsubmit="return confirm('{{ $broadcast->repeat ? 'Cancel this and every later one?' : 'Cancel this notification?' }}')">
+                                      data-confirm="{{ $broadcast->repeat ? 'Cancel this and every later one?' : 'Cancel this notification?' }}">
                                     @csrf
                                     <button type="submit" class="text-rose-700 underline">Cancel</button>
                                 </form>

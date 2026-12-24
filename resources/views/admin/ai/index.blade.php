@@ -6,13 +6,13 @@
 
 @section('actions')
     <a href="{{ route('admin.ai.generate') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+       class="btn btn-primary">
         Generate questions
     </a>
 @endsection
 
 @section('content')
-    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-x-auto card">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
                 <tr>
@@ -29,7 +29,7 @@
                 @forelse ($batches as $batch)
                     <tr class="hover:bg-slate-50">
                         <td class="whitespace-nowrap px-4 py-3 text-slate-600">
-                            <a href="{{ route('admin.ai.batches.show', $batch) }}" class="text-indigo-600 hover:underline">
+                            <a href="{{ route('admin.ai.batches.show', $batch) }}" class="text-brand-600 hover:underline">
                                 {{ $batch->created_at->format('d M Y H:i') }}
                             </a>
                         </td>

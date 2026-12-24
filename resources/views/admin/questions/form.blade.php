@@ -7,7 +7,7 @@
 @section('subheading', 'The answer fields follow the question type you pick.')
 
 @section('content')
-    <form method="POST"
+    <form method="POST" data-guard
           action="{{ $isEdit ? route('admin.questions.update', $question) : route('admin.questions.store') }}"
           enctype="multipart/form-data"
           class="max-w-4xl space-y-5">
@@ -32,7 +32,7 @@
         @endif
 
         {{-- Tagging: what decides who is served this question --}}
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div class="card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">Where it belongs</h2>
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -128,7 +128,7 @@
         </div>
 
         {{-- The question itself --}}
-        <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+        <div class="card p-5 space-y-4">
             <h2 class="font-medium text-slate-900">The question</h2>
 
             <x-admin.field name="body" label="Question text" type="textarea" required
@@ -158,7 +158,7 @@
                 @endif
 
                 <input type="file" id="image" name="image" accept="image/*"
-                       class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-sm file:text-white hover:file:bg-slate-700">
+                       class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-sm file:text-white hover:file:bg-brand-700">
 
                 @error('image')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
             </div>
@@ -174,12 +174,13 @@
 
         @include('admin.questions.partials.answers')
 
-        <div class="flex items-center gap-3">
-            <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+        <div class="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 bg-slate-100/95 px-1 py-3 backdrop-blur-sm">
+            <button type="submit" class="btn btn-primary">
                 {{ $isEdit ? 'Save changes' : 'Create question' }}
             </button>
             <a href="{{ ($forGroup ?? null) ? route('admin.question-groups.edit', $forGroup).'#group-questions' : route('admin.questions.index') }}"
-               class="text-sm text-slate-600 underline">Cancel</a>
+               class="btn btn-secondary">Cancel</a>
+            <span data-unsaved hidden class="text-xs text-amber-700">Unsaved changes</span>
         </div>
     </form>
 
@@ -194,7 +195,7 @@
 
     {{-- Translation linking, once the question exists --}}
     @if ($isEdit)
-        <div class="max-w-4xl bg-white border border-slate-200 rounded shadow-sm p-5 space-y-3">
+        <div class="max-w-4xl card p-5 space-y-3">
             <h2 class="font-medium text-slate-900">Translation</h2>
             <p class="text-xs text-slate-500">
                 Link this to the same question in the other medium. A student who answers
@@ -228,7 +229,7 @@
                                class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm">
                         @error('question_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
-                    <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Link</button>
+                    <button class="btn btn-primary">Link</button>
                 </form>
             @endif
         </div>

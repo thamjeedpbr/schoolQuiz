@@ -58,8 +58,8 @@ final class AdminNavServiceProvider extends ServiceProvider
                 'Reports' => [
                     ['label' => 'Question bank counts', 'route' => 'admin.reports.question-bank', 'active' => 'admin.reports.question-bank'],
                     ['label' => 'Leaderboards', 'route' => 'admin.reports.leaderboards', 'active' => 'admin.reports.leaderboards'],
-                    ['label' => 'Subjects', 'route' => 'admin.reports.subjects', 'active' => 'admin.reports.subjects'],
-                    ['label' => 'Schools & districts', 'route' => 'admin.reports.schools', 'active' => 'admin.reports.schools'],
+                    ['label' => 'Subject activity', 'route' => 'admin.reports.subjects', 'active' => 'admin.reports.subjects'],
+                    ['label' => 'School activity', 'route' => 'admin.reports.schools', 'active' => 'admin.reports.schools'],
                     ['label' => 'Question quality', 'route' => 'admin.reports.question-quality', 'active' => 'admin.reports.question-quality'],
                 ],
                 'Selling' => [
