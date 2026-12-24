@@ -51,6 +51,13 @@ final class McpTools
         Tools\SaveGamificationSettings::class,
         Tools\SaveDailyQuizReminder::class,
         Tools\RefreshLeaderboards::class,
+        Tools\ListNotificationTemplates::class,
+        Tools\SaveNotificationTemplate::class,
+        Tools\ListNotifications::class,
+        Tools\SendNotification::class,
+        Tools\ScheduleNotification::class,
+        Tools\SendScheduledNotificationNow::class,
+        Tools\CancelNotification::class,
     ];
 
     /**

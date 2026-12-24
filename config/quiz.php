@@ -537,6 +537,14 @@ return [
         // A scheduled announcement later than this is not sent at all.
         'late_minutes' => 120,
 
+        // Announcements one administrator may create or send in a minute, from
+        // the panel and the AI connector together.
+        'sends_per_minute' => 10,
+
+        // The same announcement again within this many minutes is a double click
+        // or a retry, not a second one: it is not sent twice.
+        'repeat_guard_minutes' => 5,
+
         // The daily quiz reminder goes out from the time set in the panel until
         // this much later, however late the scheduler wakes up; and the earliest
         // and latest time the panel accepts.

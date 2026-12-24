@@ -151,7 +151,7 @@ describe('the admin screen', function () {
         $editor->assignRole('content_editor');
 
         $this->actingAs($editor)->get('/admin/push')->assertForbidden();
-        $this->actingAs($this->admin)->get('/admin/push')->assertOk()->assertSee('Not connected');
+        $this->actingAs($this->admin)->get('/admin/push?tab=connection')->assertOk()->assertSee('Not connected');
     });
 
     it('refuses something that is not a service-account key', function () {
@@ -178,7 +178,7 @@ describe('the admin screen', function () {
 
         Http::assertSent(fn (HttpRequest $r): bool => str_contains($r->url(), 'oauth2.googleapis.com'));
 
-        $this->actingAs($this->admin)->get('/admin/push')
+        $this->actingAs($this->admin)->get('/admin/push?tab=connection')
             ->assertSee('school-quiz-test')
             ->assertDontSee('PRIVATE KEY');
 
@@ -201,7 +201,7 @@ describe('the admin screen', function () {
             'body_en' => 'Tomorrow at 7 pm.',
             'audience' => 'everyone',
             'grade_id' => Grade::query()->where('number', 4)->value('id'),
-        ])->assertSessionHasNoErrors()->assertRedirect('/admin/push');
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/push?tab=send');
 
         $broadcast = PushBroadcast::query()->sole();
 
