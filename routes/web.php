@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ExamCategoryController;
 use App\Http\Controllers\Admin\GradeController;
 use App\Http\Controllers\Admin\LevelController;
 use App\Http\Controllers\Admin\McpConnectionController;
+use App\Http\Controllers\Admin\MigrateController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PlanPriceController;
 use App\Http\Controllers\Admin\PushNotificationController;
@@ -324,6 +325,11 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
                 ->except('show')->names('settings.storage')->parameters(['storage' => 'connection']);
             Route::post('settings/storage/{connection}/test', [StorageConnectionController::class, 'test'])->name('settings.storage.test');
             Route::post('settings/leaderboards/refresh', [SettingsController::class, 'refreshLeaderboards'])->name('settings.leaderboards.refresh');
+
+            // `php artisan migrate --force` from the browser, for a server with
+            // no shell. Pending migrations only - see MigrateController.
+            Route::get('migrate', MigrateController::class)
+                ->middleware('throttle:6,1')->name('migrate');
 
             // Connect with QuikPair (WhatsApp sender + inbound verification).
             Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
