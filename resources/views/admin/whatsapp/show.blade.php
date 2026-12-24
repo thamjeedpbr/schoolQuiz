@@ -244,7 +244,7 @@
 
         <div class="card p-5 text-sm text-slate-600">
             Phone verification is currently <strong>{{ $method->label() }}</strong>.
-            Change it under <a class="underline" href="{{ route('admin.settings.index') }}">Settings</a>.
+            Change it under <a class="underline" href="{{ route('admin.settings.index') }}#phone-verification">Settings</a>.
         </div>
     </div>
 @endsection

@@ -60,7 +60,7 @@
             can still be edited; each question's shown/hidden choice applies again once they are
             switched on.
             @can('manage-settings')
-                Switch them on under <a href="{{ route('admin.settings.index') }}" class="underline">Settings</a>.
+                Switch them on under <a href="{{ route('admin.settings.index') }}#answers" class="underline">Settings</a>.
             @endcan
         </div>
     @endunless

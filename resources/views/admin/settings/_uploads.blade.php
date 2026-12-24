@@ -1,5 +1,5 @@
 {{-- Settings -> Uploads and storage. Sits inside the settings form. --}}
-<div id="storage" class="card p-5 space-y-4">
+<div id="storage" class="scroll-mt-20 lg:scroll-mt-4 card p-5 space-y-4">
     <h2 class="font-medium text-slate-900">Uploads and storage</h2>
     <p class="text-sm text-slate-500">
         Where new uploads are kept. Files already uploaded stay where they are and keep working.
@@ -17,7 +17,7 @@
         <div class="flex items-center justify-between gap-3">
             <h3 class="text-sm font-medium text-slate-700">Cloud storage</h3>
             <a href="{{ route('admin.settings.storage.create') }}"
-               class="rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Add storage</a>
+               class="btn btn-sm btn-secondary">Add storage</a>
         </div>
         @forelse ($storageConnections as $connection)
             <div class="mt-3 flex items-start justify-between gap-3 text-sm">

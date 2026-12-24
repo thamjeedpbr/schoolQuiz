@@ -7,7 +7,7 @@ API share models, Actions and validation, and nothing else.
 ## Getting in
 
 ```bash
-npm install && npm run build      # once, and after any CSS change
+npm install && npm run build      # after any panel change; commit public/build with it
 php artisan migrate --seed
 ```
 
@@ -71,7 +71,8 @@ points at must override it (`tests/Feature/Admin/PanelSafetyTest.php`).
 
 Buttons, cards, inputs and pills are the classes in `resources/css/app.css` (`btn
 btn-primary`, `card`, `input`, `pill`, `row-action`), in the house purple (`brand-*`). Use
-them rather than repeating utilities. Run `npm run build` after changing a view.
+them rather than repeating utilities. Run `npm run build` after changing a view
+and commit `public/build`: the live deploy copies what is in git and builds nothing.
 
 - `data-confirm="Question?"` (and `data-confirm-button`) on a form asks first, in the
   panel's own dialog.
@@ -297,3 +298,9 @@ differ. Everything else declares a model, a route name, a label and its validati
 `BaseFormRequest` serves both front doors: it returns the JSON error envelope when the
 caller expects JSON, and an ordinary redirect-back-with-errors for the panel. The same
 `StoreQuestionRequest` and `SaveQuestion` used by the panel are what the seeders use.
+
+## Settings
+
+**System → Settings** is one form shown as tabs: Questions, Leaderboards, Sign-up and
+WhatsApp, App, Storage. Save keeps every tab. Each section keeps its own id, so a link such
+as `/admin/settings#storage` opens the right tab. A new setting goes on the tab it belongs to.
