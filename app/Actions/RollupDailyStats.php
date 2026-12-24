@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Models\DailyUserStat;
 use App\Models\QuestionResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -76,21 +77,23 @@ final class RollupDailyStats
             ->selectRaw('SUM(points_awarded) AS points, COUNT(*) AS answered')
             ->selectRaw('SUM(is_correct) AS correct, SUM(1 - is_correct) AS wrong')
             ->selectRaw('SUM(time_taken_ms) AS time_spent_ms')
-            // The grouping as at the LAST answer of that day, matching what the
-            // incremental path leaves behind.
-            ->selectRaw('MAX(COALESCE(student_grade_id, 0)) AS student_grade_id')
-            ->selectRaw('MAX(COALESCE(school_id, 0)) AS school_id')
-            ->selectRaw('MAX(COALESCE(sub_district_id, 0)) AS sub_district_id')
-            ->selectRaw('MAX(COALESCE(district_id, 0)) AS district_id')
-            ->selectRaw('MAX(COALESCE(state_id, 0)) AS state_id')
+            ->selectRaw('MAX(id) AS last_id')
             ->whereBetween(DB::raw('DATE(answered_at)'), [$from, $to])
             ->groupBy('student_id', DB::raw('DATE(answered_at)'), DB::raw('COALESCE(exam_category_id, 0)'), 'subject_id')
             ->get();
 
+        // The grouping as at the LAST answer, which is what the incremental path
+        // leaves behind: the last in the subject for its row, and the last of the
+        // day for the combined one. Never MAX(school_id) - that is whichever
+        // school has the higher id, not the one the student moved to.
+        $places = $this->placesAt($rows->pluck('last_id')->all());
+        $lastOfDay = $rows->groupBy(fn (object $r): string => "{$r->student_id}|{$r->stat_date}|{$r->exam_category_id}")
+            ->map(fn (Collection $day): int => (int) $day->max('last_id'));
+
         $written = 0;
 
         foreach ($rows as $row) {
-            $this->insertRow((array) $row, (int) $row->subject_id);
+            $this->insertRow([...(array) $row, ...$places[(int) $row->last_id]], (int) $row->subject_id);
             $written++;
         }
 
@@ -100,20 +103,46 @@ final class RollupDailyStats
             ->selectRaw('student_id, stat_date, exam_category_id')
             ->selectRaw('SUM(points) AS points, SUM(answered) AS answered')
             ->selectRaw('SUM(correct) AS correct, SUM(wrong) AS wrong, SUM(time_spent_ms) AS time_spent_ms')
-            ->selectRaw('MAX(student_grade_id) AS student_grade_id')
-            ->selectRaw('MAX(school_id) AS school_id, MAX(sub_district_id) AS sub_district_id')
-            ->selectRaw('MAX(district_id) AS district_id, MAX(state_id) AS state_id')
             ->whereBetween('stat_date', [$from, $to])
             ->where('subject_id', '!=', 0)
             ->groupBy('student_id', 'stat_date', 'exam_category_id')
             ->get();
 
         foreach ($combined as $row) {
-            $this->insertRow((array) $row, 0);
+            $last = $lastOfDay["{$row->student_id}|{$row->stat_date}|{$row->exam_category_id}"];
+            $this->insertRow([...(array) $row, ...$places[$last]], 0);
             $written++;
         }
 
         return $written;
+    }
+
+    /**
+     * The class, school and area each of these answers was given in.
+     *
+     * @param  array<int, int|string>  $responseIds
+     * @return array<int, array<string, int>>
+     */
+    private function placesAt(array $responseIds): array
+    {
+        $places = [];
+
+        foreach (array_chunk($responseIds, 1000) as $ids) {
+            $answers = DB::table('question_responses')->whereIn('id', $ids)
+                ->get(['id', 'student_grade_id', 'school_id', 'sub_district_id', 'district_id', 'state_id']);
+
+            foreach ($answers as $answer) {
+                $places[(int) $answer->id] = [
+                    'student_grade_id' => (int) $answer->student_grade_id,
+                    'school_id' => (int) $answer->school_id,
+                    'sub_district_id' => (int) $answer->sub_district_id,
+                    'district_id' => (int) $answer->district_id,
+                    'state_id' => (int) $answer->state_id,
+                ];
+            }
+        }
+
+        return $places;
     }
 
     /** @param array<string, mixed> $row */

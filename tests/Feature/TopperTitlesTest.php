@@ -9,6 +9,7 @@ use App\Models\ExamCategory;
 use App\Models\School;
 use App\Models\Student;
 use App\Services\Ranking\LeaderboardBuilder;
+use App\Support\AppSettings;
 use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ExamCategorySeeder;
@@ -198,4 +199,41 @@ it('never names a school the student has since left', function () {
     $me->update(['school_id' => $new->id]);
 
     expect(actingAsStudent($me->fresh())->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([]);
+});
+
+it('goes as far down each board as the admin set for it, widest board first', function () {
+    $mine = School::factory()->create();
+    $other = School::factory()->create($mine->only(['sub_district_id', 'district_id', 'state_id']));
+    $me = makeStudent(4, ['school_id' => $mine->id]);
+
+    // One ahead of me in my school, two more elsewhere: 2nd at school, 4th in the state.
+    topperScore(makeStudent(4, ['school_id' => $mine->id]), 900);
+    topperScore(makeStudent(4, ['school_id' => $other->id]), 800);
+    topperScore(makeStudent(4, ['school_id' => $other->id]), 700);
+    topperScore($me, 100);
+    $this->builder->build(RankScope::School, RankPeriod::AllTime, examCategoryId: topperBoard());
+    $this->builder->build(RankScope::State, RankPeriod::AllTime, examCategoryId: topperBoard());
+
+    $titles = fn (): array => collect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))
+        ->map(fn (array $t): string => "{$t['scope']}/{$t['rank']}")->all();
+
+    expect($titles())->toBe(['state/4', 'school/2']);
+
+    AppSettings::set(AppSettings::homeCertificateRankKey(RankScope::State), 3);
+    expect($titles())->toBe(['school/2']);
+
+    AppSettings::set(AppSettings::homeCertificateRankKey(RankScope::State), 4);
+    AppSettings::set(AppSettings::homeCertificateRankKey(RankScope::School), 1);
+    expect($titles())->toBe(['state/4']);
+});
+
+it('gives no certificate for a place with no points', function () {
+    $school = School::factory()->create();
+    $me = makeStudent(4, ['school_id' => $school->id]);
+    topperScore($me, 0);
+    topperScore(makeStudent(4, ['school_id' => $school->id]), 0);
+    buildAllBoards($this->builder);
+
+    expect(actingAsStudent($me)->getJson('/api/v1/me/top-ranks')->json('data.titles'))->toBe([])
+        ->and(actingAsStudent($me)->getJson('/api/v1/me/certificate?scope=school&period=daily')->json('data.title'))->toBeNull();
 });

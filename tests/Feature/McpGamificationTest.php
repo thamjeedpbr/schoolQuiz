@@ -215,6 +215,17 @@ describe('save_gamification_settings', function () {
             ->and(AppSettings::certificateRankLimit())->toBe(10);
     });
 
+    it('sets how far down a board the home screen certificate goes', function () {
+        [$saved, $error] = gamificationTool($this->admin, 'save_gamification_settings', ['home_certificate_rank_state' => 5]);
+
+        expect($error)->toBeFalse()
+            ->and($saved['changed'])->toBe(['home_certificate_rank_state'])
+            ->and($saved['before']['home_certificate_rank_state'])->toBe(10)
+            ->and($saved['settings']['home_certificate_rank_state'])->toBe(5)
+            ->and(gamificationTool($this->admin, 'save_gamification_settings', ['home_certificate_rank_state' => 0])[0]['errors'])
+            ->toHaveKey('home_certificate_rank_state');
+    });
+
     it('keeps the panel\'s rules, and saves nothing when one field is wrong', function () {
         $save = fn (array $args): array => gamificationTool($this->admin, 'save_gamification_settings', $args)[0];
 

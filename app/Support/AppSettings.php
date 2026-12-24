@@ -6,6 +6,7 @@ namespace App\Support;
 
 use App\Enums\AppScreen;
 use App\Enums\PhoneVerificationMethod;
+use App\Enums\RankScope;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Cache;
 
@@ -30,6 +31,9 @@ final class AppSettings
     public const CERTIFICATES_ENABLED = 'certificates_enabled';
 
     public const CERTIFICATE_RANK_LIMIT = 'certificate_rank_limit';
+
+    /** One setting per board: `home_certificate_rank_state`, `..._school` and so on. */
+    public const HOME_CERTIFICATE_RANK = 'home_certificate_rank';
 
     public const WHATSAPP_ASSISTANT = 'whatsapp_assistant';
 
@@ -107,14 +111,29 @@ final class AppSettings
     /**
      * The lowest place the leaderboard's certificate is offered for (10 = 1st
      * to 10th), or null for no limit - stored as -1, the default. The home
-     * screen's congratulations keep their own top-ten cut
-     * (`quiz.ranking.certificate_max_rank`) whatever this says.
+     * screen's congratulations have their own limit for each board
+     * (homeCertificateRank()) whatever this says.
      */
     public static function certificateRankLimit(): ?int
     {
         $limit = (int) self::get(self::CERTIFICATE_RANK_LIMIT);
 
         return $limit > 0 ? $limit : null;
+    }
+
+    public static function homeCertificateRankKey(RankScope $scope): string
+    {
+        return self::HOME_CERTIFICATE_RANK.'_'.$scope->value;
+    }
+
+    /**
+     * The lowest place on this board the home screen congratulates a child for
+     * (5 = 1st to 5th). `quiz.ranking.certificate_max_rank` (10) until an
+     * administrator sets one.
+     */
+    public static function homeCertificateRank(RankScope $scope): int
+    {
+        return max(1, (int) (self::get(self::homeCertificateRankKey($scope)) ?? config('quiz.ranking.certificate_max_rank')));
     }
 
     /**

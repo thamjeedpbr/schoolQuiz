@@ -272,6 +272,7 @@ final class LeaderboardController extends BaseController
             )
             ->with(['student.grade', 'student.school', 'student.examCategory'])
             ->orderBy('rank')
+            ->orderBy('student_id')
             ->limit(min((int) config('quiz.ranking.topper_count'), self::boardSize()))
             ->get();
 

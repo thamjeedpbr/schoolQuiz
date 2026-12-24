@@ -154,9 +154,10 @@ final class LeaderboardRefresher
      *
      * @param  array<int, int>  $subjects  subject id => the category its board is kept under
      * @param  list<int>  $categoryIds
+     * @param  CarbonImmutable|null  $at  a moment inside the period to build; now by default
      * @return array{0: int, 1: int} boards, rows
      */
-    public function buildPeriod(RankPeriod $period, bool $main, array $subjects, array $categoryIds): array
+    public function buildPeriod(RankPeriod $period, bool $main, array $subjects, array $categoryIds, ?CarbonImmutable $at = null): array
     {
         $boards = 0;
         $rows = 0;
@@ -166,17 +167,17 @@ final class LeaderboardRefresher
             // category exists - students and the admin reports both read a
             // category's own boards - so it is built only while none does.
             if ($main && $categoryIds === []) {
-                $rows += $this->builder->build($scope, $period);
+                $rows += $this->builder->build($scope, $period, $at);
                 $boards++;
             }
 
             foreach ($subjects as $subjectId => $categoryId) {
-                $rows += $this->builder->build($scope, $period, subjectId: $subjectId, examCategoryId: $categoryId);
+                $rows += $this->builder->build($scope, $period, $at, subjectId: $subjectId, examCategoryId: $categoryId);
                 $boards++;
             }
 
             foreach ($categoryIds as $categoryId) {
-                $rows += $this->builder->build($scope, $period, examCategoryId: $categoryId);
+                $rows += $this->builder->build($scope, $period, $at, examCategoryId: $categoryId);
                 $boards++;
             }
         }

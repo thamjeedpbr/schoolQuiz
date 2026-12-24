@@ -54,12 +54,34 @@
             <x-admin.field name="certificates_enabled" type="checkbox"
                            label="Let students download ranking certificates"
                            :value="$certificatesEnabled"
-                           help="On: a student in the top 10 of a board sees “Congratulations” on the home screen with their best certificate, and the leaderboard offers a certificate for their own place on the board. Off: neither is shown in the app." />
+                           help="On: a student placed high enough on a board sees “Congratulations” on the home screen with their best certificate (how far down each board goes is set below), and the leaderboard offers a certificate for their own place on the board. Off: neither is shown in the app." />
 
             <x-admin.field name="certificate_rank_limit" type="number"
                            label="Leaderboard certificates go down to place"
                            :value="$certificateRankLimit"
-                           help="10 gives a certificate to 1st to 10th only. -1 means no limit: every student on the board can download one. The home screen's “Congratulations” stays with the top 10 either way." />
+                           help="10 gives a certificate to 1st to 10th only. -1 means no limit: every student on the board can download one. The home screen has its own limits, below." />
+
+            <fieldset class="border-t border-slate-100 pt-4">
+                <legend class="sr-only">Home screen certificate</legend>
+                <p class="text-sm font-medium text-slate-700">Home screen certificate: show down to place</p>
+                <p class="mt-1 text-xs text-slate-500">
+                    5 shows it to 1st to 5th on that board. A student who qualifies on several sees one: any 1st place
+                    first, then the first board in this order. The certificate sent on WhatsApp follows the same limits.
+                </p>
+                <div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    @foreach (['overall' => 'Everyone on Hywill', 'state' => 'State', 'district' => 'District', 'sub_district' => 'Sub-district', 'school' => 'School', 'grade' => 'Class'] as $scope => $label)
+                        <div>
+                            <label for="home-rank-{{ $scope }}" class="block text-sm text-slate-700">{{ $label }}</label>
+                            <input id="home-rank-{{ $scope }}" type="number" min="1" name="home_certificate_rank[{{ $scope }}]"
+                                   value="{{ old('home_certificate_rank.'.$scope, $homeCertificateRanks[$scope]) }}"
+                                   class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                            @error('home_certificate_rank.'.$scope)
+                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endforeach
+                </div>
+            </fieldset>
         </div>
 
         <div class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">

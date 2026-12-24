@@ -203,3 +203,26 @@ it('sets the certificate rank limit from Settings, -1 for no limit', function ()
 
     expect(AppSettings::certificateRankLimit())->toBeNull();
 });
+
+it('sets the home screen limit of each board from Settings, 10 until then', function () {
+    $admin = User::factory()->admin()->create();
+
+    foreach (RankScope::cases() as $scope) {
+        expect(AppSettings::homeCertificateRank($scope))->toBe(10);
+    }
+
+    $this->actingAs($admin)->get(route('admin.settings.index'))
+        ->assertOk()->assertSee('home_certificate_rank[sub_district]', false);
+
+    $save = fn (array $ranks) => $this->actingAs($admin)->put(route('admin.settings.update'), [
+        'show_answer_explanations' => '0',
+        'home_certificate_rank' => $ranks,
+    ]);
+
+    $save(['state' => '10', 'sub_district' => '5'])->assertSessionHasNoErrors();
+    expect(AppSettings::homeCertificateRank(RankScope::SubDistrict))->toBe(5)
+        ->and(AppSettings::homeCertificateRank(RankScope::School))->toBe(10);
+
+    $save(['school' => '0'])->assertSessionHasErrors('home_certificate_rank.school');
+    $save(['galaxy' => '5'])->assertSessionHasErrors('home_certificate_rank');
+});

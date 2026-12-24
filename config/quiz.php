@@ -470,8 +470,9 @@ return [
         // is not winning anything.
         'title_min_board' => 2,
 
-        // Every place from 1st down to this one on any live board - school,
-        // district, state and the rest, today to all-time - earns a certificate.
+        // The home screen's certificate goes down to this place on a live board,
+        // until an admin sets that board's own limit (System -> Settings ->
+        // Certificates, AppSettings::homeCertificateRank()).
         'certificate_max_rank' => 10,
     ],
 

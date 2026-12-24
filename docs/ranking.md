@@ -168,6 +168,11 @@ When a period closes, the top N of each (scope, exam category, subject, grade, p
 `topper_awards` with an optional badge. Leaderboard rows can be rebuilt freely afterwards;
 "March's district topper in Maths" stays correct forever.
 
+`quiz:archive-toppers` rebuilds the closed period's boards before copying them: the
+scheduled refresh only builds the period in progress, so its last pass misses the final
+answers. Tied students each get an award at their shared place, and a place with no points
+earns none. Running it again with `--date=` inside a closed period corrects that period.
+
 ## Student-facing endpoints
 
 ```

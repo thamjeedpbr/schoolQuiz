@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Mcp;
 
 use App\Enums\LeaderboardRefreshGroup;
+use App\Enums\RankScope;
 use App\Http\Controllers\Admin\PushNotificationController;
 use App\Services\Ranking\LeaderboardRefresher;
 use App\Support\AppSettings;
@@ -27,6 +28,10 @@ final class GamificationSettings
             AppSettings::CERTIFICATES_ENABLED => AppSettings::certificatesEnabled(),
             AppSettings::CERTIFICATE_RANK_LIMIT => AppSettings::certificateRankLimit() ?? -1,
         ];
+
+        foreach (RankScope::cases() as $scope) {
+            $values[AppSettings::homeCertificateRankKey($scope)] = AppSettings::homeCertificateRank($scope);
+        }
 
         foreach (LeaderboardRefreshGroup::cases() as $group) {
             $values[$group->settingKey()] = $this->refresher->interval($group);
