@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Mcp\Tools;
 
 use App\Enums\LeaderboardRefreshGroup;
+use App\Enums\RankScope;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Services\Mcp\GamificationSettings;
 use App\Services\Mcp\McpContext;
@@ -45,8 +46,16 @@ final class SaveGamificationSettings extends Tool
         $properties = [
             AppSettings::SHOW_ANSWER_EXPLANATIONS => ['type' => 'boolean', 'description' => 'Show a question\'s explanation after a student answers it (except questions whose own show_explanation is off).'],
             AppSettings::CERTIFICATES_ENABLED => ['type' => 'boolean', 'description' => 'Offer students ranking certificates, on the home screen and the leaderboard.'],
-            AppSettings::CERTIFICATE_RANK_LIMIT => ['type' => 'integer', 'minimum' => -1, 'description' => 'Leaderboard certificates go down to this place: 10 = 1st to 10th. -1 = no limit; 0 is refused. The home screen\'s congratulations always stay with the top '.(int) config('quiz.ranking.certificate_max_rank').'.'],
+            AppSettings::CERTIFICATE_RANK_LIMIT => ['type' => 'integer', 'minimum' => -1, 'description' => 'Leaderboard certificates go down to this place: 10 = 1st to 10th. -1 = no limit; 0 is refused. The home screen has its own limits, home_certificate_rank_*.'],
         ];
+
+        foreach (RankScope::cases() as $scope) {
+            $properties[AppSettings::homeCertificateRankKey($scope)] = [
+                'type' => 'integer',
+                'minimum' => 1,
+                'description' => "The home screen's (and WhatsApp's) certificate goes down to this place on the {$scope->label()} board: 5 = 1st to 5th.",
+            ];
+        }
 
         foreach (LeaderboardRefreshGroup::cases() as $group) {
             $properties[$group->settingKey()] = [
@@ -77,6 +86,12 @@ final class SaveGamificationSettings extends Tool
         // The panel's form names the intervals leaderboard_refresh[group].
         $input = Arr::only($args, self::SWITCHES);
 
+        foreach (RankScope::cases() as $scope) {
+            if (array_key_exists(AppSettings::homeCertificateRankKey($scope), $args)) {
+                $input[AppSettings::HOME_CERTIFICATE_RANK][$scope->value] = $args[AppSettings::homeCertificateRankKey($scope)];
+            }
+        }
+
         foreach (LeaderboardRefreshGroup::cases() as $group) {
             if (array_key_exists($group->settingKey(), $args)) {
                 $input['leaderboard_refresh'][$group->value] = $args[$group->settingKey()];
@@ -85,6 +100,7 @@ final class SaveGamificationSettings extends Tool
 
         $rules = Arr::only(SettingsController::rules(), [
             ...array_keys($input),
+            ...(isset($input[AppSettings::HOME_CERTIFICATE_RANK]) ? [AppSettings::HOME_CERTIFICATE_RANK.'.*'] : []),
             ...(isset($input['leaderboard_refresh']) ? ['leaderboard_refresh.*'] : []),
         ]);
         $validator = Validator::make($input, $rules);

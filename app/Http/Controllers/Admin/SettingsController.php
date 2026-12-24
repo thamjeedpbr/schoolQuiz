@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\AppScreen;
 use App\Enums\LeaderboardRefreshGroup;
 use App\Enums\PhoneVerificationMethod;
+use App\Enums\RankScope;
 use App\Models\StorageConnection;
 use App\Services\Ranking\LeaderboardRefresher;
 use App\Services\Uploads\StorageDisks;
@@ -53,6 +54,9 @@ final class SettingsController extends AdminController
             'requireCompleteProfile' => AppSettings::requireCompleteProfile(),
             'certificatesEnabled' => AppSettings::certificatesEnabled(),
             'certificateRankLimit' => AppSettings::certificateRankLimit() ?? -1,
+            'homeCertificateRanks' => collect(RankScope::cases())
+                ->mapWithKeys(fn (RankScope $scope): array => [$scope->value => AppSettings::homeCertificateRank($scope)])
+                ->all(),
             'appScreens' => AppScreen::options(),
             'screenshotBlocked' => array_map(
                 fn (AppScreen $screen): string => $screen->value,
@@ -140,6 +144,9 @@ final class SettingsController extends AdminController
             'certificates_enabled' => ['sometimes', 'boolean'],
             // 1st down to this place; -1 = no limit. 0 would offer nobody one.
             'certificate_rank_limit' => ['sometimes', 'integer', 'min:-1', 'not_in:0'],
+            // The home screen's own limit, one per kind of board.
+            'home_certificate_rank' => ['sometimes', 'array:'.implode(',', RankScope::values())],
+            'home_certificate_rank.*' => ['integer', 'min:1', 'max:100000'],
             // One 0/1 per screen, so unticking every one still reaches us.
             'screenshot_blocked' => ['sometimes', 'array:'.implode(',', AppScreen::values())],
             'screenshot_blocked.*' => ['boolean'],
@@ -232,6 +239,16 @@ final class SettingsController extends AdminController
                 (int) $data['certificate_rank_limit'],
                 $by,
             );
+        }
+
+        foreach (RankScope::cases() as $scope) {
+            if (isset($data['home_certificate_rank'][$scope->value])) {
+                AppSettings::set(
+                    AppSettings::homeCertificateRankKey($scope),
+                    (int) $data['home_certificate_rank'][$scope->value],
+                    $by,
+                );
+            }
         }
 
         if (array_key_exists('screenshot_blocked', $data)) {

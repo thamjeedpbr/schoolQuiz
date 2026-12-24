@@ -15,8 +15,9 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Every live board this student is in the top places of right now - "today's
- * topper in my school", "4th in Kozhikode this month" - best first. The top
- * `quiz.ranking.certificate_max_rank` places (10) each earn a certificate.
+ * topper in my school", "4th in Kozhikode this month" - best first. How far
+ * down each kind of board goes is the admin's choice
+ * (AppSettings::homeCertificateRank(), 10 for all of them by default).
  *
  * Read from the materialised boards, never computed per request, and only the
  * main boards (all subjects, all exam categories, all classes): a certificate
@@ -25,9 +26,9 @@ use Illuminate\Database\Eloquent\Builder;
  * Only the CURRENT period of each kind counts, read through PeriodKey, so last
  * week's win stops showing on Monday - closed periods live on in topper_awards.
  * A board must hold `quiz.ranking.title_min_board` students or more: being
- * first of one is not winning anything. Ties keep the shared rank RANK() gave.
+ * first of one is not winning anything, and neither is a place with no points. Ties keep the shared rank RANK() gave.
  *
- * Best = first places before the rest of the top ten, then widest scope, then
+ * Best = first places before every other place, then widest scope, then
  * longest period, then the better place. The order is a display choice for the
  * home screen and nothing else.
  */
@@ -65,7 +66,15 @@ final class FindTopperTitles
 
         $entries = LeaderboardEntry::query()
             ->where('student_id', $student->id)
-            ->where('rank', '<=', max(1, (int) config('quiz.ranking.certificate_max_rank')))
+            // Nothing right is nothing won, however few others played.
+            ->where('points', '>', 0)
+            ->where(function (Builder $q): void {
+                foreach (RankScope::cases() as $scope) {
+                    $q->orWhere(fn (Builder $s) => $s
+                        ->where('scope', $scope)
+                        ->where('rank', '<=', AppSettings::homeCertificateRank($scope)));
+                }
+            })
             // Their own category's boards: those are the ones they are ranked on.
             ->where('exam_category_id', ExamCategory::boardId($student->exam_category_id))
             ->where('subject_id', 0)
@@ -132,6 +141,7 @@ final class FindTopperTitles
         $entry = LeaderboardEntry::query()
             ->board($scope, $period, PeriodKey::for($period), $scopeId, ExamCategory::boardId($student->exam_category_id))
             ->where('student_id', $student->id)
+            ->where('points', '>', 0)
             ->when(AppSettings::certificateRankLimit(), fn (Builder $q, int $limit) => $q->where('rank', '<=', $limit))
             ->first();
 

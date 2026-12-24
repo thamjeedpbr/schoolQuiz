@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\RollupDailyStats;
+use App\Enums\LeaderboardRefreshGroup;
 use App\Enums\RankPeriod;
 use App\Enums\RankScope;
 use App\Models\DailyUserStat;
@@ -18,6 +19,7 @@ use App\Models\Subject;
 use App\Models\TopperAward;
 use App\Models\UserQuestionState;
 use App\Services\Ranking\LeaderboardBuilder;
+use App\Services\Ranking\LeaderboardRefresher;
 use App\Support\PeriodKey;
 use Carbon\CarbonImmutable;
 use Database\Seeders\ExamCategorySeeder;
@@ -64,7 +66,42 @@ function scoreOn(Student $user, int $points, int $correct = 10, int $answered = 
     }
 }
 
+/** @return array<int, int> student id => place, on the archived all-subjects board of everyone in the category */
+function overallAwards(Student $student): array
+{
+    return TopperAward::query()
+        ->where('scope', RankScope::Overall)
+        ->where('subject_id', 0)
+        ->where('exam_category_id', (int) $student->exam_category_id)
+        ->orderBy('rank')->orderBy('student_id')
+        ->pluck('rank', 'student_id')->all();
+}
+
 describe('the rollup', function () {
+    it('keeps a mid-day move to another school when it is rebuilt', function () {
+        [$new, $old] = [School::factory()->create(), School::factory()->create()];
+        $user = makeStudent(4, ['school_id' => $old->id]);
+
+        // The old school has the higher id, and the last answer is in another subject.
+        foreach ([['MATHS', $old], ['EVS', $new]] as [$subject, $school]) {
+            $user->update(['school_id' => $school->id]);
+            $question = Question::factory()->inGrade(4)->subject($subject)->withOptions(4, correctIndex: 0)->create();
+            actingAsStudent($user->fresh())->getJson('/api/v1/feed/next')->assertJsonPath('data.0.id', $question->id);
+            actingAsStudent($user->fresh())->postJson('/api/v1/answers', [
+                'question_id' => $question->id,
+                'answer' => ['option_id' => $question->options[0]->id],
+            ])->assertOk();
+        }
+
+        $rows = fn (): array => DailyUserStat::query()->orderBy('subject_id')->pluck('school_id', 'subject_id')->all();
+        $live = $rows();
+        expect($live)->toHaveCount(3)->and($live[0])->toBe($new->id);
+
+        app(RollupDailyStats::class)->rebuild(PeriodKey::day(), PeriodKey::day());
+
+        expect($rows())->toBe($live);
+    });
+
     it('is written as the student answers, without waiting for a job', function () {
         $school = School::factory()->create();
         $user = makeStudent(4, ['school_id' => $school->id]);
@@ -516,8 +553,52 @@ describe('toppers', function () {
         DailyUserStat::query()->delete();
         $this->builder->build(RankScope::Overall, RankPeriod::Daily, $yesterday);
 
-        expect(LeaderboardEntry::query()->count())->toBe(0)
+        expect(LeaderboardEntry::query()->where('exam_category_id', 0)->count())->toBe(0)
             ->and(TopperAward::query()->where('rank', 1)->first()->student_id)->toBe($winner->id);
+    });
+
+    it('counts the answers given after the last scheduled rebuild of the period', function () {
+        $refresher = app(LeaderboardRefresher::class);
+        $early = makeStudent(4);
+        $sunday = makeStudent(4);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-20 01:15:00'));   // Sunday
+        scoreOn($early, 100, date: '2026-12-19');
+        $refresher->refresh(LeaderboardRefreshGroup::Longer);
+        scoreOn($sunday, 500, date: '2026-12-20');
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-21 01:15:00'));   // already the next week
+        $refresher->refresh(LeaderboardRefreshGroup::Longer);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-21 02:10:00'));
+        $this->artisan('quiz:archive-toppers', ['--period' => 'weekly'])->assertSuccessful();
+
+        expect(overallAwards($early))->toBe([$sunday->id => 1, $early->id => 2]);
+    });
+
+    it('keeps every tied winner, and nobody without a point', function () {
+        $yesterday = CarbonImmutable::yesterday()->toDateString();
+        [$a, $b, $c, $none] = [makeStudent(4), makeStudent(4), makeStudent(4), makeStudent(4)];
+        scoreOn($a, 100, date: $yesterday);
+        scoreOn($b, 100, date: $yesterday);
+        scoreOn($c, 50, date: $yesterday);
+        scoreOn($none, 0, correct: 0, date: $yesterday);
+
+        $this->artisan('quiz:archive-toppers', ['--period' => 'daily'])->assertSuccessful();
+
+        expect(overallAwards($a))->toBe([$a->id => 1, $b->id => 1, $c->id => 3]);
+    });
+
+    it('corrects the record when run again for the same period', function () {
+        $yesterday = CarbonImmutable::yesterday()->toDateString();
+        [$a, $b] = [makeStudent(4), makeStudent(4)];
+        scoreOn($a, 100, date: $yesterday);
+        $this->artisan('quiz:archive-toppers', ['--period' => 'daily', '--top' => 1])->assertSuccessful();
+        expect(overallAwards($a))->toBe([$a->id => 1]);
+
+        scoreOn($b, 200, date: $yesterday);
+        $this->artisan('quiz:archive-toppers', ['--period' => 'daily', '--top' => 1])->assertSuccessful();
+        expect(overallAwards($a))->toBe([$b->id => 1]);
     });
 
     it('serves the last closed period by default', function () {
