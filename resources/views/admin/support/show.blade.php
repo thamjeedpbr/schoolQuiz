@@ -11,7 +11,7 @@
     <div class="grid gap-4 lg:grid-cols-3">
         {{-- The conversation --}}
         <div class="space-y-4 lg:col-span-2">
-            <div class="bg-white border border-slate-200 rounded shadow-sm p-4 space-y-3">
+            <div class="card p-4 space-y-3">
                 @foreach ($ticket->messages as $message)
                     @php $fromAdmin = $message->sender === \App\Enums\SupportSender::Admin; @endphp
                     <div class="flex {{ $fromAdmin ? 'justify-end' : 'justify-start' }}">
@@ -40,7 +40,7 @@
             </div>
 
             <form method="POST" action="{{ route('admin.support.reply', $ticket) }}" enctype="multipart/form-data"
-                  class="bg-white border border-slate-200 rounded shadow-sm p-4 space-y-3">
+                  class="card p-4 space-y-3">
                 @csrf
                 <x-admin.field name="message" label="Reply to the student" type="textarea" :rows="4"
                                help="The family gets a notification in the app. A new ticket moves to In progress." />
@@ -50,14 +50,14 @@
                            class="mt-1 block text-sm">
                     <p class="mt-1 text-xs text-slate-500">Up to {{ config('quiz.support.max_attachments') }} pictures, JPEG, PNG or WebP.</p>
                 </div>
-                <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Send reply</button>
+                <button type="submit" class="btn btn-primary">Send reply</button>
             </form>
         </div>
 
         {{-- Who and what --}}
         <div class="space-y-4">
             <form method="POST" action="{{ route('admin.support.status', $ticket) }}"
-                  class="bg-white border border-slate-200 rounded shadow-sm p-4 space-y-3">
+                  class="card p-4 space-y-3">
                 @csrf
                 @method('PATCH')
                 <div class="flex items-center justify-between">
@@ -66,10 +66,10 @@
                 </div>
                 <x-admin.field name="status" label="Change to" type="select" required :options="$statuses" :value="$ticket->status->value" />
                 <p class="text-xs text-slate-500">Resolved or Closed notifies the family. A student writing on a resolved conversation reopens it; a closed one cannot be written on.</p>
-                <button type="submit" class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Update status</button>
+                <button type="submit" class="btn btn-secondary">Update status</button>
             </form>
 
-            <div class="bg-white border border-slate-200 rounded shadow-sm p-4 text-sm">
+            <div class="card p-4 text-sm">
                 <h2 class="font-medium text-slate-900">Student</h2>
                 <dl class="mt-2 grid grid-cols-3 gap-x-2 gap-y-1">
                     <dt class="text-slate-500">Name</dt>
@@ -93,7 +93,7 @@
                 </dl>
             </div>
 
-            <div class="bg-white border border-slate-200 rounded shadow-sm p-4 text-sm">
+            <div class="card p-4 text-sm">
                 <h2 class="font-medium text-slate-900">Question</h2>
                 @if ($ticket->question_id)
                     <dl class="mt-2 grid grid-cols-3 gap-x-2 gap-y-1">

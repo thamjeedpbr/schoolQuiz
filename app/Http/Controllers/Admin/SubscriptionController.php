@@ -63,10 +63,16 @@ final class SubscriptionController extends AdminController
                 // Filtered by what is true now, as the list shows it: a trial
                 // whose end date has passed is expired even before the nightly
                 // sweep rewrites its status.
+                $chosen = SubscriptionStatus::tryFrom($status);
+
+                if ($chosen === null) {
+                    return;
+                }
+
                 $q->whereHas('subscriptions', fn (Builder $s) => $status === SubscriptionStatus::Expired->value
                     ? $s->where(fn (Builder $e) => $e->where('status', $status)->orWhere('ends_at', '<', now()))
                     : $s->where('status', $status)->when(
-                        SubscriptionStatus::from($status)->grantsAccess(),
+                        $chosen->grantsAccess(),
                         fn (Builder $live) => $live->where('ends_at', '>=', now()),
                     ));
             })

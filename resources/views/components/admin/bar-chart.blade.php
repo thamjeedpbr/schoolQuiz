@@ -16,7 +16,7 @@
     <div class="flex {{ $height }} items-end gap-1" role="img" aria-label="{{ $label }}">
         @foreach ($bars as $bar)
             <div class="group relative flex h-full flex-1 items-end" title="{{ $bar['title'] ?? $bar['label'].': '.$bar['value'] }}">
-                <div class="w-full rounded-t {{ $bar['value'] > 0 ? 'bg-violet-500 group-hover:bg-violet-600' : 'bg-slate-100' }}"
+                <div class="w-full rounded-t {{ $bar['value'] > 0 ? 'bg-brand-500 group-hover:bg-brand-600' : 'bg-slate-100' }}"
                      style="height: {{ $bar['value'] > 0 ? max(4, (int) round($bar['value'] / $max * 100)) : 2 }}%"></div>
             </div>
         @endforeach

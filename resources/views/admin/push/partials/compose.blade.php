@@ -11,7 +11,7 @@
 @endphp
 <form method="POST" id="compose"
       action="{{ $editing ? route('admin.push.update', $editing) : route('admin.push.send') }}"
-      class="bg-white border border-slate-200 rounded shadow-sm p-5 space-y-4">
+      class="card p-5 space-y-4">
     @csrf
     @if ($editing) @method('PUT') @endif
     <input type="hidden" name="when" value="{{ $when }}">
@@ -24,7 +24,7 @@
     @if ($templates->isNotEmpty())
         <div>
             <label for="template" class="block text-sm font-medium text-slate-700">Start from a template</label>
-            <select id="template" class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+            <select id="template" class="input mt-1">
                 <option value="">Write my own</option>
                 @foreach ($templates->groupBy(fn ($t) => $t->moment->label()) as $moment => $ready)
                     <optgroup label="{{ $moment }}">
@@ -52,7 +52,7 @@
             <div>
                 <label for="destination" class="block text-sm font-medium text-slate-700">Screen</label>
                 <select id="destination" name="destination"
-                        class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                        class="input mt-1">
                     @foreach ($destinations as $heading => $options)
                         <optgroup label="{{ $heading }}">
                             @foreach ($options as $value => $label)
@@ -117,7 +117,7 @@
     @endif
 
     <div class="flex items-center gap-3">
-        <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+        <button type="submit" class="btn btn-primary">
             {{ $editing ? 'Save changes' : ($later ? 'Schedule' : 'Send now') }}
         </button>
         @if ($editing)

@@ -6,7 +6,7 @@
 @section('content')
     <x-admin.form-shell :record="$record" route-name="admin.subjects" label="subject" files>
         <x-admin.field name="code" label="Code" required :value="$record->code" help="Short uppercase key, e.g. MATHS." />
-        <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
+        <x-admin.translatable name="name" required label="Name" :value="$record->name ?? []" />
 
         <div>
             <label for="icon_image" class="block text-sm font-medium text-slate-700">Icon</label>
@@ -25,12 +25,13 @@
             @endif
 
             <input type="file" id="icon_image" name="icon_image" accept="image/*"
-                   class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-sm file:text-white">
+                   class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:text-white">
 
             @error('icon_image')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
         </div>
 
-        <x-admin.field name="order" label="Display order" type="number" :value="$record->order" />
+        <x-admin.field name="order" label="Display order" type="number" :value="$record->order" min="0"
+                       help="Lowest first. Leave blank to put it last." />
         <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
         <x-admin.field name="in_timed_quiz" label="Show in Timed Quiz" type="checkbox" :value="$record->in_timed_quiz ?? true"
                        help="Off: students cannot pick this subject in the Timed Quiz, and the mixed Timed Quiz leaves its questions out. Everywhere else is unchanged." />

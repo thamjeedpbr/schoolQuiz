@@ -52,7 +52,7 @@
                 </label>
                 <input type="password" id="{{ $name }}" name="{{ $name }}" autocomplete="new-password" value=""
                        placeholder="{{ $record->exists ? 'Leave blank to keep the current one' : '' }}"
-                       class="mt-1 block w-full rounded border {{ $errors->has($name) ? 'border-rose-400' : 'border-slate-300' }} px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                       class="mt-1 block w-full rounded border {{ $errors->has($name) ? 'border-rose-400' : 'border-slate-300' }} px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200">
                 @error($name)
                     <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                 @enderror
@@ -65,12 +65,12 @@
         <div class="mt-4 flex flex-wrap items-center gap-3">
             <form method="POST" action="{{ route('admin.settings.storage.test', $record) }}">
                 @csrf
-                <button class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                <button class="btn btn-secondary">
                     Test again
                 </button>
             </form>
             <form method="POST" action="{{ route('admin.settings.storage.destroy', $record) }}"
-                  onsubmit="return confirm('Remove this storage connection?')">
+                  data-confirm="Remove this storage connection?">
                 @csrf
                 @method('DELETE')
                 <button class="rounded border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50">

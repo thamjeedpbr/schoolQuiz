@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\Concerns\ListsEnrolment;
 use App\Models\District;
 use App\Models\School;
 use App\Models\State;
+use App\Models\Student;
 use App\Models\SubDistrict;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -131,5 +132,14 @@ final class SchoolController extends AdminController
                 'cbse' => 'CBSE', 'others' => 'Others',
             ],
         ];
+    }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var School $record */
+        return match (true) {
+            Student::query()->where('school_id', $record->id)->exists() => 'Students have registered with this school. Untick Active to hide it from the list instead.',
+            default => null,
+        };
     }
 }

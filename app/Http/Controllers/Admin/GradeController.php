@@ -6,6 +6,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\Grade;
+use App\Models\Question;
+use App\Models\Student;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -48,5 +50,15 @@ final class GradeController extends AdminController
             'name.en' => ['nullable', 'string', 'max:100'],
             'is_active' => ['boolean'],
         ];
+    }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var Grade $record */
+        return match (true) {
+            Question::query()->where('grade_id', $record->id)->exists() => 'This class has questions, and deleting it would delete them all. Untick Active instead.',
+            Student::query()->where('grade_id', $record->id)->exists() => 'Students are in this class. Untick Active instead.',
+            default => null,
+        };
     }
 }

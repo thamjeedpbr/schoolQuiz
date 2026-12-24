@@ -25,7 +25,7 @@
                     <p class="mt-1">
                         An administrator needs to add one under
                         @can('viewAny', App\Models\AiModel::class)
-                            <a href="{{ route('admin.ai-models.create') }}" class="text-indigo-600 hover:underline">AI models</a>
+                            <a href="{{ route('admin.ai-models.create') }}" class="text-brand-600 hover:underline">AI models</a>
                         @else
                             <strong>AI models</strong>
                         @endcan
@@ -34,7 +34,7 @@
                 </div>
             @else
                 <form method="POST" action="{{ route('admin.ai.generate.store') }}"
-                      class="space-y-5 rounded-lg border border-slate-200 bg-white p-5">
+                      class="space-y-5 card p-5">
                     @csrf
 
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -105,7 +105,7 @@
                     <x-admin.field name="instructions" label="Extra instructions" type="textarea" :rows="3"
                                    help="Anything else the model should know — a chapter, a theme, “avoid questions about dates”." />
 
-                    <button class="rounded bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">
+                    <button class="btn btn-primary">
                         Generate
                     </button>
                 </form>
@@ -119,10 +119,10 @@
                  level as the question bank itself. Administrators only: editors
                  pick a model here but never see the keys. --}}
             @can('viewAny', App\Models\AiModel::class)
-                <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm">
+                <div class="card p-5 text-sm">
                     <div class="mb-3 flex items-baseline justify-between gap-2">
                         <h2 class="text-base font-semibold text-slate-900">AI models</h2>
-                        <a href="{{ route('admin.ai-models.index') }}" class="text-xs text-indigo-600 hover:underline">
+                        <a href="{{ route('admin.ai-models.index') }}" class="text-xs text-brand-600 hover:underline">
                             Manage
                         </a>
                     </div>
@@ -154,7 +154,7 @@
                 </div>
             @endcan
 
-            <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm">
+            <div class="card p-5 text-sm">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">How it works</h2>
                 <ol class="list-inside list-decimal space-y-2 text-slate-600">
                     <li>The model is asked for questions matching your choices, shown a few real
@@ -169,7 +169,7 @@
             </div>
 
             @if ($recent->isNotEmpty())
-                <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm">
+                <div class="card p-5 text-sm">
                     <h2 class="mb-3 text-base font-semibold text-slate-900">Recent batches</h2>
                     <ul class="space-y-2">
                         @foreach ($recent as $batch)

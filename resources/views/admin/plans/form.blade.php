@@ -6,20 +6,20 @@
 @section('content')
     <x-admin.form-shell :record="$record" route-name="admin.plans" :label="$label">
         <x-admin.field name="code" label="Code" :value="$record->code" required
-                       hint="Short and stable — FAMILY, SCHOOL. Never shown to a parent. FREE is what an unpaid account gets." />
+                       help="Short and stable — FAMILY, SCHOOL. Never shown to a parent. FREE is what an unpaid account gets." />
 
         <x-admin.field name="exam_category_id" label="Exam category" type="select"
                        :options="$examCategories" :value="$record->exam_category_id"
                        placeholder="— every category —"
                        help="Who this plan is sold to. A category's own plans replace the general ones on that category's plans page; a category with none is offered the general plans. Leave FREE on every category." />
 
-        <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
+        <x-admin.translatable name="name" required label="Name" :value="$record->name ?? []" />
         <x-admin.translatable name="description" label="Description" :value="$record->description ?? []"
-                              hint="The line under the price on the pricing card." />
+                              help="The line under the price on the pricing card." />
 
         <x-admin.field name="trial_days" label="Trial days" type="number"
                        :value="$record->trial_days ?? 0"
-                       hint="How long a new student's free trial lasts, when this is the plan new students in its category start on. A plan with prices stays for sale either way." />
+                       help="How long a new student's free trial lasts, when this is the plan new students in its category start on. A plan with prices stays for sale either way." />
 
         {{-- One kind of access: only the FREE plan has anything to choose (Plan::allows). --}}
         @if ($record->exists && $record->isFree())
@@ -46,7 +46,7 @@
                         <input type="checkbox" name="features[]" value="{{ $feature->value }}"
                                @checked($always || in_array($feature->value, $selected, true))
                                @if ($always) onclick="return false" aria-disabled="true" @endif
-                               class="rounded border-slate-300 text-slate-800 focus:ring-slate-400">
+                               class="rounded border-slate-300 text-slate-800 focus:ring-brand-200">
                         {{ $feature->label() }}@if ($always) <span class="text-xs text-slate-500">(always)</span>@endif
                     </label>
                 @endforeach

@@ -13,7 +13,7 @@
 
         <x-admin.icon-image :record="$record" help="Shown instead of the emoji." />
 
-        <x-admin.translatable name="name" label="Name" :value="$record->name ?? []" />
+        <x-admin.translatable name="name" required label="Name" :value="$record->name ?? []" />
         <x-admin.translatable name="description" label="Description" :value="$record->description ?? []" />
 
         <div class="grid gap-4 sm:grid-cols-3">
@@ -33,7 +33,8 @@
                        :value="$record->criteria['after_level'] ?? null"
                        help="Optional. 15 means the badge stays locked until the student finishes level 15, whatever their score." />
 
-        <x-admin.field name="order" label="Display order" type="number" :value="$record->order" />
+        <x-admin.field name="order" label="Display order" type="number" :value="$record->order" min="0"
+                       help="Lowest first. Leave blank to put it last." />
         <x-admin.field name="is_active" label="Active" type="checkbox" :value="$record->is_active ?? true" />
     </x-admin.form-shell>
 

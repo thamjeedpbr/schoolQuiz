@@ -16,7 +16,7 @@
 
             {{-- Everything is GET, so the built prompt is a shareable URL and
                  changing one field is an ordinary link, not a re-submission. --}}
-            <form method="GET" class="space-y-5 rounded-lg border border-slate-200 bg-white p-5">
+            <form method="GET" class="space-y-5 card p-5">
                 <h2 class="text-base font-semibold text-slate-900">1 · What do you need?</h2>
 
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -91,7 +91,7 @@
                                :value="request('instructions')"
                                help="A chapter, a theme, anything to avoid — added to the prompt as written." />
 
-                <button class="rounded bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">
+                <button class="btn btn-primary">
                     Build the prompt
                 </button>
             </form>
@@ -102,11 +102,11 @@
                     Add one under <strong>Content → Subjects</strong> first.
                 </div>
             @else
-                <div class="rounded-lg border border-slate-200 bg-white p-5">
+                <div class="card p-5">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-base font-semibold text-slate-900">2 · Copy this</h2>
                         <button type="button" id="copy-prompt"
-                                class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                                class="btn btn-primary">
                             Copy prompt
                         </button>
                     </div>
@@ -118,13 +118,13 @@
                     {{-- Editable on purpose: the builder gets you 95% of the way and
                          the last 5% is knowing your own syllabus. --}}
                     <textarea id="prompt" rows="18" spellcheck="false"
-                              class="block w-full rounded border border-slate-300 p-3 font-mono text-xs leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400">{{ $prompt }}</textarea>
+                              class="block w-full rounded border border-slate-300 p-3 font-mono text-xs leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-200">{{ $prompt }}</textarea>
                 </div>
             @endif
         </div>
 
         <div class="space-y-6">
-            <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm">
+            <div class="card p-5 text-sm">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">What to do with it</h2>
                 <ol class="list-inside list-decimal space-y-2 text-slate-600">
                     <li>Copy the prompt and paste it into ChatGPT, Gemini, Claude — any of them.</li>
@@ -140,7 +140,7 @@
                             Save as <span class="font-mono">.xlsx</span>.</li>
                     @endif
                     <li>Upload it on the
-                        <a href="{{ route('admin.questions.import.form') }}" class="text-indigo-600 hover:underline">import screen</a>.</li>
+                        <a href="{{ route('admin.questions.import.form') }}" class="text-brand-600 hover:underline">import screen</a>.</li>
                 </ol>
 
                 <p class="mt-3 rounded bg-slate-50 p-3 text-xs text-slate-600">
@@ -150,7 +150,7 @@
                 </p>
             </div>
 
-            <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm">
+            <div class="card p-5 text-sm">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">If the columns come out wrong</h2>
                 <p class="mb-2 text-slate-600">
                     A file with a title row above the headers, or the questions on a second sheet,
@@ -169,10 +169,10 @@
                 </p>
             </div>
 
-            <div class="rounded-lg border border-slate-200 bg-white p-5 text-sm">
+            <div class="card p-5 text-sm">
                 <h2 class="mb-2 text-base font-semibold text-slate-900">Have an API key?</h2>
                 <p class="text-slate-600">
-                    <a href="{{ route('admin.ai.generate') }}" class="text-indigo-600 hover:underline">Generate with AI</a>
+                    <a href="{{ route('admin.ai.generate') }}" class="text-brand-600 hover:underline">Generate with AI</a>
                     does all of this inside the panel — no copying, and a review screen before
                     anything is saved.
                 </p>

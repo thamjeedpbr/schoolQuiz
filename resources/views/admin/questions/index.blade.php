@@ -9,25 +9,25 @@
          AI. They used to be split between this bar and the sidebar, which read
          as though the panel had more than one question bank. --}}
     <a href="{{ route('admin.ai.generate') }}"
-       class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+       class="btn btn-secondary">
         Generate with AI
     </a>
     <a href="{{ route('admin.questions.import.form') }}"
-       class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+       class="btn btn-secondary">
         Import from Excel
     </a>
     <a href="{{ route('admin.questions.bulk') }}"
-       class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+       class="btn btn-secondary">
         Bulk add
     </a>
     <a href="{{ route('admin.questions.create') }}"
-       class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+       class="btn btn-primary">
         Add question
     </a>
 @endsection
 
 @section('content')
-    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form method="GET" data-filters class="card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-admin.field name="search" label="Search text" :value="request('search')" />
         <x-admin.field name="medium" label="Medium" type="select" :options="$mediums + ['none' => 'No language (both)']" :value="request('medium')" placeholder="Any medium" />
         <x-admin.field name="status" label="Status" type="select" :options="['current' => 'All but archived'] + $statuses" :value="request('status')" placeholder="Any status" />
@@ -49,7 +49,7 @@
                        :options="$perPageOptions" :value="$perPage" />
 
         <div class="flex items-end gap-2">
-            <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Filter</button>
+            <button type="submit" class="btn btn-primary">Filter</button>
             <a href="{{ route('admin.questions.index') }}" class="text-sm text-slate-600 underline">Reset</a>
         </div>
     </form>
@@ -60,7 +60,7 @@
             can still be edited; each question's shown/hidden choice applies again once they are
             switched on.
             @can('manage-settings')
-                Switch them on under <a href="{{ route('admin.settings.index') }}" class="underline">Settings</a>.
+                Switch them on under <a href="{{ route('admin.settings.index') }}#answers" class="underline">Settings</a>.
             @endcan
         </div>
     @endunless
@@ -79,7 +79,7 @@
              class="flex flex-wrap items-center gap-3 rounded border border-slate-300 bg-white px-3 py-2 shadow-sm">
             <span class="text-sm text-slate-600"><span id="bulk-count">0</span> selected</span>
             <button type="button" id="bulk-edit-open"
-                    class="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                    class="btn btn-primary btn-sm">
                 Edit selected…
             </button>
             <span class="h-5 w-px bg-slate-200" aria-hidden="true"></span>
@@ -120,7 +120,7 @@
 
     <p id="bulk-note" hidden class="rounded bg-slate-100 px-3 py-2 text-sm text-slate-700"></p>
 
-    <div class="bg-white border border-slate-200 rounded shadow-sm overflow-hidden">
+    <div class="card overflow-hidden">
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="bg-slate-50 text-slate-600 text-left">
@@ -212,7 +212,7 @@
                             @if ($question->grade)
                                 Class {{ $question->grade->number }}
                             @else
-                                <span class="font-medium text-indigo-700">Any class</span>
+                                <span class="font-medium text-brand-700">Any class</span>
                             @endif
                             @if ($question->examCategory)
                                 <span class="ml-1 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">{{ $question->examCategory->code }}</span>
@@ -239,7 +239,7 @@
                                 {{-- A set level is an exact match, so it is worth seeing:
                                      the question disappears once a child levels past it. --}}
                                 @if ($question->level)
-                                    <span class="rounded bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-800"
+                                    <span class="rounded bg-brand-50 px-1.5 py-0.5 font-medium text-brand-800"
                                           title="Only served at this level">Level {{ $question->level->level_number }}</span>
                                 @else
                                     <span class="text-slate-400">Any level</span>
@@ -306,7 +306,7 @@
                                 <form method="POST" data-delete-form
                                       action="{{ route('admin.questions.force-destroy', $question) }}"
                                       class="inline" @if (! $question->isPermanentlyDeletable()) hidden @endif
-                                      onsubmit="return confirm('Delete this question permanently? This cannot be undone.')">
+                                      data-confirm="Delete this question permanently? This cannot be undone.">
                                     @csrf
                                     @method('DELETE')
                                     <button class="text-red-700 underline hover:text-red-900">Delete</button>

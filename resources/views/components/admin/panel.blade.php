@@ -5,7 +5,7 @@
 --}}
 @props(['title', 'subtitle' => null, 'aside' => null])
 
-<div {{ $attributes->class('bg-white border border-slate-200 rounded shadow-sm') }}>
+<div {{ $attributes->class('card') }}>
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-baseline justify-between gap-2">
         <div>
             <h2 class="font-medium text-slate-900">{{ $title }}</h2>

@@ -978,7 +978,7 @@ describe('deleting plans and prices', function () {
             $plan = Plan::query()->where('code', $code)->firstOrFail();
 
             $this->actingAs($this->admin)->delete(route('admin.plans.destroy', $plan))
-                ->assertSessionHasErrors('plan');
+                ->assertSessionHasErrors('delete');
 
             expect($plan->fresh())->not->toBeNull();
         }
@@ -988,7 +988,7 @@ describe('deleting plans and prices', function () {
         subscriptionOf(makeStudent(4))->update(['plan_id' => $this->family->id]);
 
         $this->actingAs($this->admin)->delete(route('admin.plans.destroy', $this->family))
-            ->assertSessionHasErrors('plan');
+            ->assertSessionHasErrors('delete');
 
         expect($this->family->fresh())->not->toBeNull()
             ->and($this->family->prices()->count())->toBeGreaterThan(0);
@@ -1010,7 +1010,7 @@ describe('deleting plans and prices', function () {
         ]);
 
         $this->actingAs($this->admin)->delete(route('admin.plan-prices.destroy', $price))
-            ->assertSessionHasErrors('price');
+            ->assertSessionHasErrors('delete');
 
         expect($price->fresh())->not->toBeNull();
     });

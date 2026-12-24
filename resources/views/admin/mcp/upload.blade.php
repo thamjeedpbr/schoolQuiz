@@ -8,7 +8,7 @@
     @vite('resources/css/app.css')
 </head>
 <body class="min-h-screen grid place-items-center bg-slate-50 p-4">
-    <main class="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-sm p-6 space-y-4">
+    <main class="w-full max-w-md card p-6 space-y-4">
         <div>
             <h1 class="text-lg font-semibold text-slate-900">
                 {{ match ($target) { 'group_photos' => 'Add photos', 'group_icon', 'subject_icon' => 'Set the icon', default => 'Set the picture' } }}

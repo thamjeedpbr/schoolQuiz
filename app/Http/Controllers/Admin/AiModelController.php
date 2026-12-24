@@ -89,12 +89,16 @@ final class AiModelController extends AdminController
             unset($validated['api_key']);
         }
 
-        // Exactly one default - ticking it unticks the others.
-        if (! empty($validated['is_default'])) {
-            AiModel::query()->update(['is_default' => false]);
-        }
-
         return $validated;
+    }
+
+    /** Exactly one default - ticking it unticks the others. */
+    protected function afterSave(Model $record, Request $request): void
+    {
+        /** @var AiModel $record */
+        if ($record->is_default) {
+            $record->makeDefault();
+        }
     }
 
     /** The "test connection" button - one trivial round trip on the stored key. */

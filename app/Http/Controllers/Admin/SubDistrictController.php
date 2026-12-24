@@ -7,10 +7,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Http\Controllers\Admin\Concerns\ListsEnrolment;
 use App\Models\District;
+use App\Models\Student;
 use App\Models\SubDistrict;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Sub district administration. The listing, form and delete behaviour all come from
@@ -68,7 +70,9 @@ final class SubDistrictController extends AdminController
     {
         return [
             'district_id' => ['required', 'integer', 'exists:districts,id'],
-            'code' => ['required', 'string', 'max:20'],
+            'code' => ['required', 'string', 'max:20', Rule::unique('sub_districts', 'code')
+                ->where('district_id', $request->integer('district_id'))
+                ->ignore($record)],
             'name_en' => ['required', 'string', 'max:150'],
             'name_ml' => ['nullable', 'string', 'max:150'],
             'is_active' => ['boolean'],
@@ -87,5 +91,15 @@ final class SubDistrictController extends AdminController
     protected function listWith(): array
     {
         return ['district'];
+    }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var SubDistrict $record */
+        return match (true) {
+            $record->schools()->exists()
+                || Student::query()->where('sub_district_id', $record->id)->exists() => 'Schools or students are in this sub district. Untick Active instead.',
+            default => null,
+        };
     }
 }

@@ -5,7 +5,7 @@
 @section('subheading', 'Use the admin panel from Claude or ChatGPT: search the question bank, add and edit questions, verify and publish them - by chatting. An assistant acts as you and can do only what your role allows.')
 
 @php
-    $card = 'bg-white border border-slate-200 rounded shadow-sm p-5';
+    $card = 'card p-5';
     $pill = fn (string $status) => match ($status) {
         'active' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
         'expired' => 'bg-amber-50 text-amber-800 border-amber-200',
@@ -88,7 +88,7 @@
                                     <td class="py-2 pr-3">{{ $connection->calls_count }}</td>
                                     <td class="py-2 text-right">
                                         <form method="POST" action="{{ route('admin.mcp.destroy', $connection) }}"
-                                              onsubmit="return confirm('Disconnect {{ e($connection->name) }}?')">
+                                              data-confirm="Disconnect {{ $connection->name }}?" data-confirm-button="Disconnect">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-red-700 hover:underline">Disconnect</button>
                                         </form>
@@ -125,7 +125,7 @@
                 </label>
             </div>
             @error('name')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
-            <button type="submit" class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900">Create token</button>
+            <button type="submit" class="btn btn-primary">Create token</button>
         </form>
 
         <div class="{{ $card }} space-y-3">

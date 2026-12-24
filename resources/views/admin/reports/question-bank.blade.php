@@ -30,14 +30,14 @@
 @endphp
 
 @section('content')
-    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form method="GET" data-filters class="card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         @foreach (QuestionBankCounts::DIMENSIONS as $dimension => $label)
             <x-admin.field :name="$dimension" :label="$label" type="select" :options="$options[$dimension]"
                            :value="$filters[$dimension] ?? null"
                            :placeholder="$dimension === 'status' ? 'Any status but archived' : 'All'" />
         @endforeach
         <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
-            <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Show counts</button>
+            <button class="btn btn-primary">Show counts</button>
             <a href="{{ route('admin.reports.question-bank') }}" class="text-sm text-slate-600 underline">Reset</a>
         </div>
     </form>
@@ -71,7 +71,7 @@
             ];
         @endphp
         @foreach ($cards as [$label, $value, $url, $colour, $help])
-            <a href="{{ $url }}" class="block rounded border border-slate-200 bg-white p-4 shadow-sm hover:border-slate-400">
+            <a href="{{ $url }}" class="block card p-4 hover:border-slate-400">
                 <div class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</div>
                 <div class="mt-1 text-2xl font-semibold {{ $colour }}">{{ $n($value) }}</div>
                 <div class="mt-1 text-xs text-slate-400">{{ $help }}</div>
@@ -80,7 +80,7 @@
     </div>
 
     {{-- Subject x class: the one view that answers "where is the bank thin?" --}}
-    <div class="bg-white border border-slate-200 rounded shadow-sm overflow-hidden">
+    <div class="card overflow-hidden">
         <div class="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 border-b border-slate-100">
             <h2 class="font-semibold text-slate-800">Subject × class</h2>
             <p class="text-xs text-slate-500">Big number = total, small green number = live. Empty cells are gaps in the bank.</p>
@@ -158,7 +158,7 @@
     <div class="grid gap-4 lg:grid-cols-2">
         @foreach ($breakdowns as $dimension => $breakdown)
             @php $max = max([1, ...array_column($breakdown['rows'], 'total')]); @endphp
-            <div class="bg-white border border-slate-200 rounded shadow-sm overflow-hidden">
+            <div class="card overflow-hidden">
                 <div class="flex items-baseline justify-between px-4 py-3 border-b border-slate-100">
                     <h2 class="font-semibold text-slate-800">{{ $breakdown['label'] }}</h2>
                     @isset($filters[$dimension])

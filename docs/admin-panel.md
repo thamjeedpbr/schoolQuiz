@@ -7,7 +7,7 @@ API share models, Actions and validation, and nothing else.
 ## Getting in
 
 ```bash
-npm install && npm run build      # once, and after any CSS change
+npm install && npm run build      # after any panel change; commit public/build with it
 php artisan migrate --seed
 ```
 
@@ -51,13 +51,33 @@ as open on purpose.
 | **Content** | Questions, Classes, Subjects, Topics, Exam categories, Home banners |
 | **Schools** | Schools, States, Districts, Sub districts |
 | **Students** | Students (read-mostly) — children on parent accounts |
-| **Reports** | Leaderboards, Subjects, Schools & districts, Question quality |
+| **Reports** | Question bank counts, Leaderboards, Subject activity, School activity, Question quality |
 | **Selling** | Subscriptions, Plans, Prices |
 | **Gamification** | Levels, Badges, Rewards |
 
-The dashboard shows question-bank and activity counts, the questions students get wrong
-most often — usually a mis-tagged difficulty or a bad answer key — and drafts waiting to
-go live.
+The dashboard shows question-bank and activity counts, what needs attention (help desk
+messages, published questions nobody has verified, drafts), answers a day over two weeks,
+the questions students get wrong most often — usually a mis-tagged difficulty or a bad
+answer key — and drafts waiting to go live.
+
+## Deleting
+
+Most of these tables cascade: a class or a subject takes every question under it. So a
+record in use is refused with the reason and switched off (Active) instead.
+`CrudController::deletionBlockedBy()` is the hook; a new CRUD screen whose table anything
+points at must override it (`tests/Feature/Admin/PanelSafetyTest.php`).
+
+## Shared look
+
+Buttons, cards, inputs and pills are the classes in `resources/css/app.css` (`btn
+btn-primary`, `card`, `input`, `pill`, `row-action`), in the house purple (`brand-*`). Use
+them rather than repeating utilities. Run `npm run build` after changing a view
+and commit `public/build`: the live deploy copies what is in git and builds nothing.
+
+- `data-confirm="Question?"` (and `data-confirm-button`) on a form asks first, in the
+  panel's own dialog.
+- `data-guard` on a form warns before unsaved changes are lost and ignores a second click
+  on Save. `x-admin.form-shell` has it already.
 
 ## Questions
 
@@ -278,3 +298,9 @@ differ. Everything else declares a model, a route name, a label and its validati
 `BaseFormRequest` serves both front doors: it returns the JSON error envelope when the
 caller expects JSON, and an ordinary redirect-back-with-errors for the panel. The same
 `StoreQuestionRequest` and `SaveQuestion` used by the panel are what the seeders use.
+
+## Settings
+
+**System → Settings** is one form shown as tabs: Questions, Leaderboards, Sign-up and
+WhatsApp, App, Storage. Save keeps every tab. Each section keeps its own id, so a link such
+as `/admin/settings#storage` opens the right tab. A new setting goes on the tab it belongs to.

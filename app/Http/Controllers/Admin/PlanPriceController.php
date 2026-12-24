@@ -13,7 +13,6 @@ use App\Models\Subscription;
 use App\Support\AppSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -145,20 +144,12 @@ final class PlanPriceController extends AdminController
      * reports back; deleted, a family's paid money would apply to nothing. A
      * subscription naming it would lose what it pays. Untick Active instead.
      */
-    public function destroy(Request $request): RedirectResponse
+    protected function deletionBlockedBy(Model $record): ?string
     {
-        /** @var PlanPrice $price */
-        $price = $this->record($request);
-
-        if (Payment::query()->where('plan_price_id', $price->id)->exists()
-            || Subscription::query()->where('plan_price_id', $price->id)->exists()) {
-            return redirect()->route('admin.plan-prices.index')->withErrors([
-                'price' => 'Families have paid or are subscribed at this price. Untick Active to stop selling it instead.',
-            ]);
-        }
-
-        $price->delete();
-
-        return redirect()->route('admin.plan-prices.index')->with('status', 'Price deleted.');
+        /** @var PlanPrice $record */
+        return Payment::query()->where('plan_price_id', $record->id)->exists()
+            || Subscription::query()->where('plan_price_id', $record->id)->exists()
+                ? 'Families have paid or are subscribed at this price. Untick Active to stop selling it instead.'
+                : null;
     }
 }

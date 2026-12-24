@@ -10,7 +10,7 @@
         @csrf
         @if ($template) @method('PUT') @endif
 
-        <div class="space-y-4 rounded border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="space-y-4 card p-5">
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-admin.field name="title_ml" label="Title (Malayalam)" :value="$template?->title['ml'] ?? ''" help="Up to {{ $titleMax }} characters. A phone shows about 40." />
                 <x-admin.field name="title_en" label="Title (English)" :value="$template?->title['en'] ?? ''" />
@@ -20,7 +20,7 @@
                 <div>
                     <label for="destination" class="block text-sm font-medium text-slate-700">When tapped, open</label>
                     <select id="destination" name="destination"
-                            class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                            class="input mt-1">
                         @foreach ($destinations as $heading => $options)
                             <optgroup label="{{ $heading }}">
                                 @foreach ($options as $value => $label)
@@ -38,7 +38,7 @@
         </div>
 
         <div class="flex items-center gap-3">
-            <button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Save template</button>
+            <button type="submit" class="btn btn-primary">Save template</button>
             <a href="{{ route('admin.push.index', ['tab' => 'templates']) }}" class="text-sm text-slate-600 underline">Back</a>
         </div>
     </form>

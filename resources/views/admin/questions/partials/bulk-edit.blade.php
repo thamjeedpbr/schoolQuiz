@@ -134,7 +134,7 @@
         <div class="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3">
             <button type="button" data-edit-cancel class="text-sm text-slate-600 underline">Cancel</button>
             <button type="button" data-edit-apply
-                    class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
+                    class="btn btn-primary">
                 Apply
             </button>
         </div>

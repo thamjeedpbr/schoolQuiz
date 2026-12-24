@@ -17,13 +17,13 @@
 @section('content')
     @if ($batch->status->isRunning())
         {{-- Still working: a quiet poll, then a reload when it settles. --}}
-        <div class="rounded-lg border border-slate-200 bg-white p-10 text-center">
+        <div class="card p-10 text-center">
             <div class="mx-auto size-8 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600"></div>
             <p class="mt-4 font-medium text-slate-900">Writing questions…</p>
             <p class="mt-1 text-sm text-slate-600">
                 This runs in the background and usually takes under a minute per ten
                 questions. The page refreshes itself — you can leave and come back via
-                <a href="{{ route('admin.ai.batches.index') }}" class="text-indigo-600 hover:underline">generation history</a>.
+                <a href="{{ route('admin.ai.batches.index') }}" class="text-brand-600 hover:underline">generation history</a>.
             </p>
         </div>
 
@@ -59,7 +59,7 @@
 
             <form method="POST" action="{{ route('admin.ai.batches.destroy', $batch) }}">
                 @csrf @method('DELETE')
-                <button class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                <button class="btn btn-primary">
                     Dismiss
                 </button>
             </form>
@@ -73,12 +73,12 @@
             <p class="mt-1 text-sm text-slate-600">
                 Review and publish them from the
                 <a href="{{ route('admin.questions.index', ['status' => 'draft']) }}"
-                   class="text-indigo-600 hover:underline">question bank</a>.
+                   class="text-brand-600 hover:underline">question bank</a>.
             </p>
         </div>
 
     @elseif ($batch->status === App\Enums\AiBatchStatus::Discarded)
-        <div class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
+        <div class="card p-4 text-sm text-slate-600">
             This batch was discarded — nothing entered the bank.
         </div>
 
@@ -111,7 +111,7 @@
                 </div>
             @endif
 
-            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 card p-4">
                 <p class="text-sm text-slate-600">
                     {{ $drafts->count() }} questions generated
                     ({{ $drafts->whereNull('problem')->count() }} clean) ·
@@ -121,7 +121,7 @@
                 </p>
 
                 <div class="flex gap-2">
-                    <button class="rounded bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">
+                    <button class="btn btn-primary">
                         Add ticked questions to the bank
                     </button>
                 </div>
@@ -147,7 +147,7 @@
                                         {{ App\Enums\Medium::from($draft['medium'])->label() }}
                                     </span>
                                     @if ($bilingual && $draft['pair'] !== null)
-                                        <span class="rounded bg-indigo-50 px-2 py-0.5 text-indigo-700">pair {{ $draft['pair'] }}</span>
+                                        <span class="rounded bg-brand-50 px-2 py-0.5 text-brand-700">pair {{ $draft['pair'] }}</span>
                                     @endif
                                     @if ($draft['problem'] !== null)
                                         <span class="text-rose-600">{{ $draft['problem'] }}</span>
@@ -207,14 +207,14 @@
             </div>
 
             <div class="flex items-center justify-between">
-                <button class="rounded bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">
+                <button class="btn btn-primary">
                     Add ticked questions to the bank
                 </button>
             </div>
         </form>
 
         <form method="POST" action="{{ route('admin.ai.batches.destroy', $batch) }}" class="mt-4"
-              onsubmit="return confirm('Discard the whole batch? Nothing will be added to the bank.')">
+              data-confirm="Discard the whole batch? Nothing will be added to the bank.">
             @csrf @method('DELETE')
             <button class="text-sm text-rose-600 hover:underline">Discard the whole batch</button>
         </form>

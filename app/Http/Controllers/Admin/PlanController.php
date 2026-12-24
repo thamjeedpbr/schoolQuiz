@@ -10,7 +10,6 @@ use App\Models\ExamCategory;
 use App\Models\Payment;
 use App\Models\Plan;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -92,9 +91,6 @@ final class PlanController extends AdminController
     }
 
     /**
-     * Exactly one plan per category can be the trial new students land on - and
-     * one general one, for categories with no trial of their own.
-     *
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
@@ -103,19 +99,32 @@ final class PlanController extends AdminController
         $validated['exam_category_id'] = $validated['exam_category_id'] ?? null;
         $validated['included_students'] = 1;
 
-        if (! empty($validated['is_default'])) {
-            Plan::query()
-                ->where(fn ($q) => $validated['exam_category_id'] === null
-                    ? $q->whereNull('exam_category_id')
-                    : $q->where('exam_category_id', $validated['exam_category_id']))
-                ->update(['is_default' => false]);
-        }
+        $validated['trial_days'] = (int) ($validated['trial_days'] ?? 0);
 
         // Every box unticked posts nothing at all, which must save as "no
         // features" rather than leave the old list in place.
         $validated['features'] = array_values(array_unique($validated['features'] ?? []));
 
         return $validated;
+    }
+
+    /**
+     * Exactly one plan per category can be the trial new students land on - and
+     * one general one, for categories with no trial of their own. The others are
+     * unticked after saving: clearing this one's row first would leave it off,
+     * because an unchanged tick is not written again.
+     */
+    protected function afterSave(Model $record, Request $request): void
+    {
+        /** @var Plan $record */
+        if (! $record->is_default) {
+            return;
+        }
+
+        Plan::query()
+            ->whereKeyNot($record->id)
+            ->where('exam_category_id', $record->exam_category_id)
+            ->update(['is_default' => false]);
     }
 
     /**
@@ -127,25 +136,15 @@ final class PlanController extends AdminController
      * The FREE plan is what every unpaid family gets, and the default is where
      * new accounts land. Untick Active instead: it stops selling, nothing breaks.
      */
-    public function destroy(Request $request): RedirectResponse
+    protected function deletionBlockedBy(Model $record): ?string
     {
-        /** @var Plan $plan */
-        $plan = $this->record($request);
-
-        $reason = match (true) {
-            $plan->isFree() => 'The FREE plan is what every unpaid family gets, so it cannot be deleted.',
-            $plan->is_default => 'New students start on this plan. Make another plan the default first.',
-            $plan->subscriptions()->exists() => 'Families are on this plan. Untick Active to stop selling it instead.',
-            Payment::query()->whereIn('plan_price_id', $plan->prices()->select('id'))->exists() => 'Payments were made for this plan. Untick Active to stop selling it instead.',
+        /** @var Plan $record */
+        return match (true) {
+            $record->isFree() => 'The FREE plan is what every unpaid family gets, so it cannot be deleted.',
+            $record->is_default => 'New students start on this plan. Make another plan the default first.',
+            $record->subscriptions()->exists() => 'Families are on this plan. Untick Active to stop selling it instead.',
+            Payment::query()->whereIn('plan_price_id', $record->prices()->select('id'))->exists() => 'Payments were made for this plan. Untick Active to stop selling it instead.',
             default => null,
         };
-
-        if ($reason !== null) {
-            return redirect()->route('admin.plans.index')->withErrors(['plan' => $reason]);
-        }
-
-        $plan->delete();
-
-        return redirect()->route('admin.plans.index')->with('status', 'Plan deleted.');
     }
 }

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Http\Controllers\Admin\Concerns\ListsEnrolment;
 use App\Models\State;
+use App\Models\Student;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -71,5 +72,15 @@ final class StateController extends AdminController
             'name_ml' => ['nullable', 'string', 'max:150'],
             'is_active' => ['boolean'],
         ];
+    }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var State $record */
+        return match (true) {
+            $record->districts()->exists() => 'This state has districts, and deleting it would delete them all. Untick Active instead.',
+            Student::query()->where('state_id', $record->id)->exists() => 'Students are in this state. Untick Active instead.',
+            default => null,
+        };
     }
 }

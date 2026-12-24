@@ -8,9 +8,16 @@ use App\Actions\ResyncExamCategories;
 use App\Http\Controllers\Admin\Concerns\CrudController;
 use App\Models\ExamCategory;
 use App\Models\Grade;
+use App\Models\Level;
+use App\Models\Plan;
+use App\Models\Question;
+use App\Models\Student;
+use App\Models\Subject;
+use App\Models\Subscription;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -91,7 +98,7 @@ final class ExamCategoryController extends AdminController
     public function save(Request $request, ?Model $record = null): ExamCategory
     {
         $validated = $this->withoutClassesIfNone($request->validate($this->rules($request, $record)));
-        $attributes = $this->attributes($validated, $request);
+        $attributes = $this->withOrder($this->attributes($validated, $request), $record);
         $grades = $validated['grades'] ?? [];
         $before = [];
 
@@ -179,5 +186,21 @@ final class ExamCategoryController extends AdminController
     protected function listWith(): array
     {
         return ['grades'];
+    }
+
+    protected function deletionBlockedBy(Model $record): ?string
+    {
+        /** @var ExamCategory $record */
+        return match (true) {
+            $record->id === ExamCategory::defaultId() => 'This is the default category: everything without a category of its own belongs to it.',
+            Question::query()->where('exam_category_id', $record->id)->exists() => 'This category has questions. They would all move to the default category. Untick Active instead.',
+            Student::query()->where('exam_category_id', $record->id)->exists()
+                || DB::table('student_category_progress')->where('exam_category_id', $record->id)->exists() => 'Students are in this category or have points saved in it. Untick Active instead.',
+            Subscription::query()->where('exam_category_id', $record->id)->exists()
+                || Plan::query()->where('exam_category_id', $record->id)->exists() => 'Plans or subscriptions belong to this category. Untick Active instead.',
+            Subject::query()->where('exam_category_id', $record->id)->exists()
+                || Level::query()->where('exam_category_id', $record->id)->exists() => 'This category still has subjects or levels. Delete them first, or untick Active instead.',
+            default => null,
+        };
     }
 }

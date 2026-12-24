@@ -12,7 +12,7 @@
 @endphp
 
 @section('content')
-    <form method="GET" data-filters class="bg-white border border-slate-200 rounded shadow-sm p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+    <form method="GET" data-filters class="card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <x-admin.field name="scope" label="Scope" type="select" required :options="$scopes" :value="$scope->value" />
         <x-admin.field name="period" label="Period" type="select" required :options="$periods" :value="$period->value" />
         @if ($scope !== \App\Enums\RankScope::Overall)
@@ -21,7 +21,7 @@
         @endif
         <x-admin.field name="subject_id" label="Subject" type="select" :options="$subjectOptions" :value="request('subject_id')" placeholder="All subjects" />
         <div class="flex items-end gap-2">
-            <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Show</button>
+            <button class="btn btn-primary">Show</button>
             <a href="{{ route('admin.reports.leaderboards') }}" class="text-sm text-slate-600 underline">Reset</a>
         </div>
     </form>
@@ -54,7 +54,7 @@
                     <p class="text-xs font-medium text-slate-500">{{ \App\Support\TopperTitleText::ordinal($entry->rank) }}</p>
                     <p class="mt-1 text-lg font-semibold text-slate-900">{{ $entry->student?->name }}</p>
                     <p class="text-xs text-slate-500">
-                        Class {{ $entry->student?->grade?->number }} &middot; {{ $entry->student?->school?->name_en ?? 'no school' }}
+                        {{ $entry->student?->grade ? 'Class '.$entry->student?->grade->number : 'No class' }} &middot; {{ $entry->student?->school?->name_en ?? 'no school' }}
                     </p>
                     <p class="mt-2 text-sm text-slate-800">
                         <span class="font-semibold">{{ number_format($entry->points) }}</span> pts
@@ -106,7 +106,7 @@
                                 {{ $entry->student?->name }}
                             </a>
                         </td>
-                        <td class="px-4 py-2.5">Class {{ $entry->student?->grade?->number }}</td>
+                        <td class="px-4 py-2.5">{{ $entry->student?->grade ? 'Class '.$entry->student?->grade->number : 'No class' }}</td>
                         @if ($showSchool)<td class="px-4 py-2.5 min-w-48 whitespace-normal">{{ $entry->student?->school?->name_en ?? '—' }}</td>@endif
                         <td class="px-4 py-2.5 text-right">{{ number_format($entry->points) }}</td>
                         <td class="px-4 py-2.5 text-right">{{ number_format($entry->answered) }}</td>

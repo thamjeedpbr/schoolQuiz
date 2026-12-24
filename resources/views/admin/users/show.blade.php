@@ -13,7 +13,7 @@
     $date = fn ($at): string => $at === null ? '—' : \Carbon\CarbonImmutable::parse($at)->format('d M Y, h:i A');
     // This child's own plan, in their exam category - each child has their own.
     $subscription = $student->currentSubscription();
-    $card = 'bg-white border border-slate-200 rounded shadow-sm';
+    $card = 'card';
     $maxDay = max(1, collect($daily)->max('answered'));
     $minutes = intdiv($student->total_time_ms, 60000);
 @endphp
@@ -25,14 +25,14 @@
 @section('actions')
     <a href="{{ route('admin.users.index') }}" class="text-sm text-slate-600 underline">Back to students</a>
     @can('manage-records', App\Models\Student::class)
-        <a href="{{ route('admin.users.edit', $student) }}" class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Edit profile</a>
+        <a href="{{ route('admin.users.edit', $student) }}" class="btn btn-primary">Edit profile</a>
     @endcan
 @endsection
 
 @section('content')
     {{-- Jump links: the page is long, and support usually wants one part of it. --}}
     <nav class="flex flex-wrap gap-2 text-sm">
-        @foreach (['summary' => 'Summary', 'activity' => 'Activity', 'sign-ins' => 'Devices & sign-ins', 'profile' => 'Profile & account', 'certificates' => 'Certificates', 'progress' => 'Progress', 'help' => 'Help desk', 'status' => 'Status'] as $anchor => $label)
+        @foreach (['summary' => 'Summary', 'activity' => 'Activity', 'sign-ins' => 'Devices & sign-ins', 'profile' => 'Profile & account', 'certificates' => 'Certificates', 'progress' => 'Progress', 'help' => 'Help desk', 'student-status' => 'Status'] as $anchor => $label)
             <a href="#{{ $anchor }}" class="rounded-full border border-slate-300 bg-white px-3 py-1 text-slate-700 hover:bg-slate-50">{{ $label }}</a>
         @endforeach
     </nav>
@@ -96,7 +96,7 @@
                 @foreach ($daily as $day)
                     <div class="group relative flex h-full flex-1 items-end"
                          title="{{ $day['date']->format('D d M') }}: {{ $day['answered'] }} answered, {{ $day['correct'] }} right, {{ $day['points'] }} pts">
-                        <div class="w-full rounded-t {{ $day['answered'] > 0 ? 'bg-violet-500 group-hover:bg-violet-600' : 'bg-slate-100' }}"
+                        <div class="w-full rounded-t {{ $day['answered'] > 0 ? 'bg-brand-500 group-hover:bg-brand-600' : 'bg-slate-100' }}"
                              style="height: {{ $day['answered'] > 0 ? max(4, (int) round($day['answered'] / $maxDay * 100)) : 2 }}%"></div>
                     </div>
                 @endforeach
@@ -295,7 +295,7 @@
                     <dd class="col-span-2 text-slate-900">
                         @forelse ($siblings as $sibling)
                             <a href="{{ route('admin.users.show', $sibling) }}" class="underline">{{ $sibling->name }}</a>
-                            <span class="text-xs text-slate-500">(Class {{ $sibling->grade?->number }})</span>@if (! $loop->last), @endif
+                            <span class="text-xs text-slate-500">({{ $sibling->grade ? 'Class '.$sibling->grade->number : 'No class' }})</span>@if (! $loop->last), @endif
                         @empty
                             <span class="text-slate-500">None</span>
                         @endforelse
@@ -526,7 +526,7 @@
     </section>
 
     {{-- ===== Status ===== --}}
-    <section id="status" class="{{ $card }} p-5 max-w-md scroll-mt-16">
+    <section id="student-status" class="{{ $card }} p-5 max-w-md scroll-mt-16">
         <h2 class="font-medium text-slate-900">Student status</h2>
         <p class="text-xs text-slate-500 mb-3">A suspended student cannot sign in. Their answers and history are kept.</p>
 
@@ -537,7 +537,7 @@
                 <x-admin.field name="status" label="Status" type="select" required
                                :options="$statuses" :value="$student->status->value" />
             </div>
-            <button class="rounded bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700">Save</button>
+            <button class="btn btn-primary">Save</button>
         </form>
     </section>
 @endsection

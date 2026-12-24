@@ -1,5 +1,5 @@
 {{-- What went out, was cancelled or was skipped, newest first. --}}
-<div class="bg-white border border-slate-200 rounded shadow-sm">
+<div class="card">
     <h2 class="px-5 pt-5 font-medium text-slate-900">Sent</h2>
     @if ($broadcasts->isEmpty())
         <p class="px-5 py-4 text-sm text-slate-500">Nothing sent yet.</p>

@@ -21,7 +21,7 @@
     @endif
 
     <input type="file" id="icon_image" name="icon_image" accept="image/png,image/jpeg,image/webp"
-           class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-sm file:text-white">
+           class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:text-white">
 
     @error('icon_image')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
 </div>

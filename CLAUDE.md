@@ -330,7 +330,7 @@ docs/            design documentation (read before changing schema or feed logic
 ```bash
 php artisan test                    # Pest — the primary gate
 php artisan migrate:fresh --seed    # rebuilds, and creates admin@schoolquiz.test / admin1234
-npm run build                       # admin panel styles (Tailwind via Vite)
+npm run build                       # admin panel styles - commit public/build with any panel change, the live deploy does not build
 php artisan migrate:fresh --seed    # rebuild local DB with demo data
 vendor/bin/phpstan analyse --memory-limit=1G   # Larastan level 6, must stay clean
 php artisan quiz:rebuild-leaderboards --period=daily

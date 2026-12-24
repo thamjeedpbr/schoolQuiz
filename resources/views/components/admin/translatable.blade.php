@@ -3,6 +3,8 @@
     name[en]. Used for interface labels - class names, subject names and the like -
     which are stored as a single JSON column.
 
+    `required` marks the Malayalam box, the one every screen's rules insist on.
+
     Questions do NOT use this: a question is written in one medium, and its
     Malayalam and English versions are separate records.
 --}}
@@ -10,6 +12,8 @@
     'name',
     'label' => null,
     'value' => [],
+    'help' => null,
+    'required' => false,
 ])
 
 @php
@@ -19,22 +23,29 @@
     $localeNames = ['ml' => 'Malayalam', 'en' => 'English'];
 @endphp
 
-<div>
-    <span class="block text-sm font-medium text-slate-700">{{ $label }}</span>
+<fieldset>
+    <legend class="block text-sm font-medium text-slate-700">{{ $label }}</legend>
 
-    <div class="mt-1 grid gap-2 sm:grid-cols-2">
+    <div class="mt-1 grid gap-3 sm:grid-cols-2">
         @foreach (config('quiz.locales') as $locale)
             @php $field = "{$name}.{$locale}"; @endphp
             <div>
-                <input type="text" name="{{ $name }}[{{ $locale }}]"
+                <label for="{{ $name }}_{{ $locale }}" class="text-xs text-slate-500">
+                    {{ $localeNames[$locale] ?? strtoupper($locale) }}
+                    @if ($required && $locale === 'ml')<span class="text-rose-500" title="Required">*</span>@endif
+                </label>
+                <input type="text" id="{{ $name }}_{{ $locale }}" name="{{ $name }}[{{ $locale }}]" lang="{{ $locale }}"
                        value="{{ $current[$locale] ?? '' }}"
-                       placeholder="{{ $localeNames[$locale] ?? strtoupper($locale) }}"
-                       class="block w-full rounded border px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400 {{ $errors->has($field) ? 'border-rose-400' : 'border-slate-300' }}">
-                <p class="mt-0.5 text-xs text-slate-400">{{ $localeNames[$locale] ?? $locale }}</p>
+                       @if ($errors->has($field)) aria-invalid="true" @endif
+                       class="input mt-0.5 {{ $errors->has($field) ? 'input-error' : '' }}">
                 @error($field)
-                    <p class="text-xs text-rose-600">{{ $message }}</p>
+                    <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
                 @enderror
             </div>
         @endforeach
     </div>
-</div>
+
+    @if ($help)
+        <p class="mt-1 text-xs text-slate-500">{{ $help }}</p>
+    @endif
+</fieldset>

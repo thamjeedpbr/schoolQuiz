@@ -27,7 +27,7 @@
             The small pill above the heading, e.g. &ldquo;Daily challenge&rdquo;. Leave blank for none.
         </p>
 
-        <x-admin.translatable name="title" label="Heading" :value="$record->title ?? []" />
+        <x-admin.translatable name="title" required label="Heading" :value="$record->title ?? []" />
         <p class="-mt-3 text-xs text-slate-500">
             Required either way. On a full-image banner it is not shown — it names the banner
             in this list and is the picture&rsquo;s alt text for a screen reader.
@@ -39,7 +39,7 @@
             <div>
                 <label for="link_to" class="block text-sm font-medium text-slate-700">When tapped, open</label>
                 <select id="link_to" name="link_to"
-                        class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-slate-400">
+                        class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200">
                     <option value="">Nothing — the banner cannot be tapped</option>
                     @foreach (App\Support\BannerLink::grouped() as $heading => $options)
                         <optgroup label="{{ $heading }}">
@@ -100,7 +100,7 @@
             @endif
 
             <input type="file" id="image" name="image" accept="image/*"
-                   class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-sm file:text-white">
+                   class="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-sm file:text-white">
 
             @error('image')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
         </div>

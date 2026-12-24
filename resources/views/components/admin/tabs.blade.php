@@ -12,7 +12,7 @@
                 <a href="{{ $tab['url'] }}" @if ($key === $current) aria-current="page" data-current-tab @endif
                    @class([
                        'block whitespace-nowrap border-b-2 px-3 py-2.5',
-                       'border-slate-900 font-medium text-slate-900' => $key === $current,
+                       'border-brand-600 font-medium text-brand-700' => $key === $current,
                        'border-transparent text-slate-600 hover:border-slate-400 hover:text-slate-900' => $key !== $current,
                    ])>
                     {{ $tab['label'] }}@if (($tab['count'] ?? 0) > 0)

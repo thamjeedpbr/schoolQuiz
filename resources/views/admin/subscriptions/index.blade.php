@@ -6,23 +6,23 @@
 
 @section('content')
     <form method="GET" data-filters class="mb-4 flex flex-wrap gap-3">
-        <input type="search" name="search" value="{{ request('search') }}"
+        <input type="search" name="search" aria-label="Name, email or phone" value="{{ request('search') }}"
                placeholder="Name, email or phone"
-               class="w-64 rounded border-slate-300 text-sm shadow-sm">
+               class="input w-64">
 
-        <select name="status" class="rounded border-slate-300 text-sm shadow-sm">
+        <select name="status" aria-label="Status" class="input w-auto">
             <option value="">Any status</option>
             @foreach ($statuses as $value => $label)
                 <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
             @endforeach
         </select>
 
-        <button class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+        <button class="btn btn-primary">
             Filter
         </button>
     </form>
 
-    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div class="card overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
@@ -62,7 +62,7 @@
                         </td>
                         <td class="px-4 py-3 text-right">
                             <a href="{{ route('admin.subscriptions.show', $account) }}"
-                               class="font-medium text-indigo-600 hover:underline">Manage</a>
+                               class="font-medium text-brand-600 hover:underline">Manage</a>
                         </td>
                     </tr>
                 @empty
