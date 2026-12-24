@@ -36,13 +36,18 @@ final class DeliverPushBroadcast implements ShouldQueue
 
     public function handle(): void
     {
-        $broadcast = PushBroadcast::query()->find($this->broadcastId);
+        // Claimed in one statement, so two workers holding the same job cannot
+        // both send it.
+        $claimed = PushBroadcast::query()
+            ->whereKey($this->broadcastId)
+            ->where('status', PushBroadcast::QUEUED)
+            ->update(['status' => PushBroadcast::SENDING]);
 
-        if ($broadcast === null || $broadcast->status !== PushBroadcast::QUEUED) {
+        if ($claimed !== 1) {
             return;
         }
 
-        $broadcast->update(['status' => PushBroadcast::SENDING]);
+        $broadcast = PushBroadcast::query()->findOrFail($this->broadcastId);
 
         $morph = (new User)->getMorphClass();
         $batch = max(1, (int) config('quiz.push.batch_size'));

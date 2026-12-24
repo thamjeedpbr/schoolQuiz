@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\McpConnectionController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\PlanPriceController;
 use App\Http\Controllers\Admin\PushNotificationController;
+use App\Http\Controllers\Admin\PushTemplateController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\QuestionGroupController;
 use App\Http\Controllers\Admin\QuestionImportController;
@@ -341,10 +342,16 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             Route::put('push/credentials', [PushNotificationController::class, 'saveCredentials'])->name('push.credentials.save');
             Route::delete('push/credentials', [PushNotificationController::class, 'removeCredentials'])->name('push.credentials.remove');
             Route::post('push/check', [PushNotificationController::class, 'check'])->name('push.check');
-            Route::post('push/broadcasts', [PushNotificationController::class, 'send'])
-                ->middleware('throttle:10,1')->name('push.send');
+            // Rate limited inside the Actions (PushSendLimit), with the AI connector.
+            Route::post('push/broadcasts', [PushNotificationController::class, 'send'])->name('push.send');
             Route::put('push/broadcasts/{broadcast}', [PushNotificationController::class, 'update'])->name('push.update');
             Route::post('push/broadcasts/{broadcast}/cancel', [PushNotificationController::class, 'cancel'])->name('push.cancel');
+            Route::post('push/broadcasts/{broadcast}/send-now', [PushNotificationController::class, 'sendNow'])->name('push.send-now');
+            Route::get('push/templates/create', [PushTemplateController::class, 'create'])->name('push.templates.create');
+            Route::post('push/templates', [PushTemplateController::class, 'store'])->name('push.templates.store');
+            Route::get('push/templates/{template}/edit', [PushTemplateController::class, 'edit'])->name('push.templates.edit');
+            Route::put('push/templates/{template}', [PushTemplateController::class, 'update'])->name('push.templates.update');
+            Route::patch('push/templates/{template}', [PushTemplateController::class, 'toggle'])->name('push.templates.toggle');
             Route::put('push/reminder', [PushNotificationController::class, 'saveReminder'])->name('push.reminder.save');
         });
     });

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\Enums\PushDestination;
 use App\Jobs\DeliverPushBroadcast;
 use App\Models\PushBroadcast;
-use App\Models\QuestionGroup;
-use App\Support\PeriodKey;
+use App\Services\Push\PushSeries;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -17,8 +15,8 @@ use Illuminate\Support\Facades\DB;
  * of a repeating series in line.
  *
  * Each row is claimed by moving it out of `scheduled` under a lock, so a second
- * scheduler, or an administrator cancelling at that very moment, cannot make it
- * go out twice or go out after "cancelled".
+ * scheduler, or an administrator cancelling or pressing "Send now" at that very
+ * moment, cannot make it go out twice or go out after "cancelled".
  */
 final class SendDuePushBroadcasts
 {
@@ -34,7 +32,7 @@ final class SendDuePushBroadcasts
             ->pluck('id');
 
         foreach ($due as $id) {
-            $sent += DB::transaction(fn (): bool => $this->send((int) $id)) ? 1 : 0;
+            $sent += DB::transaction(fn (): bool => $this->send((int) $id), attempts: 3) ? 1 : 0;
         }
 
         return $sent;
@@ -51,7 +49,7 @@ final class SendDuePushBroadcasts
             return false;
         }
 
-        $this->scheduleNext($broadcast, $now);
+        PushSeries::scheduleNext($broadcast, $now);
 
         $problem = $this->problem($broadcast, $now);
 
@@ -75,28 +73,10 @@ final class SendDuePushBroadcasts
             return 'Not sent: the scheduler was not running at its time.';
         }
 
-        if ($broadcast->destination === PushDestination::QuestionGroup
-            && ! QuestionGroup::query()->live()->whereKey($broadcast->destination_id)->exists()) {
+        if (! PushSeries::opens($broadcast)) {
             return 'Not sent: its question group was not live.';
         }
 
         return null;
-    }
-
-    private function scheduleNext(PushBroadcast $broadcast, CarbonImmutable $now): void
-    {
-        if ($broadcast->repeat === null || $broadcast->repeat_from === null) {
-            return;
-        }
-
-        $next = $broadcast->repeat->next($broadcast->repeat_from, $now);
-
-        if ($broadcast->repeat_until !== null
-            && PeriodKey::day($next) > $broadcast->repeat_until->toDateString()) {
-            return;
-        }
-
-        $copy = $broadcast->replicate(['accounts', 'devices', 'delivered', 'failed', 'finished_at', 'note']);
-        $copy->fill(['status' => PushBroadcast::SCHEDULED, 'scheduled_at' => $next])->save();
     }
 }

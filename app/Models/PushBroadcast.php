@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * Sent at once, or `scheduled` for a moment that `push:send-due` picks up. A
  * repeating one is a row per occurrence: sending one schedules the next, so
  * there is never more than one waiting, and cancelling it ends the series.
+ * "Send now" on one sends a copy and leaves the series alone (SendScheduledPushNow).
  *
  * @property int $id
  * @property array<string, string> $title
@@ -38,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property PushRepeat|null $repeat
  * @property CarbonImmutable|null $repeat_from
  * @property CarbonImmutable|null $repeat_until
+ * @property int|null $sent_from_id the repeating one this was a "send now" of
  * @property string|null $note
  * @property int $accounts
  * @property int $devices
@@ -130,5 +132,25 @@ final class PushBroadcast extends BaseModel
         ]);
 
         return $parts === [] ? 'Everyone' : implode(' · ', $parts);
+    }
+
+    /**
+     * Whether this is the same announcement as one described by these
+     * attributes: the same words, to the same people, opening the same screen,
+     * at the same time.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function sameAs(array $attributes): bool
+    {
+        // Loosely, so that the order the two languages come back in from the
+        // JSON column, and one moment in two date objects, do not count.
+        foreach ($attributes as $name => $value) {
+            if ($this->getAttribute($name) != $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

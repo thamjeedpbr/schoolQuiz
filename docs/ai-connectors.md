@@ -86,6 +86,13 @@ token, or put the local site behind a tunnel and set `MCP_BASE_URL` to it.
 | `save_gamification_settings` | ✓ admin | change those switches and intervals (System → Settings) |
 | `save_daily_quiz_reminder` | ✓ admin | the daily quiz reminder: on/off, time, wording (System → Push notifications) |
 | `refresh_leaderboards` | ✓ admin | "Refresh now" for one group of boards |
+| `list_notification_templates` | admin | the saved push messages, by moment |
+| `save_notification_template` | ✓ admin | add or change one, or switch it off |
+| `list_notifications` | admin | the waiting ones, or what was sent and how many it reached |
+| `send_notification` | ✓ admin | send one **now**, in new words or from a template |
+| `schedule_notification` | ✓ admin | send one later, once or repeating |
+| `send_scheduled_notification_now` | ✓ admin | "Send now" on a waiting one |
+| `cancel_notification` | ✓ admin | stop a waiting one, and its series |
 
 Every record an assistant reads carries `created_at` and `updated_at` (questions also
 `created_by`, `verified_at`, `published_at`/`published_by`), as ISO 8601 in India time,
@@ -159,6 +166,24 @@ Each shares the panel's code, so the two cannot disagree:
   the Levels screen passes its working category, the tool the one it is told.
 - **Not editable anywhere:** what an answer earns (`quiz.scoring`, `quiz.xp`) is config, changed
   by a deploy.
+
+## Push notifications
+
+The tools share `Tools\NotificationTool` and call the Actions behind the panel's buttons, so
+the rules, the limit a minute and the guards against sending twice are the panel's own
+([`push-notifications.md`](push-notifications.md)).
+
+- **One step.** "Say this, and trigger it" is the yes: the assistant sends without asking
+  again. If it wrote the words itself, or the audience is unclear, it shows them first. This
+  is the one exception to "confirm before every change", and it is in the tool descriptions
+  and `McpServer::instructions()`.
+- **The audience is always named.** `audience` is required, and an unknown field is refused, so
+  a misspelt filter cannot turn one class into every family.
+- **It answers with who and how many**: the audience, families and devices, and says so when
+  Firebase is not connected. `list_notifications` has the delivery counts once the queue is done.
+- **A repeated call does not send again.** The same `send_notification` or
+  `schedule_notification` within 5 minutes returns the first one with `already_done`.
+- **Firebase is out of reach.** The tools say only whether it is connected.
 
 ## Pictures
 
@@ -248,7 +273,7 @@ tokens, result size and batch limits.
 
 ## Not built
 
-- Plans, subscriptions, students, schools, the other settings, announcements and the help desk are
+- Plans, subscriptions, students, schools, the other settings, the Firebase connection and the help desk are
   panel-only for now.
   Each is a new tool when wanted.
 - No listing in the ChatGPT/Claude app directories - it is a custom connector.
