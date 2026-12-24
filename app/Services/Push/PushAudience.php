@@ -6,6 +6,7 @@ namespace App\Services\Push;
 
 use App\Enums\PushDestination;
 use App\Enums\UserStatus;
+use App\Models\DeviceToken;
 use App\Models\PushBroadcast;
 use App\Models\QuestionGroup;
 use App\Models\Student;
@@ -31,6 +32,23 @@ final class PushAudience
         return User::query()
             ->where('status', UserStatus::Active)
             ->whereIn('users.id', self::students($broadcast)->select('students.user_id'));
+    }
+
+    /**
+     * How many it would go to as things stand: families (each gets it in the
+     * app's inbox), and how many Android phones and browsers they have.
+     *
+     * @return array{families: int, devices: int}
+     */
+    public static function reach(PushBroadcast $broadcast): array
+    {
+        return [
+            'families' => self::accounts($broadcast)->count(),
+            'devices' => DeviceToken::query()
+                ->whereIn('user_id', self::accounts($broadcast)->select('users.id'))
+                ->whereIn('platform', config('quiz.push.platforms'))
+                ->count(),
+        ];
     }
 
     /**

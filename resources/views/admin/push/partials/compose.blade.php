@@ -1,26 +1,49 @@
-{{-- Write a notification: what it says, what a tap opens, who gets it and when. --}}
+{{--
+    Write a notification: what it says, what a tap opens and who gets it. $when is
+    'now' on the Send now tab and 'later' on the Scheduled one, which adds a time.
+--}}
 @php
     $group = \App\Enums\PushDestination::QuestionGroup->value;
-    $destination = old('destination', $editing?->destination->value ?? 'notifications');
+    $destination = old('destination', $editing?->destination->value ?? $template?->destination->value ?? 'notifications');
     $audience = old('audience', $editing?->user_id !== null ? 'account' : 'everyone');
-    $when = old('when', $editing ? 'later' : 'now');
+    $later = $when === 'later';
+    $filled = $editing ?? $template;
 @endphp
 <form method="POST" id="compose"
       action="{{ $editing ? route('admin.push.update', $editing) : route('admin.push.send') }}"
       class="card p-5 space-y-4">
     @csrf
     @if ($editing) @method('PUT') @endif
-    <h2 class="font-medium text-slate-900">{{ $editing ? 'Change a scheduled notification' : 'Send a notification' }}</h2>
+    <input type="hidden" name="when" value="{{ $when }}">
+    <h2 class="font-medium text-slate-900">{{ $editing ? 'Change a scheduled notification' : ($later ? 'Schedule a notification' : 'Send a notification now') }}</h2>
     <p class="text-sm text-slate-500">
         Write it in one language or both. Each phone gets the language its app is set to, and the other one
         when that is left blank. It also appears in the app's notification inbox.
     </p>
 
+    @if ($templates->isNotEmpty())
+        <div>
+            <label for="template" class="block text-sm font-medium text-slate-700">Start from a template</label>
+            <select id="template" class="input mt-1">
+                <option value="">Write my own</option>
+                @foreach ($templates->groupBy(fn ($t) => $t->moment->label()) as $moment => $ready)
+                    <optgroup label="{{ $moment }}">
+                        @foreach ($ready as $option)
+                            <option value="{{ $option->id }}" @selected($option->id === $template?->id)
+                                    data-fields="{{ json_encode($option->fields(), JSON_UNESCAPED_UNICODE) }}">{{ $option->title['ml'] ?? $option->title['en'] ?? '' }}</option>
+                        @endforeach
+                    </optgroup>
+                @endforeach
+            </select>
+            <p class="mt-1 text-xs text-slate-500">Fills in the words and the screen below. Change anything you like: the template stays as it is.</p>
+        </div>
+    @endif
+
     <div class="grid gap-4 sm:grid-cols-2">
-        <x-admin.field name="title_en" label="Title (English)" :value="$editing?->title['en'] ?? ''" help="Up to {{ $titleMax }} characters." />
-        <x-admin.field name="title_ml" label="Title (Malayalam)" :value="$editing?->title['ml'] ?? ''" />
-        <x-admin.field name="body_en" type="textarea" :rows="3" label="Message (English)" :value="$editing?->body['en'] ?? ''" help="Up to {{ $bodyMax }} characters." />
-        <x-admin.field name="body_ml" type="textarea" :rows="3" label="Message (Malayalam)" :value="$editing?->body['ml'] ?? ''" />
+        <x-admin.field name="title_en" label="Title (English)" :value="$filled?->title['en'] ?? ''" help="Up to {{ $titleMax }} characters." />
+        <x-admin.field name="title_ml" label="Title (Malayalam)" :value="$filled?->title['ml'] ?? ''" />
+        <x-admin.field name="body_en" type="textarea" :rows="3" label="Message (English)" :value="$filled?->body['en'] ?? ''" help="Up to {{ $bodyMax }} characters." />
+        <x-admin.field name="body_ml" type="textarea" :rows="3" label="Message (Malayalam)" :value="$filled?->body['ml'] ?? ''" />
     </div>
 
     <fieldset class="space-y-3 border-t border-slate-100 pt-4">
@@ -29,7 +52,7 @@
             <div>
                 <label for="destination" class="block text-sm font-medium text-slate-700">Screen</label>
                 <select id="destination" name="destination"
-                        class="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200">
+                        class="input mt-1">
                     @foreach ($destinations as $heading => $options)
                         <optgroup label="{{ $heading }}">
                             @foreach ($options as $value => $label)
@@ -80,32 +103,25 @@
         @enderror
     </fieldset>
 
-    <fieldset class="space-y-3 border-t border-slate-100 pt-4">
-        <legend class="text-sm font-medium text-slate-700">When</legend>
-        <div class="flex flex-wrap gap-6">
-            <label class="flex items-center gap-2 text-sm text-slate-700">
-                <input type="radio" name="when" value="now" @checked($when === 'now')> Now
-            </label>
-            <label class="flex items-center gap-2 text-sm text-slate-700">
-                <input type="radio" name="when" value="later" @checked($when === 'later')> At a date and time
-            </label>
-        </div>
-        <div class="grid gap-4 pl-6 sm:grid-cols-3" data-show-when="when" data-show-value="later">
-            <x-admin.field name="scheduled_at" type="datetime-local" label="Date and time (India)" :value="$editing?->scheduled_at?->format('Y-m-d\TH:i')" />
-            <x-admin.field name="repeat" type="select" label="Repeat" :options="$repeats" :value="$editing?->repeat?->value" placeholder="Just once" />
-            <div data-show-when="repeat" data-show-value="*">
-                <x-admin.field name="repeat_until" type="date" label="Last day" :value="$editing?->repeat_until?->toDateString()" help="Blank: until you cancel it." />
+    @if ($later)
+        <fieldset class="space-y-3 border-t border-slate-100 pt-4">
+            <legend class="text-sm font-medium text-slate-700">When</legend>
+            <div class="grid gap-4 sm:grid-cols-3">
+                <x-admin.field name="scheduled_at" type="datetime-local" label="Date and time (India)" :value="$editing?->scheduled_at?->format('Y-m-d\TH:i')" />
+                <x-admin.field name="repeat" type="select" label="Repeat" :options="$repeats" :value="$editing?->repeat?->value" placeholder="Just once" />
+                <div data-show-when="repeat" data-show-value="*">
+                    <x-admin.field name="repeat_until" type="date" label="Last day" :value="$editing?->repeat_until?->toDateString()" help="Blank: until you cancel it." />
+                </div>
             </div>
-        </div>
-    </fieldset>
+        </fieldset>
+    @endif
 
     <div class="flex items-center gap-3">
         <button type="submit" class="btn btn-primary">
-            <span data-show-when="when" data-show-value="now">Send now</span>
-            <span data-show-when="when" data-show-value="later">{{ $editing ? 'Save changes' : 'Schedule' }}</span>
+            {{ $editing ? 'Save changes' : ($later ? 'Schedule' : 'Send now') }}
         </button>
         @if ($editing)
-            <a href="{{ route('admin.push.index') }}" class="text-sm text-slate-600 underline">Leave it as it was</a>
+            <a href="{{ route('admin.push.index', ['tab' => 'scheduled']) }}" class="text-sm text-slate-600 underline">Leave it as it was</a>
         @endif
     </div>
 </form>
@@ -122,7 +138,35 @@
 
         form.addEventListener('change', refresh);
         form.addEventListener('submit', (event) => {
-            if (value('when') === 'now' && !confirm('Send this notification now? It cannot be called back.')) event.preventDefault();
+            if (value('when') === 'now' && !confirm('Send this notification now? It cannot be called back.')) {
+                event.preventDefault();
+                return;
+            }
+            // The server refuses a second one too; this only saves the wait.
+            form.querySelector('button[type="submit"]').disabled = true;
+        });
+        // Back to this page with the browser's button: ready to use again.
+        window.addEventListener('pageshow', () => { form.querySelector('button[type="submit"]').disabled = false; });
+
+        // A template fills in the words and the screen, asking first if that
+        // would replace something typed here.
+        const template = document.getElementById('template');
+        const words = ['title_en', 'title_ml', 'body_en', 'body_ml'];
+        const typed = () => words.map((name) => form.elements[name].value).join('\n');
+        let filled = template?.value ? typed() : '\n\n\n';
+        let chosen = template?.value;
+
+        template?.addEventListener('change', () => {
+            const option = template.selectedOptions[0];
+            if (!option.dataset.fields) return;
+            if (typed() !== filled && !confirm('Replace what you have written with this template?')) {
+                template.value = chosen;
+                return;
+            }
+            Object.entries(JSON.parse(option.dataset.fields)).forEach(([name, text]) => { form.elements[name].value = text; });
+            filled = typed();
+            chosen = template.value;
+            refresh();
         });
         refresh();
     })();

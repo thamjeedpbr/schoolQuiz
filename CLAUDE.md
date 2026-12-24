@@ -445,6 +445,9 @@ tokens for Claude Code. Adapted from QuikPair's MCP server. Rules:
   `SettingsController::rules()`/`store()` and `PushNotificationController::storeReminder()`;
   a board is opened by `LeaderboardReport::open()`, for the panel and MCP alike. What an answer
   earns (points, XP) stays in `config/quiz.php`, editable by neither.
+- Push notifications send, schedule and cancel through the panel's Actions (`NotificationTool`).
+  `send_notification` goes out at once, in one step when the person has said to send. The
+  Firebase key is never readable or changeable here.
 - Pictures arrive by https link, ChatGPT attachment (`openai/fileParams`) or a signed
   upload link (`get_upload_link`). Anything fetched goes through `RemoteImage` (https,
   public addresses only, 4 MB) - never fetch a chat-supplied URL any other way.
@@ -468,7 +471,13 @@ optional id, never a URL; each app maps it to a screen and opens the inbox for a
 does not know, so a released key is never renamed. `student_ids` name the children it is
 about, because a device belongs to the account. Announcements can be scheduled, repeated
 (daily / weekly / monthly) and aimed at paid or not-paid families; the daily quiz reminder
-is off until an administrator turns it on, one push per family per day. Design:
+is off until an administrator turns it on, one push per family per day.
+
+A push cannot be called back: every way of sending goes through `ComposePushBroadcast` or
+`SendScheduledPushNow`, which hold the locks, the limit a minute and the guard against the
+same one twice - never dispatch `DeliverPushBroadcast` from anywhere else. "Send now" on a
+repeating one sends a copy and leaves its schedule. Saved messages are `push_templates`; the
+starters are in their migration, so no deploy overwrites an administrator's edits. Design:
 [`docs/push-notifications.md`](docs/push-notifications.md).
 
 ## Help desk and the answer explanation switches

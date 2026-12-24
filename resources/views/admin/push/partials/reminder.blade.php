@@ -18,10 +18,6 @@
         ])>{{ $reminder['enabled'] ? 'On' : 'Off' }}</span>
     </div>
 
-    @if ($reminder['enabled'] && ! $connected)
-        <p class="rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">Nothing goes out until Firebase is connected above.</p>
-    @endif
-
     <div class="grid items-start gap-4 sm:grid-cols-2">
         <div class="pt-6">
             <x-admin.field name="reminder_enabled" type="checkbox" label="Send it every day" :value="$reminder['enabled']" />
